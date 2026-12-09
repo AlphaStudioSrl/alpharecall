@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo } from "react";
+import { hhmm, nowIn, parseHours, type Range } from "@/lib/opening-hours";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -45,40 +46,8 @@ const SOCIAL_PLATFORMS = [
 
 /* ─── Hours: free text ("9:00-13:00, 15:00-19:00") read as ranges ─── */
 
-type Range = [number, number];
-
-/** Minutes-from-midnight ranges in an hours string; [] when it is not a time range. */
-export function parseHours(text: string): Range[] {
-  const ranges: Range[] = [];
-  const re = /(\d{1,2})(?:[:.](\d{2}))?\s*(?:-|–|—|alle|a|to)\s*(\d{1,2})(?:[:.](\d{2}))?/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text))) {
-    const start = Number(m[1]) * 60 + Number(m[2] || 0);
-    let end = Number(m[3]) * 60 + Number(m[4] || 0);
-    if (end === 0) end = 24 * 60;
-    if (start < 24 * 60 && end <= 24 * 60 && end > start) ranges.push([start, end]);
-  }
-  return ranges;
-}
-
-const hhmm = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
-
-/** Day key and minutes of "now" in the business timezone. */
-function nowIn(timezone: string): { day: string; minutes: number } | null {
-  try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone,
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).formatToParts(new Date());
-    const get = (type: string) => parts.find((p) => p.type === type)?.value || "";
-    return { day: get("weekday").slice(0, 3).toLowerCase(), minutes: Number(get("hour")) * 60 + Number(get("minute")) };
-  } catch {
-    return null;
-  }
-}
+// One parser for the admin's week view and the widget header's "open now".
+export { parseHours };
 
 /** A quiet, decorative street map behind the business pin (no real tiles). */
 function MapSketch({ label }: { label: string }) {

@@ -34,9 +34,10 @@
   --ar-send-ink: var(--ar-on-send-solid, var(--ar-on-accent, var(--ar-brand-ink)));
   /* Messenger surfaces: the assistant's bubble and the suggested replies. */
   --ar-them: #f0f0ee;
-  --ar-reply: color-mix(in srgb, var(--ar-brand) 9%, var(--ar-panel));
-  --ar-reply-hover: color-mix(in srgb, var(--ar-brand) 15%, var(--ar-panel));
-  --ar-reply-ink: var(--ar-brand-text, var(--ar-ink));
+  /* Suggested replies: a neutral fill from the ink, never the brand, never a stroke
+     (owner, 2026-12-09). */
+  --ar-reply: color-mix(in srgb, var(--ar-ink) 6%, transparent);
+  --ar-reply-hover: color-mix(in srgb, var(--ar-ink) 10%, transparent);
 
   /* shadcn/tool-ui compatibility: the same palette in HSL channels. */
   --background: 0 0% 100%;
@@ -75,9 +76,6 @@
   --ar-sh-float: 0 16px 40px -12px rgb(0 0 0 / 70%), 0 2px 6px rgb(0 0 0 / 40%);
   --ar-scrim: rgb(0 0 0 / 55%);
   --ar-them: #232726;
-  --ar-reply: color-mix(in srgb, var(--ar-brand) 16%, var(--ar-panel));
-  --ar-reply-hover: color-mix(in srgb, var(--ar-brand) 24%, var(--ar-panel));
-  --ar-reply-ink: var(--ar-brand-text-dark, var(--ar-ink));
   --background: 150 5% 9%;
   --foreground: 90 6% 93%;
   --card: 150 5% 9%;
@@ -136,25 +134,21 @@
   --ar-fill: #ffffff;
   --ar-fill-2: #e9e9e5;
   --ar-them: #ffffff;
-  --ar-reply: color-mix(in srgb, var(--ar-brand) 11%, #ffffff);
-  --ar-reply-hover: color-mix(in srgb, var(--ar-brand) 18%, #ffffff);
 }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-chat-panel[data-widget-style="sidepanel"] .ar-chat-body {
   --ar-panel: #0f1110;
   --ar-fill: #1d201f;
   --ar-fill-2: #282c2b;
   --ar-them: #1f2322;
-  --ar-reply: color-mix(in srgb, var(--ar-brand) 18%, #1d201f);
-  --ar-reply-hover: color-mix(in srgb, var(--ar-brand) 26%, #1d201f);
 }
 /* Sheets keep the panel's own surfaces: they rise above the canvas. */
 :is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-sheet-layer { --ar-panel: #ffffff; --ar-fill: #f4f4f2; --ar-fill-2: #eaeae7; }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-chat-panel[data-widget-style="sidepanel"] .ar-sheet-layer { --ar-panel: #151716; --ar-fill: #1c1f1e; --ar-fill-2: #262a29; }
 :is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-composer-field:has(textarea:focus) { background: var(--ar-fill); }
 :is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-thread { background: transparent; }
-:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-composer-area { max-width: none; padding: 8px 16px 10px; }
-:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-chat-header { padding: calc(14px + env(safe-area-inset-top)) 12px 14px 18px; }
-:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-thread-viewport { padding: 4px 18px 14px; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-composer-area { max-width: none; padding: 10px 20px 16px; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-chat-header { padding: calc(16px + env(safe-area-inset-top)) 14px 16px 22px; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-thread-viewport { padding: 8px 24px 20px; }
 /* Not positioned: sheets (consent, W2's booking/flow) resolve against the
    panel, so their scrim covers the header and footer too. */
 :is(.ar-chat-shell, .lp-root) .ar-chat-body {
@@ -194,7 +188,7 @@
   align-items: center;
   gap: 8px 10px;
   min-height: 0;
-  padding: calc(12px + env(safe-area-inset-top)) 10px 12px 14px;
+  padding: calc(14px + env(safe-area-inset-top)) 12px 14px 18px;
   background: var(--ar-panel);
   color: var(--ar-ink);
   border: 0;
@@ -298,6 +292,27 @@
   color: var(--ar-on-brand, #fff);
 }
 
+/* What the header adds (config.headerInfo, components/chat/header-info.tsx). */
+:is(.ar-chat-shell, .lp-root) .ar-header-note {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 4px;
+  color: var(--ar-ink-2);
+  font-size: calc(13px * var(--ar-font-scale, 1));
+  font-weight: 500;
+}
+:is(.ar-chat-shell, .lp-root) .ar-header-note > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.ar-chat-shell, .lp-root) .ar-header-note .ar-status-dot { width: 8px; height: 8px; }
+:is(.ar-chat-shell, .lp-root) .ar-status-dot[data-closed] { background: var(--ar-ink-3); }
+:is(.ar-chat-shell, .lp-root)[data-header-style="brand"] .ar-chat-identity .ar-status-dot[data-closed] { background: color-mix(in srgb, var(--ar-on-brand, #fff) 55%, transparent); }
+:is(.ar-chat-shell, .lp-root) a.ar-chat-header-btn { text-decoration: none; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-header-btn--contact svg { width: 18px; height: 18px; }
+/* "faq": the Chat | Domande switch stays in the chat view too. */
+.ar-chat-shell .ar-chat-header[data-info="faq"][data-view="chat"] .ar-chat-tabs { display: inline-flex; }
+
 /* Header menu */
 :is(.ar-chat-shell, .lp-root) .ar-header-menu { position: relative; }
 :is(.ar-chat-shell, .lp-root) .ar-menu {
@@ -390,33 +405,33 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 4px 14px 12px;
-  gap: 14px;
+  padding: 8px 18px 18px;
+  gap: 18px;
 }
 :is(.ar-chat-shell, .lp-root) .ar-thread-stack {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
   width: 100%;
   max-width: 44rem;
   margin: auto auto 0;
-  padding-top: 8px;
+  padding-top: 12px;
 }
-:is(.ar-chat-shell, .lp-root) .ar-thread-viewport[data-empty] .ar-thread-stack { gap: 14px; }
-:is(.ar-chat-shell, .lp-root) .ar-turn { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; }
-:is(.ar-chat-shell, .lp-root) .ar-turn[data-group="next"] { margin-top: -12px; }
+:is(.ar-chat-shell, .lp-root) .ar-thread-viewport[data-empty] .ar-thread-stack { gap: 22px; }
+:is(.ar-chat-shell, .lp-root) .ar-turn { display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; }
+:is(.ar-chat-shell, .lp-root) .ar-turn[data-group="next"] { margin-top: -18px; }
 :is(.ar-chat-shell, .lp-root) .ar-turn--user { align-items: flex-end; }
 :is(.ar-chat-shell, .lp-root) .ar-turn-user-body { display: flex; flex-direction: column; align-items: flex-end; max-width: 80%; min-width: 0; }
 :is(.ar-chat-shell, .lp-root) :is(.ar-bubble-user, .ar-msg-user-bubble) {
   display: block;
   max-width: 100%;
-  padding: 9px 14px;
-  border-radius: 20px;
+  padding: 11px 16px;
+  border-radius: 22px;
   background: var(--ar-me);
   color: var(--ar-me-ink);
-  font-size: calc(14.5px * var(--ar-font-scale, 1));
+  font-size: calc(15px * var(--ar-font-scale, 1));
   font-weight: 400;
-  line-height: 1.45;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 :is(.ar-chat-shell, .lp-root) .ar-turn--user:not([data-group="next"]) .ar-bubble-user { border-top-right-radius: 6px; }
@@ -427,22 +442,22 @@
 :is(.ar-chat-shell, .lp-root) .ar-turn--ai {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
-  column-gap: 8px;
+  column-gap: 10px;
   align-items: start;
 }
 :is(.ar-chat-shell, .lp-root) .ar-turn-avatar { display: block; width: 28px; height: 28px; }
 :is(.ar-chat-shell, .lp-root) .ar-turn-avatar .ar-avatar { width: 28px; height: 28px; font-size: 11px; }
-:is(.ar-chat-shell, .lp-root) .ar-answer { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
+:is(.ar-chat-shell, .lp-root) .ar-answer { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; max-width: 100%; }
 :is(.ar-chat-shell, .lp-root) .ar-answer-text {
   display: block;
   max-width: min(100%, 34rem);
-  padding: 9px 14px;
-  border-radius: 20px;
+  padding: 12px 16px;
+  border-radius: 22px;
   background: var(--ar-them);
   color: var(--ar-ink);
-  font-size: calc(14.5px * var(--ar-font-scale, 1));
+  font-size: calc(15px * var(--ar-font-scale, 1));
   font-weight: 400;
-  line-height: 1.5;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 :is(.ar-chat-shell, .lp-root) .ar-turn--ai:not([data-group="next"]) .ar-answer > .ar-answer-text:first-of-type { border-top-left-radius: 6px; }
@@ -452,9 +467,9 @@
 :is(.ar-chat-shell, .lp-root) .ar-answer-narrative { white-space: pre-wrap; }
 :is(.ar-chat-shell, .lp-root) .ar-answer-text :is(p, li) { margin: 0; padding: 0; }
 :is(.ar-chat-shell, .lp-root) .ar-answer-text [data-slot="message-content-text"] > * > * + *,
-:is(.ar-chat-shell, .lp-root) .ar-answer-text [data-slot="message-content-text"] > * + * { margin-top: 10px; }
+:is(.ar-chat-shell, .lp-root) .ar-answer-text [data-slot="message-content-text"] > * + * { margin-top: 12px; }
 :is(.ar-chat-shell, .lp-root) .ar-answer-text :is(strong, b) { font-weight: 600; }
-:is(.ar-chat-shell, .lp-root) .ar-answer-text :is(ul, ol) { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+:is(.ar-chat-shell, .lp-root) .ar-answer-text :is(ul, ol) { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 :is(.ar-chat-shell, .lp-root) .ar-answer-text a { color: var(--ar-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--ar-ink) 35%, transparent); }
 :is(.ar-chat-shell, .lp-root) .ar-cancelled { display: block; margin-top: 4px; font-size: 12px; color: var(--ar-ink-3); }
 
@@ -463,15 +478,15 @@
 :is(.ar-chat-shell, .lp-root) .ar-turn--human .ar-message-identity { padding-left: 4px; }
 :is(.ar-chat-shell, .lp-root) .ar-bubble-human {
   max-width: 85%;
-  padding: 9px 14px;
-  border-radius: 6px 20px 20px 20px;
+  padding: 12px 16px;
+  border-radius: 6px 22px 22px 22px;
   background: var(--ar-them);
 }
 :is(.ar-chat-shell, .lp-root) .ar-bubble-human .ar-answer-text { padding: 0; border-radius: 0; background: transparent; }
 /* The one time mark: centred above the first message, like a messenger's day line. */
 :is(.ar-chat-shell, .lp-root) .ar-thread-day {
   align-self: center;
-  margin: 0 0 -4px;
+  margin: 0;
   color: var(--ar-ink-3);
   font-size: calc(11.5px * var(--ar-font-scale, 1));
   font-weight: 500;
@@ -506,7 +521,7 @@
 /* While the turn runs: a bare AI mark and what it is doing. */
 :is(.ar-chat-shell, .lp-root) .ar-working { display: flex; align-items: center; gap: 10px; min-height: 26px; font-size: calc(14px * var(--ar-font-scale, 1)); }
 /* In the thread it is a bubble under the avatar ("typing..."), so the mark steps aside. */
-:is(.ar-chat-shell, .lp-root) .ar-answer > .ar-working { min-height: 40px; padding: 9px 14px; border-radius: 6px 20px 20px 20px; background: var(--ar-them); }
+:is(.ar-chat-shell, .lp-root) .ar-answer > .ar-working { min-height: 44px; padding: 11px 16px; border-radius: 6px 22px 22px 22px; background: var(--ar-them); }
 :is(.ar-chat-shell, .lp-root) .ar-answer > .ar-working .ar-ai-mark { display: none; }
 :is(.ar-chat-shell, .lp-root) .ar-ai-mark { width: 26px; min-width: 26px; height: 26px; color: var(--ar-brand); }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-ai-mark { color: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
@@ -552,7 +567,7 @@
 :is(.ar-chat-shell, .lp-root) .ar-source-row > span { display: flex; flex-direction: column; min-width: 0; }
 :is(.ar-chat-shell, .lp-root) .ar-source-row b { font-weight: 500; font-size: calc(14px * var(--ar-font-scale, 1)); line-height: 1.35; }
 :is(.ar-chat-shell, .lp-root) .ar-source-row small { color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); line-height: 1.4; overflow-wrap: anywhere; }
-:is(.ar-chat-shell, .lp-root) .ar-msg-actions { display: flex; align-items: center; gap: 0; margin: 0 0 0 4px; color: var(--ar-ink-3); }
+:is(.ar-chat-shell, .lp-root) .ar-msg-actions { display: flex; align-items: center; gap: 2px; margin: 2px 0 0 6px; color: var(--ar-ink-3); }
 :is(.ar-chat-shell, .lp-root) .ar-chat-action-icon {
   display: grid;
   place-items: center;
@@ -570,40 +585,42 @@
 :is(#alpharecall-chat-root, .lp-root) button.ar-chat-action-icon:disabled { background: transparent; color: var(--ar-ink-3); opacity: 0.45; }
 
 /* Suggested replies (starters and follow-ups) are what the visitor could say
-   next, so they line up on the visitor's side, right-aligned, in a soft tint of
-   the brand: one tap sends them, like a messenger's quick replies. */
-:is(.ar-chat-shell, .lp-root) .ar-starter-chips { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 0; margin: 0; }
-/* Follow-ups above the composer: chips that wrap, so none is cut at the edge. */
-:is(.ar-chat-shell, .lp-root) .ar-followups { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 0 2px; margin: 0; }
+   next, so they line up on the visitor's side, right-aligned. Words with a small
+   reply mark and no fill or stroke (owner's pick, 2026-12-09); a fill shows only
+   under the pointer. One tap sends them. */
+:is(.ar-chat-shell, .lp-root) .ar-starter-chips { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 0; margin: 0; }
+/* Follow-ups above the composer: one per line and wrapping, so none is cut at the edge. */
+:is(.ar-chat-shell, .lp-root) .ar-followups { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 0 2px; margin: 0; }
 :is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip) {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
-  max-width: 100%;
+  max-width: calc(100% + 10px);
   min-height: 36px;
-  padding: 8px 14px;
+  margin-right: -10px;
+  padding: 7px 10px;
   border: 0;
-  border-radius: 18px;
-  background: var(--ar-reply);
-  color: var(--ar-reply-ink);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ar-ink);
   font: inherit;
-  font-size: calc(13.5px * var(--ar-font-scale, 1));
-  line-height: 1.35;
+  font-size: calc(14px * var(--ar-font-scale, 1));
+  font-weight: 500;
+  line-height: 1.4;
   text-align: left;
   text-decoration: none;
   overflow-wrap: anywhere;
   cursor: pointer;
-  box-shadow: none;
   transition: background-color 150ms ease;
 }
-:is(.ar-chat-shell, .lp-root) .ar-starter-chip { min-height: 38px; padding: 9px 14px; font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 500; animation: none; }
-:is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip):hover:not(:disabled) { background: var(--ar-reply-hover); color: var(--ar-reply-ink); text-decoration: none; transform: none; }
+:is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip)::before { content: "\21B3"; flex: none; color: var(--ar-ink-3); font-weight: 400; }
+:is(.ar-chat-shell, .lp-root) .ar-starter-chip { animation: none; }
+:is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip):hover:not(:disabled) { background: var(--ar-reply); color: var(--ar-ink); text-decoration: none; transform: none; }
+:is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip):active:not(:disabled) { background: var(--ar-reply-hover); transform: scale(0.98); }
 /* The topic icons would turn a reply into a menu entry: a reply is words only. */
 :is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip) svg { display: none; }
-:is(#alpharecall-chat-root, .lp-root) button:is(.ar-followup, .ar-starter-chip):disabled { background: var(--ar-fill); color: var(--ar-ink-3); }
-:is(.ar-chat-shell, .lp-root) .ar-followup { min-height: 34px; padding: 7px 13px; border-radius: 17px; font-size: calc(13.5px * var(--ar-font-scale, 1)); font-weight: 500; }
-:is(.ar-chat-shell, .lp-root)[data-starter-layout="chips"] .ar-starter-chips { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
-:is(.ar-chat-shell, .lp-root)[data-starter-layout="chips"] .ar-starter-chip { border-radius: 999px; }
+:is(#alpharecall-chat-root, .lp-root) button:is(.ar-followup, .ar-starter-chip):disabled { background: transparent; color: var(--ar-ink-3); }
+:is(.ar-chat-shell, .lp-root)[data-starter-layout="chips"] .ar-starter-chips { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; column-gap: 12px; }
 
 /* System lines (handoff, joins) sit centered as a quiet pill. */
 :is(.ar-chat-shell, .lp-root) .ar-sys {
@@ -621,20 +638,20 @@
 /* An empty conversation opens on the contact, centred in the free space above
    the greeting (a messenger's new chat). The header's own name and photo step
    back meanwhile and return with the first message, so they never show twice. */
-:is(.ar-chat-shell, .lp-root) .ar-thread-viewport[data-empty] .ar-thread-stack { flex: 1 0 auto; margin-top: 0; }
+:is(.ar-chat-shell, .lp-root) .ar-thread-viewport[data-empty] .ar-thread-stack { flex: 1 0 auto; justify-content: center; margin-top: 0; }
 :is(.ar-chat-shell, .lp-root) .ar-welcome-profile {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  margin: auto 0;
-  padding: 12px 8px 20px;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px 6px;
   text-align: center;
 }
-:is(.ar-chat-shell, .lp-root) .ar-welcome-profile .ar-avatar { width: 72px; height: 72px; margin-bottom: 10px; font-size: 26px; }
+:is(.ar-chat-shell, .lp-root) .ar-welcome-profile .ar-avatar { width: 76px; height: 76px; margin-bottom: 12px; font-size: 26px; }
 :is(.ar-chat-shell, .lp-root) .ar-welcome-profile-name {
   color: var(--ar-ink);
-  font-size: calc(19px * var(--ar-font-scale, 1));
+  font-size: calc(20px * var(--ar-font-scale, 1));
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -648,6 +665,34 @@
 }
 :is(.ar-chat-shell, .lp-root) .ar-chat-header .ar-chat-identity { transition: opacity var(--ar-duration, 260ms) ease; }
 :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-identity { opacity: 0; }
+/* No title bar on a new conversation: the header shows only its buttons, so it
+   takes the panel's own surface instead of a band of colour with nothing in it
+   (owner, 2026-12-09). The configured header style returns with the first message. */
+@media (min-height: 561px) {
+  :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    background: transparent;
+    color: var(--ar-ink);
+    pointer-events: none;
+  }
+  /* The buttons float over the welcome, which takes the whole height. */
+  :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-header-actions { pointer-events: auto; }
+  /* The contact card holds the name; the header's left keeps the business's own line (open now). */
+  :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-identity { display: none; }
+  :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-header-note { display: flex; }
+  :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-tabs { pointer-events: auto; }
+  :is(.ar-chat-shell, .lp-root) .ar-thread-viewport[data-empty]:has(.ar-welcome-profile) { padding-top: 56px; }
+  /* The floating popup fits the welcome instead of holding the configured height
+     open around it (owner: "still too empty"); it grows to that height, upwards
+     from the launcher, with the first message. Phone and docked panels keep their frame. */
+  .ar-chat-shell .ar-chat-panel[data-widget-style="popup"]:not([data-docked]):has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) { height: auto !important; }
+  :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-header-btn { color: var(--ar-ink-2); }
+  :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-header-btn:hover { background: var(--ar-fill-2); color: var(--ar-ink); }
+}
 /* A short panel has no room for the card: the header keeps the identity. */
 @media (max-height: 560px) {
   :is(.ar-chat-shell, .lp-root) .ar-welcome-profile { display: none; }
@@ -658,37 +703,37 @@
 :is(.ar-chat-shell, .lp-root) .ar-welcome:has(> .ar-avatar) {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
-  column-gap: 8px;
+  column-gap: 10px;
   align-items: start;
 }
 :is(.ar-chat-shell, .lp-root) .ar-welcome > .ar-avatar { width: 28px; height: 28px; font-size: 11px; }
-:is(.ar-chat-shell, .lp-root) .ar-welcome-bubbles { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
+:is(.ar-chat-shell, .lp-root) .ar-welcome-bubbles { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; max-width: 100%; }
 :is(.ar-chat-shell, .lp-root) .ar-welcome-title {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
   color: var(--ar-ink);
-  font-size: calc(14.5px * var(--ar-font-scale, 1));
+  font-size: calc(15px * var(--ar-font-scale, 1));
   font-weight: 400;
   letter-spacing: 0;
-  line-height: 1.5;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 :is(.ar-chat-shell, .lp-root) .ar-welcome-title > span,
 :is(.ar-chat-shell, .lp-root) .ar-welcome-text {
   max-width: min(100%, 34rem);
   margin: 0;
-  padding: 9px 14px;
-  border-radius: 20px;
+  padding: 12px 16px;
+  border-radius: 22px;
   background: var(--ar-them);
   color: var(--ar-ink);
-  font-size: calc(14.5px * var(--ar-font-scale, 1));
-  line-height: 1.5;
+  font-size: calc(15px * var(--ar-font-scale, 1));
+  line-height: 1.55;
 }
 :is(.ar-chat-shell, .lp-root) .ar-welcome-title > span:first-child { border-top-left-radius: 6px; }
-:is(.ar-chat-shell, .lp-root) .ar-welcome-title .ar-welcome-intro { font-weight: 600; }
+:is(.ar-chat-shell, .lp-root) .ar-welcome-title .ar-welcome-intro { font-weight: 400; }
 :is(.ar-chat-shell, .lp-root) .ar-welcome-title .ar-welcome-clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -702,11 +747,11 @@
 :is(.ar-chat-shell, .lp-root) .ar-composer-area {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
   max-width: 46rem;
   margin: 0 auto;
-  padding: 8px 12px 10px;
+  padding: 10px 16px 14px;
   flex-shrink: 0;
 }
 :is(.ar-chat-shell, .lp-root) .ar-composer-shell { width: 100%; min-width: 0; }
@@ -1354,7 +1399,7 @@
   .ar-chat-shell .ar-chat-action-icon { width: 40px; height: 40px; }
   .ar-chat-shell .ar-msg-actions { margin: -4px 0 -6px -2px; }
   .ar-chat-shell .ar-sources-button { height: 40px; padding: 0 10px; }
-  .ar-chat-shell :is(.ar-followup, .ar-starter-chip) { min-height: 40px; }
+  .ar-chat-shell :is(.ar-followup, .ar-starter-chip) { min-height: 44px; }
   .ar-chat-shell .ar-send { width: 40px; height: 40px; }
   .ar-chat-shell .ar-composer-field { padding-left: 16px; border-radius: 24px; }
   body.admin-bar #alpharecall-chat-root .ar-chat-shell .ar-chat-panel:not([data-docked]) { top: 46px !important; height: auto !important; }

@@ -1,4 +1,8 @@
-AlphaRecall changelog: versions before 0.2.1. The current versions are in readme.txt.
+AlphaRecall changelog: versions before 0.2.2. The current versions are in readme.txt.
+
+= 0.2.1 =
+* Dashboard: in English, the times of the recent activity on Today stay on one line.
+* Readme: what the connection screen sends, the AI model providers behind the answers, and that accounts are for businesses in Italy for now; tested up to WordPress 7.2.
 
 = 0.2.0 =
 * Faster pages: a page now loads only the chat button (17 KB, deferred, never blocking the page); the chat itself is fetched while the page is idle and starts when a visitor reaches for the button, or right away when the chat was left open or the page hosts it. With an invite set, the chat starts once the visitor moves, scrolls, touches or types, so a page nobody uses (a speed test, a crawler) never runs it. On a test page Lighthouse mobile went from 53 to 94.

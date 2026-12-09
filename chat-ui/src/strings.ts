@@ -96,6 +96,15 @@ interface ChatStrings {
   // Branded header + welcome state
   onlineStatus: string;
   personaStatus: string;
+  // Header: the business's hours and contacts
+  hoursOpenUntil: string;
+  hoursOpensToday: string;
+  hoursOpensTomorrow: string;
+  hoursOpensDay: string;
+  hoursClosed: string;
+  callBusiness: string;
+  emailBusiness: string;
+  directionsBusiness: string;
   assistantFallbackName: string;
   starterQuestions: string[];
   // Concierge shell
@@ -238,6 +247,14 @@ const DEFAULTS: ChatStrings = {
   dismissLabel: "Chiudi",
   onlineStatus: "Online ora, rispondiamo subito",
   personaStatus: "{business} · risponde subito",
+  hoursOpenUntil: "Aperto · chiude alle {time}",
+  hoursOpensToday: "Chiuso · apre alle {time}",
+  hoursOpensTomorrow: "Chiuso · apre domani alle {time}",
+  hoursOpensDay: "Chiuso · apre {day} alle {time}",
+  hoursClosed: "Chiuso",
+  callBusiness: "Chiama",
+  emailBusiness: "Scrivi un'email",
+  directionsBusiness: "Indicazioni",
   assistantFallbackName: "Assistente",
   starterQuestions: [
     "Quali servizi offrite?",

@@ -1,0 +1,87 @@
+/**
+ * Opening hours as the business types them (Assistente > Dati attività):
+ * a free-text string per weekday ("9:00-13:00, 15:00-19:00", "chiuso", "").
+ * Shared by the admin's week view and the widget header's "open now" line.
+ */
+export type Range = [number, number];
+
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/** Minutes-from-midnight ranges in an hours string; [] when it is not a time range. */
+export function parseHours(text: string): Range[] {
+  const ranges: Range[] = [];
+  const re = /(\d{1,2})(?:[:.](\d{2}))?\s*(?:-|–|—|alle|a|to)\s*(\d{1,2})(?:[:.](\d{2}))?/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const start = Number(m[1]) * 60 + Number(m[2] || 0);
+    let end = Number(m[3]) * 60 + Number(m[4] || 0);
+    if (end === 0) end = 24 * 60;
+    if (start < 24 * 60 && end <= 24 * 60 && end > start) ranges.push([start, end]);
+  }
+  return ranges;
+}
+
+export const hhmm = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** Day key and minutes of `date` in the business timezone; null for an unknown zone. */
+export function nowIn(timezone: string, date: Date = new Date()): { day: Weekday; minutes: number } | null {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone || undefined,
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(date);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value || "";
+    const day = get("weekday").slice(0, 3).toLowerCase() as Weekday;
+    if (!WEEKDAYS.includes(day)) return null;
+    return { day, minutes: Number(get("hour")) * 60 + Number(get("minute")) };
+  } catch {
+    return null;
+  }
+}
+
+export type OpeningStatus =
+  | { open: true; closesAt: string }
+  | { open: false; opensAt: string; when: "today" | "tomorrow" | Weekday }
+  | { open: false; opensAt: null; when: null };
+
+/**
+ * Whether the business is open at `date` and when that changes. Null when the
+ * hours can't be trusted for it: none entered, or a day that has text but no
+ * readable time range ("su appuntamento"), so the widget never guesses.
+ * A day left empty or written as "chiuso" counts as closed.
+ */
+export function openingStatus(
+  hours: Record<string, unknown> | null | undefined,
+  timezone: string,
+  date: Date = new Date(),
+): OpeningStatus | null {
+  if (!hours || typeof hours !== "object") return null;
+  const text = (d: Weekday) => (typeof hours[d] === "string" ? (hours[d] as string).trim() : "");
+  const ranges: Record<Weekday, Range[]> = {} as Record<Weekday, Range[]>;
+  let any = false;
+  for (const d of WEEKDAYS) {
+    const t = text(d);
+    const r = parseHours(t);
+    if (t && !r.length && !/^(chius[oa]|closed)\b/i.test(t)) return null;
+    ranges[d] = r.sort((a, b) => a[0] - b[0]);
+    if (r.length) any = true;
+  }
+  if (!any) return null;
+  const now = nowIn(timezone, date);
+  if (!now) return null;
+  const today = ranges[now.day];
+  const current = today.find(([s, e]) => now.minutes >= s && now.minutes < e);
+  if (current) return { open: true, closesAt: hhmm(current[1]) };
+  const later = today.find(([s]) => s > now.minutes);
+  if (later) return { open: false, opensAt: hhmm(later[0]), when: "today" };
+  const i = WEEKDAYS.indexOf(now.day);
+  for (let step = 1; step <= 7; step++) {
+    const d = WEEKDAYS[(i + step) % 7];
+    if (ranges[d].length) return { open: false, opensAt: hhmm(ranges[d][0][0]), when: step === 1 ? "tomorrow" : d };
+  }
+  return { open: false, opensAt: null, when: null };
+}

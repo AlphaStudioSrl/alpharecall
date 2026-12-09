@@ -112,6 +112,19 @@ class AlphaRecall_Chat
         if (!empty($tenant_settings["chatbot_tone"])) {
             $config["chatbotTone"] = (string) $tenant_settings["chatbot_tone"];
         }
+        // The business's public contacts and hours (Assistente > Dati attività),
+        // for the header's "open now" line and call / e-mail buttons. Only what
+        // the business already publishes; empty fields are left out.
+        $business = array_filter([
+            "phone" => sanitize_text_field((string) ($tenant_settings["business_phone"] ?? "")),
+            "email" => sanitize_email((string) ($tenant_settings["business_email"] ?? "")),
+            "mapUrl" => esc_url_raw((string) ($tenant_settings["business_map_url"] ?? ""), ["https"]),
+            "hours" => AlphaRecall_Sanitize::business_hours($tenant_settings["business_hours"] ?? null),
+            "timezone" => sanitize_text_field((string) ($tenant_settings["timezone"] ?? "")) ?: wp_timezone_string(),
+        ]);
+        if (count($business) > 1) {
+            $config["business"] = $business;
+        }
         $config["requireVisitorInfo"] = array_key_exists("require_visitor_info", $tenant_settings)
             && !empty($tenant_settings["require_visitor_info"]);
         $config["consentMode"] = $config["requireVisitorInfo"] ? "pre_chat" : "just_in_time";
@@ -461,6 +474,14 @@ class AlphaRecall_Chat
                 "workingLabel" => "{name} sta rispondendo",
                 "rateChat" => "Valuta la conversazione",
                 "personaStatus" => "{business} · risponde subito",
+                "hoursOpenUntil" => "Aperto · chiude alle {time}",
+                "hoursOpensToday" => "Chiuso · apre alle {time}",
+                "hoursOpensTomorrow" => "Chiuso · apre domani alle {time}",
+                "hoursOpensDay" => "Chiuso · apre {day} alle {time}",
+                "hoursClosed" => "Chiuso",
+                "callBusiness" => "Chiama",
+                "emailBusiness" => "Scrivi un'email",
+                "directionsBusiness" => "Indicazioni",
             ];
         }
         return [
@@ -596,6 +617,14 @@ class AlphaRecall_Chat
             "workingLabel" => "{name} is replying",
             "rateChat" => "Rate the conversation",
             "personaStatus" => "{business} · replies right away",
+            "hoursOpenUntil" => "Open · closes at {time}",
+            "hoursOpensToday" => "Closed · opens at {time}",
+            "hoursOpensTomorrow" => "Closed · opens tomorrow at {time}",
+            "hoursOpensDay" => "Closed · opens {day} at {time}",
+            "hoursClosed" => "Closed",
+            "callBusiness" => "Call",
+            "emailBusiness" => "Send an e-mail",
+            "directionsBusiness" => "Directions",
         ];
     }
 

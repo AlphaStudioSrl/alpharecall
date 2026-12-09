@@ -36,6 +36,7 @@ import type { ChatAttachment } from "@/lib/chat-attachments";
 import * as React from "react";
 import { getChatStrings } from "@/strings";
 import { widgetCopy } from "@/lib/widget-copy";
+import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
 import { headerIdentity } from "@/lib/header-identity";
 import { CHAT_MESSAGE_MAX, welcomeIntroLine } from "@/lib/widget-limits";
 import { ToolSlotBoundary } from "@/components/chat/tool-slot";
@@ -80,14 +81,14 @@ const getStarterQuestions = (): string[] => {
   const configured = Array.isArray(config.starterQuestions)
     ? config.starterQuestions.filter((q: unknown): q is string => typeof q === "string" && q.trim() !== "")
     : [];
-  if (configured.length > 0) return configured.slice(0, 6);
+  if (configured.length > 0) return configured.slice(0, MAX_STARTER_QUESTIONS);
   const helpdesk = Array.isArray(config.helpdeskEntries) ? config.helpdeskEntries : [];
   const fromHelpdesk = helpdesk
     .map((entry: any) => (typeof entry?.question === "string" ? entry.question.trim() : ""))
     .filter((q: string) => q !== "")
-    .slice(0, 3);
+    .slice(0, MAX_STARTER_QUESTIONS);
   if (fromHelpdesk.length > 0) return fromHelpdesk;
-  return getChatStrings().starterQuestions.slice(0, 4);
+  return getChatStrings().starterQuestions.slice(0, MAX_STARTER_QUESTIONS);
 };
 
 const safeHttpUrl = (value: unknown): string | null => {

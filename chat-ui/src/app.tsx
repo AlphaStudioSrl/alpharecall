@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
 import { XIcon } from "lucide-react";
 import { MessageThreadFull } from "@/components/tambo/message-thread-full";
 import { ChatRuntimeProvider, useChatRuntime, type SendPermission } from "@/runtime";
@@ -43,6 +44,7 @@ import { sendVisitorPresence, useVisitorPresence } from "@/lib/visitor-presence"
 import { headerIdentity } from "@/lib/header-identity";
 import { AssistantAvatar } from "@/components/chat/presentation";
 import { HeaderMenu, type HeaderMenuItem } from "@/components/chat/header-menu";
+import { HeaderContacts, headerInfoMode, showsContacts, showsHours, useOpeningLine, type BusinessInfo } from "@/components/chat/header-info";
 import { ChatSheetHost } from "@/components/chat/sheet";
 import { useVisitorIdentity } from "@/hooks/use-visitor-identity";
 import { PreChatForm } from "@/components/pre-chat-form";
@@ -461,6 +463,9 @@ function ChatShell({
   });
   const title = identity.name;
   const persona = String(config.chatbotName || "").trim();
+  const infoMode = headerInfoMode(config);
+  const business: BusinessInfo | undefined = config.business && typeof config.business === "object" ? config.business : undefined;
+  const openingNow = useOpeningLine(business, strings, String((window as any).AlphaRecallChat?.language || "it"), showsHours(infoMode));
   // The dark avatar, when set, follows the theme on screen and swaps live (card h8dosik1g6ic).
   const avatarSrc = avatarImageUrl(config, resolvedTheme);
   const avatarUrl = isSafeImageUrl(avatarSrc) ? avatarSrc : null;
@@ -470,7 +475,7 @@ function ChatShell({
   // Quick replies only from questions the tenant wrote, never invented ones.
   const teaserReplies: string[] = (Array.isArray(config.starterQuestions) ? config.starterQuestions : [])
     .filter((q: unknown): q is string => typeof q === "string" && q.trim() !== "")
-    .slice(0, 2);
+    .slice(0, MAX_STARTER_QUESTIONS);
 
   const dismissDock = () => {
     setDockDismissed(true);
@@ -801,7 +806,7 @@ function ChatShell({
           ...panelPositionStyle,
         }}
       >
-        <div className="ar-chat-animate ar-chat-header" data-view={view}>
+        <div className="ar-chat-animate ar-chat-header" data-view={view} data-info={infoMode}>
           {view === "chat" ? (
             <div className="ar-chat-identity">
               {avatarUrl ? (
@@ -812,18 +817,26 @@ function ChatShell({
               <div className="ar-chat-header-text">
                 <div className="ar-chat-header-name">{title}</div>
                 <div className="ar-chat-header-status">
-                  <span className="ar-status-dot" aria-hidden="true" />
+                  <span className="ar-status-dot" aria-hidden="true" data-closed={!humanHandling && openingNow && !openingNow.open ? "" : undefined} />
                   <span className="ar-chat-header-status-text">
-                    {humanHandling ? strings.humanHandlingLabel : identity.status}
+                    {humanHandling ? strings.humanHandlingLabel : openingNow ? openingNow.text : identity.status}
                   </span>
                 </div>
               </div>
+            </div>
+          ) : null}
+          {view === "chat" && openingNow ? (
+            // New conversation only (CSS): the header's own line while the contact card holds the name.
+            <div className="ar-header-note">
+              <span className="ar-status-dot" aria-hidden="true" data-closed={openingNow.open ? undefined : ""} />
+              <span>{openingNow.text}</span>
             </div>
           ) : null}
           {hasFaq ? (
             <ChatTabNav activeTab={view} onChange={setView} chatLabel={strings.chatTab} faqLabel={strings.faqTab} />
           ) : null}
           <div className="ar-chat-header-actions">
+            {view === "chat" && showsContacts(infoMode) ? <HeaderContacts business={business} strings={strings} /> : null}
             {view === "chat" ? <HeaderMenu label={strings.moreOptions} items={menuItems} /> : null}
             <button
               type="button"

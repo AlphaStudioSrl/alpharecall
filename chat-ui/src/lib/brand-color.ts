@@ -137,24 +137,3 @@ export function solidColors(hex: string): SolidColors {
   }
   return { fill: toHex(rgb), ink: contrastColor(hex) };
 }
-
-/**
- * The brand as text on its own soft tint (the suggested replies): deepened for
- * the light theme, lightened for the dark one, until it holds AA against the
- * darkest tint it sits on (the hover state).
- */
-export function brandTextColors(hex: string): { light: string; dark: string } {
-  const rgb = parseHex(hex) ?? ([16, 163, 127] as [number, number, number]);
-  const towards = (pole: [number, number, number], over: [number, number, number], share: number) => {
-    const surface = mix(over, rgb, share);
-    let color = rgb;
-    for (let amount = 0; amount <= 1.0001 && contrastRatio(color, surface) < TARGET; amount += 0.04) {
-      color = mix(rgb, pole, amount);
-    }
-    return toHex(color);
-  };
-  return {
-    light: towards([0, 0, 0], [255, 255, 255], 0.18),
-    dark: towards([255, 255, 255], [21, 23, 22], 0.26),
-  };
-}

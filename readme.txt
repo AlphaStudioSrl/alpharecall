@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.2
+Stable tag: 0.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -366,9 +366,10 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.2.1 =
-* Dashboard: in English, the times of the recent activity on Today stay on one line.
-* Readme: what the connection screen sends, the AI model providers behind the answers, and that accounts are for businesses in Italy for now; tested up to WordPress 7.2.
+= 0.2.3 =
+* Chat header: when you have entered opening hours, it says whether you are open right now ("Aperto · chiude alle 19:00", "Chiuso · apre domani alle 9:00"), worked out in your business's timezone; with a phone number or e-mail in Dati attività, call and e-mail buttons sit beside the menu. Anything you have not entered stays hidden.
+* Suggested questions are plain words on the visitor's side, with no background or border, and at most two are offered at the start of a chat.
+* A new chat no longer opens under an empty coloured bar, and the conversation has more room.
 
 = 0.2.2 =
 * Chat widget redesign: it reads like a messaging app. Both sides speak in bubbles, the assistant's grouped under its avatar; a new chat opens on the assistant's photo and name; suggested questions sit on the visitor's side and wrap above the message field. In the sidebar the conversation sits on a soft background.

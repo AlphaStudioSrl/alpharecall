@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect, useId } from "react";
 import { BookOpen, Check, Copy, MessageSquare, Monitor, RotateCcw, Smartphone, Volume2, VolumeX, X } from "lucide-react";
+import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
 import { useApp } from "@/admin/app-context";
 import { Segmented } from "@/admin/components/shared/kit";
 import { playSound, unlockAudio, stopSounds, hasWidgetSounds } from "@/sounds";
@@ -13,7 +14,7 @@ import { createT, interpolate } from "@/admin/lib/i18n";
 import { useSiteTheme } from "@/admin/lib/site-theme";
 // Colors, images, primitives and copy come from the modules the real widget
 // uses, so the preview cannot drift from what visitors see (card 1d1k60cjaawb).
-import { brandHeaderColors, brandTextColors, contrastColor, solidColors } from "@/lib/brand-color";
+import { brandHeaderColors, contrastColor, solidColors } from "@/lib/brand-color";
 import { headerIdentity } from "@/lib/header-identity";
 import { activeTabColorVars } from "@/lib/active-tab-color";
 import { avatarImageUrl, launcherImageUrl } from "@/lib/widget-images";
@@ -340,7 +341,7 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
   const isLeft = position === "left";
   const isPopup = widgetStyle === "popup" && !isMobile;
   // Same fallbacks as the live thread (message-thread-full getStarterQuestions).
-  const chips = starterQuestions.length > 0 ? starterQuestions.slice(0, 6) : strings.starterQuestions.slice(0, 4);
+  const chips = (starterQuestions.length > 0 ? starterQuestions : strings.starterQuestions).slice(0, MAX_STARTER_QUESTIONS);
   const persona = String(chatbotName || "").trim();
   // Same header as app.tsx: the assistant's name over "{business} · risponde
   // subito", or the business name over the online status when there is none.
@@ -380,7 +381,6 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
     const header = brandHeaderColors(primaryColor, titleColor || undefined);
     const solid = solidColors(primaryColor);
     const sendSolid = solidColors(accent);
-    const brandText = brandTextColors(primaryColor);
     return {
       ...activeTabColorVars(props.activeTabBackgroundColor),
       "--ar-font-scale": fScale,
@@ -399,8 +399,6 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
       "--ar-on-solid": solid.ink,
       "--ar-send-solid": sendSolid.fill,
       "--ar-on-send-solid": sendSolid.ink,
-      "--ar-brand-text": brandText.light,
-      "--ar-brand-text-dark": brandText.dark,
       "--ar-on-brand": header.onBrand,
       "--ar-grad-start": header.gradStart,
       "--ar-grad-end": header.gradEnd,

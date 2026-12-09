@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
 import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
 import { apiFetch } from "@/admin/lib/api";
@@ -55,7 +56,7 @@ const FONT_PRESETS = [
 ] as const;
 
 const DELAYS = [5, 10, 15, 20, 30];
-const MAX_STARTERS = 6;
+const MAX_STARTERS = MAX_STARTER_QUESTIONS;
 
 /**
  * Texts the editor holds back instead of autosaving: every keystroke goes
@@ -290,7 +291,7 @@ export function ChatCustomizer() {
   }, [chat]);
   const starterQuestions = useMemo(() => {
     if (customStarters.length) return customStarters;
-    return helpdeskEntries.slice(0, 3).map((entry) => entry.question.trim());
+    return helpdeskEntries.slice(0, MAX_STARTER_QUESTIONS).map((entry) => entry.question.trim());
   }, [customStarters, helpdeskEntries]);
 
   const previewProps = useMemo(
