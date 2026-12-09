@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
-import { LiveWidgetPreview, type LauncherStyle, type PreviewFaqEntry } from "@/admin/components/settings/live-widget-preview";
+import { LiveWidgetPreview, previewStrings, type LauncherStyle, type PreviewFaqEntry } from "@/admin/components/settings/live-widget-preview";
 import { unlockAudio } from "@/sounds";
 import { contrastColor } from "@/lib/brand-color";
 import { headerIdentity } from "@/lib/header-identity";
@@ -25,7 +25,7 @@ import { previewTargetFor, type PreviewFocus } from "./preview-focus";
 import { SettingRow, StackRow } from "./widget-editor-rows";
 import { BRAND_FOLLOWER_KEYS, brandColorPatch, brandFollowerValue } from "./widget-colors";
 import { BrandColorChoices, useBrandChoices } from "./brand-color-choices";
-import { HEADER_TITLE_MAX, LAUNCHER_LABEL_MAX, textLength, WELCOME_MESSAGE_MAX, WIDGET_TITLE_MAX } from "@/lib/widget-limits";
+import { HEADER_TITLE_MAX, LAUNCHER_LABEL_MAX, textLength, WELCOME_INTRO_MAX, WELCOME_MESSAGE_MAX, WIDGET_TITLE_MAX } from "@/lib/widget-limits";
 import { WIDGET_NUMBERS, widgetNumber, type WidgetNumberKey } from "@/lib/widget-numbers";
 import { WidgetNumberField } from "./widget-number-field";
 import "./widget-editor.css";
@@ -310,6 +310,7 @@ export function ChatCustomizer() {
       // As class-ar-chat.php: the credit shows only where the owner turned it on.
       logoRemoval: attribution?.shown !== true,
       welcomeMessage: str("welcomeMessage", ""),
+      welcomeIntro: chat.welcomeIntro,
       theme: str("theme", "system"),
       radius: num("radius", 18),
       panelWidth: num("panelWidth", 420),
@@ -511,6 +512,12 @@ export function ChatCustomizer() {
             <Input id="widget-title" maxLength={WIDGET_TITLE_MAX} aria-describedby="widget-title-count" aria-invalid={!!titleError || undefined}
               placeholder={t("widget.previewWelcome")} value={textValue("widgetTitle")} onChange={(e) => editText("widgetTitle", e.target.value)} onBlur={() => endTextRound("widgetTitle")} />
             <TextLimit id="widget-title-count" value={textValue("widgetTitle")} max={WIDGET_TITLE_MAX} error={titleError} held={"widgetTitle" in textDrafts} />
+          </StackRow>
+          <StackRow label={t("widget.editor.welcomeIntro")} help={t("widget.editor.welcomeIntroHelp")} htmlFor="widget-welcome-intro">
+            {/* Same cap as AlphaRecall_Settings::WELCOME_INTRO_MAX. Never saved: the default line for the widget's language. */}
+            <Input id="widget-welcome-intro" maxLength={WELCOME_INTRO_MAX}
+              value={typeof chat.welcomeIntro === "string" ? chat.welcomeIntro : previewStrings(previewProps.language).welcomeIntro}
+              onChange={(e) => update({ welcomeIntro: e.target.value })} />
           </StackRow>
           <StackRow label={t("labels.welcomeMessage")} help={t("widget.helpWelcomeMessage")} htmlFor="widget-welcome-message">
             {/* Same cap as AlphaRecall_Settings::WELCOME_MESSAGE_MAX; the widget clamps longer saved welcomes. */}

@@ -1,0 +1,23 @@
+{
+  "files": {
+    "js/chat.js": {
+      "sources": [
+        "src/launcher/launcher.ts",
+        "src/launcher/main.ts",
+        "src/lib/brand-color.ts",
+        "src/lib/consent-storage.ts",
+        "src/lib/dock-slot-find.ts",
+        "src/lib/host-theme.ts",
+        "src/lib/invite-gate.ts",
+        "src/lib/storage-expiry.ts",
+        "src/lib/widget-boot.ts",
+        "src/lib/widget-image-urls.ts",
+        "src/lib/widget-numbers.ts",
+        "src/lib/widget-root-theme.ts",
+        "src/widget-timing.ts"
+      ],
+      "packages": []
+    }
+  },
+  "packages": []
+}

@@ -64,3 +64,18 @@ export function clampText(text: string, max: number): string {
   const space = head.search(/\s\S*$/);
   return `${(space > max * 0.6 ? head.slice(0, space) : head).trimEnd()}…`;
 }
+
+/** The greeting line above the welcome title; same cap as AlphaRecall_Settings::WELCOME_INTRO_MAX. */
+export const WELCOME_INTRO_MAX = 60;
+
+/**
+ * The line above the welcome title. The owner's own text when there is one
+ * ("{name}" becomes the assistant's name, an empty text shows no line),
+ * otherwise "Ciao, sono Luca." or the plain greeting when there is no name.
+ */
+export function welcomeIntroLine(custom: unknown, name: string, strings: { welcomeIntro: string; greeting: string }): string {
+  if (typeof custom === "string") {
+    return custom.replace("{name}", name).replace(/\s+/g, " ").trim();
+  }
+  return name ? strings.welcomeIntro.replace("{name}", name) : strings.greeting;
+}

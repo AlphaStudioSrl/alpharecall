@@ -30,7 +30,7 @@ $alpharecall_platform_defaults = [
     "ALPHARECALL_AUTO_CREATE_SECRET" => "",
     // Self-hosted Protomaps archive the widget maps draw from (an https URL
     // ending in .pmtiles, served with Range requests and CORS for the sites).
-    "ALPHARECALL_MAP_PMTILES_URL" => "",
+    "ALPHARECALL_MAP_PMTILES_URL" => "https://api.alpharecall.com/maps/italy.pmtiles",
 ];
 
 foreach ($alpharecall_platform_defaults as $alpharecall_key => $alpharecall_value) {

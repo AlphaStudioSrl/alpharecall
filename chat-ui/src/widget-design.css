@@ -422,21 +422,43 @@
 :is(.ar-chat-shell, .lp-root) .ar-working-text { --color-muted-foreground: var(--ar-ink-2); --color-background: var(--ar-panel); }
 
 /* Sources, actions and follow-ups under an answer */
-:is(.ar-chat-shell, .lp-root) .ar-sources { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-:is(.ar-chat-shell, .lp-root) .ar-source {
+/* Sources: a count in the action row that opens a sheet with the list. */
+:is(.ar-chat-shell, .lp-root) .ar-sources-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 9px;
-  border-radius: 9px;
+  height: 28px;
+  margin-left: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
   background: var(--ar-fill);
   color: var(--ar-ink-2);
+  font: inherit;
   font-size: calc(12.5px * var(--ar-font-scale, 1));
-  line-height: 1.3;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:is(.ar-chat-shell, .lp-root) .ar-sources-button:hover { background: var(--ar-fill-2); color: var(--ar-ink); }
+:is(.ar-chat-shell, .lp-root) .ar-sources-button svg { width: 14px; height: 14px; flex: none; }
+:is(.ar-chat-shell, .lp-root) .ar-sources-list { display: flex; flex-direction: column; margin: -4px 0 0; padding: 0; list-style: none; }
+:is(.ar-chat-shell, .lp-root) .ar-source-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 -10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  color: var(--ar-ink);
   text-decoration: none;
 }
-:is(.ar-chat-shell, .lp-root) a.ar-source:hover { background: var(--ar-fill-2); color: var(--ar-ink); }
-:is(.ar-chat-shell, .lp-root) .ar-source svg { width: 14px; height: 14px; flex: none; }
+:is(.ar-chat-shell, .lp-root) a.ar-source-row:hover { background: var(--ar-fill); }
+:is(.ar-chat-shell, .lp-root)[data-theme="dark"] a.ar-source-row:hover { background: var(--ar-fill-2); }
+:is(.ar-chat-shell, .lp-root) .ar-source-row svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--ar-ink-3); }
+:is(.ar-chat-shell, .lp-root) .ar-source-row > span { display: flex; flex-direction: column; min-width: 0; }
+:is(.ar-chat-shell, .lp-root) .ar-source-row b { font-weight: 500; font-size: calc(14px * var(--ar-font-scale, 1)); line-height: 1.35; }
+:is(.ar-chat-shell, .lp-root) .ar-source-row small { color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); line-height: 1.4; overflow-wrap: anywhere; }
 :is(.ar-chat-shell, .lp-root) .ar-msg-actions { display: flex; gap: 2px; margin: -4px 0 0 -6px; color: var(--ar-ink-3); }
 :is(.ar-chat-shell, .lp-root) .ar-chat-action-icon {
   display: grid;
@@ -454,8 +476,9 @@
 :is(.ar-chat-shell, .lp-root) .ar-chat-action-icon svg { width: 16px; height: 16px; stroke-width: 1.7; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-chat-action-icon:disabled { background: transparent; color: var(--ar-ink-3); opacity: 0.45; }
 
-:is(.ar-chat-shell, .lp-root) .ar-followups,
 :is(.ar-chat-shell, .lp-root) .ar-starter-chips { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 0; margin: 0; }
+/* Follow-ups above the composer: chips that wrap, so none is cut at the edge. */
+:is(.ar-chat-shell, .lp-root) .ar-followups { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px; margin: 0; }
 :is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip) {
   display: inline-flex;
   align-items: center;
@@ -482,6 +505,7 @@
 :is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip) svg { width: 15px; height: 15px; flex: none; color: var(--ar-ink-3); transform: none; }
 :is(.ar-chat-shell, .lp-root) .ar-starter-chip svg { width: 16px; height: 16px; }
 :is(#alpharecall-chat-root, .lp-root) button:is(.ar-followup, .ar-starter-chip):disabled { background: var(--ar-fill); color: var(--ar-ink-3); }
+:is(.ar-chat-shell, .lp-root) .ar-followup { min-height: 32px; padding: 6px 12px; border-radius: 16px; font-size: calc(13px * var(--ar-font-scale, 1)); }
 :is(.ar-chat-shell, .lp-root)[data-starter-layout="chips"] .ar-starter-chips { flex-direction: row; flex-wrap: wrap; }
 :is(.ar-chat-shell, .lp-root)[data-starter-layout="chips"] .ar-starter-chip { border-radius: 999px; }
 
@@ -703,6 +727,8 @@
 :is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-image-label="true"] .ar-launcher-image::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / 62%); }
 :is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-image-label="true"] .ar-launcher-label { position: relative; z-index: 1; padding: 0 20px; color: #fff; }
 :is(.ar-chat-shell, .lp-root) :is(.ar-chat-launcher img, .ar-chat-avatar) { border: 0; }
+/* Clicked before the chat had loaded (src/launcher): it opens as soon as it arrives. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[aria-busy="true"] { cursor: progress; opacity: 0.88; }
 
 :is(.ar-chat-shell, .lp-root) .ar-teaser {
   position: absolute;

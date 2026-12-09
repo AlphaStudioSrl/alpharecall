@@ -303,7 +303,8 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-badge { align-self: flex-start; margin-bottom: 4px; color: var(--ar-ok); font-size: calc(11.5px * var(--ar-font-scale, 1)); font-weight: 500; }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 500; }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); }
-:is(#alpharecall-chat-root, .lp-root) .ar-carousel-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 10px; }
+/* Wraps: a long chip ("Metti nel carrello") goes under the price instead of cutting it to "1...". */
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 10px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-price { font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :is(#alpharecall-chat-root, .lp-root) .ar-dots { display: flex; justify-content: center; gap: 0; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-dot {

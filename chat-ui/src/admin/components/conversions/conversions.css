@@ -198,6 +198,10 @@
   all: unset;
   cursor: pointer;
   display: block;
+  /* A block button still sizes to its text: without this a long name runs
+     past the card instead of ending in an ellipsis. */
+  width: 100%;
+  box-sizing: border-box;
   /* The row's 24px (WCAG 2.5.8 counts the box, not the ::after below). */
   line-height: 24px;
   overflow: hidden;

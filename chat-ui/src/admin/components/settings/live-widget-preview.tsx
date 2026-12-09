@@ -31,6 +31,7 @@ import {
 } from "@/components/chat/presentation";
 import { getChatStrings } from "@/strings";
 import "./live-widget-preview.css";
+import { welcomeIntroLine } from "@/lib/widget-limits";
 
 export type LauncherStyle = "pill" | "circle" | "rounded-square" | "text-only";
 
@@ -64,6 +65,8 @@ export interface LivePreviewProps extends MotionSettings {
   widgetTitle: string;
   headerTitle: string;
   welcomeMessage: string;
+  /** Not a string: the default greeting line. */
+  welcomeIntro?: unknown;
   logoUrl: string;
   /** Avatar for the dark theme; empty means the same avatar for both. */
   logoUrlDark?: string;
@@ -168,7 +171,7 @@ const EN_STRINGS = {
   faqTab: "FAQ",
   dismissLabel: "Dismiss",
 };
-function previewStrings(language?: string) {
+export function previewStrings(language?: string) {
   const base = getChatStrings();
   return language && language !== "it" ? { ...base, ...EN_STRINGS } : base;
 }
@@ -205,6 +208,7 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
     accentColor,
     buttonColor,
     welcomeMessage,
+    welcomeIntro,
     logoUrl,
     launcherLabel,
     theme,
@@ -609,7 +613,7 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
                           {showWelcome ? (
                             <ChatWelcome
                               avatar={<AssistantAvatar name={welcomeName} imageUrl={avatarUrl} size="lg" />}
-                              intro={persona ? strings.welcomeIntro.replace("{name}", persona) : strings.greeting}
+                              intro={welcomeIntroLine(welcomeIntro, persona, strings) || undefined}
                               title={widgetTitle || strings.welcomeHelp}
                               subtitle={welcomeMessage || undefined}
                             />
@@ -644,9 +648,6 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
                                   </button>
                                 </div>
                               </div>
-                              {!isRunning && message.id === lastAssistantId ? (
-                                <ChatFollowups items={followups} onPick={fakeSend} />
-                              ) : null}
                             </div>
                           ))}
                           {isRunning ? (
@@ -662,6 +663,9 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
                         </div>
                       </div>
                       <div className="ar-composer-area">
+                        {!isRunning && !draft.trim() && lastAssistantId && messages[messages.length - 1]?.id === lastAssistantId ? (
+                          <ChatFollowups items={followups} onPick={fakeSend} />
+                        ) : null}
                         <ChatComposer
                           value={draft}
                           onChange={setDraft}

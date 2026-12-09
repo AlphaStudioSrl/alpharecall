@@ -172,7 +172,7 @@ const escalationToSubmission = (e: Record<string, unknown>): ContactSubmission =
   ({
     id: -(e.id as number), // Negative ID distinguishes escalations from real submissions
     type: "escalation",
-    name: (e.issue as string) || "Escalation",
+    name: (e.issue as string) || "Chiede una persona",
     email: "",
     phone: "",
     subject: (e.issue as string) || "",

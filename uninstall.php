@@ -42,6 +42,7 @@ function alpharecall_uninstall_site(): void
         "alpharecall_ninja_forms_reverse_sync",
         "alpharecall_woocommerce_deferred_event",
         "alpharecall_woocommerce_process_queue",
+        "alpharecall_woocommerce_resync",
     ];
     foreach ($hooks as $hook) {
         // Unlike wp_clear_scheduled_hook(), also removes events queued with arguments.

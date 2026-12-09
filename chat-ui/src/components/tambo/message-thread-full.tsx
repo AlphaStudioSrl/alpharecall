@@ -19,12 +19,13 @@ import { useChatRuntime, type RuntimeMessage } from "@/runtime";
 import { NO_REPLY_ERROR } from "@/lib/reply-errors";
 import type { TamboThreadMessage } from "@tambo-ai/react";
 import type { VariantProps } from "class-variance-authority";
-import { ArrowDown, Check, Copy, FileText, Globe, RefreshCw, RotateCcw } from "lucide-react";
+import { ArrowDown, Check, Copy, RefreshCw, RotateCcw } from "lucide-react";
 import {
   AssistantAvatar,
   ChatComposer,
   ChatFollowups,
   ChatIdentity,
+  ChatSources,
   ChatSuggestions,
   ChatWelcome,
   ChatWorking,
@@ -35,7 +36,7 @@ import type { ChatAttachment } from "@/lib/chat-attachments";
 import * as React from "react";
 import { getChatStrings } from "@/strings";
 import { widgetCopy } from "@/lib/widget-copy";
-import { CHAT_MESSAGE_MAX } from "@/lib/widget-limits";
+import { CHAT_MESSAGE_MAX, welcomeIntroLine } from "@/lib/widget-limits";
 import { ToolSlotBoundary } from "@/components/chat/tool-slot";
 import { MessageRating, ratedMessageId, type MessageRatingValue } from "@/components/generative-ui/message-rating";
 
@@ -120,7 +121,7 @@ const ThreadWelcome = () => {
   return (
     <ChatWelcome
       avatar={<AssistantAvatar name={displayName} imageUrl={assistantImage(config, theme)} size="lg" />}
-      intro={name ? strings.welcomeIntro.replace("{name}", name) : strings.greeting}
+      intro={welcomeIntroLine(config.welcomeIntro, name, strings) || undefined}
       title={config.widgetTitle || strings.welcomeHelp}
       subtitle={config.welcomeMessage || undefined}
     />
@@ -140,7 +141,7 @@ const messageSources = (message: RuntimeMessage): SourceItem[] => {
       return { title: title.trim(), url: safeHttpUrl(item?.url) };
     })
     .filter((item): item is SourceItem => !!item)
-    .slice(0, 4);
+    .slice(0, 8);
 };
 
 const NETWORK_ERROR = /^(Chat request failed|Failed to fetch|NetworkError|Load failed|Request failed)/i;
@@ -209,6 +210,12 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
         if (sent) { setDraft(""); attachments.clearSent(); }
       } finally { submitting.current = false; setPreparing(false); }
     }, [draft, isRunning, sendMessage, attachments]);
+
+    // Follow-ups belong to the newest answer and step aside once the visitor types.
+    const lastMessage = messages[messages.length - 1];
+    const showFollowups = !isRunning && !draft.trim() && followups.length > 0
+      && !!lastAssistantId && lastMessage?.id === lastAssistantId;
+    const copy = widgetCopy();
 
     const onlyWelcome = messages.length === 0 || messages.every((m) => m.metadata?.syntheticWelcome);
     const errorText = !error ? ""
@@ -328,22 +335,6 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
                       <span className="ar-cancelled">{widgetCopy().cancelled}</span>
                     ) : null}
 
-                    {sources.length > 0 ? (
-                      <ul className="ar-sources" aria-label={strings.sourcesLabel}>
-                        {sources.map((source) => (
-                          <li key={`${source.title}-${source.url || ""}`}>
-                            {source.url ? (
-                              <a className="ar-source" href={source.url} target="_blank" rel="noopener noreferrer">
-                                <Globe aria-hidden="true" />{source.title}
-                              </a>
-                            ) : (
-                              <span className="ar-source"><FileText aria-hidden="true" />{source.title}</span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-
                     {showActions ? (
                       <div className="ar-msg-actions">
                         <button
@@ -385,13 +376,12 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
                           messageId={ratedMessageId(message.metadata as Record<string, unknown> | undefined, message.id)}
                           initial={(message.metadata?.rating === "up" || message.metadata?.rating === "down" ? message.metadata.rating : null) as MessageRatingValue}
                         />
+                        <ChatSources items={sources} countLabel={copy.sourcesCount(sources.length)} title={copy.sourcesTitle}
+                          documentLabel={copy.documentSource} newTabLabel={copy.opensNewTab} />
                       </div>
                     ) : null}
                   </div>
 
-                  {!isRunning && message.id === lastAssistantId ? (
-                    <ChatFollowups items={followups.slice(0, 2)} onPick={(item) => { void sendMessage(item); }} />
-                  ) : null}
                 </Message>
               );
             })}
@@ -426,12 +416,17 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
               ) : null}
             </div>
           ) : null}
+          {showFollowups ? (
+            <ChatFollowups items={followups.slice(0, 2)} label={copy.suggestions}
+              onPick={(item) => { void sendMessage(item); }} />
+          ) : null}
           <ChatComposer value={draft} onChange={setDraft} onSubmit={() => { void submit(); }}
             attachments={attachmentClient ? attachments : undefined}
             disabled={preparing}
             busy={isRunning} onCancel={cancel} placeholder={config.inputPlaceholder || strings.inputPlaceholder}
             inputLabel={strings.messageInput} sendLabel={strings.sendMessage} stopLabel={strings.stopGenerating}
-            limit={{ max: CHAT_MESSAGE_MAX, truncated: widgetCopy().messageTruncated(CHAT_MESSAGE_MAX) }} />
+            limit={{ max: CHAT_MESSAGE_MAX, truncated: widgetCopy().messageTruncated(CHAT_MESSAGE_MAX) }}
+            agentTool />
         </div>
       </ThreadContainer>
     );

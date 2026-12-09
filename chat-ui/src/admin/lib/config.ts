@@ -61,6 +61,8 @@ export interface AlphaRecallAdminConfig {
   isWpAdmin?: boolean;
   /** admin-post download of the site's whole AlphaRecall archive (ZIP); empty for non-admins. */
   dataExportUrl?: string;
+  /** The company name (ragione sociale) given at signup, for the privacy-policy text; empty when unknown. */
+  billingCompanyName?: string;
   /** The support profile this user's replies are signed with (0: none), as reply_attribution reads it. */
   linkedProfileId?: number;
   notificationPreferences?: Partial<NotificationPreferences>;

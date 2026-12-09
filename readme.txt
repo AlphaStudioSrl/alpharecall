@@ -2,50 +2,54 @@
 Contributors: alphastudio
 Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.95
+Stable tag: 0.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Site assistant that answers from your content, takes requests and bookings, and knows your WooCommerce store. Train it from wp-admin.
+An AI assistant for your site: it answers visitors from your own content, books appointments, collects requests and hands chats to your team.
 
 == Description ==
 
-AlphaRecall adds an assistant to your website that answers visitors from the pages, posts, products and documents you choose. What sets it apart from a chat box that only writes text: it works with your WooCommerce store and your calendar, it answers with interactive cards, and you train it and handle conversations from wp-admin. Some of these features depend on the plan; see "What each plan includes" below.
+**It handles the questions. You get the results.**
 
-= It works with your store and your calendar =
+AlphaRecall puts an AI assistant on your WordPress site. It learns from the pages, posts, products and documents you choose, answers your visitors in the language they write in, and turns conversations into bookings, requests and customers. You follow everything from a dashboard inside wp-admin.
 
-* **WooCommerce**: tells a customer the status of their order (order number plus the billing e-mail of that order), checks whether a coupon code is valid, builds a cart link for a product and shows products with their price in the store currency.
-* **Google Calendar**: appointments booked in the chat are written to your Google Calendar, and only free slots are offered.
+= Why AlphaRecall =
 
-Both are off until you turn them on in the dashboard. WooCommerce only runs while WooCommerce is active.
+* **It answers from your site, not from the internet.** Prices, hours, services and policies come from your own content. When the answer is not there, the assistant says so and offers to put the visitor in touch with you, instead of guessing.
+* **It gets things done.** Booking, contact, quote and callback forms open right in the chat, already filled in from the conversation. Nothing is sent until the visitor confirms.
+* **It knows your store and your calendar.** With WooCommerce it shows products, checks an order's status and coupon codes, and builds a cart link. With Google Calendar it offers only free slots and writes the booking to your calendar.
+* **Your team stays in charge.** Take over any chat from wp-admin and reply yourself: the assistant steps aside while you do. Questions it could not answer are collected for you, so you can teach it the missing answer.
+* **It is light on your pages.** A page loads only the chat button (17 KB, deferred). The chat itself starts when a visitor reaches for it. On our test page, Lighthouse mobile went from 53 to 94.
+* **Privacy first.** The plugin sends nothing until an administrator connects the site and agrees. The widget asks for consent before it keeps contact details, and you set how long conversations are kept.
 
-= Answers as cards =
+= How it works =
 
-Besides text, the assistant answers with cards the visitor can use: products, booking, contact and quote forms (nothing is sent until the visitor confirms), tables, charts and maps. Maps are drawn from a self-hosted OpenStreetMap archive (Protomaps format) on the AlphaRecall map server; no Google Maps tiles are loaded.
+1. **Install and connect.** Activate the plugin, open AlphaRecall in the admin menu and connect your site with your company details (Italian businesses only for now). Your account starts with a 15-day free trial.
+2. **Choose what it learns from.** Pick the pages, posts, products, FAQs and documents. The assistant keeps up when they change.
+3. **Make it yours.** Name the assistant, pick its colors, avatar, welcome message and suggested questions, preview it live, then switch it on.
 
-= Training and team inbox in wp-admin =
+= Answers your visitors can use =
 
-* Questions the assistant could not answer are listed in **Training**. With FAQs (Performance plan and up), one click opens a new FAQ with the question filled in, and saving the answer marks the question resolved.
-* **Prova** (Test) lets you ask what a visitor would ask and shows, beside each answer, the pages and FAQs the assistant used to write it.
-* In **Messages** a person on your team can take over a chat and reply; the assistant pauses while they do.
+Besides text, the assistant answers with cards: products with their price, booking and contact forms, quote requests, tables, charts and maps. Maps are drawn from a self-hosted OpenStreetMap archive (Protomaps format) on the AlphaRecall map server; no Google Maps tiles are loaded.
 
-The dashboard has seven sections:
+= Your dashboard in wp-admin =
 
 * **Today**: what happened on the site, the requests that need an answer and how the assistant is doing.
 * **Messages**: every conversation, with the option to take over a chat and reply yourself.
 * **Requests**: contact, quote, callback and appointment requests collected by the assistant, with their status.
 * **Statistics**: conversations, answered questions, handoffs and the questions the assistant could not answer yet.
-* **Training**: choose which content the assistant learns from, add documents and FAQs, test the assistant.
+* **Training**: choose the content, add documents and FAQs, and try the assistant: **Try** shows, beside each answer, the pages and FAQs it was written from. With FAQs (Performance plan and up), a question the assistant could not answer becomes a new FAQ in one click.
 * **Customization**: colors, position, avatar, welcome message and suggested questions of the chat widget, with a live preview.
 * **Settings**: team access, notifications, privacy and your plan.
 
-The chat widget is a lightweight script, loads its own fonts locally and follows the visitor's light or dark preference.
+The chat widget loads its own fonts locally and follows the visitor's light or dark preference. WooCommerce and Google Calendar stay off until you turn them on in the dashboard, and WooCommerce only runs while WooCommerce is active.
 
 = An AlphaRecall account is required =
 
-The assistant runs on the AlphaRecall cloud service. After you activate the plugin, an administrator connects the site from the AlphaRecall menu; nothing is sent to the service before that. New accounts start with a 15-day free trial that includes a limited number of messages. When the trial ends or its messages are used up, the service stops answering and the chat widget is hidden until you choose a paid plan; paid plans add more messages and features. See [alpharecall.com](https://alpharecall.com/) for plans and pricing.
+The assistant runs on the AlphaRecall cloud service. After you activate the plugin, an administrator connects the site from the AlphaRecall menu; nothing is sent to the service before that. AlphaRecall is currently offered to businesses in Italy: connecting asks for an Italian VAT number (partita IVA) and an Italian billing address. New accounts start with a 15-day free trial that includes a limited number of assistant replies. When the trial ends or its replies are used up, the service stops answering and the chat widget is hidden until you choose a paid plan; paid plans add more replies and features. See [alpharecall.com](https://alpharecall.com/) for plans and pricing.
 
 = What each plan includes =
 
@@ -72,9 +76,9 @@ Your site's PHP only ever calls the AlphaRecall API, and the plugin loads no scr
 
 The service that runs the assistant, stores conversations and requests, and powers the dashboard. Operated by AlphaRecall.
 
-* When you connect: the site address is sent to create your account. AlphaRecall then calls back a public endpoint of your site (`/wp-json/alpharecall/v1/enroll/verify`) once, to confirm the request really comes from your site. Once connected, the site name is sent too, to label your dashboard and reports.
+* When you connect: the site address is sent to create your account. AlphaRecall then calls back a public endpoint of your site (`/wp-json/alpharecall/v1/enroll/verify`) once, to confirm the request really comes from your site. Once connected, the site name is sent too, to label your dashboard and reports. The connection screen also sends the company name, VAT number and billing address you enter, and, as proof that the Terms were accepted, the name, e-mail address and IP address of the administrator who accepted them, with the date, time and Terms version.
 * While training: the pages, posts, products and documents you select are sent so the assistant can answer from them, and again when they change.
-* When a visitor chats: the messages, the files they attach, the contact details they choose to leave, their IP address (used for rate limiting and abuse protection) and the page they are on are sent to generate the answer and store the conversation.
+* When a visitor chats: the messages, the files they attach, the contact details they choose to leave, their IP address (used for rate limiting and abuse protection) and the page they are on are sent to generate the answer and store the conversation. To write the answer, the AlphaRecall service has the messages processed by AI model providers, some based in the United States, through OpenRouter, without the providers keeping them or training on them.
 * WooCommerce (off until you turn it on under Settings > Advanced): products and order events (order number, status, totals, product IDs and dates, no customer details). When a visitor asks about an order, the service sends your site the order number and the e-mail the visitor gave; only when that e-mail matches the order's billing e-mail does your site answer, with the order number, status, date, items (name, quantity, price, image) and totals with currency. A coupon check sends the code and gets back whether it is valid, its discount, expiry and usage limits; a cart link request gets the product name and an add-to-cart link.
 * Logged-in WordPress users (optional, off by default): if you turn on "Recognize WordPress users" in Settings > Privacy, the widget registers a logged-in user as a visitor as soon as the chat loads, sending their display name, e-mail address, WordPress user ID and avatar URL.
 * In the dashboard: the settings you change and the requests you handle. Each dashboard request carries the WordPress user ID, e-mail address and role of the administrator or support team member making it, so the service applies their permissions and records who did what. When a team member replies in a chat, their name is sent and shown to the visitor with the reply.
@@ -123,14 +127,16 @@ Under Settings > Advanced you can enter an address of your own. When a conversat
 Some web addresses appear in the plugin's files without the plugin ever requesting them:
 
 * Map licence notice: the maps in the chat show "© OpenStreetMap" and "Protomaps" with links to openstreetmap.org and protomaps.com. This is the attribution the map data licence (ODbL) requires, shown only on a map, and nothing is requested until someone clicks it.
+* Ready-made privacy text: garanteprivacy.it (the Italian data protection authority) is named as plain text in the privacy-policy section the dashboard offers you to copy.
 * Examples in form fields: youtube.com, x.com, tiktok.com, linkedin.com, instagram.com, facebook.com, maps.google.com, example.com, esempio.com, tuosito.it and yoursite.com are placeholder text in the fields where you type your own addresses.
 * Bundled open source libraries: react.dev, github.com, radix-ui.com, leafletjs.com, fb.me and docs.expo.dev occur in the error messages and comments of the libraries the dashboard and the widget are built from; w3.org, json-schema.org and ibm.com are XML and JSON schema identifiers.
 
 == Source code ==
 
-The JavaScript and CSS files in `assets/js/` and `assets/css/` are compiled and minified. Their complete human-readable source code (React and TypeScript) is included in this plugin, in the `chat-ui/` folder:
+The JavaScript and CSS files in `assets/js/` and `assets/css/` are compiled and minified, except `assets/js/connect.js`, `assets/js/report.js` and `assets/css/report.css`, which are written by hand and not compiled. The complete human-readable source code (React and TypeScript) of the compiled files is included in this plugin, in the `chat-ui/` folder:
 
-* `assets/js/chat.js` and `assets/css/chat.css` (the chat widget) are built from `chat-ui/src/main.tsx` and the files it imports.
+* `assets/js/chat.js` (the chat launcher, the only widget script a page loads) is built from `chat-ui/src/launcher/`.
+* `assets/js/chat-app.js` and `assets/css/chat.css` (the chat widget, loaded by the launcher when a visitor reaches for the chat) are built from `chat-ui/src/main.tsx` and the files it imports.
 * `assets/js/chat-maps.js` (the map shown in the chat) is built from `chat-ui/src/maps-runtime/`.
 * `assets/js/admin.js`, every file in `assets/js/admin-chunks/` and `assets/css/admin.css` (the dashboard) are built from `chat-ui/src/admin/main.tsx` and the files it imports.
 
@@ -149,9 +155,70 @@ For every single file in `assets/js/`, `chat-ui/BUNDLE-SOURCES.md` lists the sou
 
 == Third-party libraries ==
 
-The compiled scripts include open source libraries, all under GPL-compatible licences: mostly MIT or ISC, Leaflet BSD-2-Clause, Protomaps, PMTiles and highlight.js BSD-3-Clause, DOMPurify MPL-2.0 or Apache-2.0, the Tambo SDK and Streamdown Apache-2.0. Their code is not modified: `npm ci` downloads the exact versions listed in `chat-ui/package-lock.json` and the build compiles them into the scripts. `chat-ui/BUNDLE-SOURCES.md` says which libraries are inside each script, and `chat-ui/THIRD-PARTY-LICENSES.md` carries their licence texts.
+The compiled scripts include open source libraries, all under GPL-compatible licences: mostly MIT or ISC, Leaflet BSD-2-Clause, Protomaps, PMTiles and highlight.js BSD-3-Clause, DOMPurify MPL-2.0 or Apache-2.0, the Tambo SDK and Streamdown Apache-2.0. Their code is not modified: `npm ci` downloads the exact versions listed in `chat-ui/package-lock.json` and the build compiles them into the scripts. `chat-ui/BUNDLE-SOURCES.md` says which libraries are inside each script, and `chat-ui/THIRD-PARTY-LICENSES.md` carries their licence texts. The FAQ "Which libraries are compiled into the scripts?" below links the public source repository of each one.
 
 The Geist font files in `assets/assets/` (SIL Open Font License 1.1) come from @fontsource-variable/geist 5.3.0: https://github.com/fontsource/font-files (the typeface itself: https://github.com/vercel/geist-font).
+
+== Installation ==
+
+1. Install the plugin from **Plugins > Add New** (search for "AlphaRecall") or upload the zip, then activate it.
+2. Open **AlphaRecall** in the admin menu.
+3. Read what the service receives, enter your company name, Italian VAT number (partita IVA) and billing address, tick the two Terms boxes and click **Connect**. Your account is created and linked to this site.
+4. Follow the short setup: choose the content the assistant learns from and how the chat looks. The widget appears on your site once you switch it on in **Customization**.
+
+The site must be reachable from the internet during the connection, because the service confirms the request with a call back to your site.
+
+== Frequently Asked Questions ==
+
+= Do I need an account? =
+
+Yes. The assistant runs on the AlphaRecall service. Connecting the site from the plugin creates the account, which starts with a free trial. The service is currently for businesses in Italy: the account needs an Italian VAT number (partita IVA) and billing address.
+
+= Does the plugin send anything before I connect? =
+
+No. Until an administrator agrees on the connection screen the plugin makes no request to AlphaRecall or any other service, and the chat widget is not shown.
+
+= Will it slow down my site? =
+
+No. A page loads only the chat button, a 17 KB script that never blocks the page. The chat itself is fetched while the page is idle and starts when a visitor reaches for it.
+
+= Which languages does it speak? =
+
+The assistant answers in the language the visitor writes in. The dashboard is in Italian and English, and every text of the chat widget can be edited.
+
+= Do I need WooCommerce? =
+
+No. The assistant works on any WordPress site. With WooCommerce active you can turn on the store features in Settings > Advanced.
+
+= What happens when the trial ends? =
+
+The assistant stops answering and the chat widget is hidden until you choose a plan. The plugin keeps its settings, and you can pick a plan at any time from Settings.
+
+= Which content does the assistant learn from? =
+
+Only what you select in **Training**: published pages, posts and products, FAQs and documents you upload. You can exclude pages and resync at any time.
+
+= Can a person take over a conversation? =
+
+Yes. From **Messages** you can reply yourself; the assistant pauses while a person handles the chat, and team members can be notified by e-mail.
+
+= Is it GDPR friendly? =
+
+The widget asks for consent before it stores contact details, you can link your privacy notice, set data retention periods, and manage or delete a visitor's data from the dashboard. Whether your site complies with the law depends on how you use it, so check your own privacy notice with your advisor.
+
+= Does the widget show a "Powered by" link? =
+
+Only if you ask for it: there is an optional checkbox on the connection screen. It is off by default. You can turn it off or on again at any time in **Customization > Widget**, on any plan. Developers can also return `true` or `false` from the `alpharecall_show_attribution` filter.
+
+= Where is my data and how do I delete it? =
+
+Conversations, requests and synced content are stored by the AlphaRecall service. You can delete single conversations and visitors from the dashboard, and ask AlphaRecall to delete the whole account using the contact in the Privacy Policy. Deleting the plugin from WordPress removes its local settings and caches.
+
+= Can I build the scripts myself? =
+
+Yes. The sources are in `chat-ui/`; the "Source code" section above lists the steps.
+
+= Which libraries are compiled into the scripts? =
 
 The libraries compiled into the scripts, each with the public repository of its source code:
 
@@ -288,87 +355,24 @@ The libraries compiled into the scripts, each with the public repository of its 
 * zod-to-json-schema 3.25.1: https://github.com/StefanTerdell/zod-to-json-schema
 * zwitch 2.0.4: https://github.com/wooorm/zwitch
 
-== Installation ==
-
-1. Install the plugin from **Plugins > Add New** (search for "AlphaRecall") or upload the zip, then activate it.
-2. Open **AlphaRecall** in the admin menu.
-3. Read what the service receives, tick "I agree" and click **Connect**. Your account is created and linked to this site.
-4. Follow the short setup: choose the content the assistant learns from and how the chat looks. The widget appears on your site once you switch it on in **Customization**.
-
-The site must be reachable from the internet during the connection, because the service confirms the request with a call back to your site.
-
-== Frequently Asked Questions ==
-
-= Do I need an account? =
-
-Yes. The assistant runs on the AlphaRecall service. Connecting the site from the plugin creates the account, which starts with a free trial.
-
-= Does the plugin send anything before I connect? =
-
-No. Until an administrator agrees on the connection screen the plugin makes no request to AlphaRecall or any other service, and the chat widget is not shown.
-
-= Which content does the assistant learn from? =
-
-Only what you select in **Training**: published pages, posts and products, FAQs and documents you upload. You can exclude pages and resync at any time.
-
-= Can a person take over a conversation? =
-
-Yes. From **Messages** you can reply yourself; the assistant pauses while a person handles the chat, and team members can be notified by e-mail.
-
-= Is it GDPR friendly? =
-
-The widget asks for consent before it stores contact details, you can link your privacy notice, set data retention periods, and manage or delete a visitor's data from the dashboard. Whether your site complies with the law depends on how you use it, so check your own privacy notice with your advisor.
-
-= Does the widget show a "Powered by" link? =
-
-Only if you ask for it: there is an optional checkbox on the connection screen. It is off by default. You can turn it off or on again at any time in **Customization > Widget**, on any plan. Developers can also return `true` or `false` from the `alpharecall_show_attribution` filter.
-
-= Where is my data and how do I delete it? =
-
-Conversations, requests and synced content are stored by the AlphaRecall service. You can delete single conversations and visitors from the dashboard, and ask AlphaRecall to delete the whole account using the contact in the Privacy Policy. Deleting the plugin from WordPress removes its local settings and caches.
-
-= Can I build the scripts myself? =
-
-Yes. The sources are in `chat-ui/`; the "Source code" section above lists the steps.
-
 == Screenshots ==
 
-1. The connection screen: what is sent to AlphaRecall, and the explicit consent before the first request.
-2. Today: requests to answer, conversations and how the assistant is doing.
-3. Messages: every conversation, with human takeover.
-4. Requests: contact, quote and appointment requests with their status.
-5. Customization: the chat widget editor with a live preview.
-6. The chat widget on a website.
+1. The chat on your site: an answer written from your own pages, with its sources and suggested next questions.
+2. Today: who is waiting for a person, appointments to confirm, new requests and the questions the assistant could not answer.
+3. Messages: every conversation, with the option to take over and reply yourself.
+4. Requests: appointments, quotes, callbacks and contacts collected in the chat, on a board you update by dragging.
+5. Training: what the assistant knows, the questions it could not answer and the content it learns from.
+6. Customization: colors, avatar, texts and suggested questions, with a live preview of the chat.
 
 == Changelog ==
 
-= 0.1.95 =
-* The readme links the public source repository of every library compiled into the scripts, and `chat-ui/BUNDLE-SOURCES.md` lists what each script is compiled from.
-* The GPL licence text is included as `license.txt`.
+= 0.2.1 =
+* Dashboard: in English, the times of the recent activity on Today stay on one line.
+* Readme: what the connection screen sends, the AI model providers behind the answers, and that accounts are for businesses in Italy for now; tested up to WordPress 7.2.
 
-= 0.1.94 =
-* Build settings in `chat-ui/` are TypeScript files, and the readme says which source files each script in `assets/` is built from.
-* The stylesheet of the shared report is no longer compressed.
+= 0.2.0 =
+* Faster pages: a page now loads only the chat button (17 KB, deferred, never blocking the page); the chat itself is fetched while the page is idle and starts when a visitor reaches for the button, or right away when the chat was left open or the page hosts it. With an invite set, the chat starts once the visitor moves, scrolls, touches or types, so a page nobody uses (a speed test, a crawler) never runs it. On a test page Lighthouse mobile went from 53 to 94.
+* The widget's stylesheet no longer changes elements of your theme that use the class "container".
+* AI agents in the browser (Chrome's WebMCP) see the chat's message field as a tool, "ask_site_assistant": an agent can type a question for your assistant; the visitor still presses send.
 
-= 0.1.93 =
-* Removed the connections that were not available in the dashboard: Formidable Forms, Ninja Forms, MailPoet, Amelia, Easy Property Listings, Estatik, Meta Pixel and the restaurant and lodging tools. The plugin now loads no third-party script.
-* WooCommerce is set up under Settings > Advanced.
-
-= 0.1.92 =
-* The custom CSS field is gone: style the widget with the options in Customization, or with your theme's own Additional CSS.
-* Every request body is sanitized as soon as it is read, before any field is used.
-* The readme lists every external service, with what is sent and when.
-* Diagnostic messages are written to the debug log only when WordPress debugging is on.
-
-= 0.1.91 =
-* Numbers in the dashboard use Italian grouping (1.284), chart tooltips follow the dashboard language, and three counts read correctly when the count is one.
-
-Older releases are listed in changelog.txt.
-
-== Upgrade Notice ==
-
-= 0.1.93 =
-Connections to Formidable Forms, Ninja Forms, MailPoet, Amelia, Easy Property Listings and Estatik are removed. WooCommerce and Google Calendar stay.
-
-= 0.1.92 =
-The custom CSS field is removed: move your rules to your theme's Additional CSS before updating.
+Earlier versions are listed in `changelog.txt`, in the plugin folder.

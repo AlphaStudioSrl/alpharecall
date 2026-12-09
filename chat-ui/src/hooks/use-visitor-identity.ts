@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { getGatedItem, setGatedItem, writeConsent } from "@/lib/consent-storage";
 import { fetchWithProofOfWork } from "@/lib/pow-fetch";
+import { touchWidgetIdentity } from "@/lib/storage-expiry";
 
 interface WpUser {
   wp_user_id: number;
@@ -75,7 +76,7 @@ function readStoredToken(): string | null {
 
 function writeStoredToken(token: string): void {
   const envelope = JSON.stringify({ token });
-  setGatedItem(getStorageKey(), envelope, { strictlyNecessary: true });
+  if (setGatedItem(getStorageKey(), envelope, { strictlyNecessary: true })) touchWidgetIdentity();
 }
 
 export function useVisitorIdentity({

@@ -433,6 +433,8 @@ class AlphaRecall_Admin_UI
                 // Base for bundled assets (visitor avatar placeholders, etc.)
                 "assetsUrl" => esc_url_raw(ALPHARECALL_PLUGIN_URL . "assets/"),
                 "nonce" => wp_create_nonce("wp_rest"),
+                // Company name given at signup, for the privacy-policy text (Impostazioni > Privacy).
+                "billingCompanyName" => (string) (AlphaRecall_Connect::billing_record()["company_name"] ?? ""),
                 "dataExportUrl" => current_user_can("manage_options")
                     ? wp_nonce_url(admin_url("admin-post.php?action=alpharecall_data_export"), "alpharecall_data_export")
                     : "",

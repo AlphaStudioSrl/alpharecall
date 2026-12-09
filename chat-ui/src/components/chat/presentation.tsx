@@ -1,19 +1,21 @@
 import * as React from "react";
 import {
   ArrowUp,
+  BookOpen,
   CalendarDays,
   Clock,
   CreditCard,
   FileText,
+  Globe,
   MapPin,
   MessageCircle,
   Phone,
-  Reply,
   Sparkle,
   Square,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
+import { ChatSheet } from "./sheet";
 import { AttachmentDraftList, AttachmentPicker, type AttachmentDraft } from "./attachments";
 import { clampText, WELCOME_MESSAGE_MAX } from "@/lib/widget-limits";
 import { useMessageLimit } from "@/lib/message-limit";
@@ -111,33 +113,134 @@ export function ChatSuggestions({ questions, onPick, disabled }: {
   );
 }
 
-/** Follow-up questions from the answer's <<FOLLOWUPS>> trailer. */
-export function ChatFollowups({ items, onPick, disabled }: {
-  items: string[]; onPick: (question: string) => void; disabled?: boolean;
+/**
+ * Follow-up questions from the answer's <<FOLLOWUPS>> trailer. They sit above
+ * the composer, not in the thread, and wrap onto new lines (a chip is never cut
+ * at the panel's edge). The caller hides them while the visitor is typing.
+ */
+export function ChatFollowups({ items, onPick, disabled, label }: {
+  items: string[]; onPick: (question: string) => void; disabled?: boolean; label?: string;
 }) {
   if (!items.length) return null;
   return (
-    <div className="ar-followups">
+    <div className="ar-followups" role="group" aria-label={label}>
       {items.map((item) => (
         <button key={item} type="button" className="ar-followup" disabled={disabled} onClick={() => onPick(item)}>
-          <Reply aria-hidden="true" /><span>{item}</span>
+          {item}
         </button>
       ))}
     </div>
   );
 }
 
+export type ChatSourceItem = { title: string; url: string | null };
+
+/** "studiolumen.it/servizi/igiene/" from a full address; the bare host for the home page. */
+function sourceAddress(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.replace(/^www\./, "");
+    return parsed.pathname && parsed.pathname !== "/" ? host + decodeURI(parsed.pathname) : host;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * What an answer was based on: a "3 fonti" button in the answer's action row
+ * that opens a sheet with the list, so several sources cost no height in the
+ * thread (owner's pick A, 2026-12-08).
+ */
+export function ChatSources({ items, countLabel, title, documentLabel, newTabLabel, closeLabel }: {
+  items: ChatSourceItem[];
+  countLabel: string;
+  title: string;
+  documentLabel: string;
+  newTabLabel: string;
+  closeLabel?: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const titleId = React.useId();
+  if (!items.length) return null;
+  return (
+    <>
+      <button type="button" className="ar-sources-button" aria-haspopup="dialog" aria-expanded={open}
+        onClick={() => setOpen(true)}>
+        <BookOpen aria-hidden="true" />{countLabel}
+      </button>
+      <ChatSheet open={open} onClose={() => setOpen(false)} labelledBy={titleId} closeLabel={closeLabel} className="ar-sources-sheet">
+        <div className="ar-sheet-head">
+          <h2 id={titleId} className="ar-sheet-title ar-sheet-title--sm">{title}</h2>
+        </div>
+        <ul className="ar-sources-list">
+          {items.map((source) => (
+            <li key={`${source.title}-${source.url || ""}`}>
+              {source.url ? (
+                <a className="ar-source-row" href={source.url} target="_blank" rel="noopener noreferrer"
+                  aria-label={`${source.title}, ${newTabLabel}`}>
+                  <Globe aria-hidden="true" />
+                  <span><b>{source.title}</b><small>{sourceAddress(source.url)}</small></span>
+                </a>
+              ) : (
+                <span className="ar-source-row">
+                  <FileText aria-hidden="true" />
+                  <span><b>{source.title}</b><small>{documentLabel}</small></span>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </ChatSheet>
+    </>
+  );
+}
+
+/**
+ * The visitor composer as a WebMCP tool (Chrome's declarative API): an AI agent browsing the site can
+ * fill in a question for the site's assistant; the visitor still presses send. Only the visitor widget
+ * declares it, never the admin's previews.
+ */
+export const COMPOSER_AGENT_TOOL = {
+  name: "ask_site_assistant",
+  description: "Ask this website's AI assistant a question about the business: products, services, prices, opening hours, availability or bookings. It answers from the site's own content in the chat panel. The visitor presses send.",
+  param: "The question or message for the assistant, in the visitor's language.",
+} as const;
+
+type ModelContextEvents = { addEventListener?: (type: string, fn: (event: Event & { toolName?: string }) => void) => void;
+  removeEventListener?: (type: string, fn: (event: Event & { toolName?: string }) => void) => void };
+
 export function ChatComposer({ value, onChange, onSubmit, busy, disabled = false,
-  onCancel, placeholder, inputLabel, sendLabel, stopLabel, attachments, limit }: {
+  onCancel, placeholder, inputLabel, sendLabel, stopLabel, attachments, limit, agentTool = false }: {
   value: string; onChange: (value: string) => void; onSubmit: () => void;
   busy: boolean; disabled?: boolean; onCancel?: () => void;
   placeholder: string; inputLabel: string; sendLabel: string; stopLabel?: string;
   attachments?: AttachmentDraft;
   /** The message length limit (CHAT_MESSAGE_MAX) with the notice for a paste it cut; none means no limit. */
   limit?: { max: number; truncated: string };
+  /** Declare the composer as the ask_site_assistant WebMCP tool (visitor widget only). */
+  agentTool?: boolean;
 }) {
   const length = useMessageLimit(value, limit?.max ?? Number.POSITIVE_INFINITY);
   const limitId = React.useId();
+  const fieldRef = React.useRef<HTMLTextAreaElement | null>(null);
+  const valueRef = React.useRef(value);
+  valueRef.current = value;
+  const onChangeRef = React.useRef(onChange);
+  onChangeRef.current = onChange;
+  // The browser fills the field for the agent without React seeing it: read it back so send turns on.
+  React.useEffect(() => {
+    if (!agentTool) return;
+    const context = (document as Document & { modelContext?: ModelContextEvents }).modelContext;
+    if (!context?.addEventListener) return;
+    const sync = (event: Event & { toolName?: string }) => {
+      if (event.toolName !== COMPOSER_AGENT_TOOL.name) return;
+      const filled = fieldRef.current?.value ?? "";
+      if (filled !== valueRef.current) onChangeRef.current(filled);
+    };
+    context.addEventListener("toolactivated", sync);
+    return () => context.removeEventListener?.("toolactivated", sync);
+  }, [agentTool]);
+  const toolAttrs = agentTool ? { toolname: COMPOSER_AGENT_TOOL.name, tooldescription: COMPOSER_AGENT_TOOL.description } : {};
   const canSend = !busy && !disabled && !attachments?.blocked && (!!value.trim() || !!attachments?.ready.length);
   return (
     <div className="ar-composer-shell" onDragOver={event => {
@@ -154,10 +257,11 @@ export function ChatComposer({ value, onChange, onSubmit, busy, disabled = false
       }
     }}>
       {attachments && <AttachmentDraftList draft={attachments} disabled={busy || disabled} />}
-      <form className="ar-chat-composer" onSubmit={(event) => { event.preventDefault(); if (canSend) onSubmit(); }}>
+      <form className="ar-chat-composer" {...toolAttrs} noValidate onSubmit={(event) => { event.preventDefault(); if (canSend) onSubmit(); }}>
         {attachments && <AttachmentPicker draft={attachments} disabled={busy || disabled} />}
         <textarea
-          ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 160)}px`; } }}
+          ref={(el) => { fieldRef.current = el; if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 160)}px`; } }}
+          name="message" {...(agentTool ? { toolparamdescription: COMPOSER_AGENT_TOOL.param, required: true } : {})}
           placeholder={placeholder} aria-label={inputLabel} rows={1} value={value} disabled={disabled}
           maxLength={limit?.max} onPaste={limit ? length.onPaste : undefined}
           aria-describedby={limit && (length.showCount || length.cut) ? limitId : undefined}

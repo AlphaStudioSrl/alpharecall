@@ -4,7 +4,8 @@ import scopedPreflight from "./build-tools/scoped-preflight";
 
 export default {
   darkMode: ["class"],
-  corePlugins: { preflight: false },
+  // container: off, or Tailwind emits a global .container rule that resizes the host page's own .container elements.
+  corePlugins: { preflight: false, container: false },
   // Scope utilities without raising specificity above widget-design.css.
   important: ":where(#alpharecall-chat-root, .ar-chat-shell, .lp-root, [data-ar-portal])",
   content: ["./src/**/*.{ts,tsx}", "./src/**/*.{js,jsx}"],

@@ -18,6 +18,7 @@ import { createAttachmentClient, type AttachmentClient, type ChatAttachment } fr
 import { parsePowChallenge, powHeader, solveProofOfWork, type PowChallenge } from "@/lib/proof-of-work";
 import { operatorOf } from "@/lib/operator-name";
 import { restEndpoint } from "@/lib/rest-url";
+import { touchWidgetActivity } from "@/lib/storage-expiry";
 
 export type RuntimeConfig = {
   restBase: string;
@@ -1680,6 +1681,8 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
         ? await configRef.current.beforeSend(trimmed)
         : { allowed: true };
       if (!permission.allowed) return false;
+      // A message moves the server's retention clock: move the browser's with it.
+      touchWidgetActivity();
       if (permission.visitorToken || permission.chatSig || permission.chatTs) {
         // Registration and the first send happen within the same awaited user
         // action. Make fresh ownership and anti-abuse capabilities available

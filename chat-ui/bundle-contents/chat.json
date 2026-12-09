@@ -1,6 +1,6 @@
 {
   "files": {
-    "js/chat.js": {
+    "js/chat-app.js": {
       "sources": [
         "src/app.tsx",
         "src/components/ai-elements/shimmer.tsx",
@@ -167,10 +167,12 @@
         "src/lib/consent-send-gate.ts",
         "src/lib/consent-storage.ts",
         "src/lib/device-id.ts",
+        "src/lib/dock-slot-find.ts",
         "src/lib/dock-slot.ts",
         "src/lib/handoff-contact.ts",
         "src/lib/header-identity.ts",
         "src/lib/host-theme.ts",
+        "src/lib/invite-gate.ts",
         "src/lib/map-tiles.ts",
         "src/lib/maps-runtime.ts",
         "src/lib/message-limit.ts",
@@ -182,19 +184,24 @@
         "src/lib/reply-errors.ts",
         "src/lib/request-draft-sender.ts",
         "src/lib/rest-url.ts",
+        "src/lib/storage-expiry.ts",
         "src/lib/thread-hooks.ts",
         "src/lib/turn-cancel.ts",
         "src/lib/utils.ts",
         "src/lib/visitor-presence.ts",
+        "src/lib/widget-boot.ts",
         "src/lib/widget-copy.ts",
+        "src/lib/widget-image-urls.ts",
         "src/lib/widget-images.ts",
         "src/lib/widget-limits.ts",
         "src/lib/widget-numbers.ts",
+        "src/lib/widget-root-theme.ts",
         "src/main.tsx",
         "src/runtime.tsx",
         "src/sounds.ts",
         "src/strings.ts",
-        "src/widget-motion.ts"
+        "src/widget-motion.ts",
+        "src/widget-timing.ts"
       ],
       "packages": [
         "@floating-ui/core@1.7.4",

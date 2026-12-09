@@ -122,6 +122,11 @@ class AlphaRecall_Chat
         if (!empty($tenant_settings["privacy_policy_version"])) {
             $config["privacyPolicyVersion"] = (string) $tenant_settings["privacy_policy_version"];
         }
+        // What the widget keeps in the visitor's browser (anonymous ID, conversation pointer)
+        // expires with the conversations on the server: the owner's retention, 90 days at
+        // most ("Per sempre" or unset means 90, as in app/conversation_retention.py).
+        $chat_retention = (int) ($tenant_settings["retention_chat_messages_days"] ?? 0);
+        $config["storageRetentionDays"] = $chat_retention >= 1 ? min(90, $chat_retention) : 90;
         if (array_key_exists("auto_register_wp_users", $tenant_settings)) {
             $config["autoRegisterWpUsers"] = (bool) $tenant_settings["auto_register_wp_users"];
         }
@@ -195,12 +200,18 @@ class AlphaRecall_Chat
                 }
             }
         }
-        $css_version = file_exists(ALPHARECALL_PLUGIN_PATH . "assets/css/chat.css")
-            ? filemtime(ALPHARECALL_PLUGIN_PATH . "assets/css/chat.css")
-            : ALPHARECALL_PLUGIN_VERSION;
-        $js_version = file_exists(ALPHARECALL_PLUGIN_PATH . "assets/js/chat.js")
-            ? filemtime(ALPHARECALL_PLUGIN_PATH . "assets/js/chat.js")
-            : ALPHARECALL_PLUGIN_VERSION;
+        // The page loads only the launcher (assets/js/chat.js, a few KB, deferred). It
+        // loads the stylesheet without blocking the page and the chat itself
+        // (assets/js/chat-app.js) when the visitor reaches for it: these URLs, with
+        // their own versions, so an optimizer serving chat.js from a cache folder
+        // does not break them (chat-ui/src/launcher/launcher.ts).
+        $asset_version = static function (string $file): string {
+            $path = ALPHARECALL_PLUGIN_PATH . $file;
+            return file_exists($path) ? (string) filemtime($path) : ALPHARECALL_PLUGIN_VERSION;
+        };
+        $config["appUrl"] = add_query_arg("ver", $asset_version("assets/js/chat-app.js"), ALPHARECALL_PLUGIN_URL . "assets/js/chat-app.js");
+        $config["appCssUrl"] = add_query_arg("ver", $asset_version("assets/css/chat.css"), ALPHARECALL_PLUGIN_URL . "assets/css/chat.css");
+        $js_version = $asset_version("assets/js/chat.js");
         // Bind the capability to a site cookie so a copied signature cannot be
         // replayed from a different browser session.
         self::ensure_public_session_cookie();
@@ -210,18 +221,15 @@ class AlphaRecall_Chat
         $public_signature = self::build_public_signature(
             (string) ($options["chat_public_token"] ?? "")
         );
-        wp_enqueue_style(
-            "alpharecall-chat",
-            ALPHARECALL_PLUGIN_URL . "assets/css/chat.css",
-            [],
-            $css_version
-        );
+        // Deferred, so it never blocks rendering. Nothing may be attached to this
+        // handle with wp_add_inline_script(..., "after"): WordPress would load it
+        // blocking again. wp_localize_script below prints before it, which keeps defer.
         wp_enqueue_script(
             "alpharecall-chat",
             ALPHARECALL_PLUGIN_URL . "assets/js/chat.js",
             [],
             $js_version,
-            true
+            ["in_footer" => true, "strategy" => "defer"]
         );
         wp_localize_script(
             "alpharecall-chat",
@@ -670,8 +678,8 @@ class AlphaRecall_Chat
                 return [
                     "quota_exhausted",
                     $it
-                        ? "L'assistente ha raggiunto il limite di messaggi per ora. Riprova più tardi."
-                        : "The assistant has reached its message limit for now. Please try again later.",
+                        ? "L'assistente ha raggiunto il limite di risposte per ora. Riprova più tardi."
+                        : "The assistant has reached its reply limit for now. Please try again later.",
                 ];
             }
             if ($retry_after > 0) {

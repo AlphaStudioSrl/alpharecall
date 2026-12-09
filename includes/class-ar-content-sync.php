@@ -111,6 +111,49 @@ class AlphaRecall_Content_Sync
         return (int) ($options["tenant_id"] ?? 0) > 0;
     }
 
+    /**
+     * Page URLs the knowledge sync leaves out: the ones the owner excluded, and
+     * WooCommerce's cart, checkout, account and shop pages. Those hold a store
+     * widget, not text, and as sources they were named under answers ("Cart",
+     * "My account"). The products themselves come from the catalog sync. The
+     * API matches by substring, so a store page that is also the front page
+     * (its URL is the whole site) is never added.
+     */
+    public static function exclude_patterns(array $options): array
+    {
+        $patterns = [];
+        foreach (self::excluded_page_ids($options) as $page_id) {
+            $url = get_permalink($page_id);
+            if ($url && !in_array($url, $patterns, true)) {
+                $patterns[] = $url;
+            }
+        }
+        return $patterns;
+    }
+
+    /** The published pages the sync leaves out (see exclude_patterns), by id. */
+    public static function excluded_page_ids(array $options): array
+    {
+        $page_ids = array_map("intval", (array) ($options["exclude_page_ids"] ?? []));
+        if (function_exists("wc_get_page_id")) {
+            foreach (["cart", "checkout", "myaccount", "shop"] as $store_page) {
+                $page_ids[] = (int) wc_get_page_id($store_page);
+            }
+        }
+        $home = untrailingslashit(home_url("/"));
+        $ids = [];
+        foreach (array_unique($page_ids) as $page_id) {
+            if ($page_id <= 0 || get_post_status($page_id) !== "publish") {
+                continue;
+            }
+            $url = get_permalink($page_id);
+            if ($url && untrailingslashit($url) !== $home) {
+                $ids[] = $page_id;
+            }
+        }
+        return $ids;
+    }
+
     private static function schedule(int $delay): void
     {
         if (wp_next_scheduled(self::SYNC_HOOK)) {
@@ -126,13 +169,7 @@ class AlphaRecall_Content_Sync
         if (!$tenant_id) {
             return;
         }
-        $exclude_patterns = [];
-        foreach ((array) ($options["exclude_page_ids"] ?? []) as $page_id) {
-            $url = get_permalink((int) $page_id);
-            if ($url) {
-                $exclude_patterns[] = $url;
-            }
-        }
+        $exclude_patterns = self::exclude_patterns($options);
         $scope = self::scope();
         if (!$scope["include_posts"] && !$scope["include_pages"]) {
             return;

@@ -16,11 +16,16 @@ import {
   getGatedItem,
   readConsent,
   setGatedItem,
+  hasSessionChoice,
+  rememberSessionChoice,
 } from "@/lib/consent-storage";
 import { createConsentSendGate, type ConsentSendGate } from "@/lib/consent-send-gate";
 // Shared with the admin live preview so the preview can never render header
 // colors the widget would not (cards rjvide6yfrwt, 1d1k60cjaawb).
-import { brandHeaderColors, contrastColor } from "@/lib/brand-color";
+import { contrastColor } from "@/lib/brand-color";
+import { applyWidgetRootTheme } from "@/lib/widget-root-theme";
+import { bootElapsedMs, widgetBoot } from "@/lib/widget-boot";
+import { TEASER_DISMISSED_KEY, TEASER_SESSION_KEY } from "@/lib/invite-gate";
 import {
   parsePublicChatSignature,
   publicSignatureNeedsRefresh,
@@ -42,16 +47,17 @@ import { ChatSheetHost } from "@/components/chat/sheet";
 import { useVisitorIdentity } from "@/hooks/use-visitor-identity";
 import { PreChatForm } from "@/components/pre-chat-form";
 import { getDeviceId } from "@/lib/device-id";
+import { chatStateKey, stampedChatState } from "@/lib/storage-expiry";
 import { LegalFooter } from "@/components/chat/ai-disclosure";
 import { PRODUCT_LINK_EVENT } from "@/lib/product-format";
 import { widgetNumber } from "@/lib/widget-numbers";
 import { detectHostTheme, rememberHostTheme, watchHostTheme, type ResolvedTheme } from "@/lib/host-theme";
 import { restEndpoint } from "@/lib/rest-url";
 
-const getStorageKey = () =>
-  typeof window === "undefined"
-    ? "alpharecall_chat_state:server"
-    : `alpharecall_chat_state:${window.location.host}`;
+
+// config.stateScope keeps a second widget on the same host (the alpharecall.com demo) from
+// reading or overwriting the open state and conversation of the site's own widget.
+const getStorageKey = chatStateKey;
 
 const PRECHAT_GATE_VERSION = "3";
 const getPreChatGateKey = () => `alpharecall_prechat_gate:${window.location.host}`;
@@ -78,7 +84,8 @@ const loadState = () => {
 const saveState = (state: { open: boolean; conversationId: number | null }) => {
   if (typeof window === "undefined") return;
   // Chat UI state is strictly necessary — user actively opened the widget
-  setGatedItem(getStorageKey(), JSON.stringify(state), { strictlyNecessary: true });
+  // `at` (the last message's time) lets the next visit drop it with the server's chat.
+  setGatedItem(getStorageKey(), JSON.stringify(stampedChatState(state)), { strictlyNecessary: true });
 };
 
 function isSafeImageUrl(url: unknown): url is string {
@@ -90,41 +97,6 @@ function isSafeImageUrl(url: unknown): url is string {
     return false;
   }
 }
-
-const hexToHsl = (hex: string) => {
-  const clean = hex.replace("#", "");
-  if (![3, 6].includes(clean.length)) return "";
-  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
-  const r = parseInt(full.slice(0, 2), 16) / 255;
-  const g = parseInt(full.slice(2, 4), 16) / 255;
-  const b = parseInt(full.slice(4, 6), 16) / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  let h = 0;
-  let s = 0;
-  const l = (max + min) / 2;
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    switch (max) {
-      case r:
-        h = (g - b) / d + (g < b ? 6 : 0);
-        break;
-      case g:
-        h = (b - r) / d + 2;
-        break;
-      case b:
-        h = (r - g) / d + 4;
-        break;
-    }
-    h *= 60;
-  }
-  const hRound = Math.round(h);
-  const sRound = Math.round(s * 100);
-  const lRound = Math.round(l * 100);
-  return `${hRound} ${sRound}% ${lRound}%`;
-};
-
 
 /**
  * "light"/"dark" pin the widget; "system" (the default, "Automatico") follows
@@ -320,6 +292,8 @@ type WidgetConfig = {
   privacyPolicyVersion?: string;
   autoRegisterWpUsers?: boolean | null;
   botShieldMode?: "off" | "standard" | "strict";
+  /** Suffix for the saved open state and conversation (see getStorageKey); absent on client sites. */
+  stateScope?: string;
   // Plan feature flags (from PLAN_CATALOG via /tenants/current)
   features?: string[];
   /** False when the plan cannot store feedback (free tier); absent means allowed. */
@@ -373,6 +347,11 @@ type ChatShellProps = {
   logoRemoval: boolean;
 };
 
+const DOCK_DISMISSED_KEY = "alpharecall-dock-dismissed";
+const readDockDismissed = () => {
+  try { return sessionStorage.getItem(DOCK_DISMISSED_KEY) === "1"; } catch { return false; }
+};
+
 function ChatShell({
   isOpen,
   isMobile,
@@ -413,8 +392,11 @@ function ChatShell({
   const { clearConversation, isRunning } = runtime;
   const panelRef = React.useRef<HTMLDivElement>(null);
   const dock = useDockSlot(panelRef, isOpen);
+  // The visitor can close the panel in the slot too: for the rest of this browser session the
+  // widget then behaves as on a page without a slot (launcher, floating panel).
+  const [dockDismissed, setDockDismissed] = React.useState(readDockDismissed);
   // Closed with a slot on the page, the panel lives in the slot instead of hiding.
-  const docked = !!dock.slot && !isOpen;
+  const docked = !!dock.slot && !isOpen && !dockDismissed;
   const humanHandling = !!runtime.humanHandling;
   // Raw thread status and whether a team member has actually written, for
   // cards that must tell "waiting for the team" from "a person joined".
@@ -464,7 +446,8 @@ function ChatShell({
   const hasLauncherImageLabel = hasLauncherImage && !compactLauncher && !!config.launcherLabel;
   const launcherHeight = compactLauncher ? 58 : 54;
   const muted = React.useSyncExternalStore(subscribeSoundMuted, getSoundMuted, () => false);
-  const launcherMotion = useLauncherMotion(config.launcher_animation || config.launcherAnimation || "none", !isOpen && !isRestoringState, config);
+  const [bootMotionPlayed] = React.useState(() => !!widgetBoot().motionPlayed);
+  const launcherMotion = useLauncherMotion(config.launcher_animation || config.launcherAnimation || "none", !isOpen && !isRestoringState, config, 0, bootMotionPlayed);
   const handleClose = () => onOpenChange(false);
   const wasOpen = React.useRef(false);
   const externalTriggerRef = React.useRef<HTMLElement | null>(null);
@@ -489,12 +472,18 @@ function ChatShell({
     .filter((q: unknown): q is string => typeof q === "string" && q.trim() !== "")
     .slice(0, 2);
 
+  const dismissDock = () => {
+    setDockDismissed(true);
+    try { sessionStorage.setItem(DOCK_DISMISSED_KEY, "1"); } catch { /* private mode: this page view only */ }
+    // The launcher comes back in place of the panel; keyboard focus goes with it.
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".ar-chat-launcher")?.focus({ preventScroll: true }));
+  };
   const dockRef = React.useRef({ docked, inView: dock.inView });
   dockRef.current = { docked, inView: dock.inView };
   // Scrolling back to the slot while the floating panel is open returns the chat to it.
   // On a phone the open panel covers the page, so the slot cannot come into view.
   React.useEffect(() => {
-    if (dock.inView && isOpen && !isMobile) onOpenChange(false);
+    if (dock.inView && isOpen && !isMobile && !dockDismissed) onOpenChange(false);
     // Only the moment the slot comes back: opening the panel must not close it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dock.inView]);
@@ -536,6 +525,45 @@ function ChatShell({
     window.addEventListener("alpharecall:open", openFromPage);
     return () => window.removeEventListener("alpharecall:open", openFromPage);
   }, [onOpenChange]);
+  // Taking over from the page's launcher (src/launcher): what the visitor did
+  // before this bundle arrived. A launcher click opens the chat (focus on the
+  // close button by the effect below), a page's "alpharecall:open" is replayed
+  // to the listener above; keyboard focus on the old button moves to this one.
+  React.useEffect(() => {
+    const boot = widgetBoot();
+    boot.mounted = true;
+    if (boot.open) {
+      // One frame closed first, so the panel animates in as on any other open.
+      // The request is taken inside the frame: a re-run effect (StrictMode) still finds it.
+      const frame = requestAnimationFrame(() => {
+        const byPage = boot.openedBy === "page";
+        const trigger = boot.trigger;
+        boot.open = false;
+        boot.openedBy = undefined;
+        boot.trigger = null;
+        boot.focusLauncher = false;
+        if (!byPage) {
+          setView("chat");
+          onOpenChange(true);
+          return;
+        }
+        // The page's request, answered as the listener above answers it (slot, focus) ...
+        window.dispatchEvent(new Event("alpharecall:open", { cancelable: true }));
+        // ... with the element that asked, which focus has left since, as the place to return to.
+        if (trigger?.isConnected && !panelRef.current?.contains(trigger) && !(dockRef.current.docked && dockRef.current.inView)) {
+          externalTriggerRef.current = trigger;
+        }
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    if (boot.focusLauncher) {
+      boot.focusLauncher = false;
+      document.querySelector<HTMLButtonElement>(".ar-chat-launcher")?.focus({ preventScroll: true });
+    }
+    return undefined;
+    // Once, at mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   React.useEffect(() => {
     if (isOpen && !wasOpen.current) {
       panelRef.current?.querySelector<HTMLButtonElement>(".ar-chat-header-btn--close")?.focus({ preventScroll: true });
@@ -580,8 +608,9 @@ function ChatShell({
   const dismissTeaser = () => {
     setShowTeaser(false);
     setTeaserDismissed(true);
+    rememberSessionChoice(TEASER_SESSION_KEY());
     setGatedItem(
-      `alpharecall_teaser_dismissed:${window.location.host}`,
+      TEASER_DISMISSED_KEY(),
       String(Date.now()),
       { strictlyNecessary: false, privacyNoticeConfigured: !!privacyNoticeUrl }
     );
@@ -796,17 +825,15 @@ function ChatShell({
           ) : null}
           <div className="ar-chat-header-actions">
             {view === "chat" ? <HeaderMenu label={strings.moreOptions} items={menuItems} /> : null}
-            {docked ? null : (
-              <button
-                type="button"
-                onClick={() => onOpenChange(false)}
-                className="ar-chat-header-btn ar-chat-header-btn--close"
-                aria-label={strings.closeChat}
-                title={strings.closeChat}
-              >
-                <XIcon aria-hidden="true" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => (docked ? dismissDock() : onOpenChange(false))}
+              className="ar-chat-header-btn ar-chat-header-btn--close"
+              aria-label={strings.closeChat}
+              title={strings.closeChat}
+            >
+              <XIcon aria-hidden="true" />
+            </button>
           </div>
         </div>
 
@@ -1249,8 +1276,10 @@ export function App() {
   React.useEffect(() => {
     const delay = Number(config.autoOpenDelay || config.auto_open_delay || 0);
     if (delay <= 0 || isOpen || teaserDismissed || findVisibleDockSlot()) return;
+    // Closed by hand, or the chat was opened, earlier in this visit: not again.
+    if (hasSessionChoice(TEASER_SESSION_KEY())) return;
 
-    const storageKey = `alpharecall_teaser_dismissed:${window.location.host}`;
+    const storageKey = TEASER_DISMISSED_KEY();
     const dismissed = getGatedItem(storageKey, {
       strictlyNecessary: false,
       privacyNoticeConfigured: !!privacyNoticeUrl,
@@ -1277,7 +1306,8 @@ export function App() {
         setIsOpen(true);
       }
       playWidgetSound("attention");
-    }, delay * 1000);
+    // The delay counts from the page's launcher start, not from when this bundle loaded.
+    }, Math.max(0, delay * 1000 - bootElapsedMs()));
 
   }, [config.autoOpenDelay, config.auto_open_delay, config.autoOpenGreeting, config.auto_open_greeting, config.attentionSound, config.attention_sound, isOpen, teaserDismissed]);
 
@@ -1358,40 +1388,7 @@ export function App() {
   React.useEffect(() => {
     const root = document.getElementById("alpharecall-chat-root");
     if (!root) return;
-    root.setAttribute("data-theme", resolvedTheme);
-    const primary = String(config.primaryColor || "#10a37f");
-    const accent = String(config.accentColor || primary);
-    const primaryHsl = hexToHsl(primary);
-    const accentHsl = hexToHsl(accent);
-    if (primaryHsl) {
-      root.style.setProperty("--primary", primaryHsl);
-      root.style.setProperty("--primary-foreground", hexToHsl(contrastColor(primary)));
-      root.style.setProperty("--ring", "0 0% 48%");
-    }
-    if (accentHsl) {
-      root.style.setProperty("--accent", accentHsl);
-    }
-    // The tenant color of the Concierge design: user bubbles, primary buttons,
-    // the assistant's initial. Its ink is picked for contrast, never assumed.
-    root.style.setProperty("--ar-tenant", primary);
-    root.style.setProperty("--ar-on-tenant", contrastColor(primary));
-    root.style.setProperty("--accent-color", accent);
-    root.style.setProperty("--accent-foreground", hexToHsl(contrastColor(accent)));
-    root.style.setProperty("--ar-on-accent", contrastColor(accent));
-    // Branded header: honor the configured title color and guarantee both
-    // gradient stops clear WCAG AA against it (cards rjvide6yfrwt, 1d1k60cjaawb).
-    const header = brandHeaderColors(primary, String(config.titleColor || "") || undefined);
-    root.style.setProperty("--ar-on-brand", header.onBrand);
-    root.style.setProperty("--ar-grad-start", header.gradStart);
-    root.style.setProperty("--ar-grad-end", header.gradEnd);
-    // Pulse animation color derived from button/primary color
-    const btnColor = String(config.buttonColor || primary);
-    root.style.setProperty("--ar-pulse-color", `${btnColor}80`);
-    root.style.setProperty("--ar-font-scale", String(config.fontScale || 1));
-    root.style.setProperty("--radius", `${Number(config.radius || 18)}px`);
-    if (config.fontScale) {
-      root.style.fontSize = `${Number(config.fontScale) * 100}%`;
-    }
+    applyWidgetRootTheme(root, config, resolvedTheme);
   }, [config, resolvedTheme]);
 
   const position = config.position === "left" ? "left" : "right";
@@ -1444,7 +1441,7 @@ export function App() {
           onOpenChange={(open) => {
             if (open && !isOpen) playWidgetSound("open");
             setIsOpen(open);
-            if (open) { setShowTeaser(false); setTeaserDismissed(true); }
+            if (open) { setShowTeaser(false); setTeaserDismissed(true); rememberSessionChoice(TEASER_SESSION_KEY()); }
           }}
           config={config}
           resolvedTheme={resolvedTheme}

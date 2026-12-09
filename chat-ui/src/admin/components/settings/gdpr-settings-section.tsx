@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AlertCircle, Check, Clock, Loader2 } from "@/components/icons";
 import { PageHead, Group, Row, Toggle, SelectPill, Segmented } from "@/admin/components/shared/kit";
+import { PrivacyPolicyTextGroup } from "./privacy-policy-text";
 import "./impostazioni.css";
 
 /* ------------------------------------------------------------------ */
@@ -291,7 +292,7 @@ export function GdprSettingsSection() {
               {...privacyUrl.inputProps}
               onBlur={() => { privacyUrl.inputProps.onBlur(); void privacyUrl.save(); }}
               onKeyDown={saveOnEnter(privacyUrl)}
-              placeholder="https://example.com/privacy"
+              placeholder={t("settings.gdpr.privacyNoticeUrlPlaceholder")}
             />
             {privacyUrl.visibleError && <span id={privacyUrl.errorId} className="ar-field-error" role="alert">{privacyUrl.visibleError}</span>}
           </span>
@@ -305,7 +306,7 @@ export function GdprSettingsSection() {
               {...policyVersion.inputProps}
               onBlur={() => void policyVersion.save()}
               onKeyDown={saveOnEnter(policyVersion)}
-              placeholder="v1.0"
+              placeholder={t("settings.gdpr.privacyPolicyVersionPlaceholder")}
             />
             {policyVersion.visibleError && <span id={policyVersion.errorId} className="ar-field-error" role="alert">{policyVersion.visibleError}</span>}
           </span>
@@ -382,6 +383,8 @@ export function GdprSettingsSection() {
         <p className="ars-role-empty">{t("settings.gdpr.retentionHelp")}</p>
         <p className="ars-role-empty" id="ar-retention-attachments-note">{t("settings.gdpr.retentionAttachmentsNote")}</p>
       </Group>
+
+      <PrivacyPolicyTextGroup days={chatDays > 0 ? chatDays : conversationMax} />
 
       <Group label={t("privacyPage.securityGroup")}>
         {/* Each mode trades privacy for protection differently, so all three

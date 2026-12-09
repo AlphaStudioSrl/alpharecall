@@ -13,6 +13,7 @@ class AlphaRecall_Settings
     public const BOT_AVATAR_COUNT = 16;
     /** The welcome title (Widget > Benvenuto); the editor input has the same maxlength. */
     public const WIDGET_TITLE_MAX = 80;
+    public const WELCOME_INTRO_MAX = 60;
     /** The welcome text under it; the editor counts to the same limit and the widget clamps older, longer ones. */
     public const WELCOME_MESSAGE_MAX = 300;
     /**
@@ -54,6 +55,19 @@ class AlphaRecall_Settings
             return is_float($default) ? (float) $number : (int) round($number);
         }
         return $default;
+    }
+
+    /**
+     * The greeting line above the welcome title ("Ciao, sono Luca."). Null
+     * keeps the widget's own line; a text replaces it ("{name}" stands for the
+     * assistant's name) and an empty text shows no line.
+     */
+    public static function welcome_intro($value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+        return mb_substr(sanitize_text_field($value), 0, self::WELCOME_INTRO_MAX);
     }
 
     /**
@@ -792,6 +806,7 @@ class AlphaRecall_Settings
             "launcherLabel" => self::cap_edited_text(sanitize_text_field((string) ($chat["launcherLabel"] ?? $output["chat_config"]["launcherLabel"] ?? "Chiedici")), $output["chat_config"]["launcherLabel"] ?? null, self::LAUNCHER_LABEL_MAX),
             "headerTitle" => self::cap_edited_text(sanitize_text_field((string) ($chat["headerTitle"] ?? $output["chat_config"]["headerTitle"] ?? "AlphaRecall")), $output["chat_config"]["headerTitle"] ?? null, self::HEADER_TITLE_MAX),
             "widgetTitle" => self::cap_edited_text(sanitize_text_field((string) ($chat["widgetTitle"] ?? $output["chat_config"]["widgetTitle"] ?? "Come possiamo aiutarti?")), $output["chat_config"]["widgetTitle"] ?? null, self::WIDGET_TITLE_MAX),
+            "welcomeIntro" => self::welcome_intro($chat["welcomeIntro"] ?? $output["chat_config"]["welcomeIntro"] ?? null),
             "logoUrl" => esc_url_raw((string) ($chat["logoUrl"] ?? $output["chat_config"]["logoUrl"] ?? "")),
             "logoUrlDark" => self::image_url($chat["logoUrlDark"] ?? $output["chat_config"]["logoUrlDark"] ?? ""),
             "launcherIconUrl" => esc_url_raw((string) ($chat["launcherIconUrl"] ?? $output["chat_config"]["launcherIconUrl"] ?? "")),

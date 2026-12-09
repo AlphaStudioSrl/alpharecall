@@ -7,8 +7,12 @@ import { recordBundleContents } from "./build-tools/record-bundle-contents";
 import { normalizeGeneratedAssets } from "./build-tools/normalize-generated-assets";
 import { stripTamboHostsPlugin } from "./build-tools/strip-tambo-hosts";
 
-// TODO: Consider lazy-loading admin-only deps (recharts, leaflet, @tiptap/*) via dynamic imports
-
+/**
+ * The chat app (src/main.tsx): assets/js/chat-app.js and assets/css/chat.css.
+ * Pages never enqueue it: the launcher (assets/js/chat.js, vite.launcher.config.ts,
+ * built after this) loads both when the chat is wanted. `npm run build` runs
+ * this, the launcher and the maps runtime in that order.
+ */
 export default defineConfig({
   // Font URLs must resolve inside the WordPress plugin, including subdirectory installs.
   base: "./",
@@ -17,7 +21,7 @@ export default defineConfig({
     react(),
     recordBundleContents("chat"),
     normalizeGeneratedAssets(
-      path.resolve(__dirname, "../assets/js/chat.js"),
+      path.resolve(__dirname, "../assets/js/chat-app.js"),
       path.resolve(__dirname, "../assets/css/chat.css")
     ),
   ],
@@ -44,7 +48,7 @@ export default defineConfig({
       output: {
         format: "iife",
         name: "AlphaRecallChatUI",
-        entryFileNames: "js/chat.js",
+        entryFileNames: "js/chat-app.js",
         assetFileNames: (assetInfo) => {
           if (assetInfo.name && assetInfo.name.endsWith(".css")) {
             return "css/chat.css";

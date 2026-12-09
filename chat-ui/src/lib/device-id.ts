@@ -1,3 +1,5 @@
+import { touchWidgetIdentity } from "@/lib/storage-expiry";
+
 const STORAGE_KEY = "alpharecall_device_id";
 const DEVICE_ID_RE = /^[a-f0-9]{32}$/;
 
@@ -15,6 +17,7 @@ function readStoredDeviceId(): string | null {
 function storeDeviceId(value: string): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, value);
+    touchWidgetIdentity();
   } catch {
     // The in-memory copy remains available for this page lifetime.
   }

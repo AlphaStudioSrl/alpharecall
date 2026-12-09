@@ -78,3 +78,19 @@ export function removeGatedItem(key: string): void {
   // required for "forget me" flows that predate any consent state.
   try { window.localStorage.removeItem(key); } catch { /* ignored */ }
 }
+
+/**
+ * A choice the visitor made by hand (closing the invite, opening the chat),
+ * kept for the browser session only. Honouring an explicit request is
+ * strictly necessary storage, so it needs no consent: without it a visitor
+ * who never answered the consent card would get the invite again on every
+ * page after closing it.
+ */
+export function rememberSessionChoice(key: string): void {
+  try { window.sessionStorage.setItem(key, "1"); } catch { /* storage disabled */ }
+}
+
+export function hasSessionChoice(key: string): boolean {
+  try { return window.sessionStorage.getItem(key) === "1"; }
+  catch { return false; }
+}

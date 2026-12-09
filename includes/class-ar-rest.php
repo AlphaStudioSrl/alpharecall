@@ -1234,6 +1234,7 @@ class AlphaRecall_Rest
                 "launcherLabel" => AlphaRecall_Settings::cap_edited_text(sanitize_text_field((string) ($chat["launcherLabel"] ?? $current_chat["launcherLabel"] ?? "Chiedici")), $current_chat["launcherLabel"] ?? null, AlphaRecall_Settings::LAUNCHER_LABEL_MAX),
                 "headerTitle" => AlphaRecall_Settings::cap_edited_text(sanitize_text_field((string) ($chat["headerTitle"] ?? $current_chat["headerTitle"] ?? "AlphaRecall")), $current_chat["headerTitle"] ?? null, AlphaRecall_Settings::HEADER_TITLE_MAX),
                 "widgetTitle" => AlphaRecall_Settings::cap_edited_text(sanitize_text_field((string) ($chat["widgetTitle"] ?? $current_chat["widgetTitle"] ?? "Come possiamo aiutarti?")), $current_chat["widgetTitle"] ?? null, AlphaRecall_Settings::WIDGET_TITLE_MAX),
+                "welcomeIntro" => AlphaRecall_Settings::welcome_intro($chat["welcomeIntro"] ?? $current_chat["welcomeIntro"] ?? null),
                 "logoUrl" => esc_url_raw((string) ($chat["logoUrl"] ?? $current_chat["logoUrl"] ?? "")),
                 "logoUrlDark" => AlphaRecall_Settings::image_url($chat["logoUrlDark"] ?? $current_chat["logoUrlDark"] ?? ""),
                 "launcherIconUrl" => esc_url_raw((string) ($chat["launcherIconUrl"] ?? $current_chat["launcherIconUrl"] ?? "")),
@@ -1361,8 +1362,12 @@ class AlphaRecall_Rest
         $analytics = $client->tenant_analytics($tenant_id, 300);
         $page_counts = wp_count_posts("page");
         $post_counts = wp_count_posts("post");
+        // The pages the sync leaves out on purpose (the owner's exclusions, the
+        // WooCommerce cart/checkout/account/shop pages) are not "pages Sofia
+        // does not know yet".
+        $excluded_pages = count(AlphaRecall_Content_Sync::excluded_page_ids($options));
         $content_counts = [
-            "pages" => (int) ($page_counts->publish ?? 0),
+            "pages" => max(0, (int) ($page_counts->publish ?? 0) - $excluded_pages),
             "posts" => (int) ($post_counts->publish ?? 0),
         ];
         $payload = [
@@ -1772,14 +1777,7 @@ class AlphaRecall_Rest
         $tenant_id = (int) ($options["tenant_id"] ?? 0);
         if (!$tenant_id) {
             $payload = self::json_body($request);
-            $exclude_ids = $options["exclude_page_ids"] ?? [];
-            $exclude_patterns = [];
-            foreach ($exclude_ids as $page_id) {
-                $url = get_permalink((int) $page_id);
-                if ($url) {
-                    $exclude_patterns[] = $url;
-                }
-            }
+            $exclude_patterns = AlphaRecall_Content_Sync::exclude_patterns($options);
             $options["pending_ingestion"] = AlphaRecall_Sanitize::pending_ingestion([
                 "include_posts" => !empty($payload["include_posts"]),
                 "include_pages" => !empty($payload["include_pages"]),
@@ -1797,14 +1795,7 @@ class AlphaRecall_Rest
             );
         }
         $payload = self::json_body($request);
-        $exclude_ids = $options["exclude_page_ids"] ?? [];
-        $exclude_patterns = [];
-        foreach ($exclude_ids as $page_id) {
-            $url = get_permalink((int) $page_id);
-            if ($url) {
-                $exclude_patterns[] = $url;
-            }
-        }
+        $exclude_patterns = AlphaRecall_Content_Sync::exclude_patterns($options);
         $request_payload = AlphaRecall_Sanitize::pending_ingestion([
             "include_posts" => !empty($payload["include_posts"]),
             "include_pages" => !empty($payload["include_pages"]),
@@ -4035,16 +4026,31 @@ class AlphaRecall_Rest
         }
         try {
             $coupon = new \WC_Coupon($code);
-            if (!$coupon->get_id()) {
-                return new WP_REST_Response(["valid" => false, "code" => $code, "message" => "Coupon not found."]);
+            if (!$coupon->get_id() || get_post_status($coupon->get_id()) !== "publish") {
+                return new WP_REST_Response(["valid" => false, "code" => $code, "reason" => "not_found", "message" => "Coupon not found."]);
             }
-            $discounts = new \WC_Discounts();
-            $valid = $discounts->is_coupon_valid($coupon);
-            if (is_wp_error($valid)) {
+            // "code" echoes the code as the visitor wrote it (WooCommerce stores it lowercase).
+            // A visitor asking "is this code valid?" has no cart here, so only what
+            // belongs to the code itself decides: it exists, has not expired and has
+            // uses left. WC_Discounts would check an empty cart and call a code with
+            // a minimum spend invalid; cart rules are returned as conditions instead.
+            $expires = $coupon->get_date_expires();
+            if ($expires && $expires->getTimestamp() < time()) {
                 return new WP_REST_Response([
                     "valid" => false,
                     "code" => $code,
-                    "message" => $valid->get_error_message(),
+                    "reason" => "expired",
+                    "expiry_date" => $expires->format("Y-m-d"),
+                    "message" => "This coupon has expired.",
+                ]);
+            }
+            $usage_limit = $coupon->get_usage_limit();
+            if ($usage_limit && $coupon->get_usage_count() >= $usage_limit) {
+                return new WP_REST_Response([
+                    "valid" => false,
+                    "code" => $code,
+                    "reason" => "usage_limit_reached",
+                    "message" => "This coupon has reached its usage limit.",
                 ]);
             }
             $discount_type = $coupon->get_discount_type();
@@ -4060,7 +4066,7 @@ class AlphaRecall_Rest
             }
             $result = [
                 "valid" => true,
-                "code" => $coupon->get_code(),
+                "code" => $code,
                 "discount_type" => $discount_type,
                 "discount_value" => (float) $amount,
                 "discount_text" => $discount_text,
@@ -4071,6 +4077,11 @@ class AlphaRecall_Rest
                 "maximum_amount" => $coupon->get_maximum_amount() ? (float) $coupon->get_maximum_amount() : null,
                 "usage_limit" => $coupon->get_usage_limit() ?: null,
                 "usage_count" => $coupon->get_usage_count(),
+                "currency" => get_woocommerce_currency(),
+                // Cart rules the code still has to meet at checkout.
+                "product_restricted" => !empty($coupon->get_product_ids()) || !empty($coupon->get_product_categories()),
+                "email_restricted" => !empty($coupon->get_email_restrictions()),
+                "individual_use" => (bool) $coupon->get_individual_use(),
             ];
             return new WP_REST_Response($result);
         } catch (\Exception $e) {
@@ -5577,11 +5588,11 @@ class AlphaRecall_Rest
         $wait = self::italian_wait($retry_after);
         if ($code === "quota_exceeded") {
             if (stripos($detail, "trial") !== false) {
-                $message = "Quota messaggi della prova gratuita esaurita: passa a un piano per continuare.";
+                $message = "Quota risposte della prova gratuita esaurita: passa a un piano per continuare.";
             } elseif (stripos($detail, "yearly") !== false) {
-                $message = "Quota messaggi dell'anno esaurita: si rinnova tra {$wait}.";
+                $message = "Quota risposte dell'anno esaurita: si rinnova tra {$wait}.";
             } else {
-                $message = "Quota messaggi del mese esaurita: si rinnova tra {$wait}.";
+                $message = "Quota risposte del mese esaurita: si rinnova tra {$wait}.";
             }
         } elseif ($code === "rate_limited_global") {
             $message = "Il servizio sta ricevendo troppe richieste, riprova tra {$wait}.";

@@ -138,6 +138,18 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
     }
   };
 
+  // A sync runs in the background: follow it until it ends, so the line below
+  // says "completata" without the owner reopening the panel.
+  useEffect(() => {
+    if (syncStatus?.last_sync_status !== "syncing") return;
+    const timer = window.setTimeout(() => {
+      apiFetch<SyncStatus>("/integrations/woocommerce/sync-status", { cache: "reload" })
+        .then(setSyncStatus)
+        .catch(() => undefined);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [syncStatus]);
+
   if (loading) {
     return <div className="min-h-32 animate-pulse rounded-lg bg-muted" aria-label={en ? "Loading your WooCommerce settings" : "Carico le impostazioni di WooCommerce"} />;
   }
@@ -171,7 +183,7 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
     <div className="space-y-5">
       <div className="grid gap-3 rounded-lg border bg-muted/30 p-4 text-sm sm:grid-cols-2">
         <div><span className="text-muted-foreground">{en ? "Store" : "Negozio"}</span><p className="break-all font-medium">{connection.store_url}</p></div>
-        <div><span className="text-muted-foreground">WooCommerce</span><p className="font-medium">{connection.plugin_version || "-"} {connection.hpos_enabled ? "- HPOS" : ""}</p></div>
+        <div><span className="text-muted-foreground">WooCommerce</span><p className="font-medium">{connection.plugin_version || "-"}</p></div>
         <div><span className="text-muted-foreground">{en ? "Published products" : "Prodotti pubblicati"}</span><p className="font-medium">{connection.product_count}</p></div>
         <div><span className="text-muted-foreground">{en ? "Waiting to send" : "In attesa di invio"}</span><p className="font-medium">{connection.queue_count}</p></div>
       </div>
@@ -204,7 +216,7 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
       {(connection.last_error || syncStatus?.last_sync_status) && (
         <div className="rounded-lg border p-3 text-xs" role={connection.last_error ? "alert" : "status"}>
           {connection.last_error ? <p className="text-destructive">{connection.last_error}</p> : null}
-          {syncStatus?.last_sync_status ? <p>{en ? "Last catalog sync" : "Ultima sincronizzazione del catalogo"}: {syncStatus.last_sync_status} ({syncStatus.last_sync_product_count ?? 0})</p> : null}
+          {syncStatus?.last_sync_status ? <p>{syncStatusText(syncStatus, en)}</p> : null}
         </div>
       )}
 
@@ -212,8 +224,26 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
         <Button className="min-h-11" disabled={busy !== null} onClick={() => void save()}>{busy === "save" ? (en ? "Saving..." : "Salvataggio...") : (en ? "Save settings" : "Salva impostazioni")}</Button>
         <Button className="min-h-11" variant="outline" disabled={busy !== null} onClick={() => void test()}>{busy === "test" ? (en ? "Testing..." : "Test...") : (en ? "Test connection" : "Verifica connessione")}</Button>
         <Button className="min-h-11" variant="outline" disabled={busy !== null || !draft.enabled || !draft.sync_products} onClick={() => void sync()}>{busy === "sync" ? (en ? "Starting..." : "Avvio...") : (en ? "Sync products" : "Sincronizza prodotti")}</Button>
-        <Button className="min-h-11" variant="destructive" disabled={busy !== null || !connection.config.enabled} onClick={() => void disconnect()}>{busy === "disconnect" ? (en ? "Disconnecting..." : "Disconnessione...") : (en ? "Disconnect" : "Disconnetti")}</Button>
+        {connection.config.enabled ? (
+          <Button className="min-h-11" variant="destructive" disabled={busy !== null} onClick={() => void disconnect()}>{busy === "disconnect" ? (en ? "Disconnecting..." : "Disconnessione...") : (en ? "Disconnect" : "Disconnetti")}</Button>
+        ) : null}
       </div>
     </div>
   );
+}
+
+/** The last catalog sync as the owner reads it: "Catalogo sincronizzato: 6 prodotti, oggi alle 21:04". */
+function syncStatusText(status: SyncStatus, en: boolean): string {
+  const count = status.last_sync_product_count ?? 0;
+  const products = en ? `${count} ${count === 1 ? "product" : "products"}` : `${count} ${count === 1 ? "prodotto" : "prodotti"}`;
+  if (status.last_sync_status === "syncing") return en ? "Syncing the catalog..." : "Sincronizzazione del catalogo in corso...";
+  if (status.last_sync_status === "failed") {
+    return en ? "The last catalog sync didn't finish. Try again in a few minutes." : "L'ultima sincronizzazione del catalogo non è riuscita. Riprova tra qualche minuto.";
+  }
+  const when = status.last_sync_at ? new Date(status.last_sync_at) : null;
+  const at = when && !Number.isNaN(when.getTime())
+    ? when.toLocaleString(en ? "en" : "it", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "";
+  if (en) return `Catalog synced: ${products}${at ? `, ${at}` : ""}.`;
+  return `Catalogo sincronizzato: ${products}${at ? `, ${at}` : ""}.`;
 }

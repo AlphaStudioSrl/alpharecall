@@ -453,7 +453,7 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-feed li { display: flex; gap: 14px; font-size: 12.5px; color: var(--ar-ink-2); margin: 0; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-feed small { width: 38px; flex: none; color: var(--ar-ink-3); font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 1px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-feed small { min-width: 38px; flex: none; white-space: nowrap; color: var(--ar-ink-3); font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 1px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-feed b { color: var(--ar-ink); font-weight: 500; }
 
 /* ─── List item (x-li) ─── */

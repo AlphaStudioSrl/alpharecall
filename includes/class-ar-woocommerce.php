@@ -21,6 +21,10 @@ class AlphaRecall_WooCommerce
     private const QUEUE_LOCK_OPTION = "alpharecall_woocommerce_queue_lock";
     private const WORKER_HOOK = "alpharecall_woocommerce_process_queue";
     private const DEFERRED_HOOK = "alpharecall_woocommerce_deferred_event";
+    private const RESYNC_HOOK = "alpharecall_woocommerce_resync";
+    /** Set while WooCommerce is deactivated under an enabled connection. */
+    private const PAUSED_OPTION = "alpharecall_woocommerce_paused";
+    private const WOOCOMMERCE_PLUGIN = "woocommerce/woocommerce.php";
     private const ACTION_GROUP = "alpharecall-woocommerce";
     private const MAX_QUEUE = 500;
     private const MAX_BATCH = 20;
@@ -52,13 +56,68 @@ class AlphaRecall_WooCommerce
         add_action("woocommerce_order_status_changed", [$this, "order_updated"], 10, 4);
         add_action("woocommerce_order_refunded", [$this, "order_refunded"], 10, 2);
         add_action("init", [$this, "ensure_worker_scheduled"], 20);
+        add_action("deactivated_plugin", [$this, "woocommerce_deactivated"]);
+        add_action("activated_plugin", [$this, "woocommerce_activated"]);
+        add_action(self::RESYNC_HOOK, [$this, "resync_after_pause"]);
     }
 
     public static function deactivate(): void
     {
         wp_clear_scheduled_hook(self::WORKER_HOOK);
         wp_clear_scheduled_hook(self::DEFERRED_HOOK);
+        wp_clear_scheduled_hook(self::RESYNC_HOOK);
         delete_option(self::QUEUE_LOCK_OPTION);
+    }
+
+    /**
+     * WooCommerce switched off under an enabled connection: the backend turns
+     * the connection off, so the assistant stops offering products, coupons,
+     * orders and cart links the site can no longer serve. The owner's own
+     * setting stays on and comes back with WooCommerce.
+     */
+    public function woocommerce_deactivated(string $plugin): void
+    {
+        if ($plugin !== self::WOOCOMMERCE_PLUGIN || !$this->pause_backend(true)) {
+            return;
+        }
+        update_option(self::PAUSED_OPTION, 1, false);
+        wp_clear_scheduled_hook(self::WORKER_HOOK);
+    }
+
+    public function woocommerce_activated(string $plugin): void
+    {
+        if ($plugin !== self::WOOCOMMERCE_PLUGIN || !get_option(self::PAUSED_OPTION)) {
+            return;
+        }
+        if (!$this->pause_backend(false)) {
+            return; // stays paused: the next activation (or a save in the admin) retries
+        }
+        delete_option(self::PAUSED_OPTION);
+        // Products may have changed meanwhile; WooCommerce is fully loaded only
+        // from the next request, so the catalog is read again a minute later.
+        if (!wp_next_scheduled(self::RESYNC_HOOK)) {
+            wp_schedule_single_event(time() + 60, self::RESYNC_HOOK);
+        }
+    }
+
+    public function resync_after_pause(): void
+    {
+        $this->ensure_worker_scheduled();
+        $this->sync_products();
+    }
+
+    /** Tells the backend the store is (un)available; false when nothing was sent or it failed. */
+    private function pause_backend(bool $paused): bool
+    {
+        $config = $this->get_config();
+        $tenant_id = $this->tenant_id();
+        if (empty($config["enabled"]) || !$tenant_id) {
+            return false;
+        }
+        $payload = $this->backend_payload($config);
+        $payload["enabled"] = !$paused;
+        $result = AlphaRecall_Client::get_instance()->update_woocommerce_integration($tenant_id, $payload);
+        return !is_wp_error($result);
     }
 
     public function get_connection(): array
@@ -556,6 +615,8 @@ class AlphaRecall_WooCommerce
             "name" => $product->get_name(),
             "quantity" => $quantity,
             "url" => esc_url_raw($url),
+            "price" => (string) $product->get_price(),
+            "currency" => get_woocommerce_currency(),
             "requires_options" => $requires_options,
             "message" => $requires_options
                 ? "Choose the product options on the store page."

@@ -6,7 +6,9 @@ import { CHAT_INBOX_CHANGED, markThreadRead, markThreadsRead, type InboxStateUpd
 import { usePoll } from "@/admin/lib/poll";
 import { toast } from "sonner";
 import { useNotificationPreferences, type NotificationType } from "@/admin/lib/notification-preferences";
-import { personName } from "@/admin/lib/record-fields";
+import { appointmentEmail, appointmentName, personName } from "@/admin/lib/record-fields";
+import { appointmentDate, appointmentService, clock, shortDay } from "@/admin/components/conversions/request-model";
+import type { AppointmentRecord } from "@/admin/hooks/use-conversions-data";
 import { anonymousVisitorLabel, previewTitle } from "@/admin/components/conversations/inbox-format";
 import { createT, getStoredLang, type TFunction } from "@/admin/lib/i18n";
 
@@ -57,6 +59,17 @@ function collectionItems(value: unknown): Record<string, unknown>[] {
   const record = value as Record<string, unknown> | null;
   const items = record?.items;
   return Array.isArray(items) ? items as Record<string, unknown>[] : [];
+}
+
+/** "Paola Gatti · Seduta di igiene · mer 9 dic, 15:00", as the Richieste card reads. */
+export function appointmentNotificationText(
+  a: AppointmentRecord,
+  t: TFunction = createT(getStoredLang()),
+): string {
+  const name = appointmentName(a) || appointmentEmail(a) || t("conversions.board.visitor");
+  const when = appointmentDate(a);
+  const slot = when ? `${shortDay(when)}, ${clock(when)}` : String(a.timeslot || "");
+  return [name, appointmentService(a), slot].filter(Boolean).join(" · ");
 }
 
 /** Convert the chat thread summary into notification entries for the bell. */
@@ -210,7 +223,7 @@ export function useNotifications() {
             id,
             type: "appointment",
             title: "notifications.appointment",
-            description: `${a.user_info && (a.user_info as Record<string, unknown>).name || "Visitor"} · ${a.timeslot || ""}`,
+            description: appointmentNotificationText(a as AppointmentRecord),
             timestamp: created,
             read: readIds.has(id),
           });

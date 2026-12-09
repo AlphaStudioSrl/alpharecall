@@ -100,7 +100,8 @@ export function targetStatus(item: RequestItem, column: Column): string | null {
     case "feedback":
       return { new: "received", doing: "reviewed", done: "published" }[column];
     case "escalation": {
-      if (column === "doing") return null;
+      // "In corso": an operator took the chat over (the backend sets it then).
+      if (column === "doing") return "in_progress";
       if (column === "done") return "resolved";
       // Reopening restores the delivery state the record had before.
       const delivered = (item.record as unknown as Record<string, unknown>)._delivered_at;
@@ -127,6 +128,7 @@ export function statusOptions(item: RequestItem): StatusOption[] {
       const reopen = targetStatus(item, "new")!;
       return [
         { status: item.column === "new" ? item.status : reopen, column: "new" },
+        { status: "in_progress", column: "doing" },
         { status: "resolved", column: "done" },
       ];
     }
@@ -154,6 +156,7 @@ export function columnFor(kind: RequestKind, status: string): Column | null {
       if (s === "published") return "done";
       return "new";
     case "escalation":
+      if (s === "in_progress") return "doing";
       return s === "resolved" || s === "closed" ? "done" : "new";
     default:
       if (s === "read") return "doing";
@@ -442,6 +445,7 @@ function deliveryLabel(status: string, t: T): string {
   if (status === "delivered") return t("conversions.board.escalationDelivered");
   if (status === "failed") return t("conversions.board.escalationFailed");
   if (status === "resolved" || status === "closed") return t("conversions.board.escalationResolved");
+  if (status === "in_progress") return t("conversions.board.escalationTaken");
   return t("conversions.board.escalationWaiting");
 }
 

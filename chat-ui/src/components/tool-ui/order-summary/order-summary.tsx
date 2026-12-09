@@ -10,10 +10,13 @@ import type {
   OrderSummaryVariant,
 } from "./schema";
 import { widgetCopy } from "@/lib/widget-copy";
+import { widgetLocale } from "@/lib/product-format";
 
 function formatCurrency(amount: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    // The site's language, like the product cards: an Italian site shows 74,90 €
+    // whatever the visitor's browser is set to.
+    return new Intl.NumberFormat(widgetLocale(), {
       style: "currency",
       currency,
     }).format(amount);
@@ -95,7 +98,8 @@ function PricingBreakdown({
         </div>
       )}
 
-      {pricing.tax !== undefined && (
+      {/* A shop without taxes reports 0: a "0,00 €" tax row only adds noise. */}
+      {pricing.tax !== undefined && pricing.tax > 0 && (
         <div>
           <dt>{pricing.taxLabel || widgetCopy().tax}</dt>
           <dd>{formatCurrency(pricing.tax, currency)}</dd>
@@ -114,7 +118,7 @@ function formatDate(isoString: string): string | undefined {
   try {
     const date = new Date(isoString);
     if (isNaN(date.getTime())) return undefined;
-    return date.toLocaleDateString(undefined, {
+    return date.toLocaleDateString(widgetLocale(), {
       month: "short",
       day: "numeric",
       year: "numeric",

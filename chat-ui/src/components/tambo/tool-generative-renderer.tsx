@@ -608,6 +608,10 @@ export function buildGenerativeToolComponent({
     }
     if (PRODUCT_COMPONENT_TYPES.has(type) && !isEcommerceTool(tool)) {
       // Booking engines (restaurant tables, rooms) send their options as a product list.
+      // A turn that searched and then made a cart link shows the cart card: the
+      // search results are the step before what the visitor asked for.
+      const cartCard = components.find((c) => toText(c.id).startsWith("cart-link-"));
+      if (cartCard && cartCard !== component) continue;
       const items = asArray(component.items).slice(0, DEFAULT_MAX_PRODUCTS).map(normalizeProduct);
       if (items.length) return <CardCarousel items={productCards(items)} label={toText(component.title) || undefined} />;
     }
