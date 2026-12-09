@@ -165,11 +165,12 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-sheet button.ar-day { background: var(--ar-fill); }
 :is(#alpharecall-chat-root, .lp-root) .ar-sheet button.ar-day:hover { background: var(--ar-fill-2); }
 :is(#alpharecall-chat-root, .lp-root) button.ar-day[aria-checked="true"],
-:is(#alpharecall-chat-root, .lp-root) .ar-sheet button.ar-day[aria-checked="true"] { background: var(--ar-ink); color: var(--ar-panel); }
-:is(#alpharecall-chat-root, .lp-root) button.ar-day[aria-checked="true"] b { color: var(--ar-panel); }
+:is(#alpharecall-chat-root, .lp-root) .ar-sheet button.ar-day[aria-checked="true"] { background: var(--ar-me, var(--ar-brand)); color: var(--ar-me-ink, var(--ar-brand-ink)); }
+/* What the visitor picks takes the color of what the visitor says: the bubble's fill. */
+:is(#alpharecall-chat-root, .lp-root) button.ar-day[aria-checked="true"] b { color: var(--ar-me-ink, var(--ar-brand-ink)); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-day { background: var(--ar-fill-2); }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-day[aria-checked="true"] { background: var(--ar-ink); color: var(--ar-fill); }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-day[aria-checked="true"] b { color: var(--ar-fill); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-day[aria-checked="true"] { background: var(--ar-me, var(--ar-brand)); color: var(--ar-me-ink, var(--ar-brand-ink)); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-day[aria-checked="true"] b { color: var(--ar-me-ink, var(--ar-brand-ink)); }
 
 :is(#alpharecall-chat-root, .lp-root) .ar-booking-month { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: calc(13.5px * var(--ar-font-scale, 1)); }
 :is(#alpharecall-chat-root, .lp-root) .ar-booking-month b { font-weight: 500; }
@@ -191,7 +192,7 @@
   cursor: pointer;
 }
 :is(#alpharecall-chat-root, .lp-root) button.ar-slot:hover { background: var(--ar-fill-2); }
-:is(#alpharecall-chat-root, .lp-root) button.ar-slot[aria-checked="true"] { background: var(--ar-brand); color: var(--ar-brand-ink); font-weight: 500; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-slot[aria-checked="true"] { background: var(--ar-me, var(--ar-brand)); color: var(--ar-me-ink, var(--ar-brand-ink)); font-weight: 500; }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-slot:not([aria-checked="true"]) { background: var(--ar-fill-2); }
 :is(#alpharecall-chat-root, .lp-root) .ar-booking-sheet { gap: 12px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-booking-sheet .ar-btn--lg { margin-top: 2px; }

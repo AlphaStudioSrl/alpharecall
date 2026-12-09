@@ -111,3 +111,50 @@ export function brandHeaderColors(primaryHex: string, titleColorHex?: string): B
 
   return { onBrand, gradStart: toHex(start), gradEnd: toHex(end) };
 }
+
+export interface SolidColors {
+  /** The fill of a user bubble, the send button or a primary button. */
+  fill: string;
+  /** Its text color, AA (4.5:1) against `fill`. */
+  ink: string;
+}
+
+/**
+ * A tenant fill that carries white text whenever a small shift allows it.
+ * Mid-tone brands (#1877f2 is 4.2:1 against white) would otherwise get black
+ * text, which reads as a mistake on a saturated chat bubble. The fill is deepened
+ * by up to 22% toward black until white reaches AA; a light brand (yellow,
+ * mint, sky) keeps its own color and dark text.
+ */
+export function solidColors(hex: string): SolidColors {
+  const rgb = parseHex(hex);
+  if (!rgb) return { fill: hex, ink: "#ffffff" };
+  const white: [number, number, number] = [255, 255, 255];
+  if (contrastRatio(rgb, white) >= AA) return { fill: toHex(rgb), ink: "#ffffff" };
+  for (let amount = 0.02; amount <= 0.221; amount += 0.02) {
+    const deeper = mix(rgb, [0, 0, 0], amount);
+    if (contrastRatio(deeper, white) >= TARGET) return { fill: toHex(deeper), ink: "#ffffff" };
+  }
+  return { fill: toHex(rgb), ink: contrastColor(hex) };
+}
+
+/**
+ * The brand as text on its own soft tint (the suggested replies): deepened for
+ * the light theme, lightened for the dark one, until it holds AA against the
+ * darkest tint it sits on (the hover state).
+ */
+export function brandTextColors(hex: string): { light: string; dark: string } {
+  const rgb = parseHex(hex) ?? ([16, 163, 127] as [number, number, number]);
+  const towards = (pole: [number, number, number], over: [number, number, number], share: number) => {
+    const surface = mix(over, rgb, share);
+    let color = rgb;
+    for (let amount = 0; amount <= 1.0001 && contrastRatio(color, surface) < TARGET; amount += 0.04) {
+      color = mix(rgb, pole, amount);
+    }
+    return toHex(color);
+  };
+  return {
+    light: towards([0, 0, 0], [255, 255, 255], 0.18),
+    dark: towards([255, 255, 255], [21, 23, 22], 0.26),
+  };
+}

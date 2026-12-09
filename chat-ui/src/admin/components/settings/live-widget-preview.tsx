@@ -13,7 +13,7 @@ import { createT, interpolate } from "@/admin/lib/i18n";
 import { useSiteTheme } from "@/admin/lib/site-theme";
 // Colors, images, primitives and copy come from the modules the real widget
 // uses, so the preview cannot drift from what visitors see (card 1d1k60cjaawb).
-import { brandHeaderColors, contrastColor } from "@/lib/brand-color";
+import { brandHeaderColors, brandTextColors, contrastColor, solidColors } from "@/lib/brand-color";
 import { headerIdentity } from "@/lib/header-identity";
 import { activeTabColorVars } from "@/lib/active-tab-color";
 import { avatarImageUrl, launcherImageUrl } from "@/lib/widget-images";
@@ -378,6 +378,9 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
     const primaryHsl = hexToHsl(primaryColor);
     const accentHsl = hexToHsl(accent);
     const header = brandHeaderColors(primaryColor, titleColor || undefined);
+    const solid = solidColors(primaryColor);
+    const sendSolid = solidColors(accent);
+    const brandText = brandTextColors(primaryColor);
     return {
       ...activeTabColorVars(props.activeTabBackgroundColor),
       "--ar-font-scale": fScale,
@@ -392,6 +395,12 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
       "--accent-color": accent,
       "--accent-foreground": hexToHsl(accentFg),
       "--ar-on-accent": accentFg,
+      "--ar-solid": solid.fill,
+      "--ar-on-solid": solid.ink,
+      "--ar-send-solid": sendSolid.fill,
+      "--ar-on-send-solid": sendSolid.ink,
+      "--ar-brand-text": brandText.light,
+      "--ar-brand-text-dark": brandText.dark,
       "--ar-on-brand": header.onBrand,
       "--ar-grad-start": header.gradStart,
       "--ar-grad-end": header.gradEnd,

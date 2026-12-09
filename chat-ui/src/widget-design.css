@@ -26,8 +26,17 @@
   --ar-brand: var(--ar-tenant, hsl(var(--primary)));
   --ar-brand-ink: var(--ar-on-tenant, hsl(var(--primary-foreground)));
   --ar-brand-soft: color-mix(in srgb, var(--ar-brand) 11%, var(--ar-panel));
-  --ar-send: var(--accent-color, var(--ar-brand));
-  --ar-send-ink: var(--ar-on-accent, var(--ar-brand-ink));
+  /* Solid tenant fills (user bubble, send, primary buttons): a shade that carries
+     white text when the brand allows it (widget-root-theme.ts, solidColors). */
+  --ar-me: var(--ar-solid, var(--ar-brand));
+  --ar-me-ink: var(--ar-on-solid, var(--ar-brand-ink));
+  --ar-send: var(--ar-send-solid, var(--accent-color, var(--ar-brand)));
+  --ar-send-ink: var(--ar-on-send-solid, var(--ar-on-accent, var(--ar-brand-ink)));
+  /* Messenger surfaces: the assistant's bubble and the suggested replies. */
+  --ar-them: #f0f0ee;
+  --ar-reply: color-mix(in srgb, var(--ar-brand) 9%, var(--ar-panel));
+  --ar-reply-hover: color-mix(in srgb, var(--ar-brand) 15%, var(--ar-panel));
+  --ar-reply-ink: var(--ar-brand-text, var(--ar-ink));
 
   /* shadcn/tool-ui compatibility: the same palette in HSL channels. */
   --background: 0 0% 100%;
@@ -65,6 +74,10 @@
   --ar-red-soft: #2c1917;
   --ar-sh-float: 0 16px 40px -12px rgb(0 0 0 / 70%), 0 2px 6px rgb(0 0 0 / 40%);
   --ar-scrim: rgb(0 0 0 / 55%);
+  --ar-them: #232726;
+  --ar-reply: color-mix(in srgb, var(--ar-brand) 16%, var(--ar-panel));
+  --ar-reply-hover: color-mix(in srgb, var(--ar-brand) 24%, var(--ar-panel));
+  --ar-reply-ink: var(--ar-brand-text-dark, var(--ar-ink));
   --background: 150 5% 9%;
   --foreground: 90 6% 93%;
   --card: 150 5% 9%;
@@ -112,6 +125,36 @@
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-chat-panel[data-widget-style="sidepanel"] {
   box-shadow: 0 0 48px -8px rgb(0 0 0 / 70%);
 }
+/* The docked panel is a desktop messenger: the conversation lies on a soft
+   canvas between a white title bar and a white composer, and the assistant's
+   bubbles and cards turn white on it. The surfaces swap inside the thread, so
+   every card keeps its own contrast without a rule of its own. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] { background: #f3f3f0; }
+:is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-chat-panel[data-widget-style="sidepanel"] { background: #0f1110; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-chat-body {
+  --ar-panel: #f3f3f0;
+  --ar-fill: #ffffff;
+  --ar-fill-2: #e9e9e5;
+  --ar-them: #ffffff;
+  --ar-reply: color-mix(in srgb, var(--ar-brand) 11%, #ffffff);
+  --ar-reply-hover: color-mix(in srgb, var(--ar-brand) 18%, #ffffff);
+}
+:is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-chat-panel[data-widget-style="sidepanel"] .ar-chat-body {
+  --ar-panel: #0f1110;
+  --ar-fill: #1d201f;
+  --ar-fill-2: #282c2b;
+  --ar-them: #1f2322;
+  --ar-reply: color-mix(in srgb, var(--ar-brand) 18%, #1d201f);
+  --ar-reply-hover: color-mix(in srgb, var(--ar-brand) 26%, #1d201f);
+}
+/* Sheets keep the panel's own surfaces: they rise above the canvas. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-sheet-layer { --ar-panel: #ffffff; --ar-fill: #f4f4f2; --ar-fill-2: #eaeae7; }
+:is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-chat-panel[data-widget-style="sidepanel"] .ar-sheet-layer { --ar-panel: #151716; --ar-fill: #1c1f1e; --ar-fill-2: #262a29; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-composer-field:has(textarea:focus) { background: var(--ar-fill); }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-thread { background: transparent; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-composer-area { max-width: none; padding: 8px 16px 10px; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-chat-header { padding: calc(14px + env(safe-area-inset-top)) 12px 14px 18px; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="sidepanel"] .ar-thread-viewport { padding: 4px 18px 14px; }
 /* Not positioned: sheets (consent, W2's booking/flow) resolve against the
    panel, so their scrim covers the header and footer too. */
 :is(.ar-chat-shell, .lp-root) .ar-chat-body {
@@ -149,19 +192,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 11px;
+  gap: 8px 10px;
   min-height: 0;
-  padding: calc(16px + env(safe-area-inset-top)) 14px 10px 16px;
+  padding: calc(12px + env(safe-area-inset-top)) 10px 12px 14px;
   background: var(--ar-panel);
   color: var(--ar-ink);
   border: 0;
   flex-shrink: 0;
   backdrop-filter: none;
 }
-:is(.ar-chat-shell, .lp-root) .ar-chat-identity { display: flex; align-items: center; gap: 11px; flex: 1 1 0; min-width: 0; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-identity { position: relative; display: flex; align-items: center; gap: 10px; flex: 1 1 0; min-width: 0; }
 :is(.ar-chat-shell, .lp-root) .ar-chat-avatar {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   border: 0;
   flex: none;
@@ -179,9 +222,9 @@
 }
 :is(.ar-chat-shell, .lp-root) .ar-chat-header-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 :is(.ar-chat-shell, .lp-root) .ar-chat-header-name {
-  font-size: calc(15px * var(--ar-font-scale, 1));
+  font-size: calc(15.5px * var(--ar-font-scale, 1));
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   color: var(--ar-ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -191,7 +234,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 2px;
+  margin-top: 1px;
   min-width: 0;
   font-size: calc(12.5px * var(--ar-font-scale, 1));
   line-height: 1.35;
@@ -207,22 +250,34 @@
   box-shadow: none;
   animation: none;
 }
-:is(.ar-chat-shell, .lp-root) .ar-chat-header-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }
+/* In the header the online dot sits on the avatar's corner, as in a messenger,
+   so the status line is only words. The cut-out is the header's own color. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-identity .ar-status-dot {
+  position: absolute;
+  left: 27px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: 6px;
+  border: 2px solid var(--ar-panel);
+}
+:is(.ar-chat-shell, .lp-root) .ar-chat-header-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; flex-shrink: 0; }
+/* Bare icons, as in a messenger's title bar: a fill shows only under the pointer. */
 :is(.ar-chat-shell, .lp-root) .ar-chat-header-btn {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--ar-fill);
+  background: transparent;
   color: var(--ar-ink-2);
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease;
 }
 :is(.ar-chat-shell, .lp-root) .ar-chat-header-btn:hover { background: var(--ar-fill-2); color: var(--ar-ink); transform: none; }
-:is(.ar-chat-shell, .lp-root) .ar-chat-header-btn svg { width: 18px; height: 18px; stroke-width: 1.8; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-header-btn svg { width: 20px; height: 20px; stroke-width: 1.8; }
 :is(.ar-chat-shell, .lp-root) .ar-chat-header-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 
 /* "brand" header style: the header carries the tenant color. */
@@ -232,11 +287,12 @@
   padding-bottom: 14px;
 }
 :is(.ar-chat-shell, .lp-root)[data-header-style="brand"] :is(.ar-chat-header-name, .ar-chat-header-status) { color: var(--ar-on-brand, var(--ar-brand-ink)); }
+:is(.ar-chat-shell, .lp-root)[data-header-style="brand"] .ar-chat-identity .ar-status-dot { border-color: var(--ar-grad-start, var(--ar-brand)); }
 :is(.ar-chat-shell, .lp-root)[data-header-style="brand"] .ar-chat-header-btn {
-  background: color-mix(in srgb, var(--ar-on-brand, #fff) 14%, transparent);
+  background: transparent;
   color: var(--ar-on-brand, #fff);
 }
-:is(.ar-chat-shell, .lp-root)[data-header-style="brand"] .ar-chat-header-btn:hover { background: color-mix(in srgb, var(--ar-on-brand, #fff) 24%, transparent); }
+:is(.ar-chat-shell, .lp-root)[data-header-style="brand"] .ar-chat-header-btn:hover { background: color-mix(in srgb, var(--ar-on-brand, #fff) 16%, transparent); }
 :is(.ar-chat-shell, .lp-root)[data-header-style="brand"] .ar-chat-avatar--initial {
   background: color-mix(in srgb, var(--ar-on-brand, #fff) 18%, transparent);
   color: var(--ar-on-brand, #fff);
@@ -326,52 +382,73 @@
 
 /* ── Thread ─────────────────────────────────────────────────────────────── */
 :is(.ar-chat-shell, .lp-root) .ar-thread { background: var(--ar-panel); }
+/* Messenger layout: both sides speak in bubbles. Messages from one sender form
+   a group (4px apart, the avatar only where the group starts); groups sit 16px
+   apart. The first bubble of a group has its small corner toward the sender,
+   the way a phone messenger draws its tail. */
 :is(.ar-chat-shell, .lp-root) .ar-thread-viewport {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 6px 18px 10px;
+  padding: 4px 14px 12px;
   gap: 14px;
 }
 :is(.ar-chat-shell, .lp-root) .ar-thread-stack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   width: 100%;
   max-width: 44rem;
   margin: auto auto 0;
   padding-top: 8px;
 }
-:is(.ar-chat-shell, .lp-root) .ar-thread-viewport[data-empty] .ar-thread-stack { gap: 22px; }
-:is(.ar-chat-shell, .lp-root) .ar-turn { display: flex; flex-direction: column; gap: 10px; width: 100%; min-width: 0; }
+:is(.ar-chat-shell, .lp-root) .ar-thread-viewport[data-empty] .ar-thread-stack { gap: 14px; }
+:is(.ar-chat-shell, .lp-root) .ar-turn { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; }
+:is(.ar-chat-shell, .lp-root) .ar-turn[data-group="next"] { margin-top: -12px; }
 :is(.ar-chat-shell, .lp-root) .ar-turn--user { align-items: flex-end; }
-:is(.ar-chat-shell, .lp-root) .ar-turn-user-body { display: flex; flex-direction: column; align-items: flex-end; max-width: 82%; min-width: 0; }
+:is(.ar-chat-shell, .lp-root) .ar-turn-user-body { display: flex; flex-direction: column; align-items: flex-end; max-width: 80%; min-width: 0; }
 :is(.ar-chat-shell, .lp-root) :is(.ar-bubble-user, .ar-msg-user-bubble) {
   display: block;
   max-width: 100%;
-  padding: 10px 14px;
-  border-radius: 20px 20px 6px 20px;
-  background: var(--ar-brand);
-  color: var(--ar-brand-ink);
+  padding: 9px 14px;
+  border-radius: 20px;
+  background: var(--ar-me);
+  color: var(--ar-me-ink);
   font-size: calc(14.5px * var(--ar-font-scale, 1));
   font-weight: 400;
-  line-height: 1.5;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
+:is(.ar-chat-shell, .lp-root) .ar-turn--user:not([data-group="next"]) .ar-bubble-user { border-top-right-radius: 6px; }
 :is(.ar-chat-shell, .lp-root) .ar-bubble-user :is(p, a) { color: inherit; margin: 0; padding: 0; }
 
-/* The assistant speaks in plain text, no bubble. */
-:is(.ar-chat-shell, .lp-root) .ar-answer { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: 100%; }
+/* The assistant: a 28px avatar column, then its bubbles, cards and the quiet
+   action row, all on one left edge. */
+:is(.ar-chat-shell, .lp-root) .ar-turn--ai {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+}
+:is(.ar-chat-shell, .lp-root) .ar-turn-avatar { display: block; width: 28px; height: 28px; }
+:is(.ar-chat-shell, .lp-root) .ar-turn-avatar .ar-avatar { width: 28px; height: 28px; font-size: 11px; }
+:is(.ar-chat-shell, .lp-root) .ar-answer { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
 :is(.ar-chat-shell, .lp-root) .ar-answer-text {
   display: block;
-  padding: 0;
-  border-radius: 0;
+  max-width: min(100%, 34rem);
+  padding: 9px 14px;
+  border-radius: 20px;
+  background: var(--ar-them);
   color: var(--ar-ink);
   font-size: calc(14.5px * var(--ar-font-scale, 1));
   font-weight: 400;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+:is(.ar-chat-shell, .lp-root) .ar-turn--ai:not([data-group="next"]) .ar-answer > .ar-answer-text:first-of-type { border-top-left-radius: 6px; }
+/* Cards are bubbles of the same group: full width of the column, same corner language. */
+:is(.ar-chat-shell, .lp-root) .ar-answer > :is(.ar-tool-slot, .ar-msg-actions, .ar-message-attachments) { align-self: stretch; }
+:is(.ar-chat-shell, .lp-root) .ar-answer > .ar-tool-slot:not(:empty) { margin-top: 2px; }
 :is(.ar-chat-shell, .lp-root) .ar-answer-narrative { white-space: pre-wrap; }
 :is(.ar-chat-shell, .lp-root) .ar-answer-text :is(p, li) { margin: 0; padding: 0; }
 :is(.ar-chat-shell, .lp-root) .ar-answer-text [data-slot="message-content-text"] > * > * + *,
@@ -381,13 +458,25 @@
 :is(.ar-chat-shell, .lp-root) .ar-answer-text a { color: var(--ar-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--ar-ink) 35%, transparent); }
 :is(.ar-chat-shell, .lp-root) .ar-cancelled { display: block; margin-top: 4px; font-size: 12px; color: var(--ar-ink-3); }
 
-/* A person from the team: their name, then a soft bubble. */
+/* A person from the team: their name, then a bubble like the assistant's. */
 :is(.ar-chat-shell, .lp-root) .ar-turn--human { align-items: flex-start; gap: 4px; }
+:is(.ar-chat-shell, .lp-root) .ar-turn--human .ar-message-identity { padding-left: 4px; }
 :is(.ar-chat-shell, .lp-root) .ar-bubble-human {
-  max-width: 88%;
-  padding: 10px 14px;
-  border-radius: 20px 20px 20px 6px;
-  background: var(--ar-fill);
+  max-width: 85%;
+  padding: 9px 14px;
+  border-radius: 6px 20px 20px 20px;
+  background: var(--ar-them);
+}
+:is(.ar-chat-shell, .lp-root) .ar-bubble-human .ar-answer-text { padding: 0; border-radius: 0; background: transparent; }
+/* The one time mark: centred above the first message, like a messenger's day line. */
+:is(.ar-chat-shell, .lp-root) .ar-thread-day {
+  align-self: center;
+  margin: 0 0 -4px;
+  color: var(--ar-ink-3);
+  font-size: calc(11.5px * var(--ar-font-scale, 1));
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.4;
 }
 :is(.ar-chat-shell, .lp-root) .ar-message-identity {
   display: flex;
@@ -416,6 +505,9 @@
 
 /* While the turn runs: a bare AI mark and what it is doing. */
 :is(.ar-chat-shell, .lp-root) .ar-working { display: flex; align-items: center; gap: 10px; min-height: 26px; font-size: calc(14px * var(--ar-font-scale, 1)); }
+/* In the thread it is a bubble under the avatar ("typing..."), so the mark steps aside. */
+:is(.ar-chat-shell, .lp-root) .ar-answer > .ar-working { min-height: 40px; padding: 9px 14px; border-radius: 6px 20px 20px 20px; background: var(--ar-them); }
+:is(.ar-chat-shell, .lp-root) .ar-answer > .ar-working .ar-ai-mark { display: none; }
 :is(.ar-chat-shell, .lp-root) .ar-ai-mark { width: 26px; min-width: 26px; height: 26px; color: var(--ar-brand); }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-ai-mark { color: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
 :is(.ar-chat-shell, .lp-root) .ar-ai-mark svg { width: 14px; height: 14px; }
@@ -423,16 +515,17 @@
 
 /* Sources, actions and follow-ups under an answer */
 /* Sources: a count in the action row that opens a sheet with the list. */
+/* A word in the action row, not a pill: it must not compete with the replies above the composer. */
 :is(.ar-chat-shell, .lp-root) .ar-sources-button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 28px;
-  margin-left: 6px;
-  padding: 0 10px;
+  margin-left: 2px;
+  padding: 0 8px;
   border: 0;
   border-radius: 999px;
-  background: var(--ar-fill);
+  background: transparent;
   color: var(--ar-ink-2);
   font: inherit;
   font-size: calc(12.5px * var(--ar-font-scale, 1));
@@ -440,8 +533,8 @@
   white-space: nowrap;
   cursor: pointer;
 }
-:is(.ar-chat-shell, .lp-root) .ar-sources-button:hover { background: var(--ar-fill-2); color: var(--ar-ink); }
-:is(.ar-chat-shell, .lp-root) .ar-sources-button svg { width: 14px; height: 14px; flex: none; }
+:is(.ar-chat-shell, .lp-root) .ar-sources-button:hover { background: var(--ar-fill); color: var(--ar-ink); }
+:is(.ar-chat-shell, .lp-root) .ar-sources-button svg { width: 15px; height: 15px; flex: none; stroke-width: 1.8; }
 :is(.ar-chat-shell, .lp-root) .ar-sources-list { display: flex; flex-direction: column; margin: -4px 0 0; padding: 0; list-style: none; }
 :is(.ar-chat-shell, .lp-root) .ar-source-row {
   display: flex;
@@ -459,7 +552,7 @@
 :is(.ar-chat-shell, .lp-root) .ar-source-row > span { display: flex; flex-direction: column; min-width: 0; }
 :is(.ar-chat-shell, .lp-root) .ar-source-row b { font-weight: 500; font-size: calc(14px * var(--ar-font-scale, 1)); line-height: 1.35; }
 :is(.ar-chat-shell, .lp-root) .ar-source-row small { color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); line-height: 1.4; overflow-wrap: anywhere; }
-:is(.ar-chat-shell, .lp-root) .ar-msg-actions { display: flex; gap: 2px; margin: -4px 0 0 -6px; color: var(--ar-ink-3); }
+:is(.ar-chat-shell, .lp-root) .ar-msg-actions { display: flex; align-items: center; gap: 0; margin: 0 0 0 4px; color: var(--ar-ink-3); }
 :is(.ar-chat-shell, .lp-root) .ar-chat-action-icon {
   display: grid;
   place-items: center;
@@ -467,29 +560,32 @@
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 50%;
   background: transparent;
   color: var(--ar-ink-3);
   cursor: pointer;
 }
 :is(.ar-chat-shell, .lp-root) .ar-chat-action-icon:hover:not(:disabled) { background: var(--ar-fill); color: var(--ar-ink); }
-:is(.ar-chat-shell, .lp-root) .ar-chat-action-icon svg { width: 16px; height: 16px; stroke-width: 1.7; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-action-icon svg { width: 15px; height: 15px; stroke-width: 1.8; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-chat-action-icon:disabled { background: transparent; color: var(--ar-ink-3); opacity: 0.45; }
 
-:is(.ar-chat-shell, .lp-root) .ar-starter-chips { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 0; margin: 0; }
+/* Suggested replies (starters and follow-ups) are what the visitor could say
+   next, so they line up on the visitor's side, right-aligned, in a soft tint of
+   the brand: one tap sends them, like a messenger's quick replies. */
+:is(.ar-chat-shell, .lp-root) .ar-starter-chips { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 0; margin: 0; }
 /* Follow-ups above the composer: chips that wrap, so none is cut at the edge. */
-:is(.ar-chat-shell, .lp-root) .ar-followups { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px; margin: 0; }
+:is(.ar-chat-shell, .lp-root) .ar-followups { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 0 2px; margin: 0; }
 :is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   max-width: 100%;
   min-height: 36px;
-  padding: 8px 12px;
+  padding: 8px 14px;
   border: 0;
-  border-radius: 14px;
-  background: var(--ar-fill);
-  color: var(--ar-ink);
+  border-radius: 18px;
+  background: var(--ar-reply);
+  color: var(--ar-reply-ink);
   font: inherit;
   font-size: calc(13.5px * var(--ar-font-scale, 1));
   line-height: 1.35;
@@ -500,13 +596,13 @@
   box-shadow: none;
   transition: background-color 150ms ease;
 }
-:is(.ar-chat-shell, .lp-root) .ar-starter-chip { min-height: 40px; padding: 10px 14px; font-size: calc(14px * var(--ar-font-scale, 1)); animation: none; }
-:is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip):hover:not(:disabled) { background: var(--ar-fill-2); color: var(--ar-ink); text-decoration: none; transform: none; }
-:is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip) svg { width: 15px; height: 15px; flex: none; color: var(--ar-ink-3); transform: none; }
-:is(.ar-chat-shell, .lp-root) .ar-starter-chip svg { width: 16px; height: 16px; }
+:is(.ar-chat-shell, .lp-root) .ar-starter-chip { min-height: 38px; padding: 9px 14px; font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 500; animation: none; }
+:is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip):hover:not(:disabled) { background: var(--ar-reply-hover); color: var(--ar-reply-ink); text-decoration: none; transform: none; }
+/* The topic icons would turn a reply into a menu entry: a reply is words only. */
+:is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip) svg { display: none; }
 :is(#alpharecall-chat-root, .lp-root) button:is(.ar-followup, .ar-starter-chip):disabled { background: var(--ar-fill); color: var(--ar-ink-3); }
-:is(.ar-chat-shell, .lp-root) .ar-followup { min-height: 32px; padding: 6px 12px; border-radius: 16px; font-size: calc(13px * var(--ar-font-scale, 1)); }
-:is(.ar-chat-shell, .lp-root)[data-starter-layout="chips"] .ar-starter-chips { flex-direction: row; flex-wrap: wrap; }
+:is(.ar-chat-shell, .lp-root) .ar-followup { min-height: 34px; padding: 7px 13px; border-radius: 17px; font-size: calc(13.5px * var(--ar-font-scale, 1)); font-weight: 500; }
+:is(.ar-chat-shell, .lp-root)[data-starter-layout="chips"] .ar-starter-chips { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
 :is(.ar-chat-shell, .lp-root)[data-starter-layout="chips"] .ar-starter-chip { border-radius: 999px; }
 
 /* System lines (handoff, joins) sit centered as a quiet pill. */
@@ -522,18 +618,77 @@
 }
 
 /* ── Welcome ────────────────────────────────────────────────────────────── */
-:is(.ar-chat-shell, .lp-root) .ar-welcome { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 0; }
+/* An empty conversation opens on the contact, centred in the free space above
+   the greeting (a messenger's new chat). The header's own name and photo step
+   back meanwhile and return with the first message, so they never show twice. */
+:is(.ar-chat-shell, .lp-root) .ar-thread-viewport[data-empty] .ar-thread-stack { flex: 1 0 auto; margin-top: 0; }
+:is(.ar-chat-shell, .lp-root) .ar-welcome-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: auto 0;
+  padding: 12px 8px 20px;
+  text-align: center;
+}
+:is(.ar-chat-shell, .lp-root) .ar-welcome-profile .ar-avatar { width: 72px; height: 72px; margin-bottom: 10px; font-size: 26px; }
+:is(.ar-chat-shell, .lp-root) .ar-welcome-profile-name {
+  color: var(--ar-ink);
+  font-size: calc(19px * var(--ar-font-scale, 1));
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+:is(.ar-chat-shell, .lp-root) .ar-welcome-profile-status {
+  color: var(--ar-ink-3);
+  font-size: calc(13px * var(--ar-font-scale, 1));
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+:is(.ar-chat-shell, .lp-root) .ar-chat-header .ar-chat-identity { transition: opacity var(--ar-duration, 260ms) ease; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-identity { opacity: 0; }
+/* A short panel has no room for the card: the header keeps the identity. */
+@media (max-height: 560px) {
+  :is(.ar-chat-shell, .lp-root) .ar-welcome-profile { display: none; }
+  :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-identity { opacity: 1; }
+}
+/* The greeting is the assistant's first group of bubbles, under its avatar. */
+:is(.ar-chat-shell, .lp-root) .ar-welcome { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0; }
+:is(.ar-chat-shell, .lp-root) .ar-welcome:has(> .ar-avatar) {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+}
+:is(.ar-chat-shell, .lp-root) .ar-welcome > .ar-avatar { width: 28px; height: 28px; font-size: 11px; }
+:is(.ar-chat-shell, .lp-root) .ar-welcome-bubbles { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
 :is(.ar-chat-shell, .lp-root) .ar-welcome-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   margin: 0;
   color: var(--ar-ink);
-  font-size: calc(27px * var(--ar-font-scale, 1));
-  font-weight: 600;
-  letter-spacing: -0.04em;
-  line-height: 1.12;
+  font-size: calc(14.5px * var(--ar-font-scale, 1));
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.5;
   overflow-wrap: anywhere;
-  text-wrap: balance;
 }
-:is(.ar-chat-shell, .lp-root) .ar-welcome-title span { color: var(--ar-ink-3); }
+:is(.ar-chat-shell, .lp-root) .ar-welcome-title > span,
+:is(.ar-chat-shell, .lp-root) .ar-welcome-text {
+  max-width: min(100%, 34rem);
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 20px;
+  background: var(--ar-them);
+  color: var(--ar-ink);
+  font-size: calc(14.5px * var(--ar-font-scale, 1));
+  line-height: 1.5;
+}
+:is(.ar-chat-shell, .lp-root) .ar-welcome-title > span:first-child { border-top-left-radius: 6px; }
+:is(.ar-chat-shell, .lp-root) .ar-welcome-title .ar-welcome-intro { font-weight: 600; }
 :is(.ar-chat-shell, .lp-root) .ar-welcome-title .ar-welcome-clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -541,8 +696,7 @@
   line-clamp: 3;
   overflow: hidden;
 }
-:is(.ar-chat-shell, .lp-root) .ar-welcome-title .ar-welcome-clamp[data-plain] { color: inherit; }
-:is(.ar-chat-shell, .lp-root) .ar-welcome-text { margin: 0; color: var(--ar-ink-2); font-size: calc(14px * var(--ar-font-scale, 1)); line-height: 1.55; }
+:is(.ar-chat-shell, .lp-root) .ar-welcome-text { color: var(--ar-ink); }
 
 /* ── Composer ───────────────────────────────────────────────────────────── */
 :is(.ar-chat-shell, .lp-root) .ar-composer-area {
@@ -552,7 +706,7 @@
   width: 100%;
   max-width: 46rem;
   margin: 0 auto;
-  padding: 10px 12px 12px;
+  padding: 8px 12px 10px;
   flex-shrink: 0;
 }
 :is(.ar-chat-shell, .lp-root) .ar-composer-shell { width: 100%; min-width: 0; }
@@ -562,24 +716,37 @@
 :is(.ar-chat-shell, .lp-root) .ar-composer-limit > span { flex: 1; min-width: 0; color: var(--ar-ink-2); }
 :is(.ar-chat-shell, .lp-root) .ar-composer-limit > small { flex: none; font-size: inherit; font-variant-numeric: tabular-nums; }
 :is(.ar-chat-shell, .lp-root) .ar-composer-limit > small[data-full] { color: var(--ar-red, #c0392b); }
+/* A phone messenger's composer: attach sits bare on the left, the field is a
+   pill that holds the send button. */
 :is(.ar-chat-shell, .lp-root)[data-motion] .ar-chat-composer {
   display: flex;
   align-items: flex-end;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
-  padding: 6px 6px 6px 8px;
+  padding: 0;
   border: 0;
-  border-radius: 24px;
-  background: var(--ar-fill);
+  border-radius: 0;
+  background: transparent;
   box-shadow: none;
 }
-:is(.ar-chat-shell, .lp-root)[data-motion] .ar-chat-composer:has(textarea:focus) { background: var(--ar-fill-2); }
+:is(.ar-chat-shell, .lp-root) .ar-composer-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 4px 4px 16px;
+  border-radius: 22px;
+  background: var(--ar-fill);
+  transition: background-color 150ms ease;
+}
+:is(.ar-chat-shell, .lp-root) .ar-composer-field:has(textarea:focus) { background: var(--ar-fill-2); }
 :is(.ar-chat-shell, .lp-root) .ar-chat-composer textarea {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 36px;
   max-height: 160px;
-  padding: 8px 6px;
+  padding: 8px 0;
   overflow-y: auto;
   resize: none;
   font-family: inherit;
@@ -609,16 +776,17 @@
   background: var(--ar-send);
   color: var(--ar-send-ink);
   cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 :is(.ar-chat-shell, .lp-root) .ar-send svg { width: 18px; height: 18px; stroke-width: 2; }
 :is(.ar-chat-shell, .lp-root) .ar-send[data-state="stop"] svg { width: 12px; height: 12px; fill: currentColor; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-send:disabled,
 :is(#alpharecall-chat-root, .lp-root) button.ar-send[data-state="idle"] {
-  background: var(--ar-fill-2);
+  background: transparent;
   color: var(--ar-ink-3);
   cursor: default;
 }
-:is(.ar-chat-shell, .lp-root)[data-theme="dark"] button.ar-send[data-state="idle"] { background: var(--ar-fill-2); }
+:is(.ar-chat-shell, .lp-root)[data-theme="dark"] button.ar-send[data-state="idle"] { background: transparent; }
 /* The preview keeps its own composer markup: give its buttons the same shape. */
 :is(.ar-chat-shell, .lp-root) .ar-chat-composer > button:not(.ar-send):not(.ar-attachment-add) { width: 36px; height: 36px; border-radius: 50%; }
 
@@ -849,13 +1017,13 @@
   transition: filter 150ms ease, background-color 150ms ease;
 }
 :is(.ar-chat-shell, .lp-root) .ar-btn svg { width: 16px; height: 16px; flex: none; }
-:is(.ar-chat-shell, .lp-root) .ar-btn--primary { background: var(--ar-brand); color: var(--ar-brand-ink); }
+:is(.ar-chat-shell, .lp-root) .ar-btn--primary { background: var(--ar-me); color: var(--ar-me-ink); }
 :is(.ar-chat-shell, .lp-root) .ar-btn--primary:hover:not(:disabled) { filter: brightness(1.06); }
 :is(.ar-chat-shell, .lp-root) .ar-btn--secondary { background: var(--ar-panel); color: var(--ar-ink); }
 :is(.ar-chat-shell, .lp-root) .ar-btn--secondary:hover:not(:disabled) { background: var(--ar-fill-2); }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-btn--secondary { background: var(--ar-fill-2); }
 :is(.ar-chat-shell, .lp-root) .ar-btn--lg { min-height: 48px; }
-:is(#alpharecall-chat-root, .lp-root) button.ar-btn--primary:disabled { background: var(--ar-brand); color: var(--ar-brand-ink); opacity: 0.6; cursor: wait; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-btn--primary:disabled { background: var(--ar-me); color: var(--ar-me-ink); opacity: 0.6; cursor: wait; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-btn--secondary:disabled { background: var(--ar-panel); color: var(--ar-ink-3); }
 
 /* Fields: the label sits inside the soft box, the value below it. */
@@ -951,8 +1119,8 @@
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-sheet { background: var(--ar-fill); }
 /* A sheet over the empty thread would leave the welcome avatar peeking above
    its top edge; the welcome steps back while any sheet is open. */
-:is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-sheet-layer) .ar-thread-viewport[data-empty] :is(.ar-welcome, .ar-starter-chips),
-:is(.ar-chat-shell, .lp-root) .ar-chat-views[inert] .ar-thread-viewport[data-empty] :is(.ar-welcome, .ar-starter-chips) {
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-sheet-layer) .ar-thread-viewport[data-empty] :is(.ar-welcome, .ar-welcome-profile, .ar-starter-chips),
+:is(.ar-chat-shell, .lp-root) .ar-chat-views[inert] .ar-thread-viewport[data-empty] :is(.ar-welcome, .ar-welcome-profile, .ar-starter-chips) {
   visibility: hidden;
 }
 :is(.ar-chat-shell, .lp-root) .ar-sheet-handle { width: 36px; height: 4px; flex: none; align-self: center; border-radius: 4px; background: var(--ar-fill-2); }
@@ -1155,9 +1323,9 @@
 :is(.ar-chat-shell, .lp-root) .ar-attachment-add {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  margin-bottom: 1px;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 2px;
   flex: none;
   padding: 0;
   border: 0;
@@ -1166,8 +1334,8 @@
   color: var(--ar-ink-2);
   cursor: pointer;
 }
-:is(.ar-chat-shell, .lp-root) .ar-attachment-add:hover:not(:disabled) { background: var(--ar-fill-2); color: var(--ar-ink); }
-:is(.ar-chat-shell, .lp-root) .ar-attachment-add svg { width: 18px; height: 18px; }
+:is(.ar-chat-shell, .lp-root) .ar-attachment-add:hover:not(:disabled) { background: var(--ar-fill); color: var(--ar-ink); }
+:is(.ar-chat-shell, .lp-root) .ar-attachment-add svg { width: 20px; height: 20px; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-attachment-add:disabled { background: transparent; color: var(--ar-ink-3); opacity: 0.5; }
 :is(.ar-chat-shell, .lp-root) :is(.ar-attachment-list li, .ar-message-attachments button) { background: var(--ar-fill); color: var(--ar-ink); border-radius: 12px; }
 :is(.ar-chat-shell, .lp-root) .ar-turn--user .ar-message-attachments { justify-items: end; }
@@ -1181,8 +1349,14 @@
   .ar-chat-shell .ar-chat-header { padding-top: max(14px, env(safe-area-inset-top)); }
   .ar-chat-shell .ar-thread-viewport { padding: 6px 16px 10px; }
   .ar-chat-shell .ar-chat-composer textarea { font-size: max(16px, calc(14.5px * var(--ar-font-scale, 1))); }
-  .ar-chat-shell .ar-chat-header-btn { width: 38px; height: 38px; }
-  .ar-chat-shell .ar-chat-action-icon { width: 36px; height: 36px; }
+  .ar-chat-shell .ar-chat-header-btn { width: 40px; height: 40px; }
+  /* 40px to tap; the row keeps its visual rhythm with a negative margin. */
+  .ar-chat-shell .ar-chat-action-icon { width: 40px; height: 40px; }
+  .ar-chat-shell .ar-msg-actions { margin: -4px 0 -6px -2px; }
+  .ar-chat-shell .ar-sources-button { height: 40px; padding: 0 10px; }
+  .ar-chat-shell :is(.ar-followup, .ar-starter-chip) { min-height: 40px; }
+  .ar-chat-shell .ar-send { width: 40px; height: 40px; }
+  .ar-chat-shell .ar-composer-field { padding-left: 16px; border-radius: 24px; }
   body.admin-bar #alpharecall-chat-root .ar-chat-shell .ar-chat-panel:not([data-docked]) { top: 46px !important; height: auto !important; }
 }
 @media (prefers-reduced-motion: reduce) {

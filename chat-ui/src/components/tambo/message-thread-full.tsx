@@ -36,6 +36,7 @@ import type { ChatAttachment } from "@/lib/chat-attachments";
 import * as React from "react";
 import { getChatStrings } from "@/strings";
 import { widgetCopy } from "@/lib/widget-copy";
+import { headerIdentity } from "@/lib/header-identity";
 import { CHAT_MESSAGE_MAX, welcomeIntroLine } from "@/lib/widget-limits";
 import { ToolSlotBoundary } from "@/components/chat/tool-slot";
 import { MessageRating, ratedMessageId, type MessageRatingValue } from "@/components/generative-ui/message-rating";
@@ -118,15 +119,64 @@ const ThreadWelcome = () => {
   const theme = React.useContext(WidgetThemeContext);
   const name = assistantName(config);
   const displayName = name || config.headerTitle || strings.assistantFallbackName;
+  const image = assistantImage(config, theme);
+  const identity = headerIdentity({
+    chatbotName: config.chatbotName,
+    headerTitle: config.headerTitle,
+    headerSubtitle: config.headerSubtitle,
+    fallbackName: strings.assistantFallbackName,
+    onlineStatus: strings.onlineStatus,
+    personaStatus: strings.personaStatus,
+  });
   return (
-    <ChatWelcome
-      avatar={<AssistantAvatar name={displayName} imageUrl={assistantImage(config, theme)} size="lg" />}
-      intro={welcomeIntroLine(config.welcomeIntro, name, strings) || undefined}
-      title={config.widgetTitle || strings.welcomeHelp}
-      subtitle={config.welcomeMessage || undefined}
-    />
+    <>
+      {/* A new conversation opens on the contact, as in a messenger: who answers,
+          large, while the header keeps only its buttons (see .ar-welcome-profile). */}
+      <div className="ar-welcome-profile" aria-hidden="true">
+        <AssistantAvatar name={displayName} imageUrl={image} size="lg" />
+        <span className="ar-welcome-profile-name">{identity.name}</span>
+        <span className="ar-welcome-profile-status">{identity.status}</span>
+      </div>
+      <ChatWelcome
+        avatar={<AssistantAvatar name={displayName} imageUrl={image} size="sm" />}
+        intro={welcomeIntroLine(config.welcomeIntro, name, strings) || undefined}
+        title={config.widgetTitle || strings.welcomeHelp}
+        subtitle={config.welcomeMessage || undefined}
+      />
+    </>
   );
 };
+
+const timeOf = (iso: string | undefined) => {
+  const at = iso ? new Date(iso) : null;
+  return at && !Number.isNaN(at.getTime()) ? at : null;
+};
+
+/** The language the dates are written in: the widget's, else the page's. */
+const dateLocale = () => {
+  const configured = typeof window !== "undefined" ? (window as any).AlphaRecallChat?.language : "";
+  const value = String(configured || (typeof document !== "undefined" ? document.documentElement.lang : "") || "it");
+  try { return Intl.DateTimeFormat.supportedLocalesOf(value).length ? value : "it"; } catch { return "it"; }
+};
+
+/** "10:20" for a bubble's tooltip (timestamps show on demand, not on every message). */
+const clockLabel = (iso: string | undefined, locale: string) => {
+  const at = timeOf(iso);
+  return at ? at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : undefined;
+};
+
+/** "Oggi 10:20" or "lun 7 dic, 10:20": the one quiet time mark above the conversation. */
+const dayLabel = (iso: string | undefined, locale: string, today: string) => {
+  const at = timeOf(iso);
+  if (!at) return null;
+  const clock = at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  if (at.toDateString() === new Date().toDateString()) return `${today} ${clock}`;
+  return `${at.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}, ${clock}`;
+};
+
+/** Messages by the assistant (not a person from the team) that group under one avatar. */
+const isAiMessage = (message: RuntimeMessage | undefined) =>
+  !!message && message.role === "assistant" && !message.metadata?.human && !message.metadata?.syntheticWelcome;
 
 type SourceItem = { title: string; url: string | null };
 
@@ -166,6 +216,11 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
     const prevMessageCountRef = React.useRef(0);
     const hasHydratedRef = React.useRef(false);
     const name = assistantName(config) || config.headerTitle || strings.assistantFallbackName;
+    const theme = React.useContext(WidgetThemeContext);
+    const avatarUrl = assistantImage(config, theme);
+    const locale = dateLocale();
+    const firstMessage = messages.find((m) => !m.metadata?.syntheticWelcome);
+    const startedAt = dayLabel(firstMessage?.createdAt, locale, widgetCopy().today);
 
     const lastAssistantId = React.useMemo(() => {
       for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -239,10 +294,17 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
         >
           <div className="ar-thread-stack">
             {onlyWelcome ? <ThreadWelcome /> : null}
+            {!onlyWelcome && startedAt ? <div className="ar-thread-day">{startedAt}</div> : null}
 
             {messages.map((message, index) => {
               if (message.metadata?.syntheticWelcome) return null;
               const isAssistant = message.role === "assistant";
+              const previous = messages[index - 1];
+              // Bubbles from the same sender sit close together; the avatar marks where a group starts.
+              const sameSender = !!previous && !previous.metadata?.syntheticWelcome && (isAssistant
+                ? isAiMessage(previous) && isAiMessage(message)
+                : previous.role === "user");
+              const sentAt = clockLabel(message.createdAt, locale);
               const isStreamingMessage = isRunning && index === messages.length - 1 && isAssistant;
               const generatedComponent =
                 isAssistant && message.toolResult && !message.renderedComponent
@@ -271,10 +333,11 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
                     role="user"
                     message={tamboMessage}
                     className={cn("ar-turn ar-turn--user", entering && "ar-message-enter")}
+                    data-group={sameSender ? "next" : "start"}
                   >
                     <div className="ar-turn-user-body">
                       <MessageAttachments files={message.metadata?.attachments as ChatAttachment[]} client={attachmentClient} />
-                      <MessageContent className="ar-bubble-user" markdown />
+                      <MessageContent className="ar-bubble-user" markdown title={sentAt} />
                     </div>
                   </Message>
                 );
@@ -307,11 +370,15 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
                   message={tamboMessage}
                   isLoading={isStreamingMessage}
                   className={cn("ar-turn ar-turn--ai", entering && "ar-message-enter")}
+                  data-group={sameSender ? "next" : "start"}
                 >
+                  <span className="ar-turn-avatar" aria-hidden="true">
+                    {sameSender ? null : <AssistantAvatar name={name} imageUrl={avatarUrl} size="sm" />}
+                  </span>
                   <div className="ar-answer">
                     <MessageAttachments files={message.metadata?.attachments as ChatAttachment[]} client={attachmentClient} />
                     {hasText ? (
-                      <MessageContent className="ar-answer-text" markdown />
+                      <MessageContent className="ar-answer-text" markdown title={sentAt} />
                     ) : null}
                     {!hasText && toolNarrative ? (
                       <div className="ar-answer-text ar-answer-narrative">{toolNarrative}</div>

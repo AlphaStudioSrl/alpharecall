@@ -1,4 +1,4 @@
-import { brandHeaderColors, contrastColor } from "@/lib/brand-color";
+import { brandHeaderColors, brandTextColors, contrastColor, solidColors } from "@/lib/brand-color";
 
 /**
  * The tenant colors and sizes on the widget root (#alpharecall-chat-root).
@@ -62,6 +62,17 @@ export function applyWidgetRootTheme(root: HTMLElement, config: Record<string, a
   root.style.setProperty("--accent-color", accent);
   root.style.setProperty("--accent-foreground", hexToHsl(contrastColor(accent)));
   root.style.setProperty("--ar-on-accent", contrastColor(accent));
+  // Solid fills (user bubble, send, primary buttons): white text whenever a
+  // slightly deeper shade of the tenant color allows it.
+  const solid = solidColors(primary);
+  root.style.setProperty("--ar-solid", solid.fill);
+  root.style.setProperty("--ar-on-solid", solid.ink);
+  const sendSolid = solidColors(accent);
+  root.style.setProperty("--ar-send-solid", sendSolid.fill);
+  root.style.setProperty("--ar-on-send-solid", sendSolid.ink);
+  const brandText = brandTextColors(primary);
+  root.style.setProperty("--ar-brand-text", brandText.light);
+  root.style.setProperty("--ar-brand-text-dark", brandText.dark);
   // Branded header: honor the configured title color and guarantee both
   // gradient stops clear WCAG AA against it (cards rjvide6yfrwt, 1d1k60cjaawb).
   const header = brandHeaderColors(primary, String(config.titleColor || "") || undefined);

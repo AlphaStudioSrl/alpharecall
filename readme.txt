@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -370,9 +370,8 @@ The libraries compiled into the scripts, each with the public repository of its 
 * Dashboard: in English, the times of the recent activity on Today stay on one line.
 * Readme: what the connection screen sends, the AI model providers behind the answers, and that accounts are for businesses in Italy for now; tested up to WordPress 7.2.
 
-= 0.2.0 =
-* Faster pages: a page now loads only the chat button (17 KB, deferred, never blocking the page); the chat itself is fetched while the page is idle and starts when a visitor reaches for the button, or right away when the chat was left open or the page hosts it. With an invite set, the chat starts once the visitor moves, scrolls, touches or types, so a page nobody uses (a speed test, a crawler) never runs it. On a test page Lighthouse mobile went from 53 to 94.
-* The widget's stylesheet no longer changes elements of your theme that use the class "container".
-* AI agents in the browser (Chrome's WebMCP) see the chat's message field as a tool, "ask_site_assistant": an agent can type a question for your assistant; the visitor still presses send.
+= 0.2.2 =
+* Chat widget redesign: it reads like a messaging app. Both sides speak in bubbles, the assistant's grouped under its avatar; a new chat opens on the assistant's photo and name; suggested questions sit on the visitor's side and wrap above the message field. In the sidebar the conversation sits on a soft background.
+* The visitor's bubble, the send button and the main buttons now carry white text on a slightly deeper shade of your brand colour whenever that passes WCAG AA, instead of dark text on a mid-tone colour; light colours keep dark text. The preview in Personalizzazione shows the same colours.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

@@ -68,13 +68,17 @@ export function ChatWelcome({ title, subtitle, intro, avatar }: {
   return (
     <div className="ar-welcome">
       {avatar}
-      {/* The title is clamped (see .ar-welcome-clamp): a long one used to grow
-          upward under the header. The full text stays in the tooltip. */}
-      <h2 className="ar-welcome-title" title={title.length > 60 ? title : undefined}>
-        {intro ? <>{intro}<br /><span className="ar-welcome-clamp">{title}</span></> : <span className="ar-welcome-clamp" data-plain="">{title}</span>}
-      </h2>
-      {/* Same cap as the editor and the PHP save; a longer text saved before it is cut on a word. */}
-      {subtitle ? <p className="ar-welcome-text">{clampText(subtitle, WELCOME_MESSAGE_MAX)}</p> : null}
+      {/* The greeting reads as the assistant's first messages: one bubble per
+          line, grouped under one avatar like any other answer. */}
+      <div className="ar-welcome-bubbles">
+        {/* The title is clamped (see .ar-welcome-clamp): a long one used to grow
+            upward under the header. The full text stays in the tooltip. */}
+        <h2 className="ar-welcome-title" title={title.length > 60 ? title : undefined}>
+          {intro ? <><span className="ar-welcome-intro">{intro}</span>{" "}<span className="ar-welcome-clamp">{title}</span></> : <span className="ar-welcome-clamp" data-plain="">{title}</span>}
+        </h2>
+        {/* Same cap as the editor and the PHP save; a longer text saved before it is cut on a word. */}
+        {subtitle ? <p className="ar-welcome-text">{clampText(subtitle, WELCOME_MESSAGE_MAX)}</p> : null}
+      </div>
     </div>
   );
 }
@@ -259,6 +263,8 @@ export function ChatComposer({ value, onChange, onSubmit, busy, disabled = false
       {attachments && <AttachmentDraftList draft={attachments} disabled={busy || disabled} />}
       <form className="ar-chat-composer" {...toolAttrs} noValidate onSubmit={(event) => { event.preventDefault(); if (canSend) onSubmit(); }}>
         {attachments && <AttachmentPicker draft={attachments} disabled={busy || disabled} />}
+        {/* The field and its send button share one pill; attach sits outside it, as in a phone messenger. */}
+        <div className="ar-composer-field">
         <textarea
           ref={(el) => { fieldRef.current = el; if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 160)}px`; } }}
           name="message" {...(agentTool ? { toolparamdescription: COMPOSER_AGENT_TOOL.param, required: true } : {})}
@@ -282,6 +288,7 @@ export function ChatComposer({ value, onChange, onSubmit, busy, disabled = false
             <ArrowUp aria-hidden="true" />
           </button>
         )}
+        </div>
       </form>
       {/* Card fgcgu1tr9ee0: no height while empty, always there so a change is announced. */}
       {limit && (

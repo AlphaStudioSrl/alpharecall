@@ -1,4 +1,9 @@
-AlphaRecall changelog: versions before 0.2.0. The current versions are in readme.txt.
+AlphaRecall changelog: versions before 0.2.1. The current versions are in readme.txt.
+
+= 0.2.0 =
+* Faster pages: a page now loads only the chat button (17 KB, deferred, never blocking the page); the chat itself is fetched while the page is idle and starts when a visitor reaches for the button, or right away when the chat was left open or the page hosts it. With an invite set, the chat starts once the visitor moves, scrolls, touches or types, so a page nobody uses (a speed test, a crawler) never runs it. On a test page Lighthouse mobile went from 53 to 94.
+* The widget's stylesheet no longer changes elements of your theme that use the class "container".
+* AI agents in the browser (Chrome's WebMCP) see the chat's message field as a tool, "ask_site_assistant": an agent can type a question for your assistant; the visitor still presses send.
 
 = 0.1.99 =
 * Chat: the sources of an answer are one "6 fonti" button next to copy and retry, which opens the list in a sheet; suggested questions sit above the message field, wrap instead of being cut, and step aside while the visitor types.
