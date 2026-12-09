@@ -9,6 +9,7 @@
         "src/lib/dock-slot-find.ts",
         "src/lib/host-theme.ts",
         "src/lib/invite-gate.ts",
+        "src/lib/launcher-style.ts",
         "src/lib/storage-expiry.ts",
         "src/lib/widget-boot.ts",
         "src/lib/widget-image-urls.ts",

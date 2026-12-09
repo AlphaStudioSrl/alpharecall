@@ -205,7 +205,8 @@ export function RequestDraft({
   const done = state === "sent";
   const closed = !!error?.final;
   const editable = state === "review" && !closed;
-  const visible = fields.filter((f) => (values[f.id] ?? "").trim() || editing === f.id);
+  // An empty field the visitor may fill (a missing phone or e-mail) stays as an "add" row while the card is editable.
+  const visible = fields.filter((f) => (values[f.id] ?? "").trim() || editing === f.id || (editable && !f.readOnly));
 
   return (
     <article
@@ -254,6 +255,15 @@ export function RequestDraft({
                 </label>
                 <button type="button" className="ar-icon-btn" aria-label={copy.draftDone} onClick={close}>
                   <Check aria-hidden="true" />
+                </button>
+              </div>
+            );
+          }
+          if (!value.trim()) {
+            return (
+              <div key={field.id} className="ar-draft-row" data-empty="true">
+                <button type="button" className="ar-text-btn" onClick={() => setEditing(field.id)}>
+                  {copy.draftAdd(field.label)}
                 </button>
               </div>
             );

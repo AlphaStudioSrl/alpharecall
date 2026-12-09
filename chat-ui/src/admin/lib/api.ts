@@ -502,43 +502,6 @@ export async function adminAjax<T = unknown>(
   return (data.data || {}) as T;
 }
 
-export async function ajaxFetchPages(params: {
-  page: number;
-  perPage: number;
-  search: string;
-}): Promise<{ pages: unknown[]; totalPages: number }> {
-  const { ajaxUrl, ajaxNonce } = getConfig();
-  if (!ajaxUrl || !ajaxNonce) throw new Error("Something went wrong. Try again.");
-
-  const payload = new URLSearchParams();
-  payload.set("action", "alpharecall_pages");
-  payload.set("nonce", ajaxNonce);
-  payload.set("page", String(params.page));
-  payload.set("per_page", String(params.perPage));
-  if (params.search) {
-    payload.set("search", params.search);
-  }
-
-  const res = await fetch(ajaxUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-    },
-    body: payload.toString(),
-  });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data?.success) {
-    const message = data?.data?.error || "Something went wrong. Try again.";
-    throw new Error(message);
-  }
-
-  return {
-    pages: data.data?.pages || [],
-    totalPages: data.data?.total_pages || 1,
-  };
-}
-
 export async function saveSettings(
   endpoint: string,
   body: Record<string, unknown>

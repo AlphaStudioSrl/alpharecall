@@ -8,16 +8,24 @@ export type Range = [number, number];
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 
-/** Minutes-from-midnight ranges in an hours string; [] when it is not a time range. */
-export function parseHours(text: string): Range[] {
+const DAY = 24 * 60;
+
+/**
+ * Minutes-from-midnight ranges in an hours string; [] when it is not a time range.
+ * With `overnight`, a range that ends before its start ("22:00-02:00") runs
+ * past midnight and ends after 24:00 ([1320, 1560]); without it, it is dropped.
+ */
+export function parseHours(text: string, overnight = false): Range[] {
   const ranges: Range[] = [];
   const re = /(\d{1,2})(?:[:.](\d{2}))?\s*(?:-|–|—|alle|a|to)\s*(\d{1,2})(?:[:.](\d{2}))?/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     const start = Number(m[1]) * 60 + Number(m[2] || 0);
     let end = Number(m[3]) * 60 + Number(m[4] || 0);
-    if (end === 0) end = 24 * 60;
-    if (start < 24 * 60 && end <= 24 * 60 && end > start) ranges.push([start, end]);
+    if (end === 0) end = DAY;
+    if (start >= DAY || end > DAY) continue;
+    if (overnight && end < start) end += DAY;
+    if (end > start) ranges.push([start, end]);
   }
   return ranges;
 }
@@ -65,7 +73,7 @@ export function openingStatus(
   let any = false;
   for (const d of WEEKDAYS) {
     const t = text(d);
-    const r = parseHours(t);
+    const r = parseHours(t, true);
     if (t && !r.length && !/^(chius[oa]|closed)\b/i.test(t)) return null;
     ranges[d] = r.sort((a, b) => a[0] - b[0]);
     if (r.length) any = true;
@@ -74,11 +82,15 @@ export function openingStatus(
   const now = nowIn(timezone, date);
   if (!now) return null;
   const today = ranges[now.day];
-  const current = today.find(([s, e]) => now.minutes >= s && now.minutes < e);
-  if (current) return { open: true, closesAt: hhmm(current[1]) };
+  const i = WEEKDAYS.indexOf(now.day);
+  // Yesterday's range that ran past midnight is still open this morning.
+  const spill = ranges[WEEKDAYS[(i + 6) % 7]]
+    .filter(([, e]) => e > DAY)
+    .map(([, e]): Range => [0, e - DAY]);
+  const current = [...spill, ...today].find(([s, e]) => now.minutes >= s && now.minutes < e);
+  if (current) return { open: true, closesAt: hhmm(current[1] > DAY ? current[1] - DAY : current[1]) };
   const later = today.find(([s]) => s > now.minutes);
   if (later) return { open: false, opensAt: hhmm(later[0]), when: "today" };
-  const i = WEEKDAYS.indexOf(now.day);
   for (let step = 1; step <= 7; step++) {
     const d = WEEKDAYS[(i + step) % 7];
     if (ranges[d].length) return { open: false, opensAt: hhmm(ranges[d][0][0]), when: step === 1 ? "tomorrow" : d };

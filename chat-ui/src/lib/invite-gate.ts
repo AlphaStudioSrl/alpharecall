@@ -6,7 +6,7 @@ import { getGatedItem, hasSessionChoice } from "@/lib/consent-storage";
  * `inviteMayShow` to decide whether to load the app before the delay runs out.
  */
 
-/** Session flag: the visitor closed the invite or opened the chat during this visit. */
+/** Session flag: the invite showed, or the visitor opened the chat, during this visit. */
 export const TEASER_SESSION_KEY = () => `alpharecall_teaser_closed:${window.location.host}`;
 /** When the invite last showed or was closed: 24 hours of quiet after that. */
 export const TEASER_DISMISSED_KEY = () => `alpharecall_teaser_dismissed:${window.location.host}`;

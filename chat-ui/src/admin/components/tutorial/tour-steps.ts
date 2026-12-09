@@ -78,9 +78,3 @@ export const SECTION_TOURS: Record<TourSection, TourStep[]> = {
   ],
   // The Upgrade page has no tour: a pricing table explains itself.
 };
-
-export const TOUR_SECTIONS = Object.keys(SECTION_TOURS) as TourSection[];
-
-export function isTourSection(value: string): value is TourSection {
-  return (TOUR_SECTIONS as string[]).includes(value);
-}

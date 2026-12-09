@@ -1,5 +1,7 @@
 import { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect, useId } from "react";
-import { BookOpen, Check, Copy, MessageSquare, Monitor, RotateCcw, Smartphone, Volume2, VolumeX, X } from "lucide-react";
+import { PEEK_HOLD_MS, composerPlaceholder, launcherFaceUrl, launcherHeight, launcherShowsFace, launcherStyleOf, launcherTexts } from "@/lib/launcher-style";
+import { LauncherContent } from "@/components/launcher-content";
+import { BookOpen, Check, Copy, Monitor, RotateCcw, Smartphone, Volume2, VolumeX, X } from "lucide-react";
 import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
 import { useApp } from "@/admin/app-context";
 import { Segmented } from "@/admin/components/shared/kit";
@@ -35,7 +37,8 @@ import { getChatStrings } from "@/strings";
 import "./live-widget-preview.css";
 import { welcomeIntroLine } from "@/lib/widget-limits";
 
-export type LauncherStyle = "pill" | "circle" | "rounded-square" | "text-only";
+import type { LauncherStyle } from "@/lib/launcher-style";
+export type { LauncherStyle };
 
 export interface PreviewFaqEntry {
   id: number | string;
@@ -90,6 +93,8 @@ export interface LivePreviewProps extends MotionSettings {
   position: string;
   launcherStyle: LauncherStyle;
   widgetStyle?: string;
+  /** Off: on the phone the chat opens as a sheet under the top of the page (lib/phone-frame.ts). */
+  phoneFullscreen?: boolean;
   launcherAnimation?: string;
   marginX?: number;
   marginY?: number;
@@ -180,6 +185,11 @@ const EN_STRINGS = {
   retryMessage: "Retry",
   thinking: "Analyzing the information...",
   chatTab: "Chat",
+  launcherPeek: "Questions? Ask us",
+  launcherAskName: "Ask {name}",
+  launcherAskUs: "Ask us",
+  launcherReplyTime: "Replies in seconds",
+  launcherAskPlaceholder: "Ask a question...",
   faqTab: "FAQ",
   dismissLabel: "Dismiss",
 };
@@ -235,6 +245,7 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
     position,
     launcherStyle = "pill",
     widgetStyle = "sidepanel",
+    phoneFullscreen = true,
     launcherAnimation = "none",
     marginX = 24,
     marginY = 24,
@@ -283,6 +294,14 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
   }, []);
   const [launcherDemo, setLauncherDemo] = useState(0);
   const launcherMotion = useLauncherMotion(launcherAnimation, !isOpen, props, launcherDemo);
+  // Si apre shows its label when it is picked or replayed, as it does once on a page.
+  const [peekOpen, setPeekOpen] = useState(false);
+  useEffect(() => {
+    if (launcherStyleOf(launcherStyle) !== "peek") return undefined;
+    setPeekOpen(true);
+    const timer = window.setTimeout(() => setPeekOpen(false), PEEK_HOLD_MS);
+    return () => { window.clearTimeout(timer); setPeekOpen(false); };
+  }, [launcherStyle, launcherDemo]);
   const openPreview = useCallback(() => {
     setIsOpen(true);
     previewSound("openSound");
@@ -325,6 +344,8 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
       setIsOpen(false);
       return;
     }
+    // A phone-only setting: show it on the phone.
+    if (focusTarget === "phone") setDevice("mobile");
     setIsOpen(true);
     if (focusTarget === "welcome") {
       handleClear();
@@ -380,10 +401,11 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
   const launcherImage = launcherImageUrl(props, resolvedTheme);
   const avatarSrc = avatarImageUrl({ logoUrl, logoUrlDark: props.logoUrlDark, defaultAvatarUrl: props.defaultAvatarUrl }, resolvedTheme);
   const avatarUrl = isSafeImageUrl(avatarSrc) ? avatarSrc : null;
-  const compactLauncher = launcherStyle === "circle" || launcherStyle === "rounded-square";
-  const hasLauncherImage = launcherStyle !== "text-only" && isSafeImageUrl(launcherImage);
-  const hasLauncherImageLabel = hasLauncherImage && !compactLauncher && !!launcherLabel;
-  const launcherHeight = compactLauncher ? 58 : 54;
+  const shape = launcherStyleOf(launcherStyle);
+  const launcherText = launcherTexts(shape, { launcherLabel, chatbotName, inputPlaceholder }, strings);
+  const launcherFace = launcherShowsFace(shape) ? launcherFaceUrl(props, resolvedTheme) : "";
+  // Barra domanda opens into the chat with the box in its place (app.tsx).
+  const launcherSpace = shape === "ask-bar" ? 0 : launcherHeight(shape) + 14;
   const fScale = fontScale || 1;
   const btnColor = buttonColor || primaryColor;
   const accent = accentColor || primaryColor;
@@ -508,15 +530,19 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
   // A side panel pushes the page aside, as the live widget does with the body.
   const pagePush = isOpen && !isMobile && !isPopup ? panelW : 0;
 
-  const panelStyle: React.CSSProperties = isMobile
+  // As widget-design.css draws the live widget's sheet when "Schermo intero sul telefono" is off.
+  const phoneSheet = isMobile && !phoneFullscreen;
+  const panelStyle: React.CSSProperties = phoneSheet
+    ? { inset: `max(56px, 12%) 8px 8px`, width: "auto", height: "auto", borderRadius: `${radius || 18}px` }
+    : isMobile
     ? { inset: 0, width: "100%", height: "100%", borderRadius: "0" }
     : isPopup
       ? {
           width: panelW,
           height: panelH,
           maxWidth: `calc(100% - ${marginX * 2}px)`,
-          maxHeight: `calc(100% - ${marginY + launcherHeight + 60}px)`,
-          bottom: marginY + launcherHeight + 14,
+          maxHeight: `calc(100% - ${marginY + launcherSpace + 46}px)`,
+          bottom: marginY + launcherSpace,
           borderRadius: `${radius || 18}px`,
           ...(isLeft ? { left: marginX } : { right: marginX }),
         }
@@ -584,9 +610,11 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
             data-widget-style={widgetStyle}
             style={cssVars}
           >
+            {phoneSheet ? <div className="we-phone-scrim" data-open={isOpen ? "true" : "false"} aria-hidden="true" /> : null}
             <div
               id={panelId}
               className="ar-chat-panel"
+              data-phone-fullscreen={phoneSheet ? "false" : undefined}
               role="region"
               aria-label={title}
               onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closePreview(); } }}
@@ -713,7 +741,7 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
                           onSubmit={() => fakeSend(draft)}
                           busy={isRunning}
                           onCancel={() => { clearTimeout(replyTimer.current); setIsRunning(false); }}
-                          placeholder={inputPlaceholder || strings.inputPlaceholder}
+                          placeholder={composerPlaceholder(shape, { inputPlaceholder }, strings)}
                           inputLabel={t("widget.inputDefault")}
                           sendLabel={t("widget.previewSend")}
                           stopLabel={t("widget.previewStop")}
@@ -739,7 +767,7 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
                   <a href={props.privacyNoticeUrl} target="_blank" rel="noopener noreferrer" title={strings.privacyNoticeLinkLabel}>{strings.privacyShort}</a>
                 ) : null}
                 {!props.logoRemoval ? (
-                  <a className="ar-chat-branding" href="https://alpharecall.com" target="_blank" rel="noopener noreferrer">Powered by Alpha Recall</a>
+                  <a className="ar-chat-branding" href="https://alpharecall.com" target="_blank" rel="noopener noreferrer"><span className="ar-chat-branding-prefix">Powered by </span>Alpha Recall</a>
                 ) : null}
               </LegalFooter>
             </div>
@@ -771,29 +799,17 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
                   type="button"
                   className="ar-chat-launcher"
                   key={launcherDemo}
-                  data-style={launcherStyle}
+                  data-style={shape}
                   data-animation={launcherMotion.animation}
-                  data-image={hasLauncherImage || undefined}
-                  data-image-label={hasLauncherImageLabel || undefined}
+                  data-peek={peekOpen ? "open" : undefined}
                   onClick={openPreview}
-                  aria-label={launcherLabel || strings.chatTab}
+                  aria-label={launcherText.aria}
                   aria-controls={panelId}
                   aria-expanded={isOpen}
-                  style={{
-                    backgroundColor: hasLauncherImage ? "transparent" : btnColor,
-                    color: contrastColor(btnColor),
-                    borderRadius: launcherStyle === "rounded-square" ? "18px" : `${Number(buttonRadius || 999)}px`,
-                    ...(compactLauncher ? { width: launcherHeight, height: launcherHeight } : {}),
-                  }}
+                  style={{ "--ar-launcher-brand": btnColor, "--ar-launcher-ink": contrastColor(btnColor) } as React.CSSProperties}
                 >
-                  {launcherStyle !== "text-only" && (hasLauncherImage
-                    ? <span className="ar-launcher-image" aria-hidden="true"><img src={launcherImage} alt="" /></span>
-                    : <MessageSquare className="ar-launcher-icon" aria-hidden="true" />)}
-                  {launcherStyle === "text-only" ? (
-                    <span className="ar-launcher-label">{launcherLabel || "Chat"}</span>
-                  ) : compactLauncher ? null : (
-                    launcherLabel ? <span className="ar-launcher-label">{launcherLabel}</span> : null
-                  )}
+                  <LauncherContent style={shape} label={launcherText.label} sub={launcherText.sub}
+                    faceUrl={isSafeImageUrl(launcherFace) ? launcherFace : null} />
                 </button>
               ) : null}
             </div>

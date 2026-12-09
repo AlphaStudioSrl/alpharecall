@@ -408,16 +408,6 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-coupon-code code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 600; letter-spacing: 0.06em; background: transparent; padding: 0; }
 :is(#alpharecall-chat-root, .lp-root) .ar-coupon-code b { color: var(--ar-ok); font-weight: 600; }
 
-/* ── Quick answers (clarify without a question flow) ───────────────────── */
-:is(#alpharecall-chat-root, .lp-root) .ar-choice-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-:is(#alpharecall-chat-root, .lp-root) button.ar-choice-chip {
-  min-height: 36px; margin: 0; padding: 0 14px; border: 0; border-radius: 999px;
-  background: var(--ar-fill); color: var(--ar-ink); font: inherit; font-size: calc(13.5px * var(--ar-font-scale, 1)); font-weight: 400; cursor: pointer;
-}
-:is(#alpharecall-chat-root, .lp-root) button.ar-choice-chip:hover:not(:disabled) { background: var(--ar-fill-2); }
-:is(#alpharecall-chat-root, .lp-root) button.ar-choice-chip:disabled { background: var(--ar-fill); color: var(--ar-ink-3); }
-:is(#alpharecall-chat-root, .lp-root) button.ar-choice-chip[data-picked]:disabled { background: var(--ar-brand); color: var(--ar-brand-ink); font-weight: 500; }
-
 /* ── Forms on a card (search refinement, quick checkout) ───────────────── */
 :is(#alpharecall-chat-root, .lp-root) .ar-card.ar-form-card { gap: 8px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-form-card > .ar-card-head { margin-bottom: 4px; }

@@ -72,6 +72,12 @@ interface ChatStrings {
   step: string;
   // Tab labels + FAQ help center
   chatTab: string;
+  // The chat button's words (src/lib/launcher-style.ts)
+  launcherPeek: string;
+  launcherAskName: string;
+  launcherAskUs: string;
+  launcherReplyTime: string;
+  launcherAskPlaceholder: string;
   faqTab: string;
   faqSearchPlaceholder: string;
   faqClearSearch: string;
@@ -225,6 +231,11 @@ const DEFAULTS: ChatStrings = {
   complete: "Concludi",
   step: "Passo",
   chatTab: "Chat",
+  launcherPeek: "Domande? Scrivici",
+  launcherAskName: "Chiedi a {name}",
+  launcherAskUs: "Chiedi a noi",
+  launcherReplyTime: "Risponde in pochi secondi",
+  launcherAskPlaceholder: "Fai una domanda...",
   faqTab: "Domande",
   faqSearchPlaceholder: "Cerca una risposta...",
   faqClearSearch: "Cancella ricerca",

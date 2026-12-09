@@ -31,8 +31,6 @@ export type RuntimeConfig = {
   setFollowups: (items: string[]) => void;
   visitorToken?: string | null;
   deviceId?: string | null;
-  enableHumanPolling?: boolean;
-  isOpen?: boolean;
   onFeedback?: (event: "send" | "reply") => void;
   beforeSend?: (text: string) => Promise<SendPermission> | SendPermission;
 };
@@ -96,6 +94,8 @@ type ChatRuntimeContextValue = {
   cancel: () => void;
   clearConversation: () => void;
   appendHumanMessage: (text: string, source?: { id?: number; created_at?: string; conversationId: number; attachments?: ChatAttachment[]; profile_name?: string }) => void;
+  /** The server no longer has this thread (404): stop naming it in new turns. */
+  forgetConversation: (conversationId: number) => void;
 };
 
 const ChatRuntimeContext = React.createContext<ChatRuntimeContextValue | null>(null);
@@ -103,6 +103,23 @@ const ChatRuntimeContext = React.createContext<ChatRuntimeContextValue | null>(n
 const LOCAL_PROJECT_ID = "alpharecall-local";
 const STREAM_DISABLED_KEY = "alpharecall_stream_disabled";
 const DEFAULT_TOOL_NAME = "tool";
+/** Statuses the stream proxy uses to refuse one request (body too long, bad
+ * attachment, malformed visitor token), with a visitor-facing SSE error frame. */
+const STREAM_REFUSAL_STATUSES = new Set([400, 413, 422]);
+
+/** The `error` of the first `data: {...}` frame of a refused stream, or "". */
+export const streamErrorText = (body: string): string => {
+  for (const line of body.split(/\r?\n/)) {
+    if (!line.startsWith("data:")) continue;
+    try {
+      const parsed = JSON.parse(line.slice(5).trim());
+      if (parsed && typeof parsed.error === "string" && parsed.error.trim()) return parsed.error.trim();
+    } catch {
+      // not a JSON frame
+    }
+  }
+  return "";
+};
 
 const toolStatusMessage = (toolNames: string[]) => {
   const statuses = getChatStrings().toolStatuses || {};
@@ -349,16 +366,6 @@ const mapStoredRowToMessages = (row: any, threadId: string): TamboThreadMessage[
   return [assistantWithTool, toolMessage];
 };
 
-const getLatestCreatedAt = (rows: any[]) => {
-  let latest: string | null = null;
-  for (const row of rows) {
-    if (!row?.created_at) continue;
-    const value = String(row.created_at);
-    if (!latest || value > latest) latest = value;
-  }
-  return latest;
-};
-
 const isAbortError = (error: unknown) => {
   if (!error || typeof error !== "object") return false;
   const err = error as { name?: string };
@@ -502,8 +509,6 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
   const inflightRef = React.useRef<Record<string, InflightRequest>>({});
 
   const loadedConversationIdsRef = React.useRef<Set<number>>(new Set());
-  const pollingLastSeenRef = React.useRef<Record<string, string | null>>({});
-  const seenHumanMessagesRef = React.useRef<Record<string, Set<string>>>({});
 
   const authHeaders = React.useCallback((cfg: RuntimeConfig) => {
     return {
@@ -660,33 +665,41 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     [updateThread]
   );
 
-  const fetchStoredMessages = React.useCallback(
-    async (conversationId: number, after?: string | null) => {
-      const query = after ? `?after=${encodeURIComponent(after)}` : "";
-      const response = await fetch(
-        restEndpoint(configRef.current.restBase, `/chat-threads/${conversationId}/messages${query}`),
-        {
-          headers: authHeaders(configRef.current),
-        }
-      );
-      if (!response.ok) {
-        // 403/404 means this thread no longer belongs to the visitor (stale/abandoned):
-        // surface it so the poller can stop instead of spamming forever.
-        const forbidden = response.status === 403 || response.status === 404;
-        return { rows: [] as any[], latest: after || null, forbidden };
+  /** A thread the server no longer has (deleted by retention): the next
+   * question starts a new one instead of naming the dead id. */
+  const forgetConversation = React.useCallback(
+    (conversationId: number) => {
+      loadedConversationIdsRef.current.delete(conversationId);
+      for (const [threadId, id] of Object.entries(conversationByThreadRef.current)) {
+        if (id !== conversationId) continue;
+        conversationByThreadRef.current[threadId] = null;
+        updateThread(threadId, (thread) => ({
+          ...thread,
+          metadata: { ...(thread.metadata || {}), conversation_id: null },
+        }));
       }
-      const data = (await response.json()) as MessageRowsResponse;
-      const rows = parseRows(data);
-      return { rows, latest: getLatestCreatedAt(rows), forbidden: false,
-        status: !Array.isArray(data) ? data.status : undefined };
+      if (normalizeConversationId(configRef.current.conversationId) === conversationId) {
+        configRef.current.setConversationId(null);
+      }
     },
-    [authHeaders]
+    [updateThread]
   );
 
   const loadConversationHistory = React.useCallback(
     async (threadId: string, conversationId: number) => {
       try {
-        const { rows, latest, status } = await fetchStoredMessages(conversationId);
+        const response = await fetch(
+          restEndpoint(configRef.current.restBase, `/chat-threads/${conversationId}/messages`),
+          { headers: authHeaders(configRef.current) }
+        );
+        if (response.status === 404) {
+          forgetConversation(conversationId);
+          return;
+        }
+        if (!response.ok) return;
+        const data = (await response.json()) as MessageRowsResponse;
+        const rows = parseRows(data);
+        const status = !Array.isArray(data) ? data.status : undefined;
         const mapped = rows.flatMap((row) => mapStoredRowToMessages(row, threadId));
 
         updateThread(threadId, (thread) => ({
@@ -697,20 +710,11 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
           statusMessage: "",
           metadata: { ...thread.metadata, chat_status: status },
         }));
-
-        pollingLastSeenRef.current[threadId] = latest;
-        const seen = new Set<string>();
-        rows.forEach((row) => {
-          if (row?.role !== "human") return;
-          const dedupeKey = String(row?.id ?? `${row?.created_at || ""}:${row?.content || ""}`);
-          seen.add(dedupeKey);
-        });
-        seenHumanMessagesRef.current[threadId] = seen;
       } catch {
         // ignore history fetch errors
       }
     },
-    [fetchStoredMessages, updateThread]
+    [authHeaders, forgetConversation, updateThread]
   );
 
   const switchCurrentThread = React.useCallback(
@@ -1288,12 +1292,25 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
                 }
 
                 if (fullText) setAssistantText(fullText);
-              } else if (
-                streamRes.status >= 400 &&
-                typeof window !== "undefined" &&
-                window.sessionStorage
-              ) {
-                window.sessionStorage.setItem(STREAM_DISABLED_KEY, "1");
+              } else {
+                // The proxy refused this one request (too long, a bad
+                // attachment, an expired session) with an SSE error frame:
+                // show its message. /chat would refuse the same payload and
+                // the stream still works for the next turn.
+                const refusal = STREAM_REFUSAL_STATUSES.has(streamRes.status)
+                  ? streamErrorText(await streamRes.text().catch(() => ""))
+                  : "";
+                if (refusal) {
+                  replyFailed = true;
+                  streamHandled = true;
+                  setAssistantText(refusal);
+                } else if (
+                  streamRes.status >= 400 &&
+                  typeof window !== "undefined" &&
+                  window.sessionStorage
+                ) {
+                  window.sessionStorage.setItem(STREAM_DISABLED_KEY, "1");
+                }
               }
               break;
             }
@@ -1480,132 +1497,6 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     setCurrentThreadId,
   ]);
 
-  React.useEffect(() => {
-    if (!config.enableHumanPolling) return;
-    if (config.isOpen === false) return;
-
-    const threadId = currentThreadIdRef.current;
-    if (!threadId) return;
-
-    const conversationId =
-      conversationByThreadRef.current[threadId] || normalizeConversationId(configRef.current.conversationId);
-    if (!conversationId) return;
-
-    let cancelled = false;
-    let running = false;
-    let timer: number | null = null;
-    let idlePolls = 0;
-
-    const schedule = (delayMs: number) => {
-      if (cancelled) return;
-      if (timer !== null) {
-        window.clearTimeout(timer);
-      }
-      timer = window.setTimeout(() => {
-        if (cancelled) return;
-        void poll();
-      }, delayMs);
-    };
-
-    const poll = async () => {
-      if (cancelled || running) return;
-      const visibilityState =
-        typeof document.visibilityState === "string" ? document.visibilityState : "visible";
-      if (visibilityState !== "visible") {
-        schedule(12000);
-        return;
-      }
-
-      running = true;
-      try {
-        const after = pollingLastSeenRef.current[threadId] || null;
-        const { rows, latest, forbidden, status } = await fetchStoredMessages(conversationId, after);
-        if (cancelled) return;
-        if (forbidden) {
-          // Stale/abandoned thread: stop this poller (the finally won't reschedule
-          // once cancelled). A thread switch re-runs the effect with a fresh poller.
-          cancelled = true;
-          return;
-        }
-
-        if (status) {
-          setConversationStatus(conversationId, status);
-        }
-
-        let humanCount = 0;
-        let seenSet = seenHumanMessagesRef.current[threadId];
-        if (!seenSet) {
-          seenSet = new Set<string>();
-          seenHumanMessagesRef.current[threadId] = seenSet;
-        }
-
-        rows.forEach((row) => {
-          if (row?.role !== "human") return;
-
-          const dedupeKey = String(row?.id ?? `${row?.created_at || ""}:${row?.content || ""}`);
-          if (seenSet.has(dedupeKey)) return;
-          seenSet.add(dedupeKey);
-
-          if (seenSet.size > 512) {
-            const trimmed = Array.from(seenSet).slice(-256);
-            seenHumanMessagesRef.current[threadId] = new Set(trimmed);
-            seenSet = seenHumanMessagesRef.current[threadId];
-          }
-
-          humanCount += 1;
-          appendMessage(
-            threadId,
-            createMessage({
-              id: row?.id ? `human-${row.id}` : undefined,
-              threadId,
-              role: "assistant",
-              content: row?.content ? textPart(String(row.content)) : [],
-              createdAt: row?.created_at ? new Date(row.created_at).toISOString() : nowISO(),
-              metadata: { human: true, ...operatorOf(row), attachments: row?.attachments || [] },
-            })
-          );
-        });
-
-        if (latest) {
-          pollingLastSeenRef.current[threadId] = latest;
-        }
-
-        if (humanCount > 0) configRef.current.onFeedback?.("reply");
-        idlePolls = humanCount > 0 ? 0 : Math.min(idlePolls + 1, 8);
-      } catch (err) {
-        if (import.meta.env.DEV) console.warn("Runtime polling error:", err);
-      } finally {
-        running = false;
-        if (cancelled) return;
-        schedule(idlePolls >= 3 ? 8000 : 4000);
-      }
-    };
-
-    const onVisibilityChange = () => {
-      if (cancelled || running) return;
-      const visibilityState =
-        typeof document.visibilityState === "string" ? document.visibilityState : "visible";
-      if (visibilityState === "visible") {
-        idlePolls = 0;
-        schedule(150);
-      }
-    };
-
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    schedule(0);
-
-    return () => {
-      cancelled = true;
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      if (timer !== null) {
-        window.clearTimeout(timer);
-      }
-    };
-    // currentThreadId + conversationId are in deps so the poller re-targets the
-    // active thread on reset/switch (cleanup cancels the old one) instead of
-    // polling a stale thread forever.
-  }, [appendMessage, setConversationStatus, config.enableHumanPolling, config.isOpen, fetchStoredMessages, currentThreadId, config.conversationId]);
-
   const currentThread =
     threadMap[currentThreadId] ||
     createThread(currentThreadId, conversationByThreadRef.current[currentThreadId] ?? null);
@@ -1740,8 +1631,6 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       [threadId]: null,
     };
     loadedConversationIdsRef.current.clear();
-    pollingLastSeenRef.current = {};
-    seenHumanMessagesRef.current = {};
 
     setThreadMap({
       [threadId]: createThread(threadId, null),
@@ -1786,8 +1675,9 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       cancel: cancelCurrent,
       clearConversation,
       appendHumanMessage,
+      forgetConversation,
     }),
-    [appendHumanMessage, attachmentClient, cancelCurrent, clearConversation, currentThread.id, currentThread.statusMessage, currentThread.metadata?.chat_status, currentThread.metadata?.handoff_contact, currentThread.messages, isRunning, runtimeError, runtimeMessages, sendMessage, setConversationStatus]
+    [appendHumanMessage, attachmentClient, cancelCurrent, forgetConversation, clearConversation, currentThread.id, currentThread.statusMessage, currentThread.metadata?.chat_status, currentThread.metadata?.handoff_contact, currentThread.messages, isRunning, runtimeError, runtimeMessages, sendMessage, setConversationStatus]
   );
 
   const threads = React.useMemo(() => {

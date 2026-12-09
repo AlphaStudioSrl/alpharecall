@@ -124,7 +124,8 @@ export function AgendaPage() {
   const { params } = useView();
   const { clearParams } = useNav();
   const visible = useVisibleCollections();
-  const data = useConversionsData();
+  // Bookings only: the other collections were four unused requests per visit.
+  const data = useConversionsData({ only: ["appointments"] });
   const { appointments, appointmentsTotal, loading, loadingMore, errors, loadMoreErrors, reload, loadMore } = data;
   const now = useNow();
   const rootRef = useRef<HTMLDivElement>(null);

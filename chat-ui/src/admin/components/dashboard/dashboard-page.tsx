@@ -155,7 +155,7 @@ function slotLabel(value: unknown): string {
   }
 }
 export function buildDecisions({
-  t, data, assistant, chatOff, calendar, now, threads, gapQuestions, collections = ALL_COLLECTIONS,
+  t, data, assistant, chatOff, calendar, now, threads, waitingTotal, gapQuestions, collections = ALL_COLLECTIONS,
 }: {
   t: T;
   data: DashboardData;
@@ -163,6 +163,12 @@ export function buildDecisions({
   collections?: ConversionCollection[];
   /** The inbox's own thread list when loaded (same request as the Inbox count). */
   threads?: DashboardThread[] | null;
+  /**
+   * How many chats wait for a person over the whole inbox, when known. The
+   * thread lists are capped (the newest 100 or 200): an older waiting chat
+   * is not in them but still counts.
+   */
+  waitingTotal?: number | null;
   /** The most asked unanswered questions, when loaded; the row works without them. */
   gapQuestions?: string[] | null;
   assistant: string;
@@ -192,7 +198,9 @@ export function buildDecisions({
     .filter((th) => NEEDS_PERSON.has(String(th.status)))
     .map((th) => ({ th, since: timeOf(th.last_visitor_message?.created_at ?? th.last_message_at ?? th.created_at) ?? now }))
     .sort((a, b) => a.since - b.since);
-  const shown = waiting.length > 3 ? waiting.slice(0, 2) : waiting;
+  // The rows name the chats loaded; the count is over the whole inbox when known.
+  const waitingAll = Math.max(waitingTotal ?? 0, waiting.length);
+  const shown = waitingAll > 3 ? waiting.slice(0, 2) : waiting;
   for (const { th, since } of shown) {
     const topic = th.title?.trim();
     const wait = interpolate(t("today.waiting"), { time: duration(t, now - since) });
@@ -207,14 +215,15 @@ export function buildDecisions({
       params: { thread: String(th.id) },
     });
   }
-  if (waiting.length > shown.length) {
+  if (waitingAll > shown.length) {
     const rest = waiting.slice(shown.length);
+    const more = waitingAll - shown.length;
     items.push({
       key: "threads-more",
       icon: Users,
       tone: "warn",
-      title: plural(t, "today.handoffMoreTitleOne", "today.handoffMoreTitle", rest.length),
-      count: rest.length,
+      title: plural(t, "today.handoffMoreTitleOne", "today.handoffMoreTitle", more),
+      count: more,
       detail: rest.slice(0, 3).map(({ th }) => visitorName(t, th)).join(" · "),
       action: t("today.openInbox"),
       to: "inbox/conversazioni",
@@ -223,7 +232,8 @@ export function buildDecisions({
 
   // 3. Bookings still waiting for the practice's confirmation: Agenda's
   // "Da confermare" rule (status scheduled, a known time still ahead).
-  const toConfirm = rows(data, "appointments")
+  // Not with the booking tool off: Richieste does not list them then.
+  const toConfirm = (collections.includes("appointments") ? rows(data, "appointments") : [])
     .map((r) => ({ r, when: appointmentDate(r as unknown as AppointmentRecord) }))
     .filter(({ r, when }) => String(r.status || "scheduled") === "scheduled" && when !== null && when.getTime() >= now)
     .sort((a, b) => a.when!.getTime() - b.when!.getTime());
@@ -389,17 +399,14 @@ export function buildDecisions({
 }
 
 /**
- * The inbox's thread list, for the to-do rows. The /dashboard payload already
- * carries the newest threads: asking /chat-threads too on every visit was a
- * second request (a whole WordPress boot) for the same rows. It is asked only
- * when /dashboard has no `chat_threads` (an older proxy), and on a live
- * refresh (a chat changed, the tab came back), where the proxy's 15s copy of
- * /dashboard could still list a chat someone just took over.
+ * The inbox's thread list, standing in for the /dashboard payload's threads
+ * when it has none (an older proxy). The to-do rows read the waiting chats
+ * from useWaitingThreads, which a live refresh also renews past the caches.
  */
 function useInboxThreads(nonce: number, needed: boolean): DashboardThread[] | null {
   const [threads, setThreads] = useState<DashboardThread[] | null>(null);
   useEffect(() => {
-    if (!nonce && !needed) return;
+    if (!needed) return;
     let alive = true;
     apiFetch<unknown>("/chat-threads?limit=200", nonce ? { cache: "reload" } : {})
       .then((res) => {
@@ -412,6 +419,41 @@ function useInboxThreads(nonce: number, needed: boolean): DashboardThread[] | nu
     };
   }, [nonce, needed]);
   return threads;
+}
+
+/** The waiting chats a status-filtered /chat-threads answer holds, and how many there are in all. */
+export function waitingThreadsOf(res: unknown): { items: DashboardThread[]; total: number } | null {
+  const items = Array.isArray(res) ? res : (res as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return null;
+  const waiting = (items as DashboardThread[]).filter((th) => th.thread_type !== "support" && NEEDS_PERSON.has(String(th.status)));
+  const total = (res as { total?: unknown } | null)?.total;
+  // An older proxy drops `status` and answers every chat: its total is not the waiting one.
+  const filtered = waiting.length === items.length;
+  return { items: waiting, total: filtered && typeof total === "number" ? Math.max(total, waiting.length) : waiting.length };
+}
+
+/**
+ * The chats waiting for a person, over the whole inbox. The thread lists
+ * the page has are the newest 100 or 200 of every status, so a chat that
+ * has waited longer than that many newer chats was missing from the to-do
+ * (and from its count) while the top bar's badge counted it.
+ */
+function useWaitingThreads(nonce: number, enabled: boolean): { items: DashboardThread[]; total: number } | null {
+  const [waiting, setWaiting] = useState<{ items: DashboardThread[]; total: number } | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    apiFetch<unknown>("/chat-threads?status=handoff,escalated&limit=50", nonce ? { cache: "reload" } : {})
+      .then((res) => {
+        const parsed = waitingThreadsOf(res);
+        if (alive && parsed) setWaiting(parsed);
+      })
+      .catch(() => { /* keep the thread list the page already has */ });
+    return () => {
+      alive = false;
+    };
+  }, [nonce, enabled]);
+  return waiting;
 }
 
 /** Google Calendar state, or undefined when the booking tool is off (no row then). */
@@ -560,23 +602,25 @@ function UsageLine({ t, data }: { t: T; data: DashboardData }) {
 
 /* ────────── recent activity ────────── */
 
-function useFeed(t: T, data: DashboardData, assistant: string, now: number) {
+export function useFeed(t: T, data: DashboardData, assistant: string, now: number, collections: ConversionCollection[] = ALL_COLLECTIONS) {
   return useMemo(() => {
     const events: { key: string; at: number; content: React.ReactNode }[] = [];
     const push = (key: string, at: number | null, content: React.ReactNode) => {
       if (at !== null && at <= now + 60_000) events.push({ key, at, content });
     };
-    for (const r of rows(data, "appointments")) {
+    // Only the collections Richieste shows: a switched-off tool's records stay out, as there.
+    const shown = (c: ConversionCollection) => collections.includes(c);
+    for (const r of shown("appointments") ? rows(data, "appointments") : []) {
       if (String(r.status ?? "") === "cancelled") continue;
       push(`a-${r.id}`, timeOf(r.created_at), rich(t("today.feedBooked"), { assistant, name: rowName(r) || t("today.someone") }, ["name"]));
     }
-    for (const r of rows(data, "leads")) {
+    for (const r of shown("leads") ? rows(data, "leads") : []) {
       push(`l-${r.id}`, timeOf(r.created_at), rich(t("today.feedLead"), { name: rowName(r) || t("today.someone") }, ["name"]));
     }
-    for (const r of contactSubmissions(data)) {
+    for (const r of shown("submissions") ? contactSubmissions(data) : []) {
       push(`s-${r.id}`, timeOf(r.created_at), rich(t("today.feedRequest"), { name: rowName(r) || t("today.someone") }, ["name"]));
     }
-    for (const r of rows(data, "feedback")) {
+    for (const r of shown("feedback") ? rows(data, "feedback") : []) {
       const rating = Number(r.rating);
       const key = !Number.isFinite(rating) || rating <= 0 ? "today.feedFeedback" : rating >= 4 ? "today.feedFeedbackGood" : rating <= 2 ? "today.feedFeedbackBad" : "today.feedFeedback";
       push(`f-${r.id}`, timeOf(r.created_at), rich(t(key), { name: rowName(r) || t("today.someone") }, ["name"]));
@@ -597,11 +641,11 @@ function useFeed(t: T, data: DashboardData, assistant: string, now: number) {
       .sort((a, b) => b.at - a.at)
       .slice(0, 6)
       .map((e) => ({ key: e.key, time: feedTime(t, e.at, now), content: e.content }));
-  }, [t, data, assistant, now]);
+  }, [t, data, assistant, now, collections]);
 }
 
-function RecentActivity({ t, data, assistant, now }: { t: T; data: DashboardData; assistant: string; now: number }) {
-  const items = useFeed(t, data, assistant, now);
+function RecentActivity({ t, data, assistant, now, collections }: { t: T; data: DashboardData; assistant: string; now: number; collections: ConversionCollection[] }) {
+  const items = useFeed(t, data, assistant, now, collections);
   return (
     <section className="ar-today-recent" data-tour="dashboard-recent" aria-labelledby="ar-today-recent-title">
       <h2 id="ar-today-recent-title" className="ark-lbl">{t("today.recent")}</h2>
@@ -646,6 +690,7 @@ export function DashboardPage() {
   const { data: payload, loading, error, stale, updatedAt, refresh } = useDashboard();
   const [liveNonce, setLiveNonce] = useState(0);
   const inboxThreads = useInboxThreads(liveNonce, Boolean(payload) && !payload?.chat_threads);
+  const waitingThreads = useWaitingThreads(liveNonce, Boolean(settings.tenant_id));
   // Older proxies send /dashboard without chat_threads: the inbox list stands in.
   const data = useMemo(
     () =>
@@ -690,8 +735,11 @@ export function DashboardPage() {
   const gapQuestions = useMemo(() => answerableGapQuestions(gapList), [gapList]);
 
   const decisions = useMemo(
-    () => (data ? buildDecisions({ t, data, threads: inboxThreads, gapQuestions, assistant, chatOff: chatDisabledReason(data), calendar, now, collections }) : []),
-    [t, data, inboxThreads, gapQuestions, assistant, calendar, now, collections]
+    () => (data ? buildDecisions({
+      t, data, threads: waitingThreads?.items ?? inboxThreads, waitingTotal: waitingThreads?.total ?? null,
+      gapQuestions, assistant, chatOff: chatDisabledReason(data), calendar, now, collections,
+    }) : []),
+    [t, data, waitingThreads, inboxThreads, gapQuestions, assistant, calendar, now, collections]
   );
 
   const today = new Date(now);
@@ -779,7 +827,7 @@ export function DashboardPage() {
         <aside className="ar-today-side">
           <WeekBox t={t} report={report} range={range} setRange={setRange} />
           <UsageLine t={t} data={data} />
-          <RecentActivity t={t} data={data} assistant={assistant} now={now} />
+          <RecentActivity t={t} data={data} assistant={assistant} now={now} collections={collections} />
         </aside>
       </Bones>
     </div>

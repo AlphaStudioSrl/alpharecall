@@ -3,6 +3,7 @@ import { Clock, Loader2, MessageCircle, MoreHorizontal, Plus, RotateCcw, X, XCir
 import { useApp } from "@/admin/app-context";
 import type { useSupportChat } from "@/admin/hooks/use-support-chat";
 import { formatShortDate, formatTime } from "@/admin/lib/datetime";
+import { interpolate } from "@/admin/lib/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChatWelcome } from "@/components/chat/presentation";
 import { SupportChat } from "./support-chat";
@@ -59,7 +60,9 @@ export function SupportPanel({ chat, onDismiss }: { chat: ReturnType<typeof useS
           <button type="button" aria-pressed={tab === "chat"} aria-controls={`${id}-chat`} onClick={() => setTab("chat")}><MessageCircle size={14} />{t("support.chat")}</button>
           <button type="button" aria-pressed={tab === "history"} aria-controls={`${id}-history`} onClick={history}><Clock size={14} />{t("support.history")}</button>
         </div>
-        {chat.error && <div className="ar-support-error" role="alert"><span>{t(`support.error${chat.error}`)}</span>
+        {chat.error && <div className="ar-support-error" role="alert"><span>{
+          chat.error === "Plan" && chat.errorDetail ? chat.errorDetail
+            : interpolate(t(`support.error${chat.error}`), { seconds: chat.retryAfter ?? 60 })}</span>
           <button type="button" onClick={() => { void chat.refresh(); }}>{t("support.refresh")}</button></div>}
         {/* Keep the composer and scroll position alive when browsing history. */}
         <div id={`${id}-chat`} className="ar-support-content" hidden={tab !== "chat"}>

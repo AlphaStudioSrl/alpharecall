@@ -23,8 +23,6 @@ import {
   Tag,
   Package,
   ShoppingCart,
-  CalendarDays,
-  Ticket,
   Star,
   NotepadText,
   RefreshCw,
@@ -49,6 +47,9 @@ interface ToolGroup {
 }
 
 // Labels and descriptions live in i18n under assistant.tools.<key>.
+// The events tools (event_list, event_register) are hidden until the dashboard
+// can create events and list registrations (audit #162); the API never offers
+// them, so they have no switch here.
 const TOOL_GROUPS: ToolGroup[] = [
   {
     key: "contacts",
@@ -80,13 +81,6 @@ const TOOL_GROUPS: ToolGroup[] = [
       { key: "coupon_check", icon: Tag },
       { key: "order_lookup", icon: Package },
       { key: "cart_link", icon: ShoppingCart },
-    ],
-  },
-  {
-    key: "events",
-    tools: [
-      { key: "event_list", icon: CalendarDays },
-      { key: "event_register", icon: Ticket },
     ],
   },
   {

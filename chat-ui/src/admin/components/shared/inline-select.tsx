@@ -1,7 +1,8 @@
-import { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
+import { useState, useRef, useEffect, useCallback, useId, useLayoutEffect, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { SurfacePortal } from "@/components/ui/surface-portal";
 import { ChevronDown, Check } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { createT, getStoredLang } from "@/admin/lib/i18n";
 
 interface SelectOption {
   value: string;
@@ -20,32 +21,52 @@ interface InlineSelectProps {
 }
 
 const MENU_MAX_HEIGHT = 240;
+/** Letters typed within this pause make one type-ahead search ("eu" for Europe/...). */
+const TYPEAHEAD_MS = 600;
 
 /**
  * Custom select dropdown. The menu is portaled to document.body with fixed
  * positioning so it can never be clipped by overflow-hidden ancestors
  * (collapsible sections, cards, scroll containers).
+ *
+ * Keyboard: focus stays on the trigger (a combobox) and moves through the
+ * options with aria-activedescendant: arrows, Home/End, typing the first
+ * letters, Enter or Space to choose, Escape or Tab to close. Before, the
+ * options could only be clicked, so the business timezone (~420 zones) could
+ * not be changed without a mouse.
  */
 export function InlineSelect({
   value,
   onChange,
   options,
-  placeholder = "Select...",
+  placeholder,
   className,
   ariaLabelledby,
   ariaLabel,
 }: InlineSelectProps) {
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const typed = useRef({ text: "", at: 0 });
   const [pos, setPos] = useState<{ top: number; left: number; width: number; above: boolean } | null>(null);
+  const listId = useId();
+  const optionId = (index: number) => `${listId}-o${index}`;
 
-  const selectedOption = options.find((o) => o.value === value);
+  const selectedIndex = options.findIndex((o) => o.value === value);
+  const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : undefined;
+
+  const openMenu = useCallback((index: number) => {
+    setActive(index);
+    setOpen(true);
+  }, []);
 
   const handleSelect = useCallback(
     (val: string) => {
       onChange(val);
       setOpen(false);
+      // A click on an option leaves the focus on the page; bring it back.
+      triggerRef.current?.focus();
     },
     [onChange]
   );
@@ -68,6 +89,14 @@ export function InlineSelect({
   useLayoutEffect(() => {
     if (open) updatePosition();
   }, [open, updatePosition]);
+
+  // Keep the active option in view as the keys move it.
+  useEffect(() => {
+    if (!open || active < 0) return;
+    document.getElementById(optionId(active))?.scrollIntoView?.({ block: "nearest" });
+    // optionId only depends on listId, which never changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, active, pos]);
 
   // Reposition while open on scroll (any scroller) and resize
   useEffect(() => {
@@ -94,7 +123,7 @@ export function InlineSelect({
     return () => document.removeEventListener("mousedown", handler);
   }, [open]);
 
-  // Close on Escape
+  // Escape closes it wherever the focus is (Safari does not focus a clicked button).
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
@@ -104,16 +133,87 @@ export function InlineSelect({
     return () => document.removeEventListener("keydown", handler);
   }, [open]);
 
+  /** The next option whose label starts with what was typed, from the active one on. */
+  const typeAhead = (key: string): number => {
+    const now = Date.now();
+    const text = now - typed.current.at < TYPEAHEAD_MS ? typed.current.text + key.toLowerCase() : key.toLowerCase();
+    typed.current = { text, at: now };
+    const start = active >= 0 ? active : selectedIndex;
+    // A first letter moves on from the current option; more letters refine it.
+    const from = text.length === 1 ? start + 1 : Math.max(start, 0);
+    for (let step = 0; step < options.length; step++) {
+      const index = (from + step) % options.length;
+      if (options[index].label.toLowerCase().startsWith(text)) return index;
+    }
+    return -1;
+  };
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (!options.length) return;
+    const last = options.length - 1;
+    const current = active >= 0 ? active : selectedIndex;
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        if (!open) openMenu(selectedIndex >= 0 ? selectedIndex : 0);
+        else setActive(Math.min(last, current + 1));
+        return;
+      case "ArrowUp":
+        event.preventDefault();
+        if (!open) openMenu(selectedIndex >= 0 ? selectedIndex : last);
+        else setActive(Math.max(0, current - 1));
+        return;
+      case "Home":
+        if (!open) return;
+        event.preventDefault();
+        setActive(0);
+        return;
+      case "End":
+        if (!open) return;
+        event.preventDefault();
+        setActive(last);
+        return;
+      case "Enter":
+      case " ":
+        // The button's own click would toggle the menu again.
+        event.preventDefault();
+        if (!open) openMenu(selectedIndex >= 0 ? selectedIndex : 0);
+        else if (active >= 0) handleSelect(options[active].value);
+        else setOpen(false);
+        return;
+      case "Escape":
+        if (!open) return;
+        event.preventDefault();
+        setOpen(false);
+        return;
+      case "Tab":
+        if (open) setOpen(false);
+        return;
+      default:
+        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const found = typeAhead(event.key);
+          if (found < 0) return;
+          event.preventDefault();
+          if (!open) openMenu(found);
+          else setActive(found);
+        }
+    }
+  };
+
   return (
     <>
       <button
         ref={triggerRef}
         type="button"
         role="combobox"
+        aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
         aria-labelledby={ariaLabelledby}
         aria-label={ariaLabel}
-        onClick={() => setOpen(!open)}
+        onClick={() => (open ? setOpen(false) : openMenu(selectedIndex))}
+        onKeyDown={onKeyDown}
         className={cn(
           "ar-ui-select flex h-10 w-full items-center justify-between rounded-md border-0 bg-muted px-3 py-2 text-sm text-foreground",
           "disabled:cursor-not-allowed disabled:opacity-50",
@@ -122,7 +222,7 @@ export function InlineSelect({
         )}
       >
         <span className="truncate">
-          {selectedOption ? selectedOption.label : placeholder}
+          {selectedOption ? selectedOption.label : placeholder ?? createT(getStoredLang())("common.choose")}
         </span>
         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
@@ -146,26 +246,37 @@ export function InlineSelect({
               pointerEvents: "auto",
             }}
           >
-            <div className="max-h-60 overflow-y-auto py-1">
-              {options.map((option) => (
-                <button
+            <div
+              id={listId}
+              role="listbox"
+              aria-labelledby={ariaLabelledby}
+              aria-label={ariaLabel}
+              className="max-h-60 overflow-y-auto py-1"
+            >
+              {options.map((option, index) => (
+                <div
                   key={option.value}
-                  type="button"
+                  id={optionId(index)}
+                  role="option"
+                  aria-selected={value === option.value}
                   onClick={() => handleSelect(option.value)}
+                  onMouseEnter={() => setActive(index)}
                   className={cn(
-                    "flex w-full items-center gap-2 px-3 py-2 text-sm transition-colors",
+                    "flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-sm transition-colors",
                     "hover:bg-muted/50",
-                    value === option.value && "bg-muted"
+                    value === option.value && "bg-muted",
+                    index === active && "bg-muted/50"
                   )}
                 >
                   <Check
+                    aria-hidden="true"
                     className={cn(
                       "size-3.5 shrink-0",
                       value === option.value ? "opacity-100" : "opacity-0"
                     )}
                   />
                   <span className="truncate">{option.label}</span>
-                </button>
+                </div>
               ))}
             </div>
           </div>

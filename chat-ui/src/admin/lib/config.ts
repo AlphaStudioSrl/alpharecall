@@ -24,7 +24,6 @@ export interface AdminSettings {
   tutorial_sections: string[];
   exclude_page_ids: string[];
   business_profile: Record<string, unknown>;
-  tool_preferences: Record<string, unknown>;
   tenant_settings: Record<string, unknown>;
   chat_config: Record<string, unknown>;
   integrations: Record<string, boolean>;

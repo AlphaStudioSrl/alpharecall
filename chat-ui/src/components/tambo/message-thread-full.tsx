@@ -1,6 +1,7 @@
 "use client";
 
 import type { messageVariants } from "@/components/tambo/message";
+import { composerPlaceholder, launcherStyleOf } from "@/lib/launcher-style";
 import {
   Message,
   MessageContent,
@@ -11,7 +12,6 @@ import {
   buildGenerativeToolComponent,
   extractToolNarrative,
 } from "@/components/tambo/tool-generative-renderer";
-// ToolResultFallback removed — all tools render through tool-ui components
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { useFollowups } from "@/followups";
 import { cn } from "@/lib/utils";
@@ -36,6 +36,7 @@ import type { ChatAttachment } from "@/lib/chat-attachments";
 import * as React from "react";
 import { getChatStrings } from "@/strings";
 import { widgetCopy } from "@/lib/widget-copy";
+import { cardCopy } from "@/lib/card-copy";
 import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
 import { headerIdentity } from "@/lib/header-identity";
 import { CHAT_MESSAGE_MAX, welcomeIntroLine } from "@/lib/widget-limits";
@@ -317,6 +318,8 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
                       },
                       // Booking and flow sheets open by themselves only for the newest answer.
                       isLatest: message.id === lastAssistantId,
+                      messageId: message.id,
+                      stale: !!lastAssistantId && message.id !== lastAssistantId,
                     })
                   : null;
               const toolNarrative =
@@ -445,7 +448,7 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
                           initial={(message.metadata?.rating === "up" || message.metadata?.rating === "down" ? message.metadata.rating : null) as MessageRatingValue}
                         />
                         <ChatSources items={sources} countLabel={copy.sourcesCount(sources.length)} title={copy.sourcesTitle}
-                          documentLabel={copy.documentSource} newTabLabel={copy.opensNewTab} />
+                          documentLabel={copy.documentSource} newTabLabel={copy.opensNewTab} closeLabel={cardCopy().close} />
                       </div>
                     ) : null}
                   </div>
@@ -491,7 +494,7 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
           <ChatComposer value={draft} onChange={setDraft} onSubmit={() => { void submit(); }}
             attachments={attachmentClient ? attachments : undefined}
             disabled={preparing}
-            busy={isRunning} onCancel={cancel} placeholder={config.inputPlaceholder || strings.inputPlaceholder}
+            busy={isRunning} onCancel={cancel} placeholder={composerPlaceholder(launcherStyleOf(config.launcherStyle), config, strings)}
             inputLabel={strings.messageInput} sendLabel={strings.sendMessage} stopLabel={strings.stopGenerating}
             limit={{ max: CHAT_MESSAGE_MAX, truncated: widgetCopy().messageTruncated(CHAT_MESSAGE_MAX) }}
             agentTool />

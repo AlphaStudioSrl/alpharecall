@@ -19,10 +19,9 @@
  * never run: running it costs the main thread, which is what this split saves.
  * React's first commit replaces the launcher with its own identical one.
  */
-import { findDockSlot } from "@/lib/dock-slot-find";
+import { findVisibleDockSlot } from "@/lib/dock-slot-find";
 import { getGatedItem } from "@/lib/consent-storage";
 import { chatStateKey } from "@/lib/storage-expiry";
-import { launcherImageUrl } from "@/lib/widget-image-urls";
 import { contrastColor } from "@/lib/brand-color";
 import { widgetNumber } from "@/lib/widget-numbers";
 import { detectHostTheme } from "@/lib/host-theme";
@@ -30,6 +29,10 @@ import { applyWidgetRootTheme } from "@/lib/widget-root-theme";
 import { inviteDelaySeconds, inviteMayShow } from "@/lib/invite-gate";
 import { widgetBoot, type WidgetBoot } from "@/lib/widget-boot";
 import { motionDuration, scheduleVisibleTimeout, startLauncherMotion } from "@/widget-timing";
+import {
+  LAUNCHER_ICONS, PEEK_HOLD_MS, PEEK_DELAY_MS, launcherFaceUrl, launcherParts, launcherShowsFace, launcherStyleOf, launcherTexts,
+  type LauncherIconName,
+} from "@/lib/launcher-style";
 
 const ROOT_ID = "alpharecall-chat-root";
 /** Load the app this long before the invite is due, so it is drawn on time. */
@@ -166,33 +169,42 @@ function injectScript(src: string): Promise<void> {
 
 const svg = (tag: string) => document.createElementNS("http://www.w3.org/2000/svg", tag);
 
-/** lucide-react's MessageSquare, as the app renders it. */
-function messageSquareIcon(): SVGSVGElement {
+/** One of the button's icons, as src/components/launcher-content.tsx renders it. */
+function launcherIcon(name: LauncherIconName): SVGSVGElement {
+  const spec = LAUNCHER_ICONS[name];
   const icon = svg("svg") as SVGSVGElement;
   const attrs: Record<string, string> = {
     xmlns: "http://www.w3.org/2000/svg", width: "24", height: "24", viewBox: "0 0 24 24", fill: "none",
     stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round",
-    class: "lucide lucide-message-square ar-launcher-icon", "aria-hidden": "true",
+    class: spec.className, "aria-hidden": "true",
   };
-  for (const [name, value] of Object.entries(attrs)) icon.setAttribute(name, value);
-  const path = svg("path");
-  path.setAttribute("d", "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z");
-  icon.appendChild(path);
+  for (const [attr, value] of Object.entries(attrs)) icon.setAttribute(attr, value);
+  for (const d of spec.paths) {
+    const path = svg("path");
+    path.setAttribute("d", d);
+    icon.appendChild(path);
+  }
   return icon;
 }
 
+function span(className: string, text?: string, hidden = false): HTMLSpanElement {
+  const el = document.createElement("span");
+  el.className = className;
+  if (hidden) el.setAttribute("aria-hidden", "true");
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
 /** The closed widget as ChatShell (src/app.tsx) renders it: shell, launcher dock, launcher button. */
-export function renderLauncher(root: HTMLElement, config: Config, theme: string, label: string): HTMLButtonElement {
+export function renderLauncher(root: HTMLElement, config: Config, theme: string, strings: Record<string, unknown>): HTMLButtonElement {
   const position = config.position === "left" ? "left" : "right";
   const widgetStyle = config.widgetStyle === "popup" ? "popup" : "sidepanel";
   const marginX = widgetNumber("marginX", config.marginX);
   const marginY = widgetNumber("marginY", config.marginY);
-  const launcherStyle: string = config.launcherStyle || "pill";
-  const compact = launcherStyle === "circle" || launcherStyle === "rounded-square";
-  const image = launcherImageUrl(config, theme);
-  const hasImage = launcherStyle !== "text-only" && isSafeImageUrl(image);
-  const hasImageLabel = hasImage && !compact && !!config.launcherLabel;
-  const size = compact ? 58 : 54;
+  const style = launcherStyleOf(config.launcherStyle);
+  const texts = launcherTexts(style, config, strings as Record<string, string>);
+  const face = launcherShowsFace(style) ? launcherFaceUrl(config, theme) : "";
+  const faceUrl = isSafeImageUrl(face) ? face : null;
   const brand = config.buttonColor || config.primaryColor || "#10a37f";
 
   const shell = document.createElement("div");
@@ -216,45 +228,52 @@ export function renderLauncher(root: HTMLElement, config: Config, theme: string,
   const button = document.createElement("button");
   button.className = "ar-chat-launcher";
   button.type = "button";
-  button.dataset.style = launcherStyle;
+  button.dataset.style = style;
   button.dataset.animation = "none";
-  if (hasImage) button.dataset.image = "true";
-  if (hasImageLabel) button.dataset.imageLabel = "true";
-  button.setAttribute("aria-label", config.launcherLabel || label);
+  button.setAttribute("aria-label", texts.aria);
   button.setAttribute("aria-expanded", "false");
-  button.style.backgroundColor = hasImage ? "transparent" : brand;
-  button.style.color = contrastColor(brand);
-  button.style.borderRadius = launcherStyle === "rounded-square" ? "18px" : `${Number(config.buttonRadius || 999)}px`;
-  if (compact) {
-    button.style.width = `${size}px`;
-    button.style.height = `${size}px`;
-  }
-  if (launcherStyle !== "text-only") {
-    if (hasImage) {
-      const frame = document.createElement("span");
-      frame.className = "ar-launcher-image";
-      frame.setAttribute("aria-hidden", "true");
+  button.style.setProperty("--ar-launcher-brand", brand);
+  button.style.setProperty("--ar-launcher-ink", contrastColor(brand));
+  for (const part of launcherParts(style, !!faceUrl)) {
+    if (part === "icon") button.appendChild(launcherIcon("message"));
+    else if (part === "face") {
+      const frame = span("ar-launcher-face", undefined, true);
       const img = document.createElement("img");
-      img.src = image;
+      img.src = faceUrl!;
       img.alt = "";
       frame.appendChild(img);
       button.appendChild(frame);
-    } else {
-      button.appendChild(messageSquareIcon());
+    } else if (part === "dot") button.appendChild(span("ar-launcher-dot", undefined, true));
+    else if (part === "label") button.appendChild(span("ar-launcher-label", texts.label));
+    else if (part === "lines") {
+      const lines = span("ar-launcher-lines");
+      lines.append(span("ar-launcher-label", texts.label), span("ar-launcher-sub", texts.sub));
+      button.appendChild(lines);
+    } else if (part === "send") {
+      const send = span("ar-launcher-send", undefined, true);
+      send.appendChild(launcherIcon("send"));
+      button.appendChild(send);
     }
-  }
-  const text = launcherStyle === "text-only" ? (config.launcherLabel || "Chat") : (!compact && config.launcherLabel) || "";
-  if (text) {
-    const span = document.createElement("span");
-    span.className = "ar-launcher-label";
-    span.textContent = text;
-    button.appendChild(span);
   }
 
   dock.appendChild(button);
   shell.appendChild(dock);
   root.replaceChildren(shell);
   return button;
+}
+
+/**
+ * Si apre opens into its label once per page view, a few seconds after it appears, then closes. It looks the
+ * button up when each moment comes, so the app's button (which replaces this one) is the one that moves.
+ */
+export function schedulePeek(root: HTMLElement, boot: WidgetBoot): void {
+  if (boot.peekPlayed || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  boot.peekPlayed = true;
+  const button = () => root.querySelector<HTMLElement>('.ar-chat-launcher[data-style="peek"]');
+  window.setTimeout(() => {
+    button()?.setAttribute("data-peek", "open");
+    window.setTimeout(() => button()?.removeAttribute("data-peek"), PEEK_HOLD_MS);
+  }, PEEK_DELAY_MS);
 }
 
 function onIdle(callback: () => void) {
@@ -331,20 +350,11 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
     void loadApp("open-event");
   });
 
-  // The chat is on screen at load: no launcher of ours, the app draws the panel.
-  if (savedChatOpen()) {
-    void loadApp("restore");
-    return { boot: loadApp, bootReason: () => reason, button };
-  }
-  if (findDockSlot()) {
-    void loadApp("dock");
-    return { boot: loadApp, bootReason: () => reason, button };
-  }
-
-  const label = (typeof chat.strings?.chatTab === "string" && chat.strings.chatTab) || "Chat";
-  void cssReady.then(() => {
+  const strings = chat.strings && typeof chat.strings === "object" ? chat.strings : {};
+  const drawLauncher = () => {
     if (root.hasAttribute("data-ar-app")) return;
-    button = renderLauncher(root, config, theme, label);
+    button = renderLauncher(root, config, theme, strings);
+    schedulePeek(root, boot);
     const current = button;
     if (pending && boot.open) current.setAttribute("aria-busy", "true");
     motion = startLauncherMotion(current, config.launcher_animation || config.launcherAnimation || "none", config);
@@ -369,7 +379,27 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
       current.setAttribute("aria-busy", "true");
       void loadApp("click");
     });
-  });
+  };
+
+  let launcherShown = false;
+  const showLauncher = () => {
+    if (launcherShown) return;
+    launcherShown = true;
+    void cssReady.then(drawLauncher);
+  };
+
+  // The chat is on screen at load: no launcher of ours, the app draws the panel.
+  // A slot hidden at this breakpoint counts as no slot, as in the app. If the
+  // app fails to load (blocked, a network error), the button comes back so a
+  // click can try again.
+  const eager = savedChatOpen() ? "restore" : findVisibleDockSlot() ? "dock" : null;
+  if (eager) {
+    void loadApp(eager).then(() => {
+      if (!pending) showLauncher();
+    });
+    return { boot: loadApp, bootReason: () => reason, get button() { return button; } };
+  }
+  showLauncher();
 
   // The invite needs the app, but a page nobody touches (a crawler, a speed test, a tab left in the
   // background) should not run it: start the countdown on the visitor's first sign of life. The invite

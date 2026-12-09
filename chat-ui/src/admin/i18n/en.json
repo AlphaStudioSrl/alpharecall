@@ -1,8 +1,4 @@
 {
-  "brand": {
-    "title": "AlphaRecall",
-    "tagline": "Your AI assistant, under control"
-  },
   "assistant": {
     "common": {
       "fallbackName": "the assistant"
@@ -63,6 +59,9 @@
       "planTitle": "Your plan",
       "memoryUsed": "Memory used",
       "ofQuota": "{used} of {total} pages",
+      "quotaFull": "You have used all the pages of your plan: new pages of the site are not read.",
+      "quotaLeftOut": "Site pages not read at the last sync: {count}.",
+      "quotaUpgrade": "Upgrade your plan",
       "pdfLocked": "File uploads are included in higher plans.",
       "pdfUploaded": "{file} uploaded. The assistant is reading it.",
       "pdfUploadedNamed": "{file} uploaded. {name} is reading it.",
@@ -78,7 +77,10 @@
       "textBodyPlaceholder": "Write the information here...",
       "saveText": "Save text",
       "textSaved": "Text saved. The assistant is reading it.",
-      "textSavedNamed": "Text saved. {name} is reading it."
+      "textSavedNamed": "Text saved. {name} is reading it.",
+      "fileUnsupported": "{file}: this file type isn't supported. Upload a PDF, .txt or .md file.",
+      "fileEmpty": "{file} is empty: there is no text to add.",
+      "fileFailed": "We couldn't upload {file}."
     },
     "dati": {
       "subtitle": "How {name} presents {business} to visitors. Edit on the right, the preview follows.",
@@ -94,7 +96,21 @@
       "call": "Call",
       "directions": "Directions",
       "previewHint": "Tap a line of the card to edit it.",
-      "copyMonday": "Copy Monday to all"
+      "copyMonday": "Copy Monday to all",
+      "hoursOpen": "Open",
+      "hoursClosed": "Closed",
+      "hoursFrom": "{day}, opens at",
+      "hoursTo": "{day}, closes at",
+      "hoursAdd": "Slot",
+      "hoursAddFor": "Add a time slot to {day}",
+      "hoursRemove": "Remove this slot from {day}",
+      "hoursSet": "Set the hours",
+      "hoursTime": "Write the time as 9:00 or 18:30.",
+      "hoursOrder": "The closing time must come after the opening time.",
+      "hoursOverlap": "Two slots overlap.",
+      "hoursNote": "This text is not opening hours: the assistant and the chat can't read it. Set the hours or mark the day closed.",
+      "hoursEmpty": "Add at least one slot, or mark the day closed.",
+      "hoursHint": "A second slot marks a lunch break. A day you open takes the hours of the day before."
     },
     "faq": {
       "subtitle": "The exact answers {name} gives to specific questions",
@@ -163,7 +179,6 @@
         "bookings": "Bookings",
         "support": "Support",
         "shop": "E-commerce",
-        "events": "Events",
         "feedback": "Feedback and quotes"
       },
       "email_lead": {
@@ -371,26 +386,11 @@
     }
   },
   "nav": {
-    "onboarding": "Onboarding",
-    "overview": "Overview",
-    "knowledge": "Knowledge base",
-    "capture": "Lead capture",
-    "dashboard": "Dashboard",
-    "conversations": "Conversations",
     "content": "Content",
-    "helpdesk": "HelpDesk",
-    "tools": "Tools",
     "appointments": "Appointments",
     "leads": "Leads",
     "products": "Products",
     "escalations": "Escalations",
-    "settings": "Settings",
-    "upgrade": "Upgrade",
-    "conversions": "Activity Log",
-    "support": "Support",
-    "api": "API",
-    "testing": "Testing",
-    "integrations": "Integrations",
     "sections": {
       "oggi": "Today",
       "inbox": "Messages",
@@ -471,7 +471,6 @@
       "sectionsLabel": "Sections",
       "subnavLabel": "{section} pages",
       "search": "Search or jump to",
-      "searchShort": "Search",
       "account": "Your account",
       "themeDark": "Dark theme",
       "themeLight": "Light theme",
@@ -480,8 +479,7 @@
       "languageEn": "English",
       "support": "Chat with support",
       "inboxWaiting": "{n} conversations are waiting for a person",
-      "inboxWaitingOne": "1 conversation is waiting for a person",
-      "more": "More sections"
+      "inboxWaitingOne": "1 conversation is waiting for a person"
     },
     "palette": {
       "title": "Search or jump to",
@@ -498,7 +496,6 @@
       "typeMore": "Type at least two characters to search people, conversations and requests.",
       "enter": "Enter",
       "esc": "Esc",
-      "goTo": "Go to {page}",
       "in": "in {section}",
       "lead": "Lead",
       "appointment": "Appointment",
@@ -518,18 +515,12 @@
         "invite": "Invite a teammate",
         "exportRequests": "Export requests",
         "editWidget": "Customize the widget",
-        "visitSite": "Open the site in a new tab",
-        "notifications": "Go to Notifications and alerts"
+        "visitSite": "Open the site in a new tab"
       },
       "quote": "Quote",
       "callback": "Callback",
       "job": "Application",
       "inquiry": "Request"
-    },
-    "placeholder": {
-      "provaTitle": "Side-by-side testing lands here",
-      "provaBody": "Here you will chat with the assistant and see which content each answer comes from. Meanwhile, try it on your site as a visitor would.",
-      "provaAction": "Open the site"
     }
   },
   "steps": [
@@ -963,11 +954,6 @@
     "confirmDeleteAppointment": "Delete this appointment?",
     "confirmDeleteConversation": "Delete this conversation?"
   },
-  "setupSteps": [
-    "Creating your account…",
-    "Reading your website…",
-    "Final touches…"
-  ],
   "today": {
     "morning": "Good morning",
     "afternoon": "Good afternoon",
@@ -1258,19 +1244,6 @@
   "chat": {
     "launcherDefault": "Ask us",
     "welcomeDefault": "How can we help you today?"
-  },
-  "addons": {
-    "toolkit": "Full toolkit",
-    "toolkitDesc": "Every advanced tool, unlocked.",
-    "appointment": "Appointments",
-    "appointmentDesc": "Book appointments and manage your availability.",
-    "email_marketing": "Email marketing",
-    "email_marketingDesc": "Collect leads and automate follow-up emails.",
-    "product_search": "Product search",
-    "product_searchDesc": "Search your catalog and recommend the right products.",
-    "escalate": "Escalation",
-    "escalateDesc": "Hand the chat off to a human.",
-    "customize": "Customize tools"
   },
   "plans": {
     "free": "Free trial",
@@ -1857,45 +1830,11 @@
     "noMembersInRole": "Nobody has this role yet.",
     "noWpRole": "No role",
     "page": {
-      "roleUpdated": "Role updated.",
-      "roleUpdateFailed": "Couldn't update the role. Please try again.",
-      "memberRemoved": "Removed from the team.",
-      "memberRemoveFailed": "Couldn't remove this person. Please try again.",
-      "userFallback": "User #{id}",
-      "loadError": "We couldn't load the team.",
-      "noMembers": "No colleague has a role in the panel yet.",
-      "noMembersHint": "WordPress administrators already have access. Add the other WordPress users you work with and choose a role for each.",
       "invite": "Invite",
       "you": "(you)",
-      "suspended": "Suspended",
-      "since": "Since {date}",
-      "roleOf": "Role of {name}",
-      "moreFor": "More actions for {name}",
-      "remove": "Remove from the team",
-      "removeTitle": "Remove {name} from the team?",
-      "removeBody": "They will no longer be able to open the AlphaRecall dashboard. Their WordPress account stays as it is.",
-      "removeConfirm": "Remove",
-      "added": "{name} is now on the team.",
-      "addFailed": "Couldn't add this person. Please try again.",
-      "inviteTitle": "Invite to the team",
-      "inviteDesc": "Pick a WordPress user of this site and the role they will have in the dashboard.",
-      "inviteNoUsers": "Every WordPress user is already on the team. To add someone, create their WordPress account first.",
-      "inviteCreateUser": "Create a user",
-      "inviteUser": "Person",
-      "inviteUserPlaceholder": "Choose a user",
-      "inviteRole": "Role",
-      "inviteSubmit": "Add to the team",
-      "roleHelp": {
-        "owner": "Can do everything, including team, plan and billing.",
-        "admin": "Can do everything except manage team, plan and billing.",
-        "agent": "Answers chats and handles conversations, contacts and requests.",
-        "viewer": "Sees the dashboard, conversations, contacts and requests without changing anything."
-      },
       "personOne": "1 person on the support team",
       "people": "{n} people on the support team",
       "planLine": "{plan} plan",
-      "upsellHeading": "Work as a team",
-      "upsellCta": "See plans",
       "profilesGroup": "How the team appears in the chat",
       "profilesNone": "No agent profile visible to visitors",
       "profilesOne": "1 agent profile visible to visitors",
@@ -2126,10 +2065,10 @@
     "soundDing": "Ding",
     "soundBubble": "Bubble",
     "soundGentle": "Gentle",
-    "launcherPill": "Pill",
-    "launcherCircle": "Circle",
-    "launcherSquare": "Square",
-    "launcherText": "Text",
+    "launcherPeek": "Opens up",
+    "launcherFace": "Face",
+    "launcherFaceLine": "Face and line",
+    "launcherAskBar": "Question bar",
     "positionLeft": "Left",
     "positionRight": "Right",
     "helpPrimaryColor": "Your brand color, used for the header and the main parts of the widget",
@@ -2238,6 +2177,8 @@
       "size": "Size",
       "sizePanelHelp": "The panel takes the full height: this changes the width",
       "sizePopupHelp": "Width and height of the window",
+      "phoneFullscreen": "Full screen on phones",
+      "phoneFullscreenHelp": "Off, on phones the chat opens over most of the screen and leaves the top of the page in view",
       "groupBehaviour": "Behaviour",
       "askContact": "Ask for name and email",
       "askContactHelp": "Before the first answer",
@@ -2291,16 +2232,6 @@
         "behaviourShort": "More"
       }
     }
-  },
-  "connection": {
-    "connected": "Connected (ID: {id})",
-    "notConnected": "Not connected",
-    "connectionFailed": "Couldn't connect",
-    "reconnected": "Reconnected",
-    "reconnectionFailed": "Couldn't reconnect",
-    "helpDomain": "The domain your site is registered with on AlphaRecall",
-    "helpWebsiteId": "The ID that identifies your site",
-    "helpStatus": "Whether your site is connected to AlphaRecall right now"
   },
   "advanced": {
     "helpResponseLanguage": "The language {name} replies in",
@@ -2380,9 +2311,6 @@
     "syncFailed": "Sync failed",
     "tabGdpr": "GDPR and privacy",
     "gdpr": {
-      "sectionTitle": "GDPR and privacy",
-      "sectionDesc": "Set up your privacy notice, maps and how long data is kept.",
-      "privacyNoticeGroup": "Privacy notice",
       "privacyNoticeUrl": "Privacy notice link",
       "privacyNoticeUrlPlaceholder": "e.g. https://yoursite.com/privacy",
       "privacyPolicyVersionPlaceholder": "e.g. v1.2",
@@ -2391,14 +2319,12 @@
       "privacyPolicyVersionHelp": "A version label saved with every consent (e.g. v1.2, 2026-01). Change it when you update your policy and visitors will be asked for consent again.",
       "autoRegisterWpUsers": "Recognize WordPress users",
       "autoRegisterWpUsersHelp": "Off by default: signed-in WordPress users chat anonymously. Turn it on and we'll register them automatically as visitors with their account name and email.",
-      "mapGroup": "Map privacy",
       "mapTileProvider": "Map provider",
       "mapTileProviderHelp": "Maps come from AlphaRecall's own servers, no outside services. Choose No map to hide them: the card keeps address, hours and buttons.",
       "mapProviderProtomaps": "AlphaRecall maps (default)",
       "mapProviderOsmSelfhost": "OSM self-hosted",
       "mapProviderNone": "No map",
-      "retentionGroup": "How long to keep data (days)",
-      "retentionHelp": "Leave empty to keep them forever. You can set 1 to 3650 days. Chat messages and attachments are the exception: they are kept 90 days at most, and empty means 90.",
+      "retentionHelp": "Leave empty to keep them forever. You can set 1 to 3650 days. Chat messages and attachments are the exception: they are kept {max} days at most, and empty means {max}.",
       "retentionConversationEmpty": "At most {span}",
       "retentionConversationInvalid": "For chat messages and attachments enter a whole number from 1 to {max}, or leave it empty. For the other data, 1 to 3650.",
       "retentionPlaceholder": "Forever",
@@ -2409,11 +2335,11 @@
       "retentionEmailLeads": "Email leads",
       "retentionAppointments": "Appointments",
       "retentionFeedbacks": "Feedback",
+      "retentionEventRegistrations": "Event registrations",
       "retentionChatAttachments": "Attachments",
       "retentionAttachmentsNote": "Attachments: files sent in the chat stay available for this period from the upload (30 days unless you change it), and each attachment shows until when. A new value also applies to files already received: expired ones are removed within a few minutes, even when automatic data cleanup is off. If you leave it empty, files stay as long as the conversation, 90 days at most.",
       "retentionSave": "Save",
-      "retentionInvalid": "Enter a whole number from 1 to 3650, or leave it empty.",
-      "identificationGroup": "Visitor identification"
+      "retentionInvalid": "Enter a whole number from 1 to 3650, or leave it empty."
     },
     "tabNotifications": "Notifications",
     "escalationTitle": "Escalations and alerts",
@@ -2456,7 +2382,8 @@
     "visitorBanned": "Visitor blocked",
     "visitorUnbanned": "Visitor unblocked",
     "genericError": "Something went wrong",
-    "conversationReopened": "Reopened: it's yours now"
+    "conversationReopened": "Reopened: it's yours now",
+    "deleteFailed": "Couldn't delete it."
   },
   "common": {
     "cancel": "Cancel",
@@ -2485,7 +2412,8 @@
     "dismissError": "Dismiss error",
     "visitor": "Visitor",
     "assistant": "Assistant",
-    "copy": "Copy"
+    "copy": "Copy",
+    "choose": "Choose"
   },
   "support": {
     "title": "Support",
@@ -2513,6 +2441,8 @@
     "errorSend": "The connection dropped. Refresh to see if your message got through before sending it again.",
     "errorClose": "We couldn't close the conversation. Refresh or try again.",
     "errorUnavailable": "Support chat isn't available. Reload the dashboard and try again.",
+    "errorPlan": "The site's plan does not include this.",
+    "errorWait": "Too many messages in a short time: try again in {seconds} seconds.",
     "subtitle": "Need a hand? Get in touch with AlphaRecall support.",
     "newConversation": "New conversation",
     "placeholder": "Write a message...",
@@ -2650,7 +2580,6 @@
     "email": "Email",
     "mapUrl": "Google Maps link",
     "saveBusinessInfo": "Save info",
-    "hoursHint": "Leave closed days blank. Write the hours however you like.",
     "closed": "Closed",
     "monday": "Monday",
     "tuesday": "Tuesday",

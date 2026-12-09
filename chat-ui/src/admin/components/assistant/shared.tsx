@@ -18,12 +18,15 @@ export type SourceKind = "site" | "file" | "text";
 /**
  * Where an indexed document came from. Site pages and posts carry their
  * public URL; uploads carry an `upload://` URL (`upload://pdf/...` for PDFs,
- * written by the API) or a `pdf-` source id.
+ * written by the API) or a `pdf-` source id. "Carica file" stores a .txt or
+ * .md as `upload://<file name, encoded>` (no slash after the scheme): a file
+ * too, not text typed in "Scrivi un testo" (`upload://testo/...`).
  */
 export function sourceKind(doc: Pick<IndexedDocument, "source_url" | "source_id">): SourceKind {
   const url = String(doc.source_url || "");
   if (/^https?:\/\//i.test(url)) return "site";
   if (/^upload:\/\/pdf\//i.test(url) || /^pdf-/i.test(String(doc.source_id || "")) || /\.pdf$/i.test(url)) return "file";
+  if (/^upload:\/\/[^/]+$/i.test(url)) return "file";
   return "text";
 }
 

@@ -191,8 +191,13 @@ const escalationToSubmission = (e: Record<string, unknown>): ContactSubmission =
  * @param search Filters every collection on the server (Richieste's search
  * box, debounced by the caller). `searched` says which search the loaded rows
  * answer, so the page knows when they match what is typed.
+ * @param only The collections to read (default all). Agenda shows bookings
+ * only: it asked for all five and waited for the slowest. The others stay
+ * empty, with no error.
  */
-export function useConversionsData({ search = "" }: { search?: string } = {}) {
+export function useConversionsData({ search = "", only }: { search?: string; only?: readonly ConversionCollection[] } = {}) {
+  const onlyRef = useRef(only);
+  onlyRef.current = only;
   const [leads, setLeads] = useState<Lead[]>([]);
   const [leadsTotal, setLeadsTotal] = useState(0);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
@@ -246,12 +251,17 @@ export function useConversionsData({ search = "" }: { search?: string } = {}) {
     if (!quiet) setLoading(true);
     setLoadMoreErrors({});
     try {
+      const wanted = onlyRef.current;
+      const page = <T,>(collection: ConversionCollection, path: string): Promise<Envelope<T>> =>
+        !wanted || wanted.includes(collection)
+          ? fetchPage<T>(path, PAGE_SIZE, 0, term)
+          : Promise.resolve({ items: [], total: 0, counts: null });
       const [leadsRes, apptRes, subRes, fbRes, escRes] = await Promise.allSettled([
-        fetchPage<Lead>("/tools/leads", PAGE_SIZE, 0, term),
-        fetchPage<AppointmentRecord>("/tools/appointments", PAGE_SIZE, 0, term),
-        fetchPage<ContactSubmission>("/contact-submissions", PAGE_SIZE, 0, term),
-        fetchPage<FeedbackRecord>("/feedback", PAGE_SIZE, 0, term),
-        fetchPage<Record<string, unknown>>("/tools/escalations", PAGE_SIZE, 0, term),
+        page<Lead>("leads", "/tools/leads"),
+        page<AppointmentRecord>("appointments", "/tools/appointments"),
+        page<ContactSubmission>("submissions", "/contact-submissions"),
+        page<FeedbackRecord>("feedback", "/feedback"),
+        page<Record<string, unknown>>("submissions", "/tools/escalations"),
       ]);
       if (seq !== loadSeq.current) return;
       searchedRef.current = term;

@@ -35,6 +35,17 @@ function isSafeUrl(url: unknown): url is string {
   }
 }
 
+/** Polar puts the checkout id where this token stands in the return URL. */
+const CHECKOUT_ID_TOKEN = "{CHECKOUT_ID}";
+
+/**
+ * The return URL with the token as Polar expects it, literal: URLSearchParams
+ * writes it as %7BCHECKOUT_ID%7D, unlike the URLs the plugin and the API build.
+ */
+export function checkoutReturnUrl(url: URL): string {
+  return url.toString().replace(encodeURIComponent(CHECKOUT_ID_TOKEN), CHECKOUT_ID_TOKEN);
+}
+
 type PricingPlan = {
   name: string;
   tier: string;
@@ -269,7 +280,7 @@ export function UpgradePage() {
       // Build success URL from current admin page
       const successUrl = new URL(window.location.href);
       successUrl.searchParams.set("billing", "success");
-      successUrl.searchParams.set("checkout_id", "{CHECKOUT_ID}");
+      successUrl.searchParams.set("checkout_id", CHECKOUT_ID_TOKEN);
 
       const data = await apiFetch<CheckoutResponse>("/billing/checkout", {
         method: "POST",
@@ -277,7 +288,7 @@ export function UpgradePage() {
           plan: tier,
           billing_interval: billingInterval,
           request_id: operationId("checkout", tier, billingInterval),
-          success_url: successUrl.toString(),
+          success_url: checkoutReturnUrl(successUrl),
         }),
       });
 
@@ -288,7 +299,13 @@ export function UpgradePage() {
         toast.error(t("billing.checkoutError"));
       }
     } catch (error) {
-      if (error instanceof Error && "status" in error && [400, 402, 403, 422].includes(Number(error.status))) {
+      const status = error instanceof Error && "status" in error ? Number(error.status) : 0;
+      // A 409 "no longer open" means the checkout this request ID made has
+      // closed (expired or paid): the next try needs a new ID, or it lands on
+      // the same closed checkout forever. Other 409s ("not confirmed yet")
+      // must retry with the same ID.
+      const closed = status === 409 && error instanceof Error && /no longer open/i.test(error.message);
+      if ([400, 402, 403, 422].includes(status) || closed) {
         operationId("checkout", tier, billingInterval, true);
       }
       toast.error(error instanceof Error ? error.message : t("billing.checkoutError"));

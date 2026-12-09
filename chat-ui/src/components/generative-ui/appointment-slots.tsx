@@ -1,7 +1,7 @@
 import * as React from "react";
 import { CalendarDays, CalendarCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { ChatSheet } from "@/components/chat/sheet";
-import { cardCopy } from "@/lib/card-copy";
+import { cardCopy, cardLocale } from "@/lib/card-copy";
 import { moveRadioFocus, radioTabIndex } from "./radio-keys";
 
 type Slot = { start: string; end: string };
@@ -27,6 +27,8 @@ interface AppointmentSlotsProps {
   onSendMessage?: (text: string) => void;
   /** Open the picker straight away (a fresh result, not one reloaded from history). */
   autoOpen?: boolean;
+  /** A newer answer follows (or the card came back from history): list the days, offer no booking. */
+  stale?: boolean;
 }
 
 const DAYS_PER_PAGE = 5;
@@ -34,14 +36,14 @@ const autoOpened = new Set<string>();
 
 function formatter(timeZone: string | undefined, options: Intl.DateTimeFormatOptions) {
   try {
-    return new Intl.DateTimeFormat("it-IT", { ...options, timeZone });
+    return new Intl.DateTimeFormat(cardLocale(), { ...options, timeZone });
   } catch {
     // An unknown zone from the server must not break the chat.
-    return new Intl.DateTimeFormat("it-IT", options);
+    return new Intl.DateTimeFormat(cardLocale(), options);
   }
 }
 
-const capital = (value: string) => (value ? value[0].toLocaleUpperCase("it-IT") + value.slice(1) : value);
+const capital = (value: string) => (value ? value[0].toLocaleUpperCase(cardLocale()) + value.slice(1) : value);
 const trimDot = (value: string) => value.replace(/\.$/, "");
 
 function groupDays(slots: Slot[] | undefined, timeZone: string | undefined): Day[] {
@@ -91,7 +93,7 @@ function visitorZoneDiffers(timeZone: string | undefined) {
   }
 }
 
-export function AppointmentSlots({ component, onSendMessage, autoOpen = false }: AppointmentSlotsProps) {
+export function AppointmentSlots({ component, onSendMessage, autoOpen = false, stale = false }: AppointmentSlotsProps) {
   const copy = cardCopy();
   const timeZone = component.timezone;
   const days = React.useMemo(() => groupDays(component.slots, timeZone), [component.slots, timeZone]);
@@ -103,10 +105,10 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false }:
   const titleId = React.useId();
 
   React.useEffect(() => {
-    if (!autoOpen || !signature || autoOpened.has(signature)) return;
+    if (!autoOpen || stale || !signature || autoOpened.has(signature)) return;
     autoOpened.add(signature);
     setOpen(true);
-  }, [autoOpen, signature]);
+  }, [autoOpen, stale, signature]);
 
   if (!days.length) return null;
 
@@ -118,10 +120,10 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false }:
   const pages = Math.ceil(days.length / DAYS_PER_PAGE);
   const reason = component.reason ? copy.bookingReasons[component.reason] : "";
   const summary = [minutes ? copy.bookingMinutes(minutes) : "", copy.bookingFreeSlots(total)].filter(Boolean).join(" · ");
-  const shortLabel = (d: Day) => `${d.short.toLocaleLowerCase("it-IT")} ${d.number}`;
+  const shortLabel = (d: Day) => `${d.short.toLocaleLowerCase(cardLocale())} ${d.number}`;
 
   const openAt = (index: number) => {
-    if (confirmed) return;
+    if (confirmed || stale) return;
     setDayIndex(index);
     setPicked(null);
     setOpen(true);
@@ -170,17 +172,19 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false }:
         <div className="ar-days" role="group" aria-label={copy.bookingDays}>
           {days.slice(0, DAYS_PER_PAGE).map((d, index) => (
             <button key={d.key} type="button" className="ar-day" aria-label={`${d.label}, ${copy.bookingFreeSlots(d.slots.length)}`}
-              onClick={() => openAt(index)}>
+              disabled={stale} onClick={() => openAt(index)}>
               <span>{d.short}</span><b>{d.number}</b>
             </button>
           ))}
         </div>
-        <button type="button" className="ar-btn ar-btn--primary" onClick={() => openAt(0)}>
-          {copy.bookingOpen}
-        </button>
+        {stale ? null : (
+          <button type="button" className="ar-btn ar-btn--primary" onClick={() => openAt(0)}>
+            {copy.bookingOpen}
+          </button>
+        )}
       </section>
 
-      <ChatSheet open={open} onClose={() => setOpen(false)} labelledBy={titleId} closeLabel={copy.close} className="ar-booking-sheet">
+      <ChatSheet open={open && !stale} onClose={() => setOpen(false)} labelledBy={titleId} closeLabel={copy.close} className="ar-booking-sheet">
         <div className="ar-sheet-head">
           <h2 id={titleId} className="ar-sheet-title ar-sheet-title--sm">{copy.bookingTitle}</h2>
           <p className="ar-sheet-text">{summary}</p>

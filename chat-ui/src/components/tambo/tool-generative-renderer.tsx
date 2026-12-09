@@ -4,7 +4,6 @@ import * as React from "react";
 import { useState } from "react";
 import { Search, ShoppingBag } from "lucide-react";
 import {
-  ClarifyPrompt,
   EventCards,
   CouponResult,
   AppointmentSlots,
@@ -15,7 +14,7 @@ import { HandoffCard } from "@/components/generative-ui/handoff-card";
 import { FeedbackReceipt } from "@/components/generative-ui/feedback-sheet";
 import { InfoCard, type BusinessInfo } from "@/components/generative-ui/info-card";
 import { GeoMap } from "@/components/tool-ui/geo-map";
-import { MessageDraft, RequestDraft, type DraftField, type DraftSendOutcome } from "@/components/tool-ui/message-draft";
+import { RequestDraft, type DraftField, type DraftSendOutcome } from "@/components/tool-ui/message-draft";
 import { OrderSummary } from "@/components/tool-ui/order-summary";
 import { QuestionFlow } from "@/components/tool-ui/question-flow";
 import { Chart } from "@/components/tool-ui/chart";
@@ -73,6 +72,14 @@ export interface GenerativeToolRendererParams {
   onSendMessage: (message: string) => void;
   /** The newest answer in the thread, just streamed: pickers may open their sheet by themselves. */
   isLatest?: boolean;
+  /** The message the card belongs to: the same question asked again is a new card. */
+  messageId?: string;
+  /**
+   * A newer answer follows this one: its question and booking cards are a record,
+   * not a way to send a stale answer (the pick itself is not stored, so a reloaded
+   * card could not tell answered from ignored).
+   */
+  stale?: boolean;
 }
 
 const DEFAULT_MAX_PRODUCTS = 12;
@@ -94,6 +101,12 @@ const toText = (value: unknown) => {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return "";
+};
+
+/** A clarify option as the model sends it: a string, or an object with a label, value or text. */
+const optionLabel = (option: unknown): string => {
+  if (isRecord(option)) return toText(option.label ?? option.value ?? option.text).trim();
+  return toText(option).trim();
 };
 
 const hasToolPrefix = (tool: string, prefix: string) => {
@@ -519,6 +532,8 @@ export function buildGenerativeToolComponent({
   result,
   onSendMessage,
   isLatest = false,
+  messageId,
+  stale = false,
 }: GenerativeToolRendererParams): React.ReactNode | null {
   try {
   const payload = isRecord(result) ? (result as ToolPayload) : null;
@@ -553,22 +568,23 @@ export function buildGenerativeToolComponent({
       );
     }
     if (type === "clarify" || type === "question_flow") {
-      const opts = asArray(component.items || (component as any).options);
+      const opts = asArray(component.items || (component as any).options).map(optionLabel).filter(Boolean);
       if (opts.length) {
         return (
           <QuestionFlow
-            id={`qf-${tool}`}
+            id={messageId ? `qf-${tool}-${messageId}` : `qf-${tool}`}
             step={1}
             title={toText((component as any).question || component.message || component.title) || widgetCopy().chooseOption}
-            options={opts.map((o: any, i: number) => ({ id: `opt-${i}`, label: typeof o === "string" ? o : toText(o.label || o) }))}
+            options={opts.map((label, i) => ({ id: `opt-${i}`, label }))}
             autoOpen={isLatest}
+            stale={stale}
             onAnswer={onSendMessage}
           />
         );
       }
     }
     if (type === "appointment_slots") {
-      return <AppointmentSlots component={component as any} onSendMessage={onSendMessage} autoOpen={isLatest} />;
+      return <AppointmentSlots component={component as any} onSendMessage={onSendMessage} autoOpen={isLatest} stale={stale} />;
     }
     if (type === "event_list") {
       return <EventCards component={component as any} onSendMessage={onSendMessage} />;
@@ -577,11 +593,11 @@ export function buildGenerativeToolComponent({
       // business_info names an unnamed place "Location" / "Our Location" in English.
       const place = widgetNames().business || cardCopy().infoPlace;
       const local = (value: unknown) => (/^(our )?location$/i.test(toText(value).trim()) ? place : value);
-      const markers = asArray((component as any).markers).map((m) => (isRecord(m) ? { ...m, label: local(m.label) } : m));
+      // Coordinates sometimes arrive as numeric strings ("45.46").
+      const coord = (value: unknown) => (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : value);
+      const markers = asArray((component as any).markers)
+        .map((m) => (isRecord(m) ? { ...m, lat: coord(m.lat), lng: coord(m.lng), label: local(m.label) } : m));
       return <GeoMap {...(component as any)} title={local((component as any).title)} markers={markers} />;
-    }
-    if (type === "message_draft" || type === "draft") {
-      return <MessageDraft {...(component as any)} onCorrection={onSendMessage} />;
     }
     if (type === "order_summary" || type === "cart") {
       return <OrderSummary {...(component as any)} />;
@@ -701,20 +717,22 @@ export function buildGenerativeToolComponent({
     return null;
   }
   if (tool === "clarify") {
-    const opts = asArray(out?.options);
+    const opts = asArray(out?.options).map(optionLabel).filter(Boolean);
     if (opts.length) {
       return (
         <QuestionFlow
-          id="qf-clarify"
+          id={messageId ? `qf-clarify-${messageId}` : "qf-clarify"}
           step={1}
           title={toText(out?.question || out?.message) || widgetCopy().chooseOption}
-          options={opts.map((o: any, i: number) => ({ id: `opt-${i}`, label: String(o) }))}
+          options={opts.map((label, i) => ({ id: `opt-${i}`, label }))}
           autoOpen={isLatest}
+          stale={stale}
           onAnswer={onSendMessage}
         />
       );
     }
-    return <ClarifyPrompt component={(out || {}) as any} onSendMessage={onSendMessage} />;
+    // No usable option: the answer's text carries the question.
+    return null;
   }
   if (tool === "coupon_check") {
     return <CouponResult component={(out || {}) as any} />;

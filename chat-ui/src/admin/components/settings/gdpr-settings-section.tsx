@@ -27,6 +27,7 @@ const RETENTION_FIELDS = [
   { key: "retention_email_leads_days", labelKey: "settings.gdpr.retentionEmailLeads", fallback: "Email leads" },
   { key: "retention_appointments_days", labelKey: "settings.gdpr.retentionAppointments", fallback: "Appointments" },
   { key: "retention_feedbacks_days", labelKey: "settings.gdpr.retentionFeedbacks", fallback: "Feedback" },
+  { key: "retention_event_registrations_days", labelKey: "settings.gdpr.retentionEventRegistrations", fallback: "Event registrations" },
   // Files sent in chats (card 2y11k1s05mvp): kept 30 days unless changed; empty = no limit.
   { key: "retention_chat_attachments_days", labelKey: "settings.gdpr.retentionChatAttachments", fallback: "Attachments" },
 ] as const;
@@ -380,7 +381,7 @@ export function GdprSettingsSection() {
               : t("settings.gdpr.retentionInvalid")}
           </p>
         )}
-        <p className="ars-role-empty">{t("settings.gdpr.retentionHelp")}</p>
+        <p className="ars-role-empty">{interpolate(t("settings.gdpr.retentionHelp"), { max: conversationMax })}</p>
         <p className="ars-role-empty" id="ar-retention-attachments-note">{t("settings.gdpr.retentionAttachmentsNote")}</p>
       </Group>
 

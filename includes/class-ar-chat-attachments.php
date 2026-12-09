@@ -126,7 +126,13 @@ class AlphaRecall_Chat_Attachments
             }
             $actual = (new finfo(FILEINFO_MIME_TYPE))->file($upload["tmp_name"]);
             $declared = strtolower(trim(explode(";", $upload["type"])[0]));
-            if ($actual !== $types[$ext] || !in_array($declared, ["", "application/octet-stream", $types[$ext]], true)) {
+            // libmagic names text by its look: a .txt holding CSV, JSON, HTML, XML or
+            // code reads as text/csv, application/json, text/x-php ... The NUL and
+            // UTF-8 checks below decide whether a .txt is text.
+            $matches = $ext === "txt"
+                ? is_string($actual) && (str_starts_with($actual, "text/") || in_array($actual, ["application/json", "application/xml"], true))
+                : $actual === $types[$ext];
+            if (!$matches || !in_array($declared, ["", "application/octet-stream", $types[$ext]], true)) {
                 return self::refuse(415, "The file type doesn't match its extension", "attachment_type_mismatch", ["type" => $ext]);
             }
             $bytes = file_get_contents($upload["tmp_name"], false, null, 0, self::MAX_BYTES + 1);
@@ -152,7 +158,7 @@ class AlphaRecall_Chat_Attachments
             $filename = str_replace(["\r", "\n", '"', "\\"], "_", $filename);
             $args["headers"]["Content-Type"] = "multipart/form-data; boundary={$boundary}";
             $args["body"] = "--{$boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{$filename}\"\r\n"
-                . "Content-Type: {$actual}\r\n\r\n{$bytes}\r\n--{$boundary}--\r\n";
+                . "Content-Type: {$types[$ext]}\r\n\r\n{$bytes}\r\n--{$boundary}--\r\n";
         }
         $result = wp_remote_request(rtrim($base, "/") . $path, $args);
         if (is_wp_error($result)) { return self::refuse(502, "Attachments aren't available right now. Please try again.", "attachment_unavailable"); }

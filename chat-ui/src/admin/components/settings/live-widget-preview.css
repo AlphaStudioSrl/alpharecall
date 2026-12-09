@@ -109,6 +109,18 @@
 #alpharecall-admin-app .lp-root .ar-chat-panel[data-widget-style="popup"][data-position="left"] { transform-origin: bottom left; }
 #alpharecall-admin-app .lp-root .ar-chat-panel[data-widget-style="popup"][data-open="false"] { transform: translateY(12px) scale(0.97); }
 #alpharecall-admin-app .lp-root .ar-chat-panel[data-open="true"] { opacity: 1; transform: none; }
+/* Phone, "Schermo intero sul telefono" off: the sheet rises over the dimmed page, as on a real phone. */
+#alpharecall-admin-app .lp-root .ar-chat-panel[data-phone-fullscreen="false"][data-open="false"] { transform: translate3d(0, 24px, 0); }
+#alpharecall-admin-app .lp-root .we-phone-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(15, 23, 42, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ar-duration, 260ms) ease;
+}
+#alpharecall-admin-app .lp-root .we-phone-scrim[data-open="true"] { opacity: 1; }
 #alpharecall-admin-app .lp-root .ar-chat-body { position: relative; }
 /* The live widget hides the Chat | Domande switch while chatting (the FAQ is
    in the menu); that rule is scoped to .ar-chat-shell, so repeat it here. */

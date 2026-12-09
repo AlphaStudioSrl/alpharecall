@@ -15,6 +15,8 @@ export type WidgetBoot = {
   focusLauncher?: boolean;
   /** The launcher already made its first gesture (useLauncherMotion `played`). */
   motionPlayed?: boolean;
+  /** Si apre has opened into its label on this page view (src/launcher). */
+  peekPlayed?: boolean;
   /** performance.now() when the launcher started: the invite's delay counts from there. */
   startedAt?: number;
   /** Set by the app once it answers open requests itself. */

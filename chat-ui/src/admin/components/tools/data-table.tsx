@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Table,
   TableBody,
@@ -23,7 +24,10 @@ interface DataTableProps {
   data: Record<string, unknown>[];
   loading?: boolean;
   emptyMessage?: string;
-  onDelete?: (id: string) => void;
+  /** Called after the owner confirms; a rejection keeps the row and its confirmation open. */
+  onDelete?: (id: string) => void | Promise<void>;
+  /** The question next to the confirm button ("Vuoi eliminare questo lead?"). */
+  deleteQuestion?: string;
   /** Bone registry key. Distinct per table -- see DataTable's body. */
   bonesName?: string;
 }
@@ -34,9 +38,25 @@ export function DataTable({
   loading,
   emptyMessage,
   onDelete,
+  deleteQuestion,
   bonesName,
 }: DataTableProps) {
   const { t } = useApp();
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const confirmDelete = async (id: string) => {
+    if (!onDelete) return;
+    setDeleting(true);
+    try {
+      await onDelete(id);
+      setConfirming(null);
+    } catch {
+      // The caller said why; the row stays, so it can be tried again.
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   // Each table has its own columns and row height, so callers pass their own
   // bone name -- one shared name would give every table the same placeholder.
@@ -78,15 +98,34 @@ export function DataTable({
             ))}
             {onDelete && (
               <TableCell>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => onDelete(row.id as string)}
-                  aria-label={t("buttons.delete")}
-                >
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </Button>
+                {confirming !== null && confirming === String(row.id) ? (
+                  // A delete is permanent (a lead is personal data): one
+                  // click only asks, the second one deletes.
+                  <div className="flex items-center justify-end gap-1" role="group" aria-label={deleteQuestion || t("buttons.delete")}>
+                    {deleteQuestion && <span className="text-xs text-muted-foreground whitespace-nowrap">{deleteQuestion}</span>}
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      disabled={deleting}
+                      onClick={() => void confirmDelete(String(row.id))}
+                    >
+                      {t("buttons.delete")}
+                    </Button>
+                    <Button variant="ghost" size="sm" disabled={deleting} onClick={() => setConfirming(null)}>
+                      {t("common.cancel")}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setConfirming(String(row.id))}
+                    aria-label={t("buttons.delete")}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
+                )}
               </TableCell>
             )}
           </TableRow>

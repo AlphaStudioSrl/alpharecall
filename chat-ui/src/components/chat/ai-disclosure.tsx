@@ -47,17 +47,64 @@ const NOTICE_PINS: Pinned = {
   overflow: "visible",
 };
 
-/** On the footer that holds it, plus `display` (flex in the chat, none in the FAQ view). */
+/**
+ * On the footer that holds it, plus `display` (block in the chat, none in the FAQ view). The footer is
+ * one centred run of text with the links on the notice's last line, so it takes two lines on a phone
+ * instead of three (card lopf494hu1c4: as flex items the notice filled whole lines and "Privacy"
+ * always wrapped to a line of its own).
+ */
 export const LEGAL_FOOTER_PINS: Pinned = {
   ...TEXT_PINS,
   height: "auto",
   overflow: "visible",
-  // The stylesheet's own spacing: custom CSS may set padding, margin and gap, which
-  // could otherwise push the notice out of the panel.
+  "white-space": "normal",
+  // The stylesheet's own spacing: custom CSS may set padding and margin, which
+  // could otherwise push the notice out of the panel. The side padding narrows on a tight footer.
   margin: "-2px 0 0",
-  padding: "0 16px calc(12px + env(safe-area-inset-bottom))",
-  gap: "0 6px",
+  padding: "0 var(--ar-legal-inline, 16px) calc(12px + env(safe-area-inset-bottom))",
 };
+
+/** Lines of text in the footer, from its height: the line height is pinned and the links' padding does not count. */
+export function footerLines(el: HTMLElement): number {
+  const style = getComputedStyle(el);
+  const lineHeight = Number.parseFloat(style.lineHeight);
+  if (!(lineHeight > 0)) return 0;
+  const padding = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
+  return Math.round((el.getBoundingClientRect().height - padding) / lineHeight);
+}
+
+/**
+ * At most two lines: where the notice and the links need a third (a 320 px panel, a large font
+ * scale) the footer is marked tight: the credit drops its "Powered by" (`.ar-chat-branding-prefix`)
+ * and the side padding narrows (widget-design.css).
+ * Measured again without the mark on every width change, when the web font arrives and when the
+ * text changes (`content`), so a wider panel gets the whole credit back.
+ */
+function useTightFooter(ref: React.RefObject<HTMLElement | null>, active: boolean, content: string) {
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !active || typeof ResizeObserver === "undefined") return undefined;
+    const fit = () => {
+      el.removeAttribute("data-tight");
+      if (footerLines(el) > 2) el.setAttribute("data-tight", "");
+    };
+    let width = -1;
+    const observer = new ResizeObserver((entries) => {
+      const next = Math.round(entries[entries.length - 1]?.contentRect.width ?? 0);
+      if (next === width) return;
+      width = next;
+      fit();
+    });
+    observer.observe(el);
+    let live = true;
+    void document.fonts?.ready.then(() => { if (live) fit(); });
+    return () => {
+      live = false;
+      observer.disconnect();
+      el.removeAttribute("data-tight");
+    };
+  }, [ref, active, content]);
+}
 
 /** Alpha of a computed CSS colour ("rgba(0, 0, 0, 0)" -> 0); 1 when it cannot tell. */
 function colorAlpha(value: string): number {
@@ -129,12 +176,15 @@ export function LegalFooter({
   children?: React.ReactNode;
 }) {
   const ref = React.useRef<HTMLElement>(null);
-  usePinnedStyle(ref, { ...LEGAL_FOOTER_PINS, display: hidden ? "none" : "flex" });
+  usePinnedStyle(ref, { ...LEGAL_FOOTER_PINS, display: hidden ? "none" : "block" });
+  // The space before each link is where a line may break; the links never wrap inside.
+  const links = React.Children.toArray(children);
+  useTightFooter(ref, !hidden, `${aiDisclosureText(strings, humanHandling)}|${links.length}`);
   const Tag = as as "footer";
   return (
     <Tag ref={ref} className="ar-chat-legal">
       <AiDisclosure strings={strings} humanHandling={humanHandling} />
-      {children}
+      {links.map((link, i) => <React.Fragment key={i}>{" "}{link}</React.Fragment>)}
     </Tag>
   );
 }

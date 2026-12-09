@@ -48,11 +48,11 @@ import { cn } from "@/admin/lib/utils";
 import { useApp } from "@/admin/app-context";
 import { useIngestion, type IngestionRun } from "@/admin/hooks/use-ingestion";
 import { useBackgroundJobs } from "@/admin/hooks/use-background-jobs";
-import { apiFetch, invalidateApiCache, saveSettings } from "@/admin/lib/api";
+import { apiFetch, errorText, invalidateApiCache, saveSettings } from "@/admin/lib/api";
 import { getConfig } from "@/admin/lib/config";
 import { formatNumber, formatRelativeTime } from "@/admin/lib/format";
 import { interpolate, named, plural } from "@/admin/lib/i18n";
-import { useNavIntent } from "@/admin/lib/nav-context";
+import { NavLink, useNavIntent } from "@/admin/lib/nav-context";
 import { Bones } from "@/admin/components/shared/bones";
 import {
   PageHead,
@@ -225,7 +225,10 @@ function SourceLibrary({
 
   useEffect(() => setPage(1), [filter, query]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
-  const paginated = filtered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
+  // Removing the last row of the last page (or a refresh with fewer sources)
+  // left `page` past the end: an empty table, and no pager to go back with.
+  const current = Math.min(page, totalPages);
+  const paginated = filtered.slice((current - 1) * ITEMS_PER_PAGE, current * ITEMS_PER_PAGE);
 
   const typeLabel = (doc: IndexedDocument) => {
     const kind = sourceKind(doc);
@@ -358,15 +361,15 @@ function SourceLibrary({
             <div className="as-pager">
               <span className="as-num">
                 {interpolate(t("assistant.contenuti.pageRange"), {
-                  from: (page - 1) * ITEMS_PER_PAGE + 1,
-                  to: Math.min(page * ITEMS_PER_PAGE, filtered.length),
+                  from: (current - 1) * ITEMS_PER_PAGE + 1,
+                  to: Math.min(current * ITEMS_PER_PAGE, filtered.length),
                   total: filtered.length,
                 })}
               </span>
               <span className="flex items-center gap-1">
-                <IconButton icon={ChevronLeft} size="sm" label={t("common.previousPage")} disabled={page <= 1} onClick={() => setPage(page - 1)} />
-                <span className="as-num px-1">{page}/{totalPages}</span>
-                <IconButton icon={ChevronRight} size="sm" label={t("common.nextPage")} disabled={page >= totalPages} onClick={() => setPage(page + 1)} />
+                <IconButton icon={ChevronLeft} size="sm" label={t("common.previousPage")} disabled={current <= 1} onClick={() => setPage(current - 1)} />
+                <span className="as-num px-1">{current}/{totalPages}</span>
+                <IconButton icon={ChevronRight} size="sm" label={t("common.nextPage")} disabled={current >= totalPages} onClick={() => setPage(current + 1)} />
               </span>
             </div>
           )}
@@ -388,12 +391,18 @@ interface PdfStats {
   tier: string;
 }
 
-function PlanUsage({ stats }: { stats: PdfStats | null }) {
+/**
+ * "X di Y pagine" of the plan, and what to do when it is full: the sync reads
+ * no new page past the quota (audit #29), so the owner is told, with the pages
+ * the last sync left out (`over_quota` in its stats) and the way to the plans.
+ */
+export function PlanUsage({ stats, leftOut = 0 }: { stats: PdfStats | null; leftOut?: number }) {
   const { t } = useApp();
   if (!stats || stats.pdf_cap_bytes === undefined) return null;
   const isPdfEnabled = stats.pdf_cap_bytes > 0;
   const pct = isPdfEnabled ? Math.min(100, (stats.pdf_bytes_used / stats.pdf_cap_bytes) * 100) : 0;
   const quota = stats.kb_pages_quota;
+  const full = !!quota && (stats.kb_pages_used >= quota || leftOut > 0);
   return (
     <div className="as-section">
       <span className="ark-lbl px-1">{t("assistant.contenuti.planTitle")}</span>
@@ -405,6 +414,20 @@ function PlanUsage({ stats }: { stats: PdfStats | null }) {
               <span className="as-num as-muted">{interpolate(t("assistant.contenuti.ofQuota"), { used: formatNumber(stats.kb_pages_used), total: formatNumber(quota) })}</span>
             </div>
             <ProgressBar value={Math.min(100, (stats.kb_pages_used / quota) * 100)} tone="accent" label={t("assistant.contenuti.memoryUsed")} />
+            {full ? (
+              <div className="flex flex-col gap-1 text-xs text-ink-2" role="status">
+                <p className="flex items-start gap-2">
+                  <Lock className="mt-0.5 size-3.5 shrink-0 text-tone-warn" />
+                  <span>{t("assistant.contenuti.quotaFull")}</span>
+                </p>
+                {leftOut > 0 ? (
+                  <p className="pl-[22px]">{interpolate(t("assistant.contenuti.quotaLeftOut"), { count: formatNumber(leftOut) })}</p>
+                ) : null}
+                <NavLink to="impostazioni/piano" className="ml-[22px] self-start text-xs font-medium text-ink hover:underline">
+                  {t("assistant.contenuti.quotaUpgrade")}
+                </NavLink>
+              </div>
+            ) : null}
           </div>
         ) : null}
         {isPdfEnabled ? (
@@ -583,52 +606,72 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
     const files = e.target.files;
     if (!files?.length) return;
     setUploading(true);
+    /** Upload one file; true once it is stored. Every file that is not says why. */
+    const uploadOne = async (file: File): Promise<boolean> => {
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith(".pdf")) {
+        // Send PDF as multipart directly to the WP REST endpoint
+        const { restUrl, nonce } = getConfig();
+        const base = restUrl.replace(/\/$/, "");
+        const formData = new FormData();
+        formData.append("file", file, file.name);
+        const res = await fetch(`${base}/knowledge-upload-pdf`, {
+          method: "POST",
+          headers: { "X-WP-Nonce": nonce },
+          body: formData,
+        });
+        const data = await res.json().catch(() => ({})) as Record<string, unknown>;
+        if (!res.ok) {
+          toast.error((data.error as string) || t("messages.pdfUploadFailed"));
+          return false;
+        }
+        // A raw fetch skips apiFetch's write invalidation: drop the cached
+        // /documents and /knowledge/stats bodies before reading them again.
+        invalidateApiCache();
+        toast.success(named(t, "assistant.contenuti.pdfUploaded", configuredName, { file: file.name }));
+        return true;
+      }
+      if (lower.endsWith(".txt") || lower.endsWith(".md")) {
+        if (file.size > 500 * 1024) {
+          toast.error(interpolate(t("assistant.contenuti.fileTooBig"), { file: file.name }));
+          return false;
+        }
+        const text = await file.text();
+        const cleaned = text.replace(/\0/g, "").slice(0, 200000);
+        if (!cleaned.trim()) {
+          toast.error(interpolate(t("assistant.contenuti.fileEmpty"), { file: file.name }));
+          return false;
+        }
+        await apiFetch("/knowledge-upload", {
+          method: "POST",
+          body: JSON.stringify({
+            items: [{ title: file.name, text: cleaned, source_url: `upload://${encodeURIComponent(file.name)}` }],
+          }),
+        });
+        toast.success(t("toast.filesUploaded"));
+        return true;
+      }
+      // The picker's "all files" lets anything through.
+      toast.error(interpolate(t("assistant.contenuti.fileUnsupported"), { file: file.name }));
+      return false;
+    };
+    // Each file on its own: a failed one used to abort the rest of the batch,
+    // say "upload failed" for files already stored, and skip the refresh, so
+    // the library did not show them.
+    let stored = 0;
     try {
       for (const file of Array.from(files)) {
-        const lower = file.name.toLowerCase();
-        if (lower.endsWith(".pdf")) {
-          // Send PDF as multipart directly to the WP REST endpoint
-          const { restUrl, nonce } = getConfig();
-          const base = restUrl.replace(/\/$/, "");
-          const formData = new FormData();
-          formData.append("file", file, file.name);
-          const res = await fetch(`${base}/knowledge-upload-pdf`, {
-            method: "POST",
-            headers: { "X-WP-Nonce": nonce },
-            body: formData,
-          });
-          const data = await res.json().catch(() => ({})) as Record<string, unknown>;
-          if (!res.ok) {
-            const msg = (data.error as string) || t("messages.pdfUploadFailed");
-            toast.error(msg);
-            continue;
-          }
-          // A raw fetch skips apiFetch's write invalidation: drop the cached
-          // /documents and /knowledge/stats bodies before reading them again.
-          invalidateApiCache();
-          toast.success(named(t, "assistant.contenuti.pdfUploaded", configuredName, { file: file.name }));
-          loadStats();
-        } else if (lower.endsWith(".txt") || lower.endsWith(".md")) {
-          if (file.size > 500 * 1024) {
-            toast.error(interpolate(t("assistant.contenuti.fileTooBig"), { file: file.name }));
-            continue;
-          }
-          const text = await file.text();
-          const cleaned = text.replace(/\0/g, "").slice(0, 200000);
-          if (!cleaned.trim()) continue;
-          await apiFetch("/knowledge-upload", {
-            method: "POST",
-            body: JSON.stringify({
-              items: [{ title: file.name, text: cleaned, source_url: `upload://${encodeURIComponent(file.name)}` }],
-            }),
-          });
-          toast.success(t("toast.filesUploaded"));
+        try {
+          if (await uploadOne(file)) stored++;
+        } catch (err) {
+          toast.error(errorText(err, interpolate(t("assistant.contenuti.fileFailed"), { file: file.name })));
         }
       }
-      refresh?.();
-    } catch {
-      toast.error(t("toast.uploadFailed"));
     } finally {
+      if (stored > 0) {
+        refresh?.();
+        loadStats();
+      }
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
@@ -916,7 +959,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
               />
             </div>
           )}
-          <PlanUsage stats={pdfStats} />
+          <PlanUsage stats={pdfStats} leftOut={Number(lastOk?.stats?.over_quota || 0)} />
         </div>
       </div>
 

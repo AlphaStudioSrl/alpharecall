@@ -281,11 +281,19 @@ class AlphaRecall_Report
         return (string) $matches[1];
     }
 
-    /** The page for an unknown, expired or revoked link: static markup, nothing from the request. */
+    /**
+     * The page for an unknown, expired or revoked link: static markup, nothing
+     * from the request. In the assistant's language, as a new report defaults to.
+     */
     private function render_not_found(): void
     {
+        $tenant_language = (string) (AlphaRecall_Settings::get_options()["tenant_settings"]["response_language"] ?? "it");
+        $language = str_starts_with(strtolower($tenant_language), "en") ? "en" : "it";
+        [$title, $text] = $language === "en"
+            ? ["Report unavailable", "This secure report link is invalid, expired, or has been revoked."]
+            : ["Report non disponibile", "Questo link sicuro al report non è valido, è scaduto o è stato revocato."];
         ?>
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Report unavailable</title></head><body style="margin:0;background:#edf0ec;color:#151f1a;font:16px/1.6 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;display:grid;min-height:100vh;place-items:center"><main style="max-width:520px;padding:40px;text-align:center"><div style="display:inline-grid;place-items:center;width:34px;height:34px;background:#151f1a;color:#fff;border-radius:9px;font:700 16px/1 Georgia,serif;margin-bottom:18px">A</div><h1 style="font:400 30px/1.2 Georgia,'Palatino Linotype',serif;margin:0 0 8px">Report unavailable</h1><p style="color:#5c6b64;margin:0">This secure report link is invalid, expired, or has been revoked.</p></main></body></html>
+<!doctype html><html lang="<?php echo esc_attr($language); ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?php echo esc_html($title); ?></title></head><body style="margin:0;background:#edf0ec;color:#151f1a;font:16px/1.6 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;display:grid;min-height:100vh;place-items:center"><main style="max-width:520px;padding:40px;text-align:center"><div style="display:inline-grid;place-items:center;width:34px;height:34px;background:#151f1a;color:#fff;border-radius:9px;font:700 16px/1 Georgia,serif;margin-bottom:18px">A</div><h1 style="font:400 30px/1.2 Georgia,'Palatino Linotype',serif;margin:0 0 8px"><?php echo esc_html($title); ?></h1><p style="color:#5c6b64;margin:0"><?php echo esc_html($text); ?></p></main></body></html>
         <?php
     }
 

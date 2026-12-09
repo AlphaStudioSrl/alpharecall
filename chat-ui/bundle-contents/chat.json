@@ -16,7 +16,6 @@
         "src/components/faq-tab.tsx",
         "src/components/generative-ui/appointment-slots.tsx",
         "src/components/generative-ui/card-carousel.tsx",
-        "src/components/generative-ui/clarify-prompt.tsx",
         "src/components/generative-ui/coupon-result.tsx",
         "src/components/generative-ui/event-cards.tsx",
         "src/components/generative-ui/feedback-sheet.tsx",
@@ -88,6 +87,7 @@
         "src/components/icons/animated/x.tsx",
         "src/components/icons/animated/zap.tsx",
         "src/components/icons/index.ts",
+        "src/components/launcher-content.tsx",
         "src/components/pre-chat-form.tsx",
         "src/components/safe-markdown.tsx",
         "src/components/tambo/base/message/content/message-content.tsx",
@@ -126,9 +126,6 @@
         "src/components/tambo/thread-container.tsx",
         "src/components/tambo/tool-generative-renderer.tsx",
         "src/components/tool-ui/chart/chart.tsx",
-        "src/components/tool-ui/data-table/data-table.tsx",
-        "src/components/tool-ui/data-table/formatters.tsx",
-        "src/components/tool-ui/data-table/utilities.ts",
         "src/components/tool-ui/geo-map/basemap-layer.tsx",
         "src/components/tool-ui/geo-map/geo-map-engine.tsx",
         "src/components/tool-ui/geo-map/geo-map-hours.ts",
@@ -137,28 +134,17 @@
         "src/components/tool-ui/geo-map/geo-map-theme.module.css",
         "src/components/tool-ui/geo-map/geo-map.tsx",
         "src/components/tool-ui/geo-map/leaflet-react.tsx",
-        "src/components/tool-ui/item-carousel/item-card.tsx",
-        "src/components/tool-ui/item-carousel/item-carousel.tsx",
-        "src/components/tool-ui/message-draft/message-draft.tsx",
         "src/components/tool-ui/message-draft/request-draft.tsx",
         "src/components/tool-ui/order-summary/order-summary.tsx",
         "src/components/tool-ui/question-flow/question-flow.tsx",
-        "src/components/tool-ui/shared/media/aspect-ratio.ts",
-        "src/components/tool-ui/shared/media/safe-navigation.ts",
         "src/components/tool-ui/shared/media/sanitize-href.ts",
-        "src/components/tool-ui/shared/utils.ts",
         "src/components/tool-ui/stats-display/sparkline.tsx",
         "src/components/tool-ui/stats-display/stats-display.tsx",
-        "src/components/ui/accordion.tsx",
-        "src/components/ui/badge.tsx",
         "src/components/ui/button.tsx",
         "src/components/ui/card.tsx",
         "src/components/ui/chart.tsx",
-        "src/components/ui/dropdown-menu.tsx",
         "src/components/ui/separator.tsx",
         "src/components/ui/surface-portal.tsx",
-        "src/components/ui/table.tsx",
-        "src/components/ui/tooltip.tsx",
         "src/followups.tsx",
         "src/hooks/use-visitor-identity.ts",
         "src/lib/active-tab-color.ts",
@@ -174,11 +160,13 @@
         "src/lib/header-identity.ts",
         "src/lib/host-theme.ts",
         "src/lib/invite-gate.ts",
+        "src/lib/launcher-style.ts",
         "src/lib/map-tiles.ts",
         "src/lib/maps-runtime.ts",
         "src/lib/message-limit.ts",
         "src/lib/opening-hours.ts",
         "src/lib/operator-name.ts",
+        "src/lib/phone-frame.ts",
         "src/lib/pow-fetch.ts",
         "src/lib/product-format.ts",
         "src/lib/proof-of-work.ts",
@@ -206,47 +194,16 @@
         "src/widget-timing.ts"
       ],
       "packages": [
-        "@floating-ui/core@1.7.4",
-        "@floating-ui/dom@1.7.5",
-        "@floating-ui/react-dom@2.1.7",
-        "@floating-ui/utils@0.2.10",
-        "@radix-ui/primitive@1.1.3",
-        "@radix-ui/react-accordion@1.2.12",
-        "@radix-ui/react-arrow@1.1.7",
-        "@radix-ui/react-collapsible@1.1.12",
-        "@radix-ui/react-collection@1.1.7",
         "@radix-ui/react-compose-refs@1.1.2",
-        "@radix-ui/react-context@1.1.2",
-        "@radix-ui/react-direction@1.1.1",
-        "@radix-ui/react-dismissable-layer@1.1.11",
-        "@radix-ui/react-dropdown-menu@2.1.16",
-        "@radix-ui/react-focus-guards@1.1.3",
-        "@radix-ui/react-focus-scope@1.1.7",
-        "@radix-ui/react-id@1.1.1",
-        "@radix-ui/react-menu@2.1.16",
-        "@radix-ui/react-popper@1.2.8",
-        "@radix-ui/react-portal@1.1.9",
-        "@radix-ui/react-presence@1.1.5",
-        "@radix-ui/react-primitive@2.1.3",
         "@radix-ui/react-primitive@2.1.4",
-        "@radix-ui/react-roving-focus@1.1.11",
         "@radix-ui/react-separator@1.1.8",
-        "@radix-ui/react-slot@1.2.3",
         "@radix-ui/react-slot@1.2.4",
-        "@radix-ui/react-tooltip@1.2.8",
-        "@radix-ui/react-use-callback-ref@1.1.1",
-        "@radix-ui/react-use-controllable-state@1.2.2",
-        "@radix-ui/react-use-escape-keydown@1.1.1",
-        "@radix-ui/react-use-layout-effect@1.1.1",
-        "@radix-ui/react-use-size@1.1.1",
-        "@radix-ui/react-visually-hidden@1.2.3",
         "@standard-community/standard-json@0.3.5",
         "@tambo-ai/react@0.75.0",
         "@tambo-ai/typescript-sdk@0.90.0",
         "@tanstack/query-core@5.90.20",
         "@tanstack/react-query@5.90.20",
         "@ungap/structured-clone@1.3.0",
-        "aria-hidden@1.2.6",
         "bail@2.0.2",
         "ccount@2.0.1",
         "class-variance-authority@0.7.1",
@@ -272,7 +229,6 @@
         "extend@3.0.2",
         "fast-equals@5.4.0",
         "framer-motion@12.38.0",
-        "get-nonce@1.0.1",
         "hast-util-from-parse5@8.0.3",
         "hast-util-parse-selector@4.0.0",
         "hast-util-raw@9.1.0",
@@ -337,10 +293,7 @@
         "quansync@0.2.11",
         "react-dom@19.2.4",
         "react-is@18.3.1",
-        "react-remove-scroll-bar@2.3.8",
-        "react-remove-scroll@2.7.2",
         "react-smooth@4.0.4",
-        "react-style-singleton@2.2.3",
         "react@19.2.4",
         "recharts-scale@0.4.5",
         "recharts@2.15.4",
@@ -361,15 +314,12 @@
         "tiny-invariant@1.3.3",
         "trim-lines@3.0.1",
         "trough@2.2.0",
-        "tslib@2.8.1",
         "unified@11.0.5",
         "unist-util-is@6.0.1",
         "unist-util-position@5.0.0",
         "unist-util-stringify-position@4.0.0",
         "unist-util-visit-parents@6.0.2",
         "unist-util-visit@5.1.0",
-        "use-callback-ref@1.3.3",
-        "use-sidecar@1.1.3",
         "vfile-location@5.0.3",
         "vfile-message@4.0.3",
         "vfile@6.0.3",
@@ -383,146 +333,14 @@
   },
   "packages": [
     {
-      "name": "@floating-ui/core",
-      "version": "1.7.4",
-      "license": "MIT",
-      "repository": "https://github.com/floating-ui/floating-ui"
-    },
-    {
-      "name": "@floating-ui/dom",
-      "version": "1.7.5",
-      "license": "MIT",
-      "repository": "https://github.com/floating-ui/floating-ui"
-    },
-    {
-      "name": "@floating-ui/react-dom",
-      "version": "2.1.7",
-      "license": "MIT",
-      "repository": "https://github.com/floating-ui/floating-ui"
-    },
-    {
-      "name": "@floating-ui/utils",
-      "version": "0.2.10",
-      "license": "MIT",
-      "repository": "https://github.com/floating-ui/floating-ui"
-    },
-    {
-      "name": "@radix-ui/primitive",
-      "version": "1.1.3",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-accordion",
-      "version": "1.2.12",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-arrow",
-      "version": "1.1.7",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-collapsible",
-      "version": "1.1.12",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-collection",
-      "version": "1.1.7",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
       "name": "@radix-ui/react-compose-refs",
       "version": "1.1.2",
       "license": "MIT",
       "repository": "https://github.com/radix-ui/primitives"
     },
     {
-      "name": "@radix-ui/react-context",
-      "version": "1.1.2",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-direction",
-      "version": "1.1.1",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-dismissable-layer",
-      "version": "1.1.11",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-dropdown-menu",
-      "version": "2.1.16",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-focus-guards",
-      "version": "1.1.3",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-focus-scope",
-      "version": "1.1.7",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-id",
-      "version": "1.1.1",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-menu",
-      "version": "2.1.16",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-popper",
-      "version": "1.2.8",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-portal",
-      "version": "1.1.9",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-presence",
-      "version": "1.1.5",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-primitive",
-      "version": "2.1.3",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
       "name": "@radix-ui/react-primitive",
       "version": "2.1.4",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-roving-focus",
-      "version": "1.1.11",
       "license": "MIT",
       "repository": "https://github.com/radix-ui/primitives"
     },
@@ -534,55 +352,7 @@
     },
     {
       "name": "@radix-ui/react-slot",
-      "version": "1.2.3",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-slot",
       "version": "1.2.4",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-tooltip",
-      "version": "1.2.8",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-use-callback-ref",
-      "version": "1.1.1",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-use-controllable-state",
-      "version": "1.2.2",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-use-escape-keydown",
-      "version": "1.1.1",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-use-layout-effect",
-      "version": "1.1.1",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-use-size",
-      "version": "1.1.1",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-visually-hidden",
-      "version": "1.2.3",
       "license": "MIT",
       "repository": "https://github.com/radix-ui/primitives"
     },
@@ -621,12 +391,6 @@
       "version": "1.3.0",
       "license": "ISC",
       "repository": "https://github.com/ungap/structured-clone"
-    },
-    {
-      "name": "aria-hidden",
-      "version": "1.2.6",
-      "license": "MIT",
-      "repository": "https://github.com/theKashey/aria-hidden"
     },
     {
       "name": "bail",
@@ -777,12 +541,6 @@
       "version": "12.38.0",
       "license": "MIT",
       "repository": "https://github.com/motiondivision/motion/"
-    },
-    {
-      "name": "get-nonce",
-      "version": "1.0.1",
-      "license": "MIT",
-      "repository": "https://github.com/theKashey/get-nonce"
     },
     {
       "name": "hast-util-from-parse5",
@@ -1169,28 +927,10 @@
       "repository": "https://github.com/facebook/react"
     },
     {
-      "name": "react-remove-scroll-bar",
-      "version": "2.3.8",
-      "license": "MIT",
-      "repository": "https://github.com/theKashey/react-remove-scroll-bar"
-    },
-    {
-      "name": "react-remove-scroll",
-      "version": "2.7.2",
-      "license": "MIT",
-      "repository": "https://github.com/theKashey/react-remove-scroll"
-    },
-    {
       "name": "react-smooth",
       "version": "4.0.4",
       "license": "MIT",
       "repository": "https://github.com/recharts/react-smooth"
-    },
-    {
-      "name": "react-style-singleton",
-      "version": "2.2.3",
-      "license": "MIT",
-      "repository": "https://github.com/theKashey/react-style-singleton"
     },
     {
       "name": "react",
@@ -1313,12 +1053,6 @@
       "repository": "https://github.com/wooorm/trough"
     },
     {
-      "name": "tslib",
-      "version": "2.8.1",
-      "license": "0BSD",
-      "repository": "https://github.com/Microsoft/tslib"
-    },
-    {
       "name": "unified",
       "version": "11.0.5",
       "license": "MIT",
@@ -1353,18 +1087,6 @@
       "version": "5.1.0",
       "license": "MIT",
       "repository": "https://github.com/syntax-tree/unist-util-visit"
-    },
-    {
-      "name": "use-callback-ref",
-      "version": "1.3.3",
-      "license": "MIT",
-      "repository": "https://github.com/theKashey/use-callback-ref/"
-    },
-    {
-      "name": "use-sidecar",
-      "version": "1.1.3",
-      "license": "MIT",
-      "repository": "https://github.com/theKashey/use-sidecar"
     },
     {
       "name": "vfile-location",

@@ -1,6 +1,8 @@
 import { useMemo, useState, useEffect, useRef } from "react";
+import { DEFAULT_LAUNCHER_STYLE, launcherFaceUrl, launcherShowsFace, launcherStyleOf, launcherTexts, launcherUsesLabel } from "@/lib/launcher-style";
 import { toast } from "sonner";
 import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
+import { phoneOpensFullscreen } from "@/lib/phone-frame";
 import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
 import { apiFetch } from "@/admin/lib/api";
@@ -86,7 +88,7 @@ const FIELD_DEFAULTS: Record<string, unknown> = {
   primaryColor: "#10a37f", titleColor: "#ffffff", activeTabBackgroundColor: "", theme: "system",
   widgetTitle: "", headerTitle: "", launcherLabel: "", logoUrl: "", logoUrlDark: "", welcomeMessage: "",
   radius: 18, panelWidth: 420, panelHeight: 640, fontScale: 1, position: "right",
-  launcherStyle: "pill", widgetStyle: "sidepanel", headerStyle: "soft", headerSubtitle: "",
+  launcherStyle: DEFAULT_LAUNCHER_STYLE, widgetStyle: "sidepanel", phoneFullscreen: true, headerStyle: "soft", headerSubtitle: "",
   inputPlaceholder: "", starterLayout: "cards", launcherIconUrl: "", launcherImageMode: "custom",
   marginX: 24, marginY: 24, auto_open_delay: 0, auto_open_greeting: "",
   displayMode: "production", demoRoles: ["administrator"], starterQuestions: [], starter_questions: [],
@@ -331,8 +333,9 @@ export function ChatCustomizer() {
       starterQuestions,
       customStarterQuestions: customStarters,
       position: str("position", "right"),
-      launcherStyle: (str("launcherStyle", "pill") as LauncherStyle),
+      launcherStyle: launcherStyleOf(chat.launcherStyle),
       widgetStyle: str("widgetStyle", "sidepanel"),
+      phoneFullscreen: phoneOpensFullscreen(chat),
       launcherAnimation: str("launcher_animation", "pulse"),
       motionStyle: str("motionStyle", "subtle"),
       motionSpeed: str("motionSpeed", "balanced"),
@@ -554,6 +557,7 @@ export function ChatCustomizer() {
       </StackRow>
     </Group>
   );
+  const shape = launcherStyleOf(chat.launcherStyle);
   const groupLauncher = (
     <Group label={t("widget.editor.groupLauncher")}>
       <SettingRow label={t("labels.position")} help={t("widget.helpPosition")}>
@@ -564,29 +568,33 @@ export function ChatCustomizer() {
       </SettingRow>
       <StackRow label={t("widget.editor.launcherShape")}>
         <LauncherStyleSelector
-          value={str("launcherStyle", "pill") as LauncherStyle}
+          value={shape}
           color={str("buttonColor", primary)}
+          faceUrl={launcherFaceUrl({ launcherImageMode: str("launcherImageMode", "custom"), launcherIconUrl: str("launcherIconUrl"),
+            logoUrl: str("logoUrl"), defaultAvatarUrl: str("defaultAvatarUrl") })}
           onChange={(v) => update({ launcherStyle: v })}
         />
       </StackRow>
-      <StackRow label={t("labels.launcherLabel")} help={t("widget.helpLauncherLabel")} htmlFor="widget-launcher-label">
-        {/* Same cap as AlphaRecall_Settings::LAUNCHER_LABEL_MAX; the launcher cuts a longer saved text with an ellipsis. */}
-        <Input id="widget-launcher-label" placeholder={t("chat.launcherDefault")} maxLength={LAUNCHER_LABEL_MAX}
-          aria-describedby="widget-launcher-label-count" aria-invalid={!!launcherLabelError || undefined}
-          value={textValue("launcherLabel")} onChange={(e) => editText("launcherLabel", e.target.value)} onBlur={() => endTextRound("launcherLabel")} />
-        <TextLimit id="widget-launcher-label-count" value={textValue("launcherLabel")} max={LAUNCHER_LABEL_MAX} error={launcherLabelError}
-          held={"launcherLabel" in textDrafts} clampedKey="widget.editor.textCut" />
-      </StackRow>
-      <SettingRow label={t("widget.launcherImageMode")} description={t("widget.editor.launcherImageHelp")}>
-        <SelectPill aria-label={t("widget.launcherImageMode")} value={str("launcherImageMode", "custom")}
+      {launcherUsesLabel(shape) && (
+        <StackRow label={t("labels.launcherLabel")} help={t("widget.helpLauncherLabel")} htmlFor="widget-launcher-label">
+          {/* Same cap as AlphaRecall_Settings::LAUNCHER_LABEL_MAX; the launcher cuts a longer saved text with an ellipsis. */}
+          <Input id="widget-launcher-label" placeholder={launcherTexts(shape, { chatbotName: String(tenantSettings.chatbot_name || "") }, previewStrings(String(tenantSettings.response_language || "it"))).label} maxLength={LAUNCHER_LABEL_MAX}
+            aria-describedby="widget-launcher-label-count" aria-invalid={!!launcherLabelError || undefined}
+            value={textValue("launcherLabel")} onChange={(e) => editText("launcherLabel", e.target.value)} onBlur={() => endTextRound("launcherLabel")} />
+          <TextLimit id="widget-launcher-label-count" value={textValue("launcherLabel")} max={LAUNCHER_LABEL_MAX} error={launcherLabelError}
+            held={"launcherLabel" in textDrafts} clampedKey="widget.editor.textCut" />
+        </StackRow>
+      )}
+      {launcherShowsFace(shape) && <SettingRow label={t("widget.launcherImageMode")} description={t("widget.editor.launcherImageHelp")}>
+        {/* The photo shapes always show a face: "no image" reads as the assistant's avatar. */}
+        <SelectPill aria-label={t("widget.launcherImageMode")} value={str("launcherImageMode", "custom") === "custom" ? "custom" : "logo"}
           onValueChange={(value) => update({ launcherImageMode: value })}
           options={[
             { value: "logo", label: t("widget.launcherImageLogo") },
             { value: "custom", label: t("widget.launcherImageCustom") },
-            { value: "icon", label: t("widget.launcherImageNone") },
           ]} />
-      </SettingRow>
-      {str("launcherImageMode", "custom") === "custom" && <ImageField
+      </SettingRow>}
+      {launcherShowsFace(shape) && str("launcherImageMode", "custom") === "custom" && <ImageField
         id="widget-launcher-icon"
         label={t("widget.launcherIcon")}
         help={t("widget.helpLauncherIcon")}
@@ -649,6 +657,9 @@ export function ChatCustomizer() {
         <Segmented aria-label={t("labels.panelSize")} size="sm" value={sizeValue}
           onValueChange={(label) => { const p = sizePresets.find((x) => x.label === label); if (p) update({ panelHeight: p.height, panelWidth: p.width }); }}
           options={sizePresets.map((p) => ({ value: p.label, label: t(`labels.${p.label}`) }))} />
+      </SettingRow>
+      <SettingRow label={t("widget.editor.phoneFullscreen")} description={t("widget.editor.phoneFullscreenHelp")} htmlFor="widget-phone-fullscreen">
+        <Toggle id="widget-phone-fullscreen" checked={phoneOpensFullscreen(chat)} onCheckedChange={(on) => update({ phoneFullscreen: on })} />
       </SettingRow>
     </Group>
   );
@@ -865,78 +876,72 @@ function StarterQuestionsDialog({ open, onOpenChange, questions, fallback, onCha
 
 /* ── Launcher Style Selector ─────────────────────────── */
 
-const LAUNCHER_STYLES: { value: LauncherStyle; labelKey: string }[] = [
-  { value: "pill", labelKey: "widget.launcherPill" },
-  { value: "circle", labelKey: "widget.launcherCircle" },
-  { value: "rounded-square", labelKey: "widget.launcherSquare" },
-  { value: "text-only", labelKey: "widget.launcherText" },
+const LAUNCHER_SHAPES: { value: LauncherStyle; labelKey: string }[] = [
+  { value: "peek", labelKey: "widget.launcherPeek" },
+  { value: "face", labelKey: "widget.launcherFace" },
+  { value: "face-line", labelKey: "widget.launcherFaceLine" },
+  { value: "ask-bar", labelKey: "widget.launcherAskBar" },
 ];
 
 function LauncherStyleSelector({
   value,
   color,
+  faceUrl,
   onChange,
 }: {
   value: LauncherStyle;
   color: string;
+  faceUrl: string;
   onChange: (v: LauncherStyle) => void;
 }) {
   const { t } = useApp();
   return (
     <div className="we-shapes" role="group" aria-label={t("widget.launcherStyle")}>
-      {LAUNCHER_STYLES.map((style) => (
+      {LAUNCHER_SHAPES.map((shape) => (
         <button
-          key={style.value}
+          key={shape.value}
           type="button"
-          aria-pressed={value === style.value}
-          onClick={() => onChange(style.value)}
+          aria-pressed={value === shape.value}
+          onClick={() => onChange(shape.value)}
           className="we-shape"
         >
-          <LauncherThumb style={style.value} color={color} label={t("widget.launcherDefaultLabel")} />
-          <span>{t(style.labelKey)}</span>
+          <LauncherThumb style={shape.value} color={color} faceUrl={faceUrl} />
+          <span>{t(shape.labelKey)}</span>
         </button>
       ))}
     </div>
   );
 }
 
-/** Mini thumbnail of each launcher style */
-function LauncherThumb({ style, color, label }: { style: LauncherStyle; color: string; label: string }) {
-  const iconSvg = (
-    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M6 4h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-5 4v-4a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z"
-      />
+/** A small drawing of each shape, in the button colour; the photo ones use the real photo. */
+function LauncherThumb({ style, color, faceUrl }: { style: LauncherStyle; color: string; faceUrl: string }) {
+  const ink = contrastColor(color);
+  const icon = (
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
     </svg>
   );
-
-  const base: React.CSSProperties = {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    background: color,
-    color: contrastColor(color),
-    fontWeight: 600,
-    fontSize: 9,
-    gap: 4,
-    lineHeight: 1,
-  };
-
+  const face = (size: number) => faceUrl
+    ? <img src={faceUrl} alt="" className="we-shape-face" style={{ width: size, height: size }} />
+    : <span className="we-shape-face" style={{ width: size, height: size, background: color, color: ink }}>{icon}</span>;
   switch (style) {
-    case "circle":
-      return <div style={{ ...base, width: 30, height: 30, borderRadius: "50%" }}>{iconSvg}</div>;
-    case "rounded-square":
-      return <div style={{ ...base, width: 30, height: 30, borderRadius: 9 }}>{iconSvg}</div>;
-    case "text-only":
-      return <div style={{ ...base, height: 30, borderRadius: 999, padding: "0 10px" }}>{label}</div>;
-    case "pill":
+    case "face":
+      return <span className="we-thumb we-thumb--face">{face(30)}<i /></span>;
+    case "face-line":
+      return (
+        <span className="we-thumb we-thumb--face-line" style={{ background: color, color: ink }}>
+          {face(22)}<i style={{ borderColor: color }} />
+          <span className="we-thumb-lines"><b /><b /></span>
+        </span>
+      );
+    case "ask-bar":
+      return <span className="we-thumb we-thumb--bar"><b /><span style={{ background: color, color: ink }} /></span>;
+    case "peek":
     default:
       return (
-        <div style={{ ...base, height: 30, borderRadius: 999, padding: "0 10px" }}>
-          {iconSvg}
-          <span>{label}</span>
-        </div>
+        <span className="we-thumb we-thumb--peek" style={{ background: color, color: ink }}>
+          {icon}<b />
+        </span>
       );
   }
 }

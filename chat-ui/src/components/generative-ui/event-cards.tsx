@@ -1,5 +1,5 @@
 import { CalendarDays, MapPin } from "lucide-react";
-import { cardCopy } from "@/lib/card-copy";
+import { cardCopy, cardLocale } from "@/lib/card-copy";
 import { widgetCopy } from "@/lib/widget-copy";
 
 interface EventItem {
@@ -31,9 +31,9 @@ function when(raw?: string) {
   const date = new Date(raw);
   if (Number.isNaN(date.getTime())) return null;
   return {
-    month: date.toLocaleString("it-IT", { month: "short" }).replace(/\.$/, ""),
+    month: date.toLocaleString(cardLocale(), { month: "short" }).replace(/\.$/, ""),
     day: date.getDate(),
-    label: date.toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+    label: date.toLocaleString(cardLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
   };
 }
 
@@ -51,6 +51,8 @@ export function EventCards({ component, onSendMessage }: EventCardsProps) {
           const image = safeImage(event.image_url || event.image);
           const max = Number(event.max_capacity) || 0;
           const taken = Number(event.current_registrations) || 0;
+          // The server refuses a registration once every seat is taken.
+          const full = max > 0 && taken >= max;
           return (
             <li key={`${event.title}-${idx}`} className="ar-carousel-card ar-event-card">
               {image ? <img className="ar-carousel-img" src={image} alt="" loading="lazy" decoding="async" /> : null}
@@ -69,10 +71,16 @@ export function EventCards({ component, onSendMessage }: EventCardsProps) {
                   </span>
                 ) : null}
                 <span className="ar-spacer" aria-hidden="true" />
-                <button type="button" className="ar-btn ar-btn--primary ar-btn--sm"
-                  onClick={() => onSendMessage?.(widgetCopy().registerFor(event.title))}>
-                  {event.cta_label && !/^register$/i.test(event.cta_label) ? event.cta_label : copy.eventRegister}
-                </button>
+                {full ? (
+                  <button type="button" className="ar-btn ar-btn--secondary ar-btn--sm" disabled>
+                    {copy.eventFull}
+                  </button>
+                ) : (
+                  <button type="button" className="ar-btn ar-btn--primary ar-btn--sm"
+                    onClick={() => onSendMessage?.(widgetCopy().registerFor(event.title))}>
+                    {event.cta_label && !/^register$/i.test(event.cta_label) ? event.cta_label : copy.eventRegister}
+                  </button>
+                )}
               </div>
             </li>
           );

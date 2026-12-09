@@ -30,6 +30,7 @@ import { filteredOnly, gapKey as questionKey, useKnowledgeGaps, type KnowledgeGa
 import { gapMeta } from "@/admin/components/assistant/unanswered-questions";
 import { useFrameLayout } from "@/admin/components/layout/frame-context";
 import { faqErrorText } from "./faq-errors";
+import { faqCategoryPatch, withFaqCategory } from "./faq-category";
 import { useHelpdesk, type HelpdeskItem } from "@/admin/hooks/use-helpdesk";
 import { useBackgroundJobs } from "@/admin/hooks/use-background-jobs";
 import { InlineSelect } from "@/admin/components/shared/inline-select";
@@ -680,8 +681,7 @@ export function HelpdeskPage() {
         await update(editId, {
           question: formQ.trim(),
           answer: formA.trim(),
-          category: categoryName || undefined,
-          category_id: categoryId,
+          ...faqCategoryPatch(categoryId, categoryMap),
           // Editing a drafted answer is reviewing it.
           ...(editingDraft ? { source: "reviewed" } : {}),
         });
@@ -848,7 +848,7 @@ export function HelpdeskPage() {
     setActiveDragId(event.active.id);
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
+  const handleDragEnd = async (event: DragEndEvent) => {
     setActiveDragId(null);
     const { active, over } = event;
     if (!over || active.id === over.id) return;
@@ -866,21 +866,26 @@ export function HelpdeskPage() {
     const targetCatId = targetItem.category_id ?? null;
     const categoryChanged = draggedCatId !== targetCatId;
 
+    let reorderedFiltered = arrayMove(filteredItems, oldIndex, newIndex);
+
     if (categoryChanged) {
-      // Update the dragged item's category to match the target's category
-      void update(draggedItem.id, {
-        category_id: targetCatId,
-        category: targetCatId != null ? (categoryMap.get(targetCatId)?.name || undefined) : undefined,
-      });
-      toast.success(t("toast.movedToCategory").replace("{category}", targetCatId != null ? (categoryMap.get(targetCatId)?.name || "category") : t("filters.uncategorized")));
+      // Move the FAQ to the target's category first. The new order is saved
+      // only once that worked, and with the FAQ already in its new category:
+      // a reorder built from the old objects put the old category back.
+      const patch = faqCategoryPatch(targetCatId, categoryMap);
+      try {
+        await update(draggedItem.id, patch);
+      } catch {
+        return; // the hook shows the error
+      }
+      reorderedFiltered = reorderedFiltered.map((i) => (i.id === draggedItem.id ? withFaqCategory(i, patch) : i));
+      toast.success(t("toast.movedToCategory").replace("{category}", patch.category ?? t("filters.uncategorized")));
     } else {
       toast.success(t("toast.orderUpdated"));
     }
 
-    const reorderedFiltered = arrayMove(filteredItems, oldIndex, newIndex);
-
     if (activeFilter === "all" && !searching) {
-      reorder(reorderedFiltered);
+      void reorder(reorderedFiltered);
     } else {
       const filteredIds = new Set(reorderedFiltered.map((i) => i.id));
       const result: HelpdeskItem[] = [];
@@ -892,7 +897,7 @@ export function HelpdeskPage() {
           result.push(item);
         }
       }
-      reorder(result);
+      void reorder(result);
     }
   };
 

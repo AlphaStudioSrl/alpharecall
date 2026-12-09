@@ -6,9 +6,11 @@ if (!defined("ABSPATH")) {
 
 class AlphaRecall_Settings
 {
+    /** The chat button's shapes (Forma), as src/lib/launcher-style.ts in the widget lists them. */
+    public const LAUNCHER_STYLES = ["peek", "face", "face-line", "ask-bar"];
+
     private static ?AlphaRecall_Settings $instance = null;
     private const OPTION_KEY = "alpharecall_settings";
-    private const NOTICE_KEY = "alpharecall_notice";
     public const NOTIFICATION_TYPES = ["chat", "message", "escalation", "lead", "submission", "appointment", "feedback"];
     public const BOT_AVATAR_COUNT = 16;
     /** The welcome title (Widget > Benvenuto); the editor input has the same maxlength. */
@@ -253,7 +255,8 @@ class AlphaRecall_Settings
             "activeTabBackgroundColor" => is_string($active_tab_background)
                 ? (sanitize_hex_color($active_tab_background) ?: "")
                 : "",
-            "launcherStyle" => $enum("launcherStyle", ["pill", "circle", "rounded-square", "text-only"], "pill"),
+            // The older shapes (pill, circle, rounded-square, text-only) fall back to the default, Si apre.
+            "launcherStyle" => $enum("launcherStyle", self::LAUNCHER_STYLES, "peek"),
             "launcherImageMode" => $enum("launcherImageMode", ["custom", "logo", "icon"], "custom"),
             "headerStyle" => $enum("headerStyle", ["soft", "brand"], "soft"),
             "starterLayout" => $enum("starterLayout", ["cards", "chips"], "cards"),
@@ -263,6 +266,8 @@ class AlphaRecall_Settings
             "motionStyle" => $enum("motionStyle", ["none", "subtle", "expressive"], "subtle"),
             "motionSpeed" => $enum("motionSpeed", ["snappy", "balanced", "relaxed"], "balanced"),
             "animateMessages" => filter_var($chat["animateMessages"] ?? $current["animateMessages"] ?? true, FILTER_VALIDATE_BOOLEAN),
+            // Off: on phones the chat opens as a sheet under the top of the page (chat-ui lib/phone-frame.ts).
+            "phoneFullscreen" => filter_var($chat["phoneFullscreen"] ?? $current["phoneFullscreen"] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true,
             "launcherRepeat" => $enum("launcherRepeat", ["once", "interval"], "once"),
             "launcherInterval" => self::widget_number("launcherInterval", $chat, $current),
             "soundVolume" => self::widget_number("soundVolume", $chat, $current),
@@ -271,6 +276,32 @@ class AlphaRecall_Settings
             "notificationSound" => $enum("notificationSound", ["none", "chime", "pop", "ding", "bubble", "gentle"], "none"),
             "recentColors" => self::recent_colors($chat, $current),
         ];
+    }
+
+    /**
+     * A widget colour: a hex colour, a CSS colour name, rgb()/hsl(), or a
+     * linear/radial/conic gradient of such colours; anything else is the
+     * fallback, so no other CSS can be stored. The settings sanitizer and the
+     * REST save (AlphaRecall_Rest::sanitize_color_or_gradient) must accept the
+     * same values.
+     */
+    public static function color_or_gradient(string $value, string $fallback): string
+    {
+        $value = trim($value);
+        if ($value === "") {
+            return $fallback;
+        }
+        $hex = sanitize_hex_color($value);
+        if ($hex) {
+            return $hex;
+        }
+        if (strlen($value) > 500 || substr_count($value, "(") !== substr_count($value, ")")) {
+            return $fallback;
+        }
+        $color = '(?:\#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,30}|(?:rgba?|hsla?)\([0-9\s,.%\/-]+\))';
+        $stop = $color . '(?:\s+[0-9.]+%?){0,2}';
+        $gradient = '(?:repeating-)?(?:linear|radial|conic)-gradient\(\s*(?:[a-zA-Z0-9\s.%-]+,\s*)?' . $stop . '(?:\s*,\s*' . $stop . ')+\s*\)';
+        return preg_match('/^(?:' . $color . '|' . $gradient . ')$/', $value) === 1 ? $value : $fallback;
     }
 
     /**
@@ -467,12 +498,6 @@ class AlphaRecall_Settings
             "pending_ingestion" => null,
             "exclude_page_ids" => [],
             "business_profile" => [],
-            "tool_preferences" => [
-                "appointment" => true,
-                "email_marketing" => true,
-                "product_search" => true,
-                "escalate" => true,
-            ],
             "tenant_settings" => [
                 "chatbot_name" => "AlphaRecall",
                 "chatbot_role" => "",
@@ -552,7 +577,8 @@ class AlphaRecall_Settings
                 "sendSound" => "none",
                 "openSound" => "none",
                 "widgetStyle" => "sidepanel",
-                "launcherStyle" => "pill",
+                "phoneFullscreen" => true,
+                "launcherStyle" => "peek",
                 "headerStyle" => "soft",
                 "starterLayout" => "cards",
                 "headerSubtitle" => "",
@@ -644,8 +670,6 @@ class AlphaRecall_Settings
         add_action("update_option_alpharecall_settings", [self::class, "purge_widget_visibility_cache"], 10, 2);
         add_action("admin_init", [$this, "register_settings"]);
         add_action("admin_init", [$this, "redirect_legacy_settings_page"], 1);
-        add_action("admin_post_alpharecall_resolve", [$this, "handle_resolve"]);
-        add_action("admin_notices", [$this, "render_notice"]);
         add_action("init", [$this, "maybe_bootstrap"]);
     }
 
@@ -683,17 +707,6 @@ class AlphaRecall_Settings
         }
     }
 
-    public function register_menu(): void
-    {
-        add_options_page(
-            "AlphaRecall",
-            "AlphaRecall",
-            "manage_options",
-            "alpharecall",
-            [$this, "render_page"]
-        );
-    }
-
     public function register_settings(): void
     {
         register_setting(
@@ -707,11 +720,18 @@ class AlphaRecall_Settings
     }
 
     /**
-     * The register_setting() sanitizer of the plugin option. The result starts
-     * from what is stored and takes from the input only the fields listed
-     * below, each through its own type: a URL, an e-mail address, a colour, a
-     * number within its range, one value of a fixed list, or plain text. A
-     * key that is not listed is not saved.
+     * The register_setting() sanitizer of the plugin option. It runs on every
+     * update_option() of a request that fired admin_init: wp-admin pages and
+     * admin-ajax.php (the fallback the dashboard uses when /wp-json is
+     * blocked), so persist() and the REST saves pass through it there.
+     *
+     * The fields listed below go through their own type (a URL, an e-mail
+     * address, a colour, a number within its range, one value of a fixed
+     * list, or plain text), with the stored value as fallback. Every other key
+     * keeps the value it was given: the callers already sanitized it (the
+     * REST tenant settings, retention, enabled_tools, timezone, the bootstrap
+     * and sync bookkeeping), and dropping it here undid their save on those
+     * requests (audit #105). In tenant_settings the same holds one level down.
      *
      * @param mixed $input
      */
@@ -719,7 +739,8 @@ class AlphaRecall_Settings
     {
         $input = is_array($input) ? $input : [];
         $stored = (array) get_option(self::OPTION_KEY, []);
-        $output = wp_parse_args(self::get_options(), self::defaults());
+        $base = wp_parse_args(self::get_options(), self::defaults());
+        $output = array_merge($base, $input);
         $output["api_base_url"] = esc_url_raw(trim((string) ($input["api_base_url"] ?? $output["api_base_url"] ?? "")));
         $output["tenant_domain"] = sanitize_text_field((string) ($input["tenant_domain"] ?? $output["tenant_domain"] ?? ""));
         $output["tenant_id"] = sanitize_text_field((string) ($input["tenant_id"] ?? $output["tenant_id"] ?? ""));
@@ -763,8 +784,8 @@ class AlphaRecall_Settings
             "faqs" => sanitize_textarea_field((string) ($profile["faqs"] ?? "")),
             "contact" => sanitize_text_field((string) ($profile["contact"] ?? "")),
         ];
-        $chat = (array) ($input["chat_config"] ?? $output["chat_config"]);
-        $stored_chat = (array) ($output["chat_config"] ?? []);
+        $chat = (array) ($input["chat_config"] ?? $base["chat_config"]);
+        $stored_chat = (array) ($base["chat_config"] ?? []);
         $radius = self::widget_number("radius", $chat, $stored_chat);
         $button_radius = self::widget_number("buttonRadius", $chat, $stored_chat);
         $panel_height = self::widget_number("panelHeight", $chat, $stored_chat);
@@ -772,8 +793,8 @@ class AlphaRecall_Settings
         $font_scale = self::widget_number("fontScale", $chat, $stored_chat);
         $starter_raw = $chat["starterQuestions"]
             ?? $chat["starter_questions"]
-            ?? $output["chat_config"]["starterQuestions"]
-            ?? $output["chat_config"]["starter_questions"]
+            ?? $stored_chat["starterQuestions"]
+            ?? $stored_chat["starter_questions"]
             ?? [];
         $starter_questions = [];
         if (is_array($starter_raw)) {
@@ -791,64 +812,67 @@ class AlphaRecall_Settings
                 }
             }
         }
-        $appearance = self::sanitize_widget_appearance($chat, (array) ($output["chat_config"] ?? []));
+        $appearance = self::sanitize_widget_appearance($chat, $stored_chat);
+        $primary = self::color_or_gradient((string) ($chat["primaryColor"] ?? $stored_chat["primaryColor"] ?? "#1877f2"), "#1877f2");
         $output["chat_config"] = [
             ...$appearance,
-            ...self::sanitize_widget_visibility($chat, (array) ($output["chat_config"] ?? [])),
+            ...self::sanitize_widget_visibility($chat, $stored_chat),
             "enabled" => !empty($chat["enabled"]),
-            "position" => in_array(($chat["position"] ?? ($output["chat_config"]["position"] ?? "right")), ["left", "right"], true)
-                ? ($chat["position"] ?? $output["chat_config"]["position"])
+            "position" => in_array(($chat["position"] ?? ($stored_chat["position"] ?? "right")), ["left", "right"], true)
+                ? ($chat["position"] ?? $stored_chat["position"] ?? "right")
                 : "right",
-            "primaryColor" => sanitize_hex_color((string) ($chat["primaryColor"] ?? $output["chat_config"]["primaryColor"] ?? "#1877f2")) ?: "#1877f2",
-            "accentColor" => sanitize_hex_color((string) ($chat["accentColor"] ?? $output["chat_config"]["accentColor"] ?? "#1877f2")) ?: "#1877f2",
-            "buttonColor" => sanitize_hex_color((string) ($chat["buttonColor"] ?? $output["chat_config"]["buttonColor"] ?? "#1877f2")) ?: "#1877f2",
-            "titleColor" => sanitize_hex_color((string) ($chat["titleColor"] ?? $output["chat_config"]["titleColor"] ?? "#ffffff")) ?: "#ffffff",
-            "launcherLabel" => self::cap_edited_text(sanitize_text_field((string) ($chat["launcherLabel"] ?? $output["chat_config"]["launcherLabel"] ?? "Chiedici")), $output["chat_config"]["launcherLabel"] ?? null, self::LAUNCHER_LABEL_MAX),
-            "headerTitle" => self::cap_edited_text(sanitize_text_field((string) ($chat["headerTitle"] ?? $output["chat_config"]["headerTitle"] ?? "AlphaRecall")), $output["chat_config"]["headerTitle"] ?? null, self::HEADER_TITLE_MAX),
-            "widgetTitle" => self::cap_edited_text(sanitize_text_field((string) ($chat["widgetTitle"] ?? $output["chat_config"]["widgetTitle"] ?? "Come possiamo aiutarti?")), $output["chat_config"]["widgetTitle"] ?? null, self::WIDGET_TITLE_MAX),
-            "welcomeIntro" => self::welcome_intro($chat["welcomeIntro"] ?? $output["chat_config"]["welcomeIntro"] ?? null),
-            "logoUrl" => esc_url_raw((string) ($chat["logoUrl"] ?? $output["chat_config"]["logoUrl"] ?? "")),
-            "logoUrlDark" => self::image_url($chat["logoUrlDark"] ?? $output["chat_config"]["logoUrlDark"] ?? ""),
-            "launcherIconUrl" => esc_url_raw((string) ($chat["launcherIconUrl"] ?? $output["chat_config"]["launcherIconUrl"] ?? "")),
-            "welcomeMessage" => self::cap_edited_text(sanitize_textarea_field((string) ($chat["welcomeMessage"] ?? $output["chat_config"]["welcomeMessage"] ?? "")), $output["chat_config"]["welcomeMessage"] ?? null, self::WELCOME_MESSAGE_MAX),
+            // The same colour rule as the REST save (rgb(), hsl() and gradients
+            // too), or an admin-ajax save turned a gradient back into the default blue.
+            "primaryColor" => $primary,
+            "accentColor" => self::color_or_gradient((string) ($chat["accentColor"] ?? $stored_chat["accentColor"] ?? $primary), $primary),
+            "buttonColor" => self::color_or_gradient((string) ($chat["buttonColor"] ?? $stored_chat["buttonColor"] ?? $primary), $primary),
+            "titleColor" => self::color_or_gradient((string) ($chat["titleColor"] ?? $stored_chat["titleColor"] ?? "#ffffff"), "#ffffff"),
+            "launcherLabel" => self::cap_edited_text(sanitize_text_field((string) ($chat["launcherLabel"] ?? $stored_chat["launcherLabel"] ?? "Chiedici")), $stored_chat["launcherLabel"] ?? null, self::LAUNCHER_LABEL_MAX),
+            "headerTitle" => self::cap_edited_text(sanitize_text_field((string) ($chat["headerTitle"] ?? $stored_chat["headerTitle"] ?? "AlphaRecall")), $stored_chat["headerTitle"] ?? null, self::HEADER_TITLE_MAX),
+            "widgetTitle" => self::cap_edited_text(sanitize_text_field((string) ($chat["widgetTitle"] ?? $stored_chat["widgetTitle"] ?? "Come possiamo aiutarti?")), $stored_chat["widgetTitle"] ?? null, self::WIDGET_TITLE_MAX),
+            "welcomeIntro" => self::welcome_intro($chat["welcomeIntro"] ?? $stored_chat["welcomeIntro"] ?? null),
+            "logoUrl" => esc_url_raw((string) ($chat["logoUrl"] ?? $stored_chat["logoUrl"] ?? "")),
+            "logoUrlDark" => self::image_url($chat["logoUrlDark"] ?? $stored_chat["logoUrlDark"] ?? ""),
+            "launcherIconUrl" => esc_url_raw((string) ($chat["launcherIconUrl"] ?? $stored_chat["launcherIconUrl"] ?? "")),
+            "welcomeMessage" => self::cap_edited_text(sanitize_textarea_field((string) ($chat["welcomeMessage"] ?? $stored_chat["welcomeMessage"] ?? "")), $stored_chat["welcomeMessage"] ?? null, self::WELCOME_MESSAGE_MAX),
             "radius" => $radius,
             "buttonRadius" => $button_radius,
             "panelHeight" => $panel_height,
             "panelWidth" => $panel_width,
             "fontScale" => $font_scale,
-            "theme" => in_array(($chat["theme"] ?? ($output["chat_config"]["theme"] ?? "system")), ["dark", "light", "system"], true)
-                ? ($chat["theme"] ?? $output["chat_config"]["theme"])
+            "theme" => in_array(($chat["theme"] ?? ($stored_chat["theme"] ?? "system")), ["dark", "light", "system"], true)
+                ? ($chat["theme"] ?? $stored_chat["theme"] ?? "system")
                 : "system",
             "marginX" => self::widget_number("marginX", $chat, $stored_chat),
             "marginY" => self::widget_number("marginY", $chat, $stored_chat),
-            "widgetStyle" => in_array(($chat["widgetStyle"] ?? ($output["chat_config"]["widgetStyle"] ?? "sidepanel")), ["sidepanel", "popup"], true)
-                ? ($chat["widgetStyle"] ?? $output["chat_config"]["widgetStyle"])
+            "widgetStyle" => in_array(($chat["widgetStyle"] ?? ($stored_chat["widgetStyle"] ?? "sidepanel")), ["sidepanel", "popup"], true)
+                ? ($chat["widgetStyle"] ?? $stored_chat["widgetStyle"] ?? "sidepanel")
                 : "sidepanel",
             "starterQuestions" => $starter_questions,
             "starter_questions" => $starter_questions,
             "launcher_animation" => in_array(
-                ($chat["launcher_animation"] ?? ($output["chat_config"]["launcher_animation"] ?? "pulse")),
+                ($chat["launcher_animation"] ?? ($stored_chat["launcher_animation"] ?? "pulse")),
                 ["none", "pulse", "bounce", "wiggle", "breathe", "rubberBand"],
                 true
             )
-                ? ($chat["launcher_animation"] ?? $output["chat_config"]["launcher_animation"])
+                ? ($chat["launcher_animation"] ?? $stored_chat["launcher_animation"] ?? "pulse")
                 : "pulse",
             "auto_open_delay" => self::widget_number("auto_open_delay", $chat, $stored_chat),
             "auto_open_greeting" => mb_substr(
-                sanitize_text_field((string) ($chat["auto_open_greeting"] ?? $output["chat_config"]["auto_open_greeting"] ?? "")),
+                sanitize_text_field((string) ($chat["auto_open_greeting"] ?? $stored_chat["auto_open_greeting"] ?? "")),
                 0,
                 200
             ),
             "attention_sound" => in_array(
-                ($chat["attention_sound"] ?? ($output["chat_config"]["attention_sound"] ?? "none")),
+                ($chat["attention_sound"] ?? ($stored_chat["attention_sound"] ?? "none")),
                 ["none", "chime", "pop", "ding", "bubble", "gentle"],
                 true
             )
-                ? ($chat["attention_sound"] ?? $output["chat_config"]["attention_sound"])
+                ? ($chat["attention_sound"] ?? $stored_chat["attention_sound"] ?? "none")
                 : "none",
         ];
         $tenant_settings = (array) ($input["tenant_settings"] ?? []);
-        $tenant_base = (array) ($output["tenant_settings"] ?? []);
+        $tenant_base = (array) ($base["tenant_settings"] ?? []);
         $role = sanitize_textarea_field(
             (string) (
                 $tenant_settings["chatbot_role"]
@@ -866,7 +890,12 @@ class AlphaRecall_Settings
         if (!in_array($bot_shield_mode, ["off", "standard", "strict"], true)) {
             $bot_shield_mode = $base_bot_shield_mode;
         }
+        // Keys this list does not cover (enabled_tools, retention_*_days,
+        // timezone, followups_enabled, auto_config ...) come from the input when
+        // it carries tenant_settings, else from what is stored.
+        $tenant_rest = array_key_exists("tenant_settings", $input) ? $tenant_settings : $tenant_base;
         $output["tenant_settings"] = [
+            ...$tenant_rest,
             "chatbot_name" => sanitize_text_field((string) ($tenant_settings["chatbot_name"] ?? $tenant_base["chatbot_name"] ?? "AlphaRecall")),
             "chatbot_role" => $role,
             "bot_role" => $role,
@@ -941,7 +970,7 @@ class AlphaRecall_Settings
             "business_lat" => sanitize_text_field((string) ($tenant_settings["business_lat"] ?? $tenant_base["business_lat"] ?? "")),
             "business_lng" => sanitize_text_field((string) ($tenant_settings["business_lng"] ?? $tenant_base["business_lng"] ?? "")),
         ];
-        $token = sanitize_text_field((string) ($input["chat_public_token"] ?? ""));
+        $token = sanitize_text_field((string) ($input["chat_public_token"] ?? $base["chat_public_token"] ?? ""));
         $output["chat_public_token"] = $token;
         return $output;
     }
@@ -993,123 +1022,6 @@ class AlphaRecall_Settings
             }
         }
         return array_keys($sections);
-    }
-
-    public function handle_resolve(): void
-    {
-        if (!current_user_can("manage_options")) {
-            wp_die("Unauthorized", 403);
-        }
-        check_admin_referer("alpharecall_resolve");
-        $options = self::get_options();
-        $domain = $options["tenant_domain"];
-        if (!$domain) {
-            $this->set_notice("Manca il dominio del sito web.", "error");
-            wp_safe_redirect(admin_url("admin.php?page=alpharecall-dashboard"));
-            exit;
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $response = $client->resolve_tenant($domain);
-        if (is_wp_error($response)) {
-            $this->set_notice($response->get_error_message(), "error");
-            wp_safe_redirect(admin_url("admin.php?page=alpharecall-dashboard"));
-            exit;
-        }
-        if (!isset($response["tenant"]["id"])) {
-            $this->set_notice("Non siamo riusciti a collegare il sito web: risposta inattesa. Riprova.", "error");
-            wp_safe_redirect(admin_url("admin.php?page=alpharecall-dashboard"));
-            exit;
-        }
-        $options["tenant_id"] = (string) $response["tenant"]["id"];
-        $options["tenant_domain"] = (string) ($response["tenant"]["domain"] ?? $domain);
-        $options["tenant_status"] = (string) ($response["tenant"]["status"] ?? "");
-        self::persist($options);
-        $this->set_notice("Sito web collegato.", "success");
-        wp_safe_redirect(admin_url("admin.php?page=alpharecall-dashboard"));
-        exit;
-    }
-
-    private function set_notice(string $message, string $type): void
-    {
-        set_transient(self::NOTICE_KEY, ["message" => $message, "type" => $type], 30);
-    }
-
-    public function render_notice(): void
-    {
-        $notice = get_transient(self::NOTICE_KEY);
-        if (!$notice) {
-            return;
-        }
-        delete_transient(self::NOTICE_KEY);
-        $type = $notice["type"] === "error" ? "notice-error" : "notice-success";
-        printf(
-            '<div class="notice %s"><p>%s</p></div>',
-            esc_attr($type),
-            esc_html($notice["message"])
-        );
-    }
-
-    public function render_page(): void
-    {
-        $options = self::get_options();
-        ?>
-        <div class="wrap">
-            <h1>AlphaRecall</h1>
-            <p>Collega il tuo sito web ad AlphaRecall per attivare il tuo workspace e sbloccare i workflow AI.</p>
-            <form method="post" action="options.php">
-                <?php
-                settings_fields("alpharecall_settings_group");
-                ?>
-                <table class="form-table" role="presentation">
-                    <tr>
-                        <th scope="row"><label for="alpharecall_api_base">URL base API</label></th>
-                        <td>
-                            <input class="regular-text" type="url" id="alpharecall_api_base" name="<?php echo esc_attr(self::OPTION_KEY); ?>[api_base_url]" value="<?php echo esc_attr($options["api_base_url"]); ?>" placeholder="https://api.example.com" />
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="alpharecall_domain">Dominio del sito web</label></th>
-                        <td>
-                            <input class="regular-text" type="text" id="alpharecall_domain" name="<?php echo esc_attr(self::OPTION_KEY); ?>[tenant_domain]" value="<?php echo esc_attr($options["tenant_domain"]); ?>" />
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="alpharecall_secret">Segreto auto-creazione</label></th>
-                        <td>
-                            <input class="regular-text" type="password" id="alpharecall_secret" name="<?php echo esc_attr(self::OPTION_KEY); ?>[auto_create_secret]" value="<?php echo esc_attr($options["auto_create_secret"]); ?>" autocomplete="new-password" />
-                            <p class="description">Opzionale: usato per firmare la creazione automatica del sito web.</p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row">ID sito web</th>
-                        <td>
-                            <input class="regular-text" type="text" value="<?php echo esc_attr($options["tenant_id"]); ?>" readonly />
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Stato sito web</th>
-                        <td>
-                            <input class="regular-text" type="text" value="<?php echo esc_attr($options["tenant_status"]); ?>" readonly />
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="alpharecall_key">Chiave API del sito web</label></th>
-                        <td>
-                            <input class="regular-text" type="password" id="alpharecall_key" name="<?php echo esc_attr(self::OPTION_KEY); ?>[tenant_key]" value="<?php echo esc_attr($options["tenant_key"]); ?>" autocomplete="new-password" />
-                            <p class="description">Incolla la chiave API del sito web fornita dalla dashboard admin.</p>
-                        </td>
-                    </tr>
-                </table>
-                <?php submit_button("Salva impostazioni"); ?>
-            </form>
-            <hr />
-            <form method="post" action="<?php echo esc_url(admin_url("admin-post.php")); ?>">
-                <?php wp_nonce_field("alpharecall_resolve"); ?>
-                <input type="hidden" name="action" value="alpharecall_resolve" />
-                <?php submit_button("Risolvi sito web", "secondary"); ?>
-            </form>
-        </div>
-        <?php
     }
 
     public function maybe_bootstrap(): void

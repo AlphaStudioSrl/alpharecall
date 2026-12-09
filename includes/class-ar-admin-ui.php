@@ -41,12 +41,17 @@ class AlphaRecall_Admin_UI
         "alpharecall-integrations" => ["alpharecall-settings", "avanzate"],
     ];
     /**
-     * Pages that exist in the SPA but are kept out of the product for now
-     * (AdminTab names): direct URLs bounce to the dashboard and the app never
-     * routes to them. The React side reads this list from the localized
-     * config (hiddenTabs) so both halves agree. Nothing is hidden today.
+     * Leaf pages that exist in the SPA but are kept out of the product for now
+     * (AdminTab names, sent to the app as hiddenTabs): the app leaves them out
+     * of its navigation and never routes to them (lib/nav.ts). Nothing on the
+     * PHP side reads this list: a hidden leaf shares its wp-admin page with the
+     * other leaves of its section, so there is no slug to bounce. Hiding a
+     * whole section means taking it out of SUBMENU_SLUGS and redirecting its
+     * slug through LEGACY_SLUGS. Nothing is hidden today.
      */
     private const HIDDEN_SECTIONS = [];
+    /** The last plan tier read from the API, with its tenant: the fallback while the API cannot be reached. */
+    private const LAST_TIER_OPTION = "alpharecall_license_tier_last";
 
     public static function get_instance(): AlphaRecall_Admin_UI
     {
@@ -62,8 +67,8 @@ class AlphaRecall_Admin_UI
         add_action("admin_menu", [$this, "remove_default_submenu"], 999);
         // Must run on admin_menu, not admin_init: WordPress checks page access
         // (wp-admin/includes/menu.php) right after the menu is built, before
-        // admin_init ever fires, and a hidden slug would 403 there.
-        add_action("admin_menu", [$this, "redirect_hidden_sections"], 1000);
+        // admin_init ever fires, and a retired slug would 403 there.
+        add_action("admin_menu", [$this, "redirect_legacy_slugs"], 1000);
         add_action("admin_enqueue_scripts", [$this, "enqueue_assets"]);
         add_action("admin_body_class", [$this, "add_body_class"]);
         add_action("admin_head", [$this, "inject_early_styles"]);
@@ -148,9 +153,10 @@ class AlphaRecall_Admin_UI
             "alpharecall_support",
             self::PAGE_SLUG,
             [$this, "render_page"],
-            // Filled silhouette: WP recolours fill attributes to the menu colour and
-            // would render strokes in black, so the icon must carry no strokes.
-            "data:image/svg+xml;base64," . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="#a7aaad"><circle cx="10" cy="2" r="1.6"/><path d="M9.25 3h1.5v2.2h-1.5z"/><path fill-rule="evenodd" d="M5.5 5.2h9A2.5 2.5 0 0 1 17 7.7v6.1a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 3 13.8V7.7a2.5 2.5 0 0 1 2.5-2.5zm2 3.3a1.1 1.1 0 0 0-1.1 1.1v2.3a1.1 1.1 0 0 0 2.2 0V9.6a1.1 1.1 0 0 0-1.1-1.1zm5 0a1.1 1.1 0 0 0-1.1 1.1v2.3a1.1 1.1 0 0 0 2.2 0V9.6a1.1 1.1 0 0 0-1.1-1.1z"/><rect x="0.5" y="9" width="1.9" height="3.6" rx="0.8"/><rect x="17.6" y="9" width="1.9" height="3.6" rx="0.8"/></svg>'),
+            // A chat bubble with the logo's A cut out (owner's pick, 2026-12-09). Filled
+            // silhouette: WP recolours fill attributes to the menu colour and would render
+            // strokes in black, so the icon must carry no strokes.
+            "data:image/svg+xml;base64," . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="#a7aaad"><path fill-rule="evenodd" d="M10 2C5.3 2 1.5 5.1 1.5 9c0 2.1 1 3.9 2.6 5.2L3.2 18.2l4.4-2.2c.8.2 1.6.3 2.4.3 4.7 0 8.5-3.1 8.5-7.1S14.7 2 10 2zM9.13 4.6h1.72l3.43 8h-1.55L9.96 6.24 7.24 12.6H5.72z"/></svg>'),
             58
         );
         // One submenu item per section. Messaggi and Richieste are the support
@@ -185,11 +191,10 @@ class AlphaRecall_Admin_UI
      * Old slugs have no menu entry, so WordPress would answer them with
      * "Sorry, you are not allowed to access this page". Send them to the page
      * that took their content, keeping the query string (a billing return
-     * carries billing= and checkout_id=); a hidden page goes to the dashboard.
-     * Hooked late on admin_menu so the redirect beats WordPress' own access
-     * check.
+     * carries billing= and checkout_id=). Hooked late on admin_menu so the
+     * redirect beats WordPress' own access check.
      */
-    public function redirect_hidden_sections(): void
+    public function redirect_legacy_slugs(): void
     {
         $page = isset($_GET["page"]) ? sanitize_text_field(wp_unslash((string) $_GET["page"])) : "";
         if (!isset(self::LEGACY_SLUGS[$page])) {
@@ -367,9 +372,13 @@ class AlphaRecall_Admin_UI
         if ($license_tier === false) {
             $fetched_tier = null;
             $tier_ttl = HOUR_IN_SECONDS;
+            // After a failed fetch the API is left alone for a minute (the
+            // widget's plan uses the same hold-off), so a dashboard load during
+            // an outage does not wait for its timeout every time.
+            $held_off = !$billing_success && get_transient(AlphaRecall_Chat::PLAN_RETRY_TRANSIENT);
+            $domain = (string) ($options["tenant_domain"] ?? "");
             try {
-                $domain = $options["tenant_domain"] ?? "";
-                if ($domain) {
+                if ($domain && !$held_off) {
                     $client = AlphaRecall_Client::get_instance();
                     $tenant_info = $client->resolve_tenant($domain);
                     if (!is_wp_error($tenant_info) && is_array($tenant_info)) {
@@ -382,12 +391,22 @@ class AlphaRecall_Admin_UI
             } catch (\Throwable $e) {
                 // API unreachable — don't cache "free"
             }
+            $tenant_key = (string) ($options["tenant_id"] ?? "");
             if ($fetched_tier && in_array($fetched_tier, ["free", "pro", "business", "enterprise"], true)) {
                 $license_tier = $fetched_tier;
                 set_transient("alpharecall_license_tier", $license_tier, $tier_ttl);
+                update_option(self::LAST_TIER_OPTION, ["tenant_id" => $tenant_key, "tier" => $license_tier], false);
             } else {
-                // API failed or returned invalid tier — use "free" for this request only, don't cache
-                $license_tier = get_transient("alpharecall_license_tier") ?: "free";
+                // API failed or returned an invalid tier: the last tier this
+                // site had (so a paid site does not show free-plan gates during
+                // a blip), "free" only when none is known; nothing is cached.
+                if (!$held_off && $domain) {
+                    set_transient(AlphaRecall_Chat::PLAN_RETRY_TRANSIENT, 1, AlphaRecall_Chat::PLAN_RETRY_SECONDS);
+                }
+                $last = get_option(self::LAST_TIER_OPTION, []);
+                $last_tier = is_array($last) && ($last["tenant_id"] ?? null) === $tenant_key ? (string) ($last["tier"] ?? "") : "";
+                $license_tier = get_transient("alpharecall_license_tier")
+                    ?: (in_array($last_tier, ["free", "pro", "business", "enterprise"], true) ? $last_tier : "free");
             }
         }
 
@@ -404,7 +423,8 @@ class AlphaRecall_Admin_UI
 
         // Effective permissions — use role-based defaults (TTL 5 min per user).
         // The frontend will refresh via /team/me which may return a member-row override.
-        $actor_permissions_key = "alpharecall_actor_perms_" . get_current_user_id() . "_" . ($options["tenant_id"] ?? "0");
+        // The role is part of the key, so a demoted or promoted user gets the new list at once.
+        $actor_permissions_key = "alpharecall_actor_perms_" . get_current_user_id() . "_" . ($options["tenant_id"] ?? "0") . "_" . $actor_role;
         $actor_permissions = get_transient($actor_permissions_key);
         if ($actor_permissions === false) {
             $role_perm_map = [
@@ -417,7 +437,7 @@ class AlphaRecall_Admin_UI
             set_transient($actor_permissions_key, $actor_permissions, 5 * MINUTE_IN_SECONDS);
         }
 
-        $plan_gate = AlphaRecall_Client::get_instance()->get_plan_features();
+        $plan_gate = AlphaRecall_Chat::plan_features();
         wp_localize_script(
             "alpharecall-admin",
             "AlphaRecallAdmin",
@@ -483,7 +503,6 @@ class AlphaRecall_Admin_UI
                     ),
                     "exclude_page_ids" => $options["exclude_page_ids"],
                     "business_profile" => $options["business_profile"],
-                    "tool_preferences" => $options["tool_preferences"] ?? [],
                     "tenant_settings" => $options["tenant_settings"] ?? [],
                     "chat_config" => $options["chat_config"],
                     "integrations" => AlphaRecall_Settings::sanitize_integrations($options["integrations"] ?? []),

@@ -61,7 +61,7 @@ class AlphaRecall_SSE_Relay
      * @param array<string, string> $headers Request headers (name => value).
      * @param array                 $body    JSON body.
      * @param int                   $timeout Seconds before the request is abandoned.
-     * @return array{ok: bool, status: int, body: string, retry_after: int, error: string}
+     * @return array{ok: bool, status: int, body: string, retry_after: int, code: string, error: string}
      */
     public static function post(string $url, array $headers, array $body, int $timeout = 300): array
     {
@@ -89,20 +89,25 @@ class AlphaRecall_SSE_Relay
             remove_action("http_api_curl", $curl, 10);
         }
         if ($relay->client_gone) {
-            return ["ok" => false, "status" => 0, "body" => "", "retry_after" => 0, "error" => "client gone", "client_gone" => true];
+            return ["ok" => false, "status" => 0, "body" => "", "retry_after" => 0, "code" => "", "error" => "client gone", "client_gone" => true];
         }
         if (is_wp_error($response)) {
-            return ["ok" => false, "status" => 0, "body" => "", "retry_after" => 0, "error" => $response->get_error_message(), "client_gone" => false];
+            return ["ok" => false, "status" => 0, "body" => "", "retry_after" => 0, "code" => "", "error" => $response->get_error_message(), "client_gone" => false];
         }
         $status = (int) wp_remote_retrieve_response_code($response);
         if ($status < 400) {
             $relay->flush_pending();
         }
+        // The API's machine code of a refusal (support_team_plan_required ...):
+        // an HTTPException carries it only in this header.
+        $code = wp_remote_retrieve_header($response, "x-alpharecall-code");
+        $code = is_array($code) ? (string) reset($code) : (string) $code;
         return [
             "ok" => true,
             "status" => $status,
             "body" => $status >= 400 ? substr((string) wp_remote_retrieve_body($response), 0, 8192) : "",
             "retry_after" => AlphaRecall_Client::parse_retry_after(wp_remote_retrieve_header($response, "retry-after")),
+            "code" => $status >= 400 && preg_match('/^[a-z][a-z0-9_]{0,63}$/', $code) === 1 ? $code : "",
             "error" => "",
             "client_gone" => false,
         ];

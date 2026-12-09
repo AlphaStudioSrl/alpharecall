@@ -17,6 +17,15 @@ class AlphaRecall_Chat
     // Mirrors the backend history clamp (app/agent.py::_sanitize_history).
     private const HISTORY_MAX_MESSAGES = 12;
     private const HISTORY_MAX_CHARS = 4000;
+    /**
+     * Set for a minute after the plan could not be fetched. Visitor pages and
+     * the dashboard then use the default plan instead of asking the API again:
+     * without it every page view waited for the API's timeout while it was down.
+     */
+    public const PLAN_RETRY_TRANSIENT = "alpharecall_plan_features_retry";
+    public const PLAN_RETRY_SECONDS = 60;
+    /** How long an empty helpdesk list stands in after a failed fetch. */
+    private const HELPDESK_RETRY_SECONDS = 60;
 
     public static function get_instance(): AlphaRecall_Chat
     {
@@ -102,6 +111,8 @@ class AlphaRecall_Chat
             }
         }
         unset($config["recentColors"]);  // the editor's colour history is for admins, not visitors
+        // Saved before the setting existed: phones keep the full screen they always had.
+        $config["phoneFullscreen"] = filter_var($config["phoneFullscreen"] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true;
         $tenant_settings = (array) ($options["tenant_settings"] ?? []);
         if (empty($config["enabled"]) || !self::demo_access_allowed($config) || !AlphaRecall_Connect::has_consent()) {
             return;
@@ -168,7 +179,7 @@ class AlphaRecall_Chat
         $config["mapsRuntimeUrl"] = add_query_arg("ver", $maps_version, ALPHARECALL_PLUGIN_URL . "assets/js/chat-maps.js");
         // Plan feature flags for the widget (features[], chat availability). Cached
         // in a transient to avoid an uncached backend call on every page load.
-        $plan_features = AlphaRecall_Client::get_instance()->get_plan_features();
+        $plan_features = self::plan_features();
         if (!self::plan_allows_chat($plan_features)) {
             // Trial expired / quota used up: no widget at all, rather than a
             // launcher that answers every message with an error.
@@ -210,6 +221,10 @@ class AlphaRecall_Chat
                     }));
                     $config["helpdeskEntries"] = $entries;
                     set_transient($cache_key, $entries, 300);
+                } else {
+                    // The API is down or slow: no entries for a minute rather
+                    // than one more timeout on every page view.
+                    set_transient($cache_key, [], self::HELPDESK_RETRY_SECONDS);
                 }
             }
         }
@@ -438,6 +453,11 @@ class AlphaRecall_Chat
                 "complete" => "Concludi",
                 "step" => "Passo",
                 "chatTab" => "Chat",
+                "launcherPeek" => "Domande? Scrivici",
+                "launcherAskName" => "Chiedi a {name}",
+                "launcherAskUs" => "Chiedi a noi",
+                "launcherReplyTime" => "Risponde in pochi secondi",
+                "launcherAskPlaceholder" => "Fai una domanda...",
                 "faqTab" => "Domande",
                 "faqSearchPlaceholder" => "Cerca una risposta...",
                 "faqClearSearch" => "Cancella ricerca",
@@ -581,6 +601,11 @@ class AlphaRecall_Chat
             "complete" => "Finish",
             "step" => "Step",
             "chatTab" => "Chat",
+            "launcherPeek" => "Questions? Ask us",
+            "launcherAskName" => "Ask {name}",
+            "launcherAskUs" => "Ask us",
+            "launcherReplyTime" => "Replies in seconds",
+            "launcherAskPlaceholder" => "Ask a question...",
             "faqTab" => "Questions",
             "faqSearchPlaceholder" => "Search for an answer...",
             "faqClearSearch" => "Clear search",
@@ -677,7 +702,29 @@ class AlphaRecall_Chat
         if (class_exists("AlphaRecall_Connect") && !AlphaRecall_Connect::has_consent()) {
             return false;
         }
-        return self::plan_allows_chat(AlphaRecall_Client::get_instance()->get_plan_features());
+        return self::plan_allows_chat(self::plan_features());
+    }
+
+    /**
+     * The plan flags for the widget and the dashboard. A cached plan is read as
+     * before (AlphaRecall_Client::get_plan_features()). When it has to be
+     * fetched and the fetch fails, PLAN_RETRY_TRANSIENT holds further fetches
+     * off for a minute and the default plan (chat available, no paid
+     * features, unverified) is used meanwhile, so an API outage costs one
+     * visitor a timeout per minute instead of every page view one or more.
+     */
+    public static function plan_features(): array
+    {
+        if (get_transient(self::PLAN_RETRY_TRANSIENT) && !is_array(get_transient("alpharecall_plan_features"))) {
+            return ["features" => [], "chat_available" => true, "chat_unavailable_reason" => null];
+        }
+        $plan = AlphaRecall_Client::get_instance()->get_plan_features();
+        // Only a plan that came from the cache or the API carries its scope;
+        // the default returned on a failed fetch does not.
+        if (!isset($plan["_scope"])) {
+            set_transient(self::PLAN_RETRY_TRANSIENT, 1, self::PLAN_RETRY_SECONDS);
+        }
+        return $plan;
     }
 
     private static function plan_allows_chat(array $plan): bool
@@ -1157,22 +1204,11 @@ class AlphaRecall_Chat
 
     private function client_ip(): string
     {
+        $ip = AlphaRecall_Rest::forwarded_client_ip();
+        if ($ip !== "") {
+            return $ip;
+        }
         $remote = trim(sanitize_text_field(wp_unslash((string) ($_SERVER["REMOTE_ADDR"] ?? ""))));
-        $trusted_proxies = apply_filters("alpharecall_trusted_proxies", []);
-        $is_trusted_proxy = is_array($trusted_proxies) && in_array($remote, $trusted_proxies, true);
-        if ($is_trusted_proxy) {
-            $forwarded = sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_X_FORWARDED_FOR"] ?? "")));
-            if ($forwarded) {
-                $parts = explode(",", $forwarded);
-                $candidate = trim((string) ($parts[0] ?? ""));
-                if ($candidate && filter_var($candidate, FILTER_VALIDATE_IP)) {
-                    return $candidate;
-                }
-            }
-        }
-        if ($remote && filter_var($remote, FILTER_VALIDATE_IP)) {
-            return $remote;
-        }
         return $remote ?: "unknown";
     }
 

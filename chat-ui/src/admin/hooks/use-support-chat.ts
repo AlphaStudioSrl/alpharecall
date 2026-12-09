@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { apiFetch } from "@/admin/lib/api";
 import { usePoll } from "@/admin/lib/poll";
 import { wpAttachmentClient, type ChatAttachment } from "@/lib/chat-attachments";
+import { SUPPORT_TEAM_PLAN_REQUIRED, reportSupportTeamPlanRequired } from "@/admin/lib/support-team";
 
 export interface SupportThread {
   id: number;
@@ -20,6 +21,31 @@ export interface SupportMessage {
   attachments?: ChatAttachment[];
 }
 
+/** Codes whose detail the API writes for the dashboard user (USER_FACING_403_CODES in the proxy). */
+const PLAN_CODES = new Set([SUPPORT_TEAM_PLAN_REQUIRED, "support_profile_limit"]);
+
+/**
+ * The proxy's error event for a turn the API refused (class-ar-rest.php
+ * support_stream_error): `error`, `status`, and when known `code` and, on a
+ * 429, `retry_after` in seconds.
+ */
+class SupportStreamError extends Error {
+  constructor(message: string, readonly status: number, readonly code: string, readonly retryAfter: number | null) {
+    super(message);
+    this.name = "SupportStreamError";
+  }
+}
+
+function streamError(parsed: Record<string, unknown>): SupportStreamError {
+  const retry = Number(parsed.retry_after);
+  return new SupportStreamError(
+    String(parsed.error),
+    Number(parsed.status) || 0,
+    typeof parsed.code === "string" ? parsed.code : "",
+    Number.isFinite(retry) && retry > 0 ? Math.ceil(retry) : null,
+  );
+}
+
 export function useSupportChat() {
   const attachmentClient = useMemo(() => wpAttachmentClient("support-chat/attachments"), []);
   const cfg = (window as any).AlphaRecallAdmin || {};
@@ -35,7 +61,11 @@ export function useSupportChat() {
   const [streamingText, setStreamingText] = useState("");
   const [loading, setLoading] = useState(false);
   const [threadsLoading, setThreadsLoading] = useState(true);
-  const [error, setError] = useState<"History" | "Messages" | "Send" | "Close" | "Unavailable" | null>(null);
+  // "Plan": the plan does not include this, errorDetail carries the API's own
+  // (Italian) reason; "Wait": rate limited, retryAfter is the wait in seconds.
+  const [error, setError] = useState<"History" | "Messages" | "Send" | "Close" | "Unavailable" | "Plan" | "Wait" | null>(null);
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
+  const [retryAfter, setRetryAfter] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [threadStatus, setThreadStatus] = useState("open");
   const activeRef = useRef(activeThreadId);
@@ -197,7 +227,7 @@ export function useSupportChat() {
               accumulated += parsed.delta;
               setStreamingText(accumulated);
             } else if (parsed.error) {
-              throw new Error(parsed.error);
+              throw streamError(parsed);
             }
           }
           if (done) break;
@@ -207,7 +237,19 @@ export function useSupportChat() {
         reader.releaseLock();
       }
     } catch (err: any) {
-      if (current() && err.name !== "AbortError") setError("Send");
+      if (current() && err.name !== "AbortError") {
+        if (err instanceof SupportStreamError && PLAN_CODES.has(err.code)) {
+          // Same as lib/api: a member refused for the plan gets the plan notice.
+          if (err.code === SUPPORT_TEAM_PLAN_REQUIRED) reportSupportTeamPlanRequired();
+          setErrorDetail(err.message);
+          setError("Plan");
+        } else if (err instanceof SupportStreamError && (err.status === 429 || err.code.startsWith("rate_limited"))) {
+          setRetryAfter(err.retryAfter);
+          setError("Wait");
+        } else {
+          setError("Send");
+        }
+      }
     } finally {
       if (current()) {
         abortRef.current = null;
@@ -243,6 +285,6 @@ export function useSupportChat() {
     await fetchThreads();
   }, [fetchMessages, fetchThreads]);
 
-  return { threads, activeThreadId, messages, streamingText, loading, sending, threadsLoading, error,
+  return { threads, activeThreadId, messages, streamingText, loading, sending, threadsLoading, error, errorDetail, retryAfter,
     threadStatus, sendMessage, startNewThread, selectThread, closeThread, fetchThreads, refresh, attachmentClient };
 }

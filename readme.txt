@@ -1,14 +1,14 @@
-=== AlphaRecall ===
+=== AlphaRecall – AI Chatbot for Customer Support & WooCommerce ===
 Contributors: alphastudio
 Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.4
+Stable tag: 0.2.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-An AI assistant for your site: it answers visitors from your own content, books appointments, collects requests and hands chats to your team.
+Turn visitors into customers. An AI assistant that reads your site, answers questions, books appointments and recommends products, day and night.
 
 == Description ==
 
@@ -228,7 +228,7 @@ The libraries compiled into the scripts, each with the public repository of its 
 * @mapbox/point-geometry 1.1.0: https://github.com/mapbox/point-geometry
 * @mapbox/vector-tile 2.0.5: https://github.com/mapbox/vector-tile-js
 * @protomaps/basemaps 5.7.2: https://github.com/protomaps/basemaps
-* @radix-ui/number 1.1.1, @radix-ui/primitive 1.1.3, @radix-ui/react-accordion 1.2.12, @radix-ui/react-arrow 1.1.7, @radix-ui/react-collapsible 1.1.12, @radix-ui/react-collection 1.1.7, @radix-ui/react-compose-refs 1.1.2, @radix-ui/react-context 1.1.2, @radix-ui/react-dialog 1.1.15, @radix-ui/react-direction 1.1.1, @radix-ui/react-dismissable-layer 1.1.11, @radix-ui/react-dropdown-menu 2.1.16, @radix-ui/react-focus-guards 1.1.3, @radix-ui/react-focus-scope 1.1.7, @radix-ui/react-id 1.1.1, @radix-ui/react-label 2.1.8, @radix-ui/react-menu 2.1.16, @radix-ui/react-popover 1.1.15, @radix-ui/react-popper 1.2.8, @radix-ui/react-portal 1.1.9, @radix-ui/react-presence 1.1.5, @radix-ui/react-primitive 2.1.3, @radix-ui/react-primitive 2.1.4, @radix-ui/react-roving-focus 1.1.11, @radix-ui/react-select 2.2.6, @radix-ui/react-separator 1.1.8, @radix-ui/react-slot 1.2.3, @radix-ui/react-slot 1.2.4, @radix-ui/react-switch 1.2.6, @radix-ui/react-tabs 1.1.13, @radix-ui/react-tooltip 1.2.8, @radix-ui/react-use-callback-ref 1.1.1, @radix-ui/react-use-controllable-state 1.2.2, @radix-ui/react-use-escape-keydown 1.1.1, @radix-ui/react-use-layout-effect 1.1.1, @radix-ui/react-use-previous 1.1.1, @radix-ui/react-use-size 1.1.1, @radix-ui/react-visually-hidden 1.2.3: https://github.com/radix-ui/primitives
+* @radix-ui/number 1.1.1, @radix-ui/primitive 1.1.3, @radix-ui/react-arrow 1.1.7, @radix-ui/react-collapsible 1.1.12, @radix-ui/react-collection 1.1.7, @radix-ui/react-compose-refs 1.1.2, @radix-ui/react-context 1.1.2, @radix-ui/react-dialog 1.1.15, @radix-ui/react-direction 1.1.1, @radix-ui/react-dismissable-layer 1.1.11, @radix-ui/react-dropdown-menu 2.1.16, @radix-ui/react-focus-guards 1.1.3, @radix-ui/react-focus-scope 1.1.7, @radix-ui/react-id 1.1.1, @radix-ui/react-label 2.1.8, @radix-ui/react-menu 2.1.16, @radix-ui/react-popover 1.1.15, @radix-ui/react-popper 1.2.8, @radix-ui/react-portal 1.1.9, @radix-ui/react-presence 1.1.5, @radix-ui/react-primitive 2.1.3, @radix-ui/react-primitive 2.1.4, @radix-ui/react-roving-focus 1.1.11, @radix-ui/react-select 2.2.6, @radix-ui/react-separator 1.1.8, @radix-ui/react-slot 1.2.3, @radix-ui/react-slot 1.2.4, @radix-ui/react-switch 1.2.6, @radix-ui/react-tabs 1.1.13, @radix-ui/react-use-callback-ref 1.1.1, @radix-ui/react-use-controllable-state 1.2.2, @radix-ui/react-use-escape-keydown 1.1.1, @radix-ui/react-use-layout-effect 1.1.1, @radix-ui/react-use-previous 1.1.1, @radix-ui/react-use-size 1.1.1, @radix-ui/react-visually-hidden 1.2.3: https://github.com/radix-ui/primitives
 * @standard-community/standard-json 0.3.5: https://github.com/standard-community/standard-json
 * @tambo-ai/react 0.75.0: https://github.com/tambo-ai/tambo
 * @tambo-ai/typescript-sdk 0.90.0: https://github.com/tambo-ai/typescript-sdk
@@ -366,13 +366,10 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.2.4 =
-* Personalizzazione: the widget settings are split into five tabs (Aspetto, Assistente, Benvenuto, Pulsante, Altro) instead of one long page. Opening a tab turns the preview to what it changes, and a text you are still editing stays as it is when you switch tab.
-* The preview in Personalizzazione matches the real chat again: it opens on the contact card, shows the opening hours and the call and e-mail buttons, keeps answers at full width, and is as tall as the chat on a site.
-
-= 0.2.3 =
-* Chat header: when you have entered opening hours, it says whether you are open right now ("Aperto · chiude alle 19:00", "Chiuso · apre domani alle 9:00"), worked out in your business's timezone; with a phone number or e-mail in Dati attività, call and e-mail buttons sit beside the menu. Anything you have not entered stays hidden.
-* Suggested questions are plain words on the visitor's side, with no background or border, and at most two are offered at the start of a chat.
-* A new chat no longer opens under an empty coloured bar, and the conversation has more room.
+= 0.2.5 =
+* New chat button shapes: Si apre (the default), Volto, Volto e frase and Barra domanda. Opening hours are set in a week editor instead of free text, and a new setting, Full screen on phones (on by default), when turned off opens the chat as a sheet that leaves the top of the page in view.
+* Chat cards: a card the visitor answered stays answered after a reload, guided questions treat "Altri servizi" as a choice, a full event says so, dates and numbers follow the widget's language, and the visitor can add a missing name, phone or e-mail to a request.
+* Dashboard: a new menu icon (a chat bubble with the AlphaRecall A); deleting a request or booking asks first, Today counts every chat waiting for a person, and the menus work from the keyboard.
+* Reliability: visitor pages no longer wait when the service is unreachable, WooCommerce product updates are retried instead of dropped, and notification e-mails survive a service error.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

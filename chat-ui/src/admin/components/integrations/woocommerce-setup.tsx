@@ -60,6 +60,56 @@ const defaults: WooCommerceConfig = {
   cache_ttl_seconds: 300,
 };
 
+const LIMITS = {
+  default_page_size: { min: 1, max: 100 },
+  cache_ttl_seconds: { min: 30, max: 86400 },
+} as const;
+
+function clampWhole(value: number, min: number, max: number, fallback: number): number {
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
+}
+
+/** The draft as saved: the two numbers inside their limits, whatever is typed. */
+function withinLimits(config: WooCommerceConfig): WooCommerceConfig {
+  return {
+    ...config,
+    default_page_size: clampWhole(config.default_page_size, LIMITS.default_page_size.min, LIMITS.default_page_size.max, defaults.default_page_size),
+    cache_ttl_seconds: clampWhole(config.cache_ttl_seconds, LIMITS.cache_ttl_seconds.min, LIMITS.cache_ttl_seconds.max, defaults.cache_ttl_seconds),
+  };
+}
+
+/**
+ * A whole number field that can be emptied while typing: it used to snap an
+ * empty field back to 1 or 30 at once, so a value could not be retyped. The
+ * number is kept inside its limits when the field is left.
+ */
+function NumberField({ id, min, max, value, onChange }: { id: string; min: number; max: number; value: number; onChange: (value: number) => void }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => {
+    setText((current) => (Number(current) === value && current.trim() !== "" ? current : String(value)));
+  }, [value]);
+  return (
+    <Input
+      id={id}
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      value={text}
+      onChange={(event) => {
+        const raw = event.target.value;
+        setText(raw);
+        if (raw.trim() !== "" && Number.isFinite(Number(raw))) onChange(Number(raw));
+      }}
+      onBlur={() => {
+        const next = clampWhole(text.trim() === "" ? Number.NaN : Number(text), min, max, value);
+        setText(String(next));
+        if (next !== value) onChange(next);
+      }}
+    />
+  );
+}
+
 export function WooCommerceSetup({ locale, connection, loading, onConnectionChange }: Props) {
   const en = locale === "en";
   const [draft, setDraft] = useState<WooCommerceConfig>(connection?.config || defaults);
@@ -84,7 +134,7 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
     try {
       const result = await apiFetch<WooCommerceConnection>("/integrations/woocommerce", {
         method: "PUT",
-        body: JSON.stringify(draft),
+        body: JSON.stringify(withinLimits(draft)),
       });
       onConnectionChange(result);
       toast.success(en ? "WooCommerce settings saved." : "Impostazioni WooCommerce salvate.");
@@ -100,7 +150,7 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
     try {
       await apiFetch("/integrations/woocommerce/test", {
         method: "POST",
-        body: JSON.stringify(draft),
+        body: JSON.stringify(withinLimits(draft)),
       });
       toast.success(en ? "Store API access is working." : "L'accesso alla Store API funziona.");
     } catch (cause) {
@@ -205,11 +255,11 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="woo-page-size">{en ? "Products per answer" : "Prodotti per risposta"}</Label>
-          <Input id="woo-page-size" type="number" min={1} max={100} value={draft.default_page_size} onChange={(event) => setDraft((current) => ({ ...current, default_page_size: Number(event.target.value) || 1 }))} />
+          <NumberField id="woo-page-size" {...LIMITS.default_page_size} value={draft.default_page_size} onChange={(value) => setDraft((current) => ({ ...current, default_page_size: value }))} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="woo-cache-ttl">{en ? "Live data cache (seconds)" : "Cache dei dati in tempo reale (secondi)"}</Label>
-          <Input id="woo-cache-ttl" type="number" min={30} max={86400} value={draft.cache_ttl_seconds} onChange={(event) => setDraft((current) => ({ ...current, cache_ttl_seconds: Number(event.target.value) || 30 }))} />
+          <NumberField id="woo-cache-ttl" {...LIMITS.cache_ttl_seconds} value={draft.cache_ttl_seconds} onChange={(value) => setDraft((current) => ({ ...current, cache_ttl_seconds: value }))} />
         </div>
       </div>
 

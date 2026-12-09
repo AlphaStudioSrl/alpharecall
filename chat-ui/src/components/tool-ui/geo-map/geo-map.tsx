@@ -178,7 +178,8 @@ export const GeoMap = memo(function GeoMap({
     () => (markers.length === 1 ? markers.map((m) => ({ ...m, tooltip: m.tooltip ?? ("always" as const) })) : markers),
     [markers],
   );
-  const directions = safeHref(mapUrl || map_url) || (single
+  // Model-written markers arrive unvalidated: no route to "undefined,undefined".
+  const directions = safeHref(mapUrl || map_url) || (single && Number.isFinite(single.lat) && Number.isFinite(single.lng)
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${single.lat},${single.lng}`)}`
     : null);
   const call = telHref(phone);

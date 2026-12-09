@@ -437,36 +437,67 @@
 #alpharecall-admin-app .as-card-actions > span :is(svg, .ar-aicon) { width: 14px; height: 14px; }
 #alpharecall-admin-app .as-card-actions > span[data-off] { color: var(--ar-ink-3); font-weight: 450; }
 
-#alpharecall-admin-app .as-hours { display: flex; flex-direction: column; gap: 5px; }
-#alpharecall-admin-app .as-hour {
+/* Opening hours: one row a day, a switch, then its time slots (hours-editor.tsx). */
+#alpharecall-admin-app .as-week { display: flex; flex-direction: column; }
+#alpharecall-admin-app .as-day {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) 150px;
-  align-items: center;
-  gap: 14px;
+  grid-template-columns: 92px 112px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 12px;
+  row-gap: 4px;
+  min-height: 48px;
+  padding: 6px 0;
 }
-#alpharecall-admin-app .as-hour label { font-size: 13px; color: var(--ar-ink); }
-#alpharecall-admin-app .as-hour-bar {
-  position: relative;
-  height: 26px;
-  border-radius: 8px;
+#alpharecall-admin-app .as-day + .as-day { border-top: 1px solid color-mix(in srgb, var(--ar-ink) 7%, transparent); }
+/* Name and switch line up with the first slot (34px), however many slots follow. */
+#alpharecall-admin-app :is(.as-day-name, .as-day-switch) { display: inline-flex; align-items: center; min-height: 34px; }
+#alpharecall-admin-app .as-day-name { font-size: 13.5px; font-weight: 550; color: var(--ar-ink); }
+#alpharecall-admin-app .as-day-switch { gap: 9px; }
+#alpharecall-admin-app .as-day-state { font-size: 13px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .as-day[data-open] .as-day-state { color: var(--ar-ink-2); }
+#alpharecall-admin-app .as-day-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; min-height: 34px; }
+#alpharecall-admin-app .as-slot { display: inline-flex; align-items: center; gap: 6px; }
+#alpharecall-admin-app .as-slot-dash { color: var(--ar-ink-3); }
+#alpharecall-admin-app input.as-time {
+  width: 64px;
+  height: 34px;
+  padding: 0;
+  text-align: center;
+  border: 0;
+  border-radius: 10px;
   background: var(--ar-fill);
-  overflow: hidden;
-}
-#alpharecall-admin-app .as-hour-bar > i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 8px;
-  background: var(--ar-accent-soft);
-}
-#alpharecall-admin-app .as-hour input {
-  height: 32px;
-  text-align: right;
+  color: var(--ar-ink);
+  color-scheme: inherit;
+  font: inherit;
+  font-size: 13.5px;
   font-variant-numeric: tabular-nums;
+  box-shadow: none;
 }
+#alpharecall-admin-app input.as-time:focus-visible { outline: 2px solid var(--ar-ink-3); outline-offset: 1px; }
+#alpharecall-admin-app input.as-time::placeholder { color: var(--ar-ink-3); }
+#alpharecall-admin-app input.as-time[aria-invalid="true"] { color: var(--ar-red, #c0392b); }
+#alpharecall-admin-app :is(.as-slot-remove, .as-slot-add) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ar-ink-3);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+#alpharecall-admin-app .as-slot-remove { width: 30px; justify-content: center; }
+#alpharecall-admin-app .as-slot-add { padding: 0 9px 0 7px; }
+#alpharecall-admin-app :is(.as-slot-remove, .as-slot-add):hover { background: var(--ar-fill); color: var(--ar-ink); }
+#alpharecall-admin-app :is(.as-slot-remove, .as-slot-add) svg { width: 14px; height: 14px; }
+#alpharecall-admin-app .as-day-note { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+#alpharecall-admin-app .as-day-note q { overflow-wrap: anywhere; color: var(--ar-ink-2); font-size: 13px; }
+#alpharecall-admin-app .as-day-error { grid-column: 3; margin: 0; }
 @container ar-page (max-width: 560px) {
-  #alpharecall-admin-app .as-hour { grid-template-columns: 76px minmax(0, 1fr); gap: 6px 10px; }
-  #alpharecall-admin-app .as-hour-bar { grid-column: 1 / -1; grid-row: 2; height: 8px; }
+  #alpharecall-admin-app .as-day { grid-template-columns: minmax(0, 1fr) auto; }
+  #alpharecall-admin-app .as-day-slots, #alpharecall-admin-app .as-day-error { grid-column: 1 / -1; }
 }
 #alpharecall-admin-app .as-field-card {
   display: flex;

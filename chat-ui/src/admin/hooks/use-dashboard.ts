@@ -211,6 +211,10 @@ export function useDashboard(): UseDashboardReturn {
   const [stale, setStale] = useState(false);
   const fetchedAtRef = useRef(seed ? cachedAt : 0);
   const dataRef = useRef<DashboardData | null>(seed);
+  // Loads overlap (mount, the live poller's refresh(true), "riprova"): only
+  // the latest one may write, or an older slow answer overwrote a newer one
+  // (and the module cache) with a chat still listed as waiting.
+  const loadSeq = useRef(0);
 
   const load = useCallback(async (force = false) => {
     if (!settings.tenant_id) {
@@ -225,6 +229,8 @@ export function useDashboard(): UseDashboardReturn {
     }
     // Only show the skeleton when there is nothing to show; a cached payload
     // stays on screen while it revalidates instead of flashing empty.
+    const seq = ++loadSeq.current;
+    const latest = () => seq === loadSeq.current;
     if (!cachedData || cachedTenant !== settings.tenant_id) setLoading(true);
     setError(null);
     // An explicit refresh must reach the server, not the shared GET cache in
@@ -279,6 +285,7 @@ export function useDashboard(): UseDashboardReturn {
         escalations: escs,
       };
 
+      if (!latest()) return;
       setData(result);
       dataRef.current = result;
       // The top bar's plan chip reads it from here instead of asking /quota.
@@ -296,6 +303,7 @@ export function useDashboard(): UseDashboardReturn {
         // ignore tenant settings load failures
       }
     } catch (err) {
+      if (!latest()) return;
       if (dataRef.current) {
         setStale(true);
       } else {
@@ -303,7 +311,7 @@ export function useDashboard(): UseDashboardReturn {
         setError(err instanceof Error ? err.message : "Something went wrong");
       }
     } finally {
-      setLoading(false);
+      if (latest()) setLoading(false);
     }
   }, [settings.tenant_id, updateSettings]);
 

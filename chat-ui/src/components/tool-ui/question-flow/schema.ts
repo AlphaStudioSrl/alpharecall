@@ -103,6 +103,8 @@ interface BaseRuntimeProps {
   autoOpen?: boolean;
   /** The visitor's answer as plain text, ready to send in the chat ("Altro" free text included). */
   onAnswer?: (text: string) => void;
+  /** A newer answer follows (or the card came back from history): show the question, offer no answer. */
+  stale?: boolean;
 }
 
 export interface QuestionFlowProgressiveProps

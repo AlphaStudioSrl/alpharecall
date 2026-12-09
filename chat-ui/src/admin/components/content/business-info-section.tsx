@@ -1,5 +1,7 @@
 import { useState, useCallback, useMemo } from "react";
 import { hhmm, nowIn, parseHours, type Range } from "@/lib/opening-hours";
+import { dayProblem, readDay, writeDay, type DayHours } from "@/admin/lib/week-hours";
+import { HoursEditor, hoursProblemKey } from "@/admin/components/content/hours-editor";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,8 @@ const WEEKDAY_KEYS = [
   { key: "sat", i18n: "conversions.saturday", fallback: "Saturday" },
   { key: "sun", i18n: "conversions.sunday", fallback: "Sunday" },
 ];
+
+const WEEKDAY_KEYS_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 const SOCIAL_PLATFORMS = [
   { key: "facebook", label: "Facebook", placeholder: "https://facebook.com/..." },
@@ -91,7 +95,7 @@ export function businessPayload(values: {
 }
 
 /** Input ids in page order, for focusing the first wrong one. */
-const FIELD_ORDER = ["business-phone", "business-email", "business-map", ...SOCIAL_PLATFORMS.map((p) => `business-social-${p.key}`)];
+const FIELD_ORDER = [...WEEKDAY_KEYS_ORDER.map((key) => `business-hours-${key}`), "business-phone", "business-email", "business-map", ...SOCIAL_PLATFORMS.map((p) => `business-social-${p.key}`)];
 
 /**
  * The reasons the form cannot be saved, by input id: the same rules as
@@ -130,6 +134,9 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
   const [timezone, setTimezone] = useState<string>(
     ts.timezone || FALLBACK_TIMEZONE
   );
+  // About 420 zones, each labelled with a new Intl formatter: built on every
+  // keystroke in the form, it made typing lag.
+  const zoneOptions = useMemo(() => timezoneOptions(timezone), [timezone]);
 
   // Live preview of the chosen zone, so picking one is self-evidently right.
   const nowInTimezone = useMemo(() => {
@@ -146,11 +153,17 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
   }, [timezone]);
 
   const initHours = ts.business_hours || {};
-  const [hoursMap, setHoursMap] = useState<Record<string, string>>(
-    WEEKDAY_KEYS.reduce((acc, d) => ({ ...acc, [d.key]: (initHours[d.key] as string) || "" }), {} as Record<string, string>)
+  // Each day as open/closed and time slots; saved as the text the widget and the assistant read (week-hours.ts).
+  const [week, setWeek] = useState<Record<string, DayHours>>(() =>
+    WEEKDAY_KEYS.reduce((acc, d) => ({ ...acc, [d.key]: readDay(initHours[d.key] as string) }), {} as Record<string, DayHours>)
   );
-  const updateDay = (key: string, val: string) => setHoursMap((prev) => ({ ...prev, [key]: val }));
-  const copyMonday = () => setHoursMap((prev) => WEEKDAY_KEYS.reduce((acc, d) => ({ ...acc, [d.key]: prev.mon }), {} as Record<string, string>));
+  const hoursMap = useMemo(
+    () => WEEKDAY_KEYS.reduce((acc, d) => ({ ...acc, [d.key]: writeDay(week[d.key]) }), {} as Record<string, string>),
+    [week]
+  );
+  const updateDay = (key: string, day: DayHours) => setWeek((prev) => ({ ...prev, [key]: day }));
+  const copyMonday = () => setWeek((prev) => WEEKDAY_KEYS.reduce(
+    (acc, d) => ({ ...acc, [d.key]: { ...prev.mon, slots: prev.mon.slots.map((slot) => ({ ...slot })) } }), {} as Record<string, DayHours>));
 
   const initSocial = ts.business_social_links || {};
   const [socialMap, setSocialMap] = useState<Record<string, string>>(
@@ -170,10 +183,15 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
 
   // What cannot be saved, by input id. A field shows its reason once it was
   // left, or after a save was tried; the server refuses the same values.
-  const fieldErrors = useMemo(
-    () => businessFieldErrors({ phone, email, mapUrl, social: socialMap }, t),
-    [phone, email, mapUrl, socialMap, t]
-  );
+  const fieldErrors = useMemo(() => {
+    const errors = businessFieldErrors({ phone, email, mapUrl, social: socialMap }, t);
+    // A day the editor flags (it shows the reason itself) blocks the save too.
+    for (const d of WEEKDAY_KEYS) {
+      const problem = dayProblem(week[d.key]);
+      if (problem) errors[`business-hours-${d.key}`] = t(hoursProblemKey(problem));
+    }
+    return errors;
+  }, [phone, email, mapUrl, socialMap, week, t]);
   const [touched, setTouched] = useState<Set<string>>(() => new Set());
   const [attempted, setAttempted] = useState(false);
   const invalidCount = Object.keys(fieldErrors).length;
@@ -222,12 +240,6 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
     for (const d of WEEKDAY_KEYS) out[d.key] = parseHours(hoursMap[d.key] || "");
     return out;
   }, [hoursMap]);
-  // The week's span sets the scale of the bars, so a 9-19 day fills most of it.
-  const span = useMemo(() => {
-    const all = Object.values(parsed).flat();
-    if (!all.length) return [8 * 60, 20 * 60] as Range;
-    return [Math.min(...all.map((r) => r[0])), Math.max(...all.map((r) => r[1]))] as Range;
-  }, [parsed]);
 
   const openState = useMemo(() => {
     const now = nowIn(timezone);
@@ -297,36 +309,19 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
             <div className="as-section-head">
               <h2 id="as-hours-title" className="as-section-title">{t("conversions.businessHours")}</h2>
               <span className="as-spacer" />
-              <Button type="button" variant="ghost" size="sm" onClick={copyMonday} disabled={!hoursMap.mon.trim()}>
+              <Button type="button" variant="ghost" size="sm" onClick={copyMonday} disabled={!week.mon.open || !!dayProblem(week.mon)}>
                 <Copy className="size-3.5" />
                 {t("assistant.dati.copyMonday")}
               </Button>
             </div>
-            <div className="as-hours">
-              {WEEKDAY_KEYS.map((day) => {
-                const ranges = parsed[day.key];
-                const width = span[1] - span[0] || 1;
-                return (
-                  <div key={day.key} className="as-hour">
-                    <Label htmlFor={`business-hours-${day.key}`}>{t(day.i18n) || day.fallback}</Label>
-                    <div className="as-hour-bar" aria-hidden="true">
-                      {ranges.map(([s, e], i) => (
-                        <i key={i} style={{ left: `${((s - span[0]) / width) * 100}%`, width: `${((e - s) / width) * 100}%` }} />
-                      ))}
-                    </div>
-                    <Input
-                      id={`business-hours-${day.key}`}
-                      aria-describedby="business-hours-hint"
-                      value={hoursMap[day.key]}
-                      onChange={(e) => updateDay(day.key, e.target.value)}
-                      placeholder={t("conversions.closed") || "Closed"}
-                    />
-                  </div>
-                );
-              })}
-            </div>
+            <HoursEditor
+              days={WEEKDAY_KEYS.map((day) => ({ key: day.key, label: t(day.i18n) || day.fallback }))}
+              value={week}
+              onChange={updateDay}
+              t={t}
+            />
             <p id="business-hours-hint" className="as-faint px-1 text-xs">
-              {t("conversions.hoursHint") || "Leave blank for closed days. Use any format."}
+              {t("assistant.dati.hoursHint")}
             </p>
             {/* Sits with the hours because it is what they are stated in, and
                 it is also the clock the assistant resolves "domani" against. */}
@@ -336,7 +331,7 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
                 ariaLabel={t("settings.timezone")}
                 value={timezone}
                 onChange={setTimezone}
-                options={timezoneOptions(timezone)}
+                options={zoneOptions}
                 className="max-w-sm"
               />
               <p className="as-faint text-[11.5px]">

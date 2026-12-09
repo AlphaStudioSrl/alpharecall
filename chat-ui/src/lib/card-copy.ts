@@ -34,9 +34,8 @@ const IT = {
   draftPhone: "Telefono",
   draftSubject: "Oggetto",
   draftBody: "Richiesta",
-  draftFrom: "Da",
-  draftTo: "A",
   draftEdit: (label: string) => `Modifica ${label.toLowerCase()}`,
+  draftAdd: (label: string) => `Aggiungi ${label.toLowerCase()}`,
   draftDone: "Fatto",
   draftSend: (to: string) => (to ? `Invia a ${to}` : "Invia richiesta"),
   draftConsent: "Inviando ci autorizzi a ricontattarti per questa richiesta",
@@ -137,6 +136,7 @@ const IT = {
   // Events
   eventRegister: "Iscriviti",
   eventSeats: (taken: number, max: number) => `${taken} di ${max} posti presi`,
+  eventFull: "Posti esauriti",
 
   // Coupon
   couponValid: "Codice valido",
@@ -145,6 +145,8 @@ const IT = {
   // Generic
   toolError: "Non sono riuscito a mostrare questo contenuto.",
   close: "Chiudi",
+  yes: "Sì",
+  no: "No",
 };
 
 type CardCopy = typeof IT;
@@ -180,9 +182,8 @@ const EN: CardCopy = {
   draftPhone: "Phone",
   draftSubject: "Subject",
   draftBody: "Request",
-  draftFrom: "From",
-  draftTo: "To",
   draftEdit: (label) => `Edit ${label.toLowerCase()}`,
+  draftAdd: (label) => `Add ${label.toLowerCase()}`,
   draftDone: "Done",
   draftSend: (to) => (to ? `Send to ${to}` : "Send request"),
   draftConsent: "By sending you agree to be contacted about this request",
@@ -276,18 +277,34 @@ const EN: CardCopy = {
 
   eventRegister: "Register",
   eventSeats: (taken, max) => `${taken} of ${max} seats taken`,
+  eventFull: "Sold out",
 
   couponValid: "Valid code",
   couponInvalid: "Invalid code",
 
   toolError: "I couldn't show this content.",
   close: "Close",
+  yes: "Yes",
+  no: "No",
+};
+
+const isItalian = (locale?: string) => {
+  const configured = typeof window !== "undefined" ? (window as any).AlphaRecallChat?.language : null;
+  return String(locale || configured || (typeof document !== "undefined" ? document.documentElement.lang : "it") || "it").startsWith("it");
 };
 
 export function cardCopy(locale?: string): CardCopy {
-  const configured = typeof window !== "undefined" ? (window as any).AlphaRecallChat?.language : null;
-  const italian = String(locale || configured || (typeof document !== "undefined" ? document.documentElement.lang : "it") || "it").startsWith("it");
-  return italian ? IT : EN;
+  return isItalian(locale) ? IT : EN;
+}
+
+/**
+ * The Intl locale for dates and numbers in the cards, in step with cardCopy's
+ * language. English is en-GB: a 24-hour clock and "Monday 5 December", which
+ * the booking message must carry for the server to match the slot (app/slot_pick.py
+ * reads "5 December" and "14:00", not "2:00 PM").
+ */
+export function cardLocale(locale?: string): "it-IT" | "en-GB" {
+  return isItalian(locale) ? "it-IT" : "en-GB";
 }
 
 /** The assistant's name and the business name, as the widget header shows them. */

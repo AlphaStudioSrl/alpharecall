@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef, useMemo, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { launcherStyleOf } from "@/lib/launcher-style";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +9,7 @@ import { useApp } from "@/admin/app-context";
 import { apiFetch } from "@/admin/lib/api";
 import { interpolate } from "@/admin/lib/i18n";
 import { Chips, Segmented, Tag, Toggle, Row } from "@/admin/components/shared/kit";
-import { LiveWidgetPreview, type LauncherStyle } from "@/admin/components/settings/live-widget-preview";
+import { LiveWidgetPreview } from "@/admin/components/settings/live-widget-preview";
 import { brandColorPatch } from "@/admin/components/settings/widget-colors";
 import { HEADER_TITLE_MAX, WELCOME_MESSAGE_MAX } from "@/lib/widget-limits";
 import "../settings/impostazioni.css";
@@ -109,11 +110,28 @@ function useSetupFocusTrap(rootRef: React.RefObject<HTMLDivElement | null>, acti
  * chat look, content), the real widget preview on the right updating as the
  * owner types. Finishing (or skipping) queues the site sync and marks the
  * onboarding complete, which starts the per-section guided tours.
+ *
+ * It stays mounted for admins (app.tsx). Its fields are seeded once from the
+ * settings, so a setup restarted from Avanzate opens a fresh one: the old
+ * instance still held the page-load values, and clicking through it saved
+ * them over everything customised since.
  */
 export function OnboardingModal() {
+  const { onboardingCompleted } = useApp();
+  const [round, setRound] = useState(0);
+  const wasCompleted = useRef(onboardingCompleted);
+  useEffect(() => {
+    if (wasCompleted.current && !onboardingCompleted) setRound((n) => n + 1);
+    wasCompleted.current = onboardingCompleted;
+  }, [onboardingCompleted]);
+  return <OnboardingSetup key={round} restarted={round > 0} />;
+}
+
+function OnboardingSetup({ restarted }: { restarted: boolean }) {
   const {
     t,
     settings,
+    updateSettings,
     onboardingStep,
     setOnboardingStep,
     onboardingCompleted,
@@ -172,7 +190,8 @@ export function OnboardingModal() {
         // A cached detection from before card akq1m7oqwc05 may still carry
         // the theme's grey button: that is no brand color to preselect.
         if (result.primary_color && result.neutral_color !== true) {
-          setChatColor(result.primary_color);
+          // A restarted setup keeps the colour the owner has; the site's is offered next to it.
+          if (!restarted) setChatColor(result.primary_color);
           setDetectedColor(result.primary_color);
         }
       })
@@ -204,29 +223,39 @@ export function OnboardingModal() {
     setSaving(true);
     setError(null);
     try {
+      // Each save also goes into the app's settings: Personalizzazione and
+      // Dati attività save the whole object from there, and the page-load copy
+      // put the old colour, theme or name back on their first edit.
       if (step === 0) {
+        const profile = {
+          name: bizName,
+          description: bizDesc,
+          tone: bizTone === AUTO_TONE ? "" : bizTone,
+        };
         await apiFetch("/business-profile", {
           method: "POST",
-          body: JSON.stringify({
-            name: bizName,
-            description: bizDesc,
-            tone: bizTone === AUTO_TONE ? "" : bizTone,
-          }),
+          body: JSON.stringify(profile),
         });
+        updateSettings({ business_profile: { ...settings.business_profile, ...profile } });
       } else if (step === 1) {
-        await apiFetch("/settings", {
+        const patch = {
+          // The whole widget takes the colour, as the editor swatches do:
+          // a Send or chat button colour left from the defaults or an
+          // earlier detection would not follow it (card akq1m7oqwc05).
+          ...brandColorPatch(chatColor, cc, "whole"),
+          position: chatPosition,
+          theme: chatTheme,
+          welcomeMessage: welcomeMessage.trim(),
+        };
+        const saved = await apiFetch<{ chat_config?: unknown } | null>("/settings", {
           method: "POST",
-          body: JSON.stringify({
-            chat_config: {
-              // The whole widget takes the colour, as the editor swatches do:
-              // a Send or chat button colour left from the defaults or an
-              // earlier detection would not follow it (card akq1m7oqwc05).
-              ...brandColorPatch(chatColor, cc, "whole"),
-              position: chatPosition,
-              theme: chatTheme,
-              welcomeMessage: welcomeMessage.trim(),
-            },
-          }),
+          body: JSON.stringify({ chat_config: patch }),
+        });
+        const fromServer = saved?.chat_config;
+        updateSettings({
+          chat_config: fromServer && typeof fromServer === "object" && !Array.isArray(fromServer)
+            ? (fromServer as Record<string, unknown>)
+            : { ...settings.chat_config, ...patch },
         });
       } else if (step === 2) {
         await apiFetch("/ingestion", {
@@ -335,7 +364,7 @@ export function OnboardingModal() {
       starterQuestions: starters,
       customStarterQuestions: starters,
       position: chatPosition,
-      launcherStyle: ccStr("launcherStyle", "pill") as LauncherStyle,
+      launcherStyle: launcherStyleOf(ccStr("launcherStyle", "peek")),
       widgetStyle: ccStr("widgetStyle", "sidepanel"),
       headerStyle: ccStr("headerStyle", "soft"),
       headerSubtitle: ccStr("headerSubtitle"),

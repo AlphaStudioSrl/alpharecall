@@ -83,7 +83,7 @@ export function useHelpdesk() {
   );
 
   const update = useCallback(
-    async (id: number | string, data: { question?: string; answer?: string; category?: string; category_id?: number | null; enabled?: boolean; source?: string }) => {
+    async (id: number | string, data: { question?: string; answer?: string; category?: string | null; category_id?: number | null; enabled?: boolean; source?: string }) => {
       setError(null);
       try {
         const item = await apiFetch<HelpdeskItem>(`/helpdesk/${id}`, {

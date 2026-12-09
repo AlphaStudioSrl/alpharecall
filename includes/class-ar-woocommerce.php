@@ -29,6 +29,15 @@ class AlphaRecall_WooCommerce
     private const MAX_QUEUE = 500;
     private const MAX_BATCH = 20;
     private const MAX_ATTEMPTS = 5;
+    /**
+     * Set when a product event was dropped (retries used up, or pushed out of a
+     * full queue): the catalog is then synced whole a little later, so the
+     * assistant does not keep a stale price, stock or deleted product until the
+     * owner presses Sync. Cleared by a sync the API accepted.
+     */
+    private const RESYNC_NEEDED_OPTION = "alpharecall_woocommerce_resync_needed";
+    private const RESYNC_DELAY = 600;
+    private const RESYNC_RETRY_DELAY = 1800;
 
     public static function get_instance(): AlphaRecall_WooCommerce
     {
@@ -103,7 +112,27 @@ class AlphaRecall_WooCommerce
     public function resync_after_pause(): void
     {
         $this->ensure_worker_scheduled();
-        $this->sync_products();
+        $result = $this->sync_products();
+        if (!is_wp_error($result)) {
+            delete_option(self::RESYNC_NEEDED_OPTION);
+        } elseif (get_option(self::RESYNC_NEEDED_OPTION) && $this->is_feature_enabled("sync_products") && $this->tenant_id()) {
+            // Dropped changes are still missing and the API is still failing: try again later.
+            $this->schedule_resync(self::RESYNC_RETRY_DELAY);
+        }
+    }
+
+    /** A product change was lost: sync the whole catalog after $delay seconds. */
+    private function schedule_resync(int $delay): void
+    {
+        update_option(self::RESYNC_NEEDED_OPTION, 1, false);
+        if (!wp_next_scheduled(self::RESYNC_HOOK)) {
+            wp_schedule_single_event(time() + $delay, self::RESYNC_HOOK);
+        }
+    }
+
+    private static function is_product_event(array $entry): bool
+    {
+        return str_starts_with((string) ($entry["event_type"] ?? ""), "product.");
     }
 
     /** Tells the backend the store is (un)available; false when nothing was sent or it failed. */
@@ -397,7 +426,11 @@ class AlphaRecall_WooCommerce
                 "queued_at" => gmdate("Y-m-d\TH:i:s\Z"),
             ];
             if (count($queue) > self::MAX_QUEUE) {
+                $dropped = array_slice($queue, 0, count($queue) - self::MAX_QUEUE, true);
                 $queue = array_slice($queue, -self::MAX_QUEUE, null, true);
+                if (array_filter($dropped, [self::class, "is_product_event"])) {
+                    $this->schedule_resync(self::RESYNC_DELAY);
+                }
             }
             $this->write_option(self::QUEUE_OPTION, $queue);
         } finally {
@@ -469,6 +502,7 @@ class AlphaRecall_WooCommerce
         $failed = 0;
         $removals = [];
         $updates = [];
+        $dropped_product = false;
         foreach ($queue as $webhook_id => $entry) {
             if ($processed >= self::MAX_BATCH || (int) ($entry["next_attempt"] ?? 0) > $now) {
                 continue;
@@ -493,6 +527,7 @@ class AlphaRecall_WooCommerce
             $stats["last_error"] = substr(wp_strip_all_tags($result->get_error_message()), 0, 500);
             if ($attempts >= self::MAX_ATTEMPTS) {
                 $removals[] = $webhook_id;
+                $dropped_product = $dropped_product || self::is_product_event($entry);
             } else {
                 $entry["attempts"] = $attempts;
                 $entry["next_attempt"] = $now + min(3600, 60 * (2 ** ($attempts - 1)));
@@ -501,6 +536,9 @@ class AlphaRecall_WooCommerce
         }
         $stats["delivered_count"] = (int) ($stats["delivered_count"] ?? 0) + $delivered;
         $stats["failed_count"] = (int) ($stats["failed_count"] ?? 0) + $failed;
+        if ($dropped_product) {
+            $this->schedule_resync(self::RESYNC_DELAY);
+        }
         if (!$this->acquire_queue_lock()) {
             $this->schedule_worker(time() + 5);
             return ["delivered" => $delivered, "failed" => $failed, "remaining" => count($this->get_queue())];

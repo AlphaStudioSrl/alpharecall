@@ -10,6 +10,8 @@ class AlphaRecall_Client
     private static bool $support_team_scope = false;
 
     private static ?AlphaRecall_Client $instance = null;
+    /** Set while a fetch of a new key after a 401 is in its one-minute window. */
+    private const KEY_REFRESH_TRANSIENT = "alpharecall_tenant_key_refresh";
     private string $resolved_tenant_key = "";
     /** Status and Retry-After of the last API answer in this PHP request (see AlphaRecall_Rest::relay_rate_limit). */
     private static ?array $last_upstream = null;
@@ -826,11 +828,6 @@ class AlphaRecall_Client
         return $this->request("POST", "/tenants/{$tenant_id}/integrations/google-calendar/deliveries/{$delivery_id}/replay", [], $this->tenant_headers($tenant_id));
     }
 
-    public function get_woocommerce_integration(int $tenant_id): array|WP_Error
-    {
-        return $this->request("GET", "/tenants/{$tenant_id}/integrations/woocommerce", null, $this->tenant_headers($tenant_id));
-    }
-
     public function update_woocommerce_integration(int $tenant_id, array $payload): array|WP_Error
     {
         return $this->request("PUT", "/tenants/{$tenant_id}/integrations/woocommerce", $payload, $this->tenant_headers($tenant_id));
@@ -1290,32 +1287,6 @@ class AlphaRecall_Client
         return $this->request("DELETE", "/tenants/{$tenant_id}/events/{$event_id}", null, $headers);
     }
 
-    // Coupons
-    public function list_coupons(int $tenant_id, array $params = []): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        $query = http_build_query($params);
-        return $this->request("GET", "/tenants/{$tenant_id}/coupons" . ($query ? "?{$query}" : ""), null, $headers);
-    }
-
-    public function create_coupon(int $tenant_id, array $data): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("POST", "/tenants/{$tenant_id}/coupons", $data, $headers);
-    }
-
-    public function update_coupon(int $tenant_id, int $coupon_id, array $data): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("PUT", "/tenants/{$tenant_id}/coupons/{$coupon_id}", $data, $headers);
-    }
-
-    public function delete_coupon(int $tenant_id, int $coupon_id): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("DELETE", "/tenants/{$tenant_id}/coupons/{$coupon_id}", null, $headers);
-    }
-
     // Contact Submissions
     public function list_contact_submissions(int $tenant_id, array $params = []): array|WP_Error
     {
@@ -1465,6 +1436,38 @@ class AlphaRecall_Client
         return $api_key;
     }
 
+    /** A 401 about the tenant key itself (app/security.py), not about a visitor token. */
+    private static function is_tenant_key_refusal(mixed $data): bool
+    {
+        $detail = is_array($data) && is_string($data["detail"] ?? null) ? $data["detail"] : "";
+        return in_array($detail, ["Invalid tenant API key", "Missing tenant API key"], true);
+    }
+
+    /**
+     * The API refused the stored key (rotated, or left from an earlier tenant):
+     * a key another request stored meanwhile, else a new one from the API
+     * (ensure_tenant_key). Re-reading the same options only gave the same key
+     * back. At most one fetch a minute, so a lasting refusal does not enroll
+     * on every call; when nothing new comes back the stored key stays, and ""
+     * means there is nothing to retry with.
+     */
+    private function replace_rejected_tenant_key(string $rejected): string
+    {
+        $stored = $this->get_tenant_key(true);
+        if ($stored !== "" && !hash_equals($rejected, $stored)) {
+            return $stored;
+        }
+        if (get_transient(self::KEY_REFRESH_TRANSIENT)) {
+            return "";
+        }
+        set_transient(self::KEY_REFRESH_TRANSIENT, 1, 60);
+        $fresh = trim($this->ensure_tenant_key());
+        if ($fresh === "" || hash_equals($rejected, $fresh)) {
+            return "";
+        }
+        return $fresh;
+    }
+
     private function auto_create_headers(string $domain): array
     {
         $headers = [
@@ -1481,37 +1484,10 @@ class AlphaRecall_Client
         return $headers;
     }
 
+    /** request() with a longer wait, for the calls that run a model (title, FAQ, persona). */
     private function request_with_timeout(string $method, string $path, ?array $body, array $headers = [], int $timeout = 20): array|WP_Error
     {
-        $base = $this->get_api_base();
-        if (!$base) {
-            return new WP_Error("alpharecall_no_base", "API base URL is not configured.");
-        }
-        $url = $base . $path;
-        $args = [
-            "method" => $method,
-            "timeout" => $timeout,
-            "headers" => array_merge(
-                ["Accept" => "application/json"],
-                $headers
-            ),
-        ];
-        if ($body !== null) {
-            $args["headers"]["Content-Type"] = "application/json";
-            $args["body"] = wp_json_encode($body);
-        }
-        self::$last_upstream = null;
-        $response = wp_remote_request($url, $args);
-        if (is_wp_error($response)) {
-            return $response;
-        }
-        $status = wp_remote_retrieve_response_code($response);
-        $raw = wp_remote_retrieve_body($response);
-        $data = $raw ? json_decode($raw, true) : null;
-        if ($status < 200 || $status >= 300) {
-            return $this->api_error($response, (int) $status, $data, "API request failed.");
-        }
-        return is_array($data) ? $data : [];
+        return $this->request($method, $path, $body, $headers, false, $timeout);
     }
 
     private function request(string $method, string $path, ?array $body, array $headers = [], bool $retried = false, int $timeout = 20): array|WP_Error
@@ -1543,13 +1519,11 @@ class AlphaRecall_Client
         $status = wp_remote_retrieve_response_code($response);
         $raw = wp_remote_retrieve_body($response);
         $data = $raw ? json_decode($raw, true) : null;
-        if ($status === 401 && !$retried) {
-            if (isset($headers["X-Tenant-Key"])) {
-                $fresh = $this->get_tenant_key(true);
-                if ($fresh) {
-                    $headers["X-Tenant-Key"] = $fresh;
-                    return $this->request($method, $path, $body, $headers, true, $timeout);
-                }
+        if ($status === 401 && !$retried && isset($headers["X-Tenant-Key"]) && self::is_tenant_key_refusal($data)) {
+            $fresh = $this->replace_rejected_tenant_key((string) $headers["X-Tenant-Key"]);
+            if ($fresh !== "") {
+                $headers["X-Tenant-Key"] = $fresh;
+                return $this->request($method, $path, $body, $headers, true, $timeout);
             }
         }
         if ($status < 200 || $status >= 300) {
@@ -1565,7 +1539,8 @@ class AlphaRecall_Client
      */
     private function api_error(array $response, int $status, mixed $data, string $fallback_message): WP_Error
     {
-        $message = is_array($data) && is_scalar($data["detail"] ?? null) ? (string) $data["detail"] : $fallback_message;
+        $detail = self::detail_text($data);
+        $message = $detail !== "" ? $detail : $fallback_message;
         // The API's machine code: in the body, or in X-AlphaRecall-Code for an
         // HTTPException (support_team_plan_required, support_profile_limit).
         $code = is_array($data) && is_string($data["code"] ?? null) ? $data["code"] : "";
@@ -1588,10 +1563,35 @@ class AlphaRecall_Client
         self::$last_upstream = [
             "status" => $status,
             "retry_after" => $retry_after,
-            "detail" => is_array($data) && is_scalar($data["detail"] ?? null) ? (string) $data["detail"] : "",
+            "detail" => $detail,
             "code" => $code,
         ];
         return new WP_Error("alpharecall_api_error", $message, $error_data);
+    }
+
+    /**
+     * The API's "detail": a string, or FastAPI's validation list
+     * ([{"loc", "msg", "type"}, ...]) joined into one line of its messages.
+     */
+    private static function detail_text(mixed $data): string
+    {
+        $detail = is_array($data) ? ($data["detail"] ?? null) : null;
+        if (is_scalar($detail)) {
+            return (string) $detail;
+        }
+        if (!is_array($detail)) {
+            return "";
+        }
+        $messages = [];
+        foreach ($detail as $item) {
+            $msg = is_array($item) && is_string($item["msg"] ?? null) ? trim($item["msg"]) : "";
+            // Pydantic prefixes a validator's own text with "Value error, ".
+            $msg = preg_replace('/^Value error,\s*/', "", $msg);
+            if ($msg !== "" && !in_array($msg, $messages, true)) {
+                $messages[] = $msg;
+            }
+        }
+        return implode("; ", array_slice($messages, 0, 5));
     }
 
     /** Seconds from a Retry-After value (delta-seconds or HTTP date), at least 1; 0 when absent or unreadable. */

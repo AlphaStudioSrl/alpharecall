@@ -880,20 +880,24 @@
 }
 
 /* ── Footer: AI disclosure, privacy, attribution ───────────────────────── */
+/* One run of text (card lopf494hu1c4): the links follow the notice on its last line and only break
+   before their dot, so the footer takes at most two lines; [data-tight] (set by LegalFooter when a third
+   line would still be needed) shortens the credit to "Alpha Recall" and narrows the side padding. */
 :is(.ar-chat-shell, .lp-root) .ar-chat-legal {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 6px;
+  display: block;
   padding: 0 16px calc(12px + env(safe-area-inset-bottom));
   margin-top: -2px;
   color: var(--ar-ink-3);
   font-size: calc(11px * var(--ar-font-scale, 1));
   line-height: 1.5;
   text-align: center;
+  white-space: normal;
   flex-shrink: 0;
 }
-:is(.ar-chat-shell, .lp-root) .ar-chat-legal > * + *::before { content: "·"; margin-right: 6px; text-decoration: none; display: inline-block; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-legal > * + *::before { content: "·"; margin: 0 6px 0 3px; text-decoration: none; display: inline-block; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-legal > a { white-space: nowrap; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-legal[data-tight] { --ar-legal-inline: 10px; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-legal[data-tight] .ar-chat-branding-prefix { display: none; }
 :is(.ar-chat-shell, .lp-root) .ar-chat-legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 /* 24px to tap (WCAG 2.5.8) on the 16.5px line, which keeps its height. */
 :is(.ar-chat-shell, .lp-root) .ar-chat-legal > a { padding-block: 4px; margin-block: -4px; }
@@ -909,37 +913,75 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  min-height: 54px;
-  height: 54px;
-  min-width: 54px;
+  gap: 0;
+  height: 58px;
+  min-width: 58px;
   max-width: calc(100vw - 32px);
-  padding: 0 20px 0 16px;
+  padding: 0 17px;
   border: 0;
+  border-radius: 999px;
+  background: var(--ar-launcher-brand, var(--ar-brand));
+  color: var(--ar-launcher-ink, var(--ar-brand-ink));
   font-family: inherit;
   font-size: calc(15px * var(--ar-font-scale, 1));
   font-weight: 500;
   letter-spacing: -0.005em;
+  white-space: nowrap;
   cursor: pointer;
   /* box-shadow is cleared on every button by the stroke contract; a filter
      shadow keeps the launcher lifted off the page. */
   filter: drop-shadow(0 10px 18px rgb(17 19 18 / 20%)) drop-shadow(0 2px 4px rgb(17 19 18 / 8%));
 }
-:is(.ar-chat-shell, .lp-root) .ar-chat-launcher:is([data-style="circle"], [data-style="rounded-square"]) { padding: 0; gap: 0; }
-:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="text-only"] { padding: 0 22px; }
-:is(.ar-chat-shell, .lp-root) .ar-launcher-icon,
-:is(.ar-chat-shell, .lp-root) .ar-chat-launcher > svg { width: 19px; height: 19px; flex: none; stroke-width: 1.8; }
-:is(.ar-chat-shell, .lp-root) .ar-chat-launcher:is([data-style="circle"], [data-style="rounded-square"]) > svg { width: 23px; height: 23px; }
-:is(.ar-chat-shell, .lp-root) .ar-chat-launcher span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Images cover the actual button, not a small icon inside its brand fill.
-   Clip only the image layer so the outer focus ring and pulse stay visible. */
-:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-image="true"] { min-width: 54px; padding: 0; gap: 0; }
-:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-image="true"]:not([data-image-label="true"]) { width: 54px; }
-:is(.ar-chat-shell, .lp-root) .ar-launcher-image { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
-:is(.ar-chat-shell, .lp-root) .ar-launcher-image > img { display: block; width: 100%; height: 100%; max-width: none; margin: 0; padding: 0; border-radius: 0; object-fit: cover; object-position: center; }
-:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-image-label="true"] .ar-launcher-image::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / 62%); }
-:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-image-label="true"] .ar-launcher-label { position: relative; z-index: 1; padding: 0 20px; color: #fff; }
-:is(.ar-chat-shell, .lp-root) :is(.ar-chat-launcher img, .ar-chat-avatar) { border: 0; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher:active { transform: scale(0.97); }
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher svg { width: 23px; height: 23px; flex: none; stroke-width: 1.8; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher .ar-launcher-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.ar-chat-shell, .lp-root) .ar-launcher-face { display: block; flex: none; overflow: hidden; border-radius: 50%; pointer-events: none; }
+:is(.ar-chat-shell, .lp-root) .ar-launcher-face > img { display: block; width: 100%; height: 100%; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; object-fit: cover; object-position: center; }
+/* The assistant always answers: a steady green dot, ringed in the page's colour so it reads on any photo. */
+:is(.ar-chat-shell, .lp-root) .ar-launcher-dot { position: absolute; width: 15px; height: 15px; border-radius: 50%; background: var(--ar-live); border: 2.5px solid var(--ar-panel); pointer-events: none; }
+
+/* Si apre: a circle that opens into its label once (data-peek, src/launcher) and on hover or focus. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="peek"] .ar-launcher-label {
+  max-width: 0;
+  opacity: 0;
+  transition: max-width 420ms var(--ar-ease, ease), opacity 260ms ease, margin 420ms var(--ar-ease, ease);
+}
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="peek"]:is(:hover, :focus-visible, [data-peek="open"]) .ar-launcher-label {
+  max-width: 220px;
+  margin-left: 10px;
+  opacity: 1;
+}
+
+/* Volto: the assistant's photo, nothing else. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face"] { width: 60px; height: 60px; min-width: 60px; padding: 0; background: transparent; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face"] .ar-launcher-face { width: 60px; height: 60px; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face"] > svg { width: 60px; height: 60px; padding: 18px; border-radius: 50%; background: var(--ar-launcher-brand, var(--ar-brand)); }
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face"] .ar-launcher-dot { right: 1px; bottom: 1px; }
+
+/* Volto e frase: photo, who answers and how fast. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face-line"] { height: 60px; padding: 6px 22px 6px 6px; gap: 11px; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face-line"] .ar-launcher-face { width: 48px; height: 48px; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face-line"] > svg { width: 48px; height: 48px; padding: 13px; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face-line"] .ar-launcher-dot { left: 42px; bottom: 5px; width: 13px; height: 13px; border-color: var(--ar-launcher-brand, var(--ar-brand)); }
+:is(.ar-chat-shell, .lp-root) .ar-launcher-lines { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; text-align: left; line-height: 1.15; }
+:is(.ar-chat-shell, .lp-root) .ar-launcher-lines .ar-launcher-label { max-width: 100%; font-weight: 600; }
+:is(.ar-chat-shell, .lp-root) .ar-launcher-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: calc(12.5px * var(--ar-font-scale, 1)); font-weight: 400; opacity: 0.84; }
+
+/* Barra domanda: the chat's own composer, closed. It opens into the chat with the box in its place. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="ask-bar"] {
+  justify-content: space-between;
+  gap: 12px;
+  width: 300px;
+  height: 54px;
+  padding: 0 7px 0 20px;
+  background: var(--ar-panel);
+  color: var(--ar-ink-3);
+  font-weight: 400;
+  outline: 1px solid color-mix(in srgb, var(--ar-ink) 9%, transparent);
+  outline-offset: -1px;
+}
+:is(.ar-chat-shell, .lp-root) .ar-launcher-send { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--ar-launcher-brand, var(--ar-brand)); color: var(--ar-launcher-ink, var(--ar-brand-ink)); }
+:is(.ar-chat-shell, .lp-root) .ar-launcher-send svg { width: 18px; height: 18px; stroke-width: 2; }
 /* Clicked before the chat had loaded (src/launcher): it opens as soon as it arrives. */
 :is(.ar-chat-shell, .lp-root) .ar-chat-launcher[aria-busy="true"] { cursor: progress; opacity: 0.88; }
 
@@ -1403,6 +1445,18 @@
   .ar-chat-shell .ar-send { width: 40px; height: 40px; }
   .ar-chat-shell .ar-composer-field { padding-left: 16px; border-radius: 24px; }
   body.admin-bar #alpharecall-chat-root .ar-chat-shell .ar-chat-panel:not([data-docked]) { top: 46px !important; height: auto !important; }
+  /* "Schermo intero sul telefono" off (lib/phone-frame.ts, card 9khuv3tqzh3f): a sheet that leaves the
+     top of the page in view over the dimmed backdrop, with the widget's corners, rising instead of sliding. */
+  #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]),
+  body.admin-bar #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]) {
+    inset: max(56px, 12dvh) 8px 8px !important;
+    width: auto !important;
+    height: auto !important;
+    border-radius: var(--ar-sheet-radius, 18px) !important;
+  }
+  #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"][data-open="false"] { transform: translate3d(0, 24px, 0); }
+  #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"][data-open="true"] { transform: none; }
+  #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"] .ar-chat-header { padding-top: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.ar-chat-shell, .lp-root) *, :is(.ar-chat-shell, .lp-root) *::before, :is(.ar-chat-shell, .lp-root) *::after {

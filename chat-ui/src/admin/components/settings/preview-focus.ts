@@ -2,9 +2,10 @@
  * Which part of the widget a chat_config edit is about. The live preview
  * collapses to the launcher for button edits, shows the invite next to it for
  * invite edits, opens the welcome for welcome edits and opens the panel for
- * the rest, so the changed element is on screen (card mjz3uzsl34i0).
+ * the rest, so the changed element is on screen (card mjz3uzsl34i0). A phone-only setting
+ * also turns the stage to the phone (card 9khuv3tqzh3f).
  */
-export type PreviewFocus = { id: number; target: "launcher" | "invite" | "welcome" | "panel" };
+export type PreviewFocus = { id: number; target: "launcher" | "invite" | "welcome" | "panel" | "phone" };
 
 const LAUNCHER_KEYS = new Set([
   "launcherStyle",
@@ -56,6 +57,7 @@ export function previewTargetFor(patch: Record<string, unknown>): PreviewFocus["
   // (header, bubbles, Send) that shows it: collapsing to a launcher with an
   // avatar on it showed no color at all (card akq1m7oqwc05).
   if (keys.includes("primaryColor")) return "panel";
+  if (keys.includes("phoneFullscreen")) return "phone";
   if (keys.some((key) => LAUNCHER_KEYS.has(key))) return "launcher";
   if (keys.some((key) => INVITE_KEYS.has(key))) return "invite";
   if (keys.some((key) => WELCOME_KEYS.has(key))) return "welcome";

@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { toast } from "sonner";
+import { errorText } from "@/admin/lib/api";
+import { useView } from "@/admin/lib/nav-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -19,10 +22,28 @@ import {
 
 type Row = Record<string, unknown>;
 
+const TOOLS_TABS: readonly ToolsTab[] = ["appointments", "leads", "escalations", "products"];
+
+function linkedToolsTab(value: string | undefined): ToolsTab | null {
+  return TOOLS_TABS.includes(value as ToolsTab) ? (value as ToolsTab) : null;
+}
+
 export function ToolsPage() {
   const { t } = useApp();
-  const [activeTab, setActiveTab] = useState<ToolsTab>(getInitialToolsTab);
+  // A link with toolsTab (nav.ts routes it here) opens that table; the page is
+  // remounted for new parameters, so reading them once is enough.
+  const { params } = useView();
+  const [activeTab, setActiveTab] = useState<ToolsTab>(() => linkedToolsTab(params.toolsTab) ?? getInitialToolsTab());
   const { appointments, leads, escalations, products, loading, deleteItem } = useTools();
+  // A failed delete used to be an unhandled rejection: the row stayed, with no word why.
+  const remove = async (type: "appointments" | "leads", id: string) => {
+    try {
+      await deleteItem(type, id);
+    } catch (err) {
+      toast.error(errorText(err, t("toast.deleteFailed")));
+      throw err;
+    }
+  };
 
   // Rows are the raw API records (app/schemas.py); the readers are shared
   // with Registro Attività so both pages show the same values.
@@ -97,7 +118,8 @@ export function ToolsPage() {
               loading={loading.appointments}
               bonesName="tools-appointments"
               emptyMessage={t("messages.noData")}
-              onDelete={(id) => deleteItem("appointments", id)}
+              onDelete={(id) => remove("appointments", id)}
+              deleteQuestion={t("messages.confirmDeleteAppointment")}
             />
           </TabsContent>
           <TabsContent value="leads" className="mt-0">
@@ -107,7 +129,8 @@ export function ToolsPage() {
               loading={loading.leads}
               bonesName="tools-leads"
               emptyMessage={t("messages.noData")}
-              onDelete={(id) => deleteItem("leads", id)}
+              onDelete={(id) => remove("leads", id)}
+              deleteQuestion={t("messages.confirmDeleteLead")}
             />
           </TabsContent>
           <TabsContent value="escalations" className="mt-0">

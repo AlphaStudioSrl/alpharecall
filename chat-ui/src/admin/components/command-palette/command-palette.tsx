@@ -133,6 +133,19 @@ function snippet(text: string, max = 60): string {
 }
 
 /** What each kind of contact request is called in the results. */
+/**
+ * The icon of a server result, from its id prefix: recents are stored without
+ * their icon. A contact request ("submission-") fell to the question mark.
+ */
+export function resultIcon(id: string): LucideIcon | null {
+  if (id.startsWith("person-")) return User;
+  if (id.startsWith("thread-")) return MessageSquare;
+  if (id.startsWith("lead-")) return Star;
+  if (id.startsWith("appointment-")) return CalendarDays;
+  if (id.startsWith("submission-")) return Mail;
+  return null;
+}
+
 const SUBMISSION_LABEL: Record<string, string> = { quote: "nav.palette.quote", callback: "nav.palette.callback", job_application: "nav.palette.job" };
 
 /**
@@ -414,11 +427,7 @@ export function CommandPalette() {
   /** Stored recents carry no component; find their icon again. */
   const iconFor = useCallback(
     (item: PaletteItem): LucideIcon => {
-      if (item.id.startsWith("person-")) return User;
-      if (item.id.startsWith("thread-")) return MessageSquare;
-      if (item.id.startsWith("lead-")) return Star;
-      if (item.id.startsWith("appointment-")) return CalendarDays;
-      return [...pages, ...sectionItems, ...actions].find((a) => a.id === item.id)?.icon ?? HelpCircle;
+      return resultIcon(item.id) ?? [...pages, ...sectionItems, ...actions].find((a) => a.id === item.id)?.icon ?? HelpCircle;
     },
     [pages, sectionItems, actions]
   );

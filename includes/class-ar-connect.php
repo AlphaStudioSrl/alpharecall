@@ -217,18 +217,13 @@ class AlphaRecall_Connect
         return !$terms || ($terms["version"] ?? "") !== self::TERMS_VERSION;
     }
 
-    /** The administrator's IP: REMOTE_ADDR, or the first X-Forwarded-For hop behind a trusted proxy. */
+    /** The administrator's IP, as AlphaRecall_Rest::forwarded_client_ip() reads it behind trusted proxies. */
     private static function client_ip(): string
     {
-        $remote = trim(sanitize_text_field(wp_unslash((string) ($_SERVER["REMOTE_ADDR"] ?? ""))));
-        $trusted = apply_filters("alpharecall_trusted_proxies", []);
-        if (is_array($trusted) && in_array($remote, $trusted, true)) {
-            $forwarded = sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_X_FORWARDED_FOR"] ?? "")));
-            $first = trim((string) (explode(",", $forwarded)[0] ?? ""));
-            if ($first !== "" && filter_var($first, FILTER_VALIDATE_IP)) {
-                return $first;
-            }
+        if (class_exists("AlphaRecall_Rest")) {
+            return AlphaRecall_Rest::forwarded_client_ip();
         }
+        $remote = trim(sanitize_text_field(wp_unslash((string) ($_SERVER["REMOTE_ADDR"] ?? ""))));
         return filter_var($remote, FILTER_VALIDATE_IP) ? $remote : "";
     }
 

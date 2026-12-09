@@ -1,8 +1,4 @@
 {
-  "brand": {
-    "title": "AlphaRecall",
-    "tagline": "Il tuo assistente AI, sotto controllo"
-  },
   "assistant": {
     "common": {
       "fallbackName": "l'assistente"
@@ -63,6 +59,9 @@
       "planTitle": "Il tuo piano",
       "memoryUsed": "Memoria usata",
       "ofQuota": "{used} di {total} pagine",
+      "quotaFull": "Hai usato tutte le pagine del tuo piano: le pagine nuove del sito non vengono lette.",
+      "quotaLeftOut": "Pagine del sito non lette all'ultima sincronizzazione: {count}.",
+      "quotaUpgrade": "Passa a un piano superiore",
       "pdfLocked": "Il caricamento di file è incluso nei piani superiori.",
       "pdfUploaded": "{file} caricato. L'assistente lo sta leggendo.",
       "pdfUploadedNamed": "{file} caricato. {name} lo sta leggendo.",
@@ -78,7 +77,10 @@
       "textBodyPlaceholder": "Scrivi qui le informazioni...",
       "saveText": "Salva il testo",
       "textSaved": "Testo salvato. L'assistente lo sta leggendo.",
-      "textSavedNamed": "Testo salvato. {name} lo sta leggendo."
+      "textSavedNamed": "Testo salvato. {name} lo sta leggendo.",
+      "fileUnsupported": "{file}: formato non supportato. Carica un PDF, un file .txt o .md.",
+      "fileEmpty": "{file} è vuoto: non c'è testo da aggiungere.",
+      "fileFailed": "Non siamo riusciti a caricare {file}."
     },
     "dati": {
       "subtitle": "Così {name} presenta {business} ai visitatori. Modifica a destra, l'anteprima si aggiorna.",
@@ -94,7 +96,21 @@
       "call": "Chiama",
       "directions": "Indicazioni",
       "previewHint": "Tocca una riga della scheda per modificarla.",
-      "copyMonday": "Copia lunedì su tutti"
+      "copyMonday": "Copia lunedì su tutti",
+      "hoursOpen": "Aperto",
+      "hoursClosed": "Chiuso",
+      "hoursFrom": "{day}, apre alle",
+      "hoursTo": "{day}, chiude alle",
+      "hoursAdd": "Fascia",
+      "hoursAddFor": "Aggiungi una fascia a {day}",
+      "hoursRemove": "Togli questa fascia da {day}",
+      "hoursSet": "Imposta gli orari",
+      "hoursTime": "Scrivi l'ora come 9:00 o 18:30.",
+      "hoursOrder": "L'orario di chiusura deve venire dopo quello di apertura.",
+      "hoursOverlap": "Due fasce si sovrappongono.",
+      "hoursNote": "Questo testo non è un orario: l'assistente e la chat non lo sanno leggere. Imposta gli orari o segna il giorno come chiuso.",
+      "hoursEmpty": "Aggiungi almeno una fascia, o segna il giorno come chiuso.",
+      "hoursHint": "Con una seconda fascia segni la pausa pranzo. Un giorno aperto prende gli orari del giorno prima."
     },
     "faq": {
       "subtitle": "Le risposte esatte che {name} dà a domande precise",
@@ -163,7 +179,6 @@
         "bookings": "Prenotazioni",
         "support": "Supporto",
         "shop": "E-commerce",
-        "events": "Eventi",
         "feedback": "Feedback e preventivi"
       },
       "email_lead": {
@@ -371,26 +386,11 @@
     }
   },
   "nav": {
-    "onboarding": "Onboarding",
-    "overview": "Panoramica",
-    "knowledge": "Knowledge base",
-    "capture": "Raccolta contatti",
-    "dashboard": "Panoramica",
-    "conversations": "Conversazioni",
     "content": "Contenuti",
-    "helpdesk": "HelpDesk",
-    "tools": "Strumenti",
     "appointments": "Appuntamenti",
     "leads": "Lead",
     "products": "Prodotti",
     "escalations": "Passaggi al team",
-    "settings": "Impostazioni",
-    "upgrade": "Upgrade",
-    "conversions": "Registro attività",
-    "support": "Supporto",
-    "api": "API",
-    "testing": "Test",
-    "integrations": "Integrazioni",
     "sections": {
       "oggi": "Oggi",
       "inbox": "Messaggi",
@@ -471,7 +471,6 @@
       "sectionsLabel": "Sezioni",
       "subnavLabel": "Pagine della sezione {section}",
       "search": "Cerca o vai a",
-      "searchShort": "Cerca",
       "account": "Il tuo account",
       "themeDark": "Tema scuro",
       "themeLight": "Tema chiaro",
@@ -480,8 +479,7 @@
       "languageEn": "English",
       "support": "Chatta con il supporto",
       "inboxWaiting": "{n} conversazioni aspettano una persona",
-      "inboxWaitingOne": "1 conversazione aspetta una persona",
-      "more": "Altre sezioni"
+      "inboxWaitingOne": "1 conversazione aspetta una persona"
     },
     "palette": {
       "title": "Cerca o vai a",
@@ -498,7 +496,6 @@
       "typeMore": "Scrivi almeno due caratteri per cercare persone, conversazioni e richieste.",
       "enter": "Invio",
       "esc": "Esc",
-      "goTo": "Vai a {page}",
       "in": "in {section}",
       "lead": "Lead",
       "appointment": "Appuntamento",
@@ -518,18 +515,12 @@
         "invite": "Invita un collega",
         "exportRequests": "Esporta le richieste",
         "editWidget": "Personalizza il widget",
-        "visitSite": "Apri il sito in una nuova scheda",
-        "notifications": "Vai a Notifiche e avvisi"
+        "visitSite": "Apri il sito in una nuova scheda"
       },
       "quote": "Preventivo",
       "callback": "Richiamata",
       "job": "Candidatura",
       "inquiry": "Richiesta"
-    },
-    "placeholder": {
-      "provaTitle": "La prova affiancata arriva qui",
-      "provaBody": "Qui potrai chattare con l'assistente e vedere da quali contenuti prende ogni risposta. Intanto puoi provarlo sul tuo sito, come un visitatore.",
-      "provaAction": "Apri il sito"
     }
   },
   "steps": [
@@ -963,11 +954,6 @@
     "confirmDeleteAppointment": "Vuoi eliminare questo appuntamento?",
     "confirmDeleteConversation": "Vuoi eliminare questa conversazione?"
   },
-  "setupSteps": [
-    "Stiamo creando il tuo account…",
-    "Stiamo leggendo il tuo sito…",
-    "Ultimi ritocchi…"
-  ],
   "today": {
     "morning": "Buongiorno",
     "afternoon": "Buon pomeriggio",
@@ -1258,19 +1244,6 @@
   "chat": {
     "launcherDefault": "Scrivici",
     "welcomeDefault": "Come posso aiutarti oggi?"
-  },
-  "addons": {
-    "toolkit": "Toolkit completo",
-    "toolkitDesc": "Tutti gli strumenti avanzati, sbloccati.",
-    "appointment": "Prenotazioni",
-    "appointmentDesc": "Gestisci appuntamenti e orari disponibili.",
-    "email_marketing": "Email marketing",
-    "email_marketingDesc": "Raccogli contatti e automatizza le email.",
-    "product_search": "Ricerca prodotti",
-    "product_searchDesc": "Cerca nel catalogo e consiglia i prodotti giusti.",
-    "escalate": "Passaggio al team",
-    "escalateDesc": "Passa la chat a un operatore.",
-    "customize": "Personalizza strumenti"
   },
   "plans": {
     "free": "Prova gratuita",
@@ -1857,45 +1830,11 @@
     "noMembersInRole": "Nessuno ha ancora questo ruolo.",
     "noWpRole": "Senza ruolo",
     "page": {
-      "roleUpdated": "Ruolo aggiornato.",
-      "roleUpdateFailed": "Non siamo riusciti ad aggiornare il ruolo. Riprova.",
-      "memberRemoved": "Rimosso dal team.",
-      "memberRemoveFailed": "Non siamo riusciti a rimuovere questa persona. Riprova.",
-      "userFallback": "Utente #{id}",
-      "loadError": "Non siamo riusciti a caricare il team.",
-      "noMembers": "Nessun collega ha ancora un ruolo nel pannello.",
-      "noMembersHint": "Gli amministratori di WordPress entrano già. Aggiungi gli altri utenti WordPress che lavorano con te e scegli il ruolo di ognuno.",
       "invite": "Invita",
       "you": "(tu)",
-      "suspended": "Sospeso",
-      "since": "Dal {date}",
-      "roleOf": "Ruolo di {name}",
-      "moreFor": "Altre azioni per {name}",
-      "remove": "Rimuovi dal team",
-      "removeTitle": "Rimuovere {name} dal team?",
-      "removeBody": "Non potrà più aprire il pannello di AlphaRecall. Il suo account WordPress resta com'è.",
-      "removeConfirm": "Rimuovi",
-      "added": "{name} ora fa parte del team.",
-      "addFailed": "Non siamo riusciti ad aggiungere questa persona. Riprova.",
-      "inviteTitle": "Invita nel team",
-      "inviteDesc": "Scegli un utente WordPress del sito e il ruolo che avrà nel pannello.",
-      "inviteNoUsers": "Tutti gli utenti WordPress sono già nel team. Per aggiungere qualcuno, crea prima il suo account WordPress.",
-      "inviteCreateUser": "Crea un utente",
-      "inviteUser": "Persona",
-      "inviteUserPlaceholder": "Scegli un utente",
-      "inviteRole": "Ruolo",
-      "inviteSubmit": "Aggiungi al team",
-      "roleHelp": {
-        "owner": "Può fare tutto, compresi team, piano e fatturazione.",
-        "admin": "Può fare tutto tranne gestire team, piano e fatturazione.",
-        "agent": "Risponde in chat e gestisce conversazioni, contatti e richieste.",
-        "viewer": "Vede pannello, conversazioni, contatti e richieste senza modificare nulla."
-      },
       "personOne": "1 persona nel team di supporto",
       "people": "{n} persone nel team di supporto",
       "planLine": "piano {plan}",
-      "upsellHeading": "Lavora in team",
-      "upsellCta": "Vedi i piani",
       "profilesGroup": "Come appare il team nella chat",
       "profilesNone": "Nessun profilo operatore visibile ai visitatori",
       "profilesOne": "1 profilo operatore visibile ai visitatori",
@@ -2126,10 +2065,10 @@
     "soundDing": "Ding",
     "soundBubble": "Bolla",
     "soundGentle": "Delicato",
-    "launcherPill": "Ovale",
-    "launcherCircle": "Cerchio",
-    "launcherSquare": "Quadrato",
-    "launcherText": "Testo",
+    "launcherPeek": "Si apre",
+    "launcherFace": "Volto",
+    "launcherFaceLine": "Volto e frase",
+    "launcherAskBar": "Barra domanda",
     "positionLeft": "Sinistra",
     "positionRight": "Destra",
     "helpPrimaryColor": "Il colore del tuo brand: lo usiamo per l'intestazione e gli elementi principali del widget",
@@ -2238,6 +2177,8 @@
       "size": "Dimensione",
       "sizePanelHelp": "Il pannello occupa tutta l'altezza: qui cambia la larghezza",
       "sizePopupHelp": "Larghezza e altezza della finestra",
+      "phoneFullscreen": "Schermo intero sul telefono",
+      "phoneFullscreenHelp": "Spento, sul telefono la chat si apre su gran parte dello schermo e lascia vedere la parte alta della pagina",
       "groupBehaviour": "Comportamento",
       "askContact": "Chiedi nome ed email",
       "askContactHelp": "Prima della prima risposta",
@@ -2291,16 +2232,6 @@
         "behaviourShort": "Altro"
       }
     }
-  },
-  "connection": {
-    "connected": "Collegato (ID: {id})",
-    "notConnected": "Non collegato",
-    "connectionFailed": "Collegamento non riuscito",
-    "reconnected": "Di nuovo collegato",
-    "reconnectionFailed": "Non siamo riusciti a ricollegarci",
-    "helpDomain": "Il dominio con cui il tuo sito è registrato su AlphaRecall",
-    "helpWebsiteId": "Il codice che identifica il tuo sito",
-    "helpStatus": "Se il tuo sito è collegato ad AlphaRecall in questo momento"
   },
   "advanced": {
     "helpResponseLanguage": "La lingua in cui risponde {name}",
@@ -2380,9 +2311,6 @@
     "syncFailed": "Sincronizzazione non riuscita",
     "tabGdpr": "GDPR e privacy",
     "gdpr": {
-      "sectionTitle": "GDPR e privacy",
-      "sectionDesc": "Imposta l'informativa privacy, le mappe e per quanto tempo conservare i dati.",
-      "privacyNoticeGroup": "Informativa sulla privacy",
       "privacyNoticeUrl": "Link all'informativa privacy",
       "privacyNoticeUrlPlaceholder": "es. https://tuosito.it/privacy",
       "privacyPolicyVersionPlaceholder": "es. v1.2",
@@ -2391,14 +2319,12 @@
       "privacyPolicyVersionHelp": "Un'etichetta di versione salvata insieme a ogni consenso (es. v1.2, 2026-01). Cambiala quando aggiorni la policy: i visitatori dovranno dare di nuovo il consenso.",
       "autoRegisterWpUsers": "Riconosci gli utenti WordPress",
       "autoRegisterWpUsersHelp": "Spento di default: gli utenti WordPress collegati chattano in forma anonima. Se lo attivi, li registriamo in automatico come visitatori con il nome e l'email del loro account.",
-      "mapGroup": "Privacy delle mappe",
       "mapTileProvider": "Fornitore delle mappe",
       "mapTileProviderHelp": "Le mappe arrivano dai server di AlphaRecall, senza servizi esterni. Scegli Nessuna mappa per non mostrarle: la scheda mantiene indirizzo, orari e pulsanti.",
       "mapProviderProtomaps": "Mappe AlphaRecall (predefinito)",
       "mapProviderOsmSelfhost": "OSM self-hosted",
       "mapProviderNone": "Nessuna mappa",
-      "retentionGroup": "Per quanto conservare i dati (giorni)",
-      "retentionHelp": "Lascia vuoto per conservarli senza limiti. Puoi indicare da 1 a 3650 giorni. Messaggi chat e allegati fanno eccezione: restano al massimo 90 giorni, e se lasci vuoto valgono 90.",
+      "retentionHelp": "Lascia vuoto per conservarli senza limiti. Puoi indicare da 1 a 3650 giorni. Messaggi chat e allegati fanno eccezione: restano al massimo {max} giorni, e se lasci vuoto valgono {max}.",
       "retentionConversationEmpty": "Massimo {span}",
       "retentionConversationInvalid": "Per messaggi chat e allegati scrivi un numero intero da 1 a {max}, oppure lascia vuoto. Per gli altri dati da 1 a 3650.",
       "retentionPlaceholder": "Senza limiti",
@@ -2409,11 +2335,11 @@
       "retentionEmailLeads": "Lead email",
       "retentionAppointments": "Appuntamenti",
       "retentionFeedbacks": "Feedback",
+      "retentionEventRegistrations": "Iscrizioni agli eventi",
       "retentionChatAttachments": "Allegati",
       "retentionAttachmentsNote": "Allegati: i file inviati in chat restano disponibili per questo periodo dal caricamento (30 giorni se non lo cambi), e sotto ogni allegato si vede fino a quando. Un nuovo valore vale anche per i file già ricevuti: quelli scaduti vengono eliminati entro pochi minuti, anche se la pulizia automatica dei dati non è attiva. Se lasci vuoto, i file restano quanto la conversazione, al massimo 90 giorni.",
       "retentionSave": "Salva",
-      "retentionInvalid": "Scrivi un numero intero da 1 a 3650, oppure lascia vuoto.",
-      "identificationGroup": "Identificazione visitatori"
+      "retentionInvalid": "Scrivi un numero intero da 1 a 3650, oppure lascia vuoto."
     },
     "tabNotifications": "Notifiche",
     "escalationTitle": "Passaggio al team e avvisi",
@@ -2456,7 +2382,8 @@
     "visitorBanned": "Visitatore bloccato",
     "visitorUnbanned": "Visitatore sbloccato",
     "genericError": "Qualcosa è andato storto",
-    "conversationReopened": "Riaperta: ora è in carico a te"
+    "conversationReopened": "Riaperta: ora è in carico a te",
+    "deleteFailed": "Eliminazione non riuscita."
   },
   "common": {
     "cancel": "Annulla",
@@ -2485,7 +2412,8 @@
     "dismissError": "Chiudi l'errore",
     "visitor": "Visitatore",
     "assistant": "Assistente",
-    "copy": "Copia"
+    "copy": "Copia",
+    "choose": "Scegli"
   },
   "support": {
     "title": "Supporto",
@@ -2513,6 +2441,8 @@
     "errorSend": "La connessione si è interrotta. Aggiorna per vedere se il messaggio è arrivato, prima di rimandarlo.",
     "errorClose": "Non siamo riusciti a chiudere la conversazione. Aggiorna o riprova.",
     "errorUnavailable": "La chat di supporto non è disponibile. Ricarica la dashboard e riprova.",
+    "errorPlan": "Il piano del sito non include questa funzione.",
+    "errorWait": "Troppi messaggi in poco tempo: riprova tra {seconds} secondi.",
     "subtitle": "Hai bisogno di una mano? Scrivi al supporto AlphaRecall.",
     "newConversation": "Nuova conversazione",
     "placeholder": "Scrivi un messaggio...",
@@ -2657,7 +2587,6 @@
     "email": "Email",
     "mapUrl": "Link di Google Maps",
     "saveBusinessInfo": "Salva i dati",
-    "hoursHint": "Lascia vuoti i giorni di chiusura. Scrivi gli orari come preferisci.",
     "closed": "Chiuso",
     "monday": "Lunedì",
     "tuesday": "Martedì",

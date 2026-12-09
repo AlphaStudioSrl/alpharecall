@@ -9,9 +9,12 @@ import { cn } from "@/lib/utils";
 import { FollowupsProvider } from "@/followups";
 import { ChatTabNav } from "@/components/chat-tab-nav";
 import { activeTabColorVars } from "@/lib/active-tab-color";
-import { avatarImageUrl, launcherImageUrl, WidgetThemeContext } from "@/lib/widget-images";
+import { avatarImageUrl, WidgetThemeContext } from "@/lib/widget-images";
+import { launcherFaceUrl, launcherHeight, launcherShowsFace, launcherStyleOf, launcherTexts } from "@/lib/launcher-style";
+import { LauncherContent } from "@/components/launcher-content";
 import { FaqTab } from "@/components/faq-tab";
 import { findVisibleDockSlot, prefillComposer, useDockSlot } from "@/lib/dock-slot";
+import { phoneOpensFullscreen } from "@/lib/phone-frame";
 import { getChatStrings } from "@/strings";
 import {
   getGatedItem,
@@ -35,7 +38,7 @@ import {
 } from "@/lib/public-signature";
 import { playWidgetSound, unlockAudio, hasWidgetSounds, getSoundMuted, subscribeSoundMuted, setSoundMuted } from "@/sounds";
 import { motionDuration, useLauncherMotion, scheduleVisibleTimeout } from "@/widget-motion";
-import { BookOpen, MessageSquare, RotateCcw, Star, Volume2, VolumeX } from "lucide-react";
+import { BookOpen, RotateCcw, Star, Volume2, VolumeX } from "lucide-react";
 import { FeedbackSheet, feedbackAlreadySent, registerFeedbackSender } from "@/components/generative-ui/feedback-sheet";
 import { registerMessageRatingSender } from "@/components/generative-ui/message-rating";
 import { registerRequestDraftSender } from "@/lib/request-draft-sender";
@@ -165,7 +168,7 @@ const useHumanPolling = ({
   deviceId?: string | null;
   enabled: boolean;
 }) => {
-  const { appendHumanMessage, setConversationStatus } = useChatRuntime();
+  const { appendHumanMessage, setConversationStatus, forgetConversation } = useChatRuntime();
   const lastSeenRef = React.useRef<string | null>(null);
   const seenHumanRef = React.useRef<Set<string>>(new Set());
 
@@ -217,6 +220,13 @@ const useHumanPolling = ({
             ...(deviceId ? { "X-AlphaRecall-Device-Id": deviceId } : {}),
           },
         });
+        if (res.status === 403 || res.status === 404) {
+          // Not this visitor's thread any more, or gone (retention): polling
+          // again cannot help. A new conversation or token restarts the effect.
+          cancelled = true;
+          if (res.status === 404) forgetConversation?.(conversationId);
+          return;
+        }
         if (!res.ok) return;
         const data = await res.json();
         if (cancelled) return;
@@ -279,13 +289,12 @@ const useHumanPolling = ({
         window.clearTimeout(timer);
       }
     };
-  }, [conversationId, enabled, restBase, nonce, chatSig, chatTs, visitorToken, deviceId, appendHumanMessage, setConversationStatus]);
+  }, [conversationId, enabled, restBase, nonce, chatSig, chatTs, visitorToken, deviceId, appendHumanMessage, setConversationStatus, forgetConversation]);
 };
 
 // Runtime widget config injected via wp_localize_script (window.AlphaRecallChat.config).
 // The permissive index signature preserves the many ad-hoc config.* reads (previously
-// typed `any`) while explicitly documenting the plan feature flags added for the
-// pricing foundation (#14).
+// typed `any`) while documenting the fields PHP sends.
 type WidgetConfig = {
   /** Solid hex selected Chat/FAQ fill; absent/empty uses the theme's neutral gray. */
   activeTabBackgroundColor?: string;
@@ -296,7 +305,7 @@ type WidgetConfig = {
   botShieldMode?: "off" | "standard" | "strict";
   /** Suffix for the saved open state and conversation (see getStorageKey); absent on client sites. */
   stateScope?: string;
-  // Plan feature flags (from PLAN_CATALOG via /tenants/current)
+  /** Plan feature flags (PLAN_CATALOG via /tenants/current) as PHP passes them; the widget gates nothing on them. */
   features?: string[];
   /** False when the plan cannot store feedback (free tier); absent means allowed. */
   feedbackEnabled?: boolean;
@@ -330,7 +339,6 @@ type ChatShellProps = {
   visitorToken?: string | null;
   deviceId?: string | null;
   conversationId: number | null;
-  LauncherIcon: React.ComponentType;
   isRestoringState?: boolean;
   consentOpen: boolean;
   dismissConsent: () => void;
@@ -372,7 +380,6 @@ function ChatShell({
   visitorToken,
   deviceId,
   conversationId,
-  LauncherIcon,
   isRestoringState,
   consentOpen,
   dismissConsent,
@@ -435,6 +442,9 @@ function ChatShell({
   });
   const isPopup = widgetStyle === "popup";
   const isLeft = position === "left";
+  // On a phone the chat covers the screen, or (setting off) opens as a sheet under the top of the page.
+  const fullPhone = isMobile && phoneOpensFullscreen(config);
+  const phoneSheet = isMobile && !fullPhone && !docked;
   const hasFaq = helpdeskEntries.length > 0;
   const [view, setView] = React.useState<"chat" | "faq">("chat");
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
@@ -442,11 +452,13 @@ function ChatShell({
   // replying a chat turn would reach a person, not the feedback tool.
   const hasAssistantReply = (runtime.messages || []).some((message: any) => message?.role === "assistant" && !message?.metadata?.human && !message?.metadata?.syntheticWelcome);
   const canRate = config.feedbackEnabled !== false && hasAssistantReply && !humanHandling && !feedbackAlreadySent();
-  const launcherStyle: string = config.launcherStyle || "pill";
-  const compactLauncher = launcherStyle === "circle" || launcherStyle === "rounded-square";
-  const hasLauncherImage = launcherStyle !== "text-only" && isSafeImageUrl(launcherImageUrl(config, resolvedTheme));
-  const hasLauncherImageLabel = hasLauncherImage && !compactLauncher && !!config.launcherLabel;
-  const launcherHeight = compactLauncher ? 58 : 54;
+  const launcherStyle = launcherStyleOf(config.launcherStyle);
+  const launcherText = launcherTexts(launcherStyle, config, strings);
+  const launcherFace = launcherShowsFace(launcherStyle) ? launcherFaceUrl(config, resolvedTheme) : "";
+  const launcherBrand = config.buttonColor || config.primaryColor || "#10a37f";
+  // Barra domanda is the composer: the popup grows up from where the bar sits, its own box in the bar's place.
+  const askBar = launcherStyle === "ask-bar";
+  const launcherSpace = askBar ? 0 : launcherHeight(launcherStyle) + 14;
   const muted = React.useSyncExternalStore(subscribeSoundMuted, getSoundMuted, () => false);
   const [bootMotionPlayed] = React.useState(() => !!widgetBoot().motionPlayed);
   const launcherMotion = useLauncherMotion(config.launcher_animation || config.launcherAnimation || "none", !isOpen && !isRestoringState, config, 0, bootMotionPlayed);
@@ -483,8 +495,21 @@ function ChatShell({
     // The launcher comes back in place of the panel; keyboard focus goes with it.
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".ar-chat-launcher")?.focus({ preventScroll: true }));
   };
-  const dockRef = React.useRef({ docked, inView: dock.inView });
-  dockRef.current = { docked, inView: dock.inView };
+  // Reopened while the slot is on screen, the chat goes back to it: the same place and size as when the
+  // page showed it (card 9awgia5yoe8c: in the demo the floating popup came back at another size).
+  const redock = () => {
+    setDockDismissed(false);
+    try { sessionStorage.removeItem(DOCK_DISMISSED_KEY); } catch { /* private mode */ }
+    // The launcher hides with the slot back on screen; focus goes where an open panel puts it.
+    requestAnimationFrame(() => panelRef.current?.querySelector<HTMLButtonElement>(".ar-chat-header-btn--close")?.focus({ preventScroll: true }));
+  };
+  const canRedock = !!dock.slot && dock.inView && dockDismissed && !isOpen;
+  const openChat = () => {
+    if (canRedock) redock();
+    else onOpenChange(true);
+  };
+  const dockRef = React.useRef({ docked, inView: dock.inView, canRedock, redock });
+  dockRef.current = { docked, inView: dock.inView, canRedock, redock };
   // Scrolling back to the slot while the floating panel is open returns the chat to it.
   // On a phone the open panel covers the page, so the slot cannot come into view.
   React.useEffect(() => {
@@ -519,6 +544,11 @@ function ChatShell({
         requestAnimationFrame(() => panelRef.current?.querySelector<HTMLTextAreaElement>(".ar-chat-composer textarea")?.focus());
         return;
       }
+      if (dockRef.current.canRedock) {
+        setView("chat");
+        dockRef.current.redock();
+        return;
+      }
       const trigger = document.activeElement;
       if (trigger instanceof HTMLElement && !panelRef.current?.contains(trigger)) {
         externalTriggerRef.current = trigger;
@@ -549,7 +579,8 @@ function ChatShell({
         boot.focusLauncher = false;
         if (!byPage) {
           setView("chat");
-          onOpenChange(true);
+          if (dockRef.current.canRedock) dockRef.current.redock();
+          else onOpenChange(true);
           return;
         }
         // The page's request, answered as the listener above answers it (slot, focus) ...
@@ -571,7 +602,9 @@ function ChatShell({
   }, []);
   React.useEffect(() => {
     if (isOpen && !wasOpen.current) {
-      panelRef.current?.querySelector<HTMLButtonElement>(".ar-chat-header-btn--close")?.focus({ preventScroll: true });
+      // Barra domanda opened into the chat: the visitor clicked to type, so the cursor goes to the box.
+      if (askBar) focusComposerWhenReady();
+      else panelRef.current?.querySelector<HTMLButtonElement>(".ar-chat-header-btn--close")?.focus({ preventScroll: true });
     } else if (!isOpen && wasOpen.current) {
       // Re-docked by scrolling back while typing: the visitor stays in the composer.
       const keepFocus = dockRef.current.docked && dockRef.current.inView && panelRef.current?.contains(document.activeElement);
@@ -605,6 +638,18 @@ function ChatShell({
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
   };
 
+  // The thread draws its box a few frames after the panel opens, and focus does not take while the panel is
+  // still fading in: try each frame, for up to 1.5 s, until the cursor is in the box.
+  const focusComposerWhenReady = () => {
+    const started = performance.now();
+    const attempt = () => {
+      const box = panelRef.current?.querySelector<HTMLTextAreaElement>(".ar-chat-composer textarea");
+      if (box && !box.disabled) box.focus({ preventScroll: true });
+      if (box && document.activeElement === box) return;
+      if (performance.now() - started < 1500) window.requestAnimationFrame(attempt);
+    };
+    window.requestAnimationFrame(attempt);
+  };
   const focusComposer = () => {
     window.requestAnimationFrame(() => {
       panelRef.current?.querySelector<HTMLTextAreaElement>(".ar-chat-composer textarea")?.focus({ preventScroll: true });
@@ -667,13 +712,13 @@ function ChatShell({
   } : {};
   const panelPositionStyle = isPopup && !isMobile ? {
     top: "auto",
-    bottom: `${marginY + launcherHeight + 14}px`,
+    bottom: `${marginY + launcherSpace}px`,
     ...(isLeft ? { left: `${marginX}px` } : { right: `${marginX}px` }),
     width: `${config.panelWidth || 380}px`,
     height: `${config.panelHeight || 520}px`,
     // Reserve the launcher height + a comfortable top gap so a tall panelHeight
     // never crowds the viewport top edge.
-    maxHeight: `calc(100dvh - ${marginY + launcherHeight + 60}px)`,
+    maxHeight: `calc(100dvh - ${marginY + launcherSpace + 46}px)`,
     maxWidth: `calc(100vw - ${marginX * 2}px)`,
     borderRadius: `${config.radius || 18}px`,
   } : {};
@@ -739,29 +784,15 @@ function ChatShell({
             className="ar-chat-launcher"
             data-style={launcherStyle}
             data-animation={launcherMotion.animation}
-            data-image={hasLauncherImage || undefined}
-            data-image-label={hasLauncherImageLabel || undefined}
             type="button"
-            aria-label={config.launcherLabel || strings.chatTab}
+            aria-label={launcherText.aria}
             aria-expanded={isOpen}
             aria-controls="ar-chat-panel"
-            onClick={() => onOpenChange(!isOpen)}
-            style={{
-              backgroundColor: hasLauncherImage ? "transparent" : config.buttonColor || config.primaryColor || "#10a37f",
-              color: contrastColor(config.buttonColor || config.primaryColor || "#10a37f"),
-              borderRadius:
-                launcherStyle === "rounded-square"
-                  ? "18px"
-                  : `${Number(config.buttonRadius || 999)}px`,
-              ...(compactLauncher ? { width: launcherHeight, height: launcherHeight } : {}),
-            }}
+            onClick={() => (isOpen ? onOpenChange(false) : openChat())}
+            style={{ "--ar-launcher-brand": launcherBrand, "--ar-launcher-ink": contrastColor(launcherBrand) } as React.CSSProperties}
           >
-            {launcherStyle !== "text-only" && <LauncherIcon />}
-            {launcherStyle === "text-only" ? (
-              <span className="ar-launcher-label">{config.launcherLabel || "Chat"}</span>
-            ) : compactLauncher ? null : (
-              config.launcherLabel ? <span className="ar-launcher-label">{config.launcherLabel}</span> : null
-            )}
+            <LauncherContent style={launcherStyle} label={launcherText.label} sub={launcherText.sub}
+              faceUrl={isSafeImageUrl(launcherFace) ? launcherFace : null} />
           </button>
         ) : null}
       </div>
@@ -775,11 +806,11 @@ function ChatShell({
         onKeyDown={handlePanelKeyDown}
         className={cn(
           "ar-chat-panel fixed z-[9999] flex flex-col",
-          !isPopup && "top-0 h-screen",
-          isPopup && isMobile && "top-0 h-screen w-screen",
+          !isPopup && !phoneSheet && "top-0 h-screen",
+          fullPhone && "top-0 h-screen w-screen",
           !isPopup && !isMobile && (isLeft ? "left-0" : "right-0"),
-          !isPopup && isMobile && "top-0 h-screen w-screen",
         )}
+        data-phone-fullscreen={phoneSheet ? "false" : undefined}
         data-open={isOpen || docked ? "true" : "false"}
         data-docked={docked ? "true" : undefined}
         data-position={position}
@@ -793,7 +824,10 @@ function ChatShell({
         aria-hidden={!isOpen && !docked}
         inert={!isOpen && !docked}
         style={docked ? dockedStyle : {
-          ...(!isPopup ? {
+          ...(phoneSheet ? {
+            // The sheet's box is in widget-design.css (Phones); only the corner radius comes from here.
+            "--ar-sheet-radius": `${widgetNumber("radius", config.radius)}px`,
+          } as React.CSSProperties : !isPopup ? {
             width: isMobile ? "100vw" : `${panelWidth}px`,
             height: "100dvh",
             marginLeft: isLeft && !isMobile ? "0px" : undefined,
@@ -915,7 +949,7 @@ function ChatShell({
           ) : null}
           {!logoRemoval ? (
             <a className="ar-chat-branding" href="https://alpharecall.com/" target="_blank" rel="noopener noreferrer">
-              Powered by Alpha Recall
+              <span className="ar-chat-branding-prefix">Powered by </span>Alpha Recall
             </a>
           ) : null}
         </LegalFooter>
@@ -945,9 +979,6 @@ export function App() {
   const chatTs = publicSignature.chatTs;
   const wpUser = chatConfig.user || null;
   const requireVisitorInfo = config.requireVisitorInfo === true;
-  // Plan feature flags injected by PHP (see class-ar-chat.php).
-  const features: string[] = Array.isArray(config.features) ? config.features : [];
-  void features;
   // The "Powered by Alpha Recall" credit is opt-in: it shows only when PHP says the owner
   // asked for it (logoRemoval === false). A config without the key shows no credit.
   const logoRemoval: boolean = config.logoRemoval !== false;
@@ -1304,13 +1335,14 @@ export function App() {
 
     return scheduleVisibleTimeout(() => {
       // Set cooldown so auto-open doesn't re-arm after manual close.
-      // For non-consenting users setGatedItem returns false silently, but
-      // setTeaserDismissed(true) ensures the timer cannot re-fire within
-      // the current session.
+      // For non-consenting users setGatedItem returns false silently: the
+      // session flag (strictly necessary) keeps the invite from showing again
+      // on the next page of this visit, and setTeaserDismissed(true) on this one.
       setGatedItem(storageKey, String(Date.now()), {
         strictlyNecessary: false,
         privacyNoticeConfigured: !!privacyNoticeUrl,
       });
+      rememberSessionChoice(TEASER_SESSION_KEY());
       setTeaserDismissed(true);
       const greeting = config.autoOpenGreeting || config.auto_open_greeting;
       if (greeting) {
@@ -1430,15 +1462,6 @@ export function App() {
     [restBase, streamUrl, nonce, chatSig, chatTs, conversationId, visitorToken, deviceId, requestSendPermission]
   );
 
-  const LauncherIcon = () => {
-    // The launcher image and the header logo are independent settings.
-    const image = launcherImageUrl(config, resolvedTheme);
-    if (isSafeImageUrl(image)) {
-      return <span className="ar-launcher-image" aria-hidden="true"><img src={image} alt="" /></span>;
-    }
-    return <MessageSquare className="ar-launcher-icon" aria-hidden="true" />;
-  };
-
   return (
     <WidgetThemeContext.Provider value={resolvedTheme}>
     <ChatRuntimeProvider config={runtimeConfig}>
@@ -1465,7 +1488,6 @@ export function App() {
           visitorToken={visitorToken}
           deviceId={deviceId}
           conversationId={conversationId}
-          LauncherIcon={LauncherIcon}
           isRestoringState={isRestoringState}
           consentOpen={consentOpen}
           dismissConsent={() => finishConsentRequest({ allowed: false })}

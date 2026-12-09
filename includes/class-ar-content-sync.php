@@ -116,8 +116,9 @@ class AlphaRecall_Content_Sync
      * WooCommerce's cart, checkout, account and shop pages. Those hold a store
      * widget, not text, and as sources they were named under answers ("Cart",
      * "My account"). The products themselves come from the catalog sync. The
-     * API matches by substring, so a store page that is also the front page
-     * (its URL is the whole site) is never added.
+     * API matches each address exactly (or a bare page id). A store page that
+     * is also the front page is still never sent: excluding it would drop the
+     * site's home page from the knowledge.
      */
     public static function exclude_patterns(array $options): array
     {

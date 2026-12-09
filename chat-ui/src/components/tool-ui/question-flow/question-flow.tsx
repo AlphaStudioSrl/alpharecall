@@ -22,7 +22,9 @@ type Step = {
 
 type Answer = { question: string; value: string };
 
-const OTHER = /^(altro|altra|altri|other|something else)\b/i;
+// "Altro", "Altro...", "Altro (specifica)", "Other: please say": a free-text
+// option. "Altri orari", "Altra sede", "Other services" are ordinary choices.
+const OTHER = /^(altro|altra|altri|altre|other|something else)(?:[\s.…!?]*|\s*[:,(\-–].*)$/i;
 const autoOpened = new Set<string>();
 
 export function getQuestionFlowStepIds(id: string, stepKey: string) {
@@ -112,10 +114,10 @@ function QuestionFlowSteps(props: Exclude<QuestionFlowProps, QuestionFlowReceipt
   const signature = `${props.id}:${steps.map((s) => s.title).join("|")}`;
 
   React.useEffect(() => {
-    if (!props.autoOpen || autoOpened.has(signature)) return;
+    if (!props.autoOpen || props.stale || autoOpened.has(signature)) return;
     autoOpened.add(signature);
     setOpen(true);
-  }, [props.autoOpen, signature]);
+  }, [props.autoOpen, props.stale, signature]);
 
   const step = steps[Math.min(index, steps.length - 1)];
   const chosen = selected[step.id] || [];
@@ -219,10 +221,12 @@ function QuestionFlowSteps(props: Exclude<QuestionFlowProps, QuestionFlowReceipt
             <p className="ar-card-sub">{entrySub}</p>
           </div>
         </div>
-        <button type="button" className="ar-btn ar-btn--primary" onClick={() => setOpen(true)}>{copy.flowStart}</button>
+        {props.stale ? null : (
+          <button type="button" className="ar-btn ar-btn--primary" onClick={() => setOpen(true)}>{copy.flowStart}</button>
+        )}
       </section>
 
-      <ChatSheet open={open} onClose={() => setOpen(false)} labelledBy={questionId} closeLabel={copy.close} className="ar-sheet--full ar-flow-sheet">
+      <ChatSheet open={open && !props.stale} onClose={() => setOpen(false)} labelledBy={questionId} closeLabel={copy.close} className="ar-sheet--full ar-flow-sheet">
         <div className="ar-flow-top">
           {showBack ? (
             <button type="button" className="ar-round-btn" aria-label={copy.flowBack} onClick={back}>

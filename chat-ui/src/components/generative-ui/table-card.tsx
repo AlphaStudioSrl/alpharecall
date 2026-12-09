@@ -1,8 +1,14 @@
 import * as React from "react";
-import { cardCopy } from "@/lib/card-copy";
+import { cardCopy, cardLocale } from "@/lib/card-copy";
 import { CardCarousel, type CarouselCard } from "./card-carousel";
 
-type Column = { key: string; label?: string; format?: { kind?: string; currency?: string; decimals?: number } };
+type Column = {
+  key: string;
+  label?: string;
+  format?: { kind?: string; currency?: string; decimals?: number };
+  /** A percent column whose numbers are all within -1..1: fractions (0.25 is 25%), not points. */
+  fractions?: boolean;
+};
 
 interface TableCardProps {
   component: {
@@ -22,15 +28,16 @@ const PRICE_VALUE = /(€|eur\b|\$|£|chf)\s?\d|\d[\d.,]*\s?(€|eur\b|euro|\$|�
 function cellText(value: unknown, column?: Column): string {
   if (value == null) return "";
   if (Array.isArray(value)) return value.map((v) => cellText(v)).filter(Boolean).join(", ");
-  if (typeof value === "boolean") return value ? "Sì" : "No";
+  if (typeof value === "boolean") return value ? cardCopy().yes : cardCopy().no;
   if (typeof value === "number") {
     const kind = column?.format?.kind;
+    const locale = cardLocale();
     try {
       if (kind === "currency") {
-        return new Intl.NumberFormat("it-IT", { style: "currency", currency: column?.format?.currency || "EUR", maximumFractionDigits: column?.format?.decimals ?? 2 }).format(value);
+        return new Intl.NumberFormat(locale, { style: "currency", currency: column?.format?.currency || "EUR", maximumFractionDigits: column?.format?.decimals ?? 2 }).format(value);
       }
-      if (kind === "percent") return new Intl.NumberFormat("it-IT", { style: "percent", maximumFractionDigits: 1 }).format(Math.abs(value) > 1 ? value / 100 : value);
-      return new Intl.NumberFormat("it-IT").format(value);
+      if (kind === "percent") return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(column?.fractions ? value : value / 100);
+      return new Intl.NumberFormat(locale).format(value);
     } catch {
       return String(value);
     }
@@ -40,6 +47,15 @@ function cellText(value: unknown, column?: Column): string {
     return cellText(record.label ?? record.value ?? record.text ?? "");
   }
   return String(value).trim();
+}
+
+/**
+ * One scale per percent column, never per cell: 0.25 and 1 in the same column
+ * are 25% and 100%, 5 and 1 are 5% and 1%. Fractions only when every number fits -1..1.
+ */
+function percentFractions(rows: Record<string, unknown>[], key: string): boolean {
+  const numbers = rows.map((r) => r[key]).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  return numbers.length > 0 && numbers.every((v) => Math.abs(v) <= 1);
 }
 
 /** The column that holds prices, when the table is a price list. */
@@ -61,9 +77,10 @@ export function TableCard({ component, onSendMessage }: TableCardProps) {
   const copy = cardCopy();
   const [expanded, setExpanded] = React.useState(false);
   const rows = Array.isArray(component.data) ? component.data.filter((r) => r && typeof r === "object") : [];
-  const columns: Column[] = Array.isArray(component.columns) && component.columns.length
+  const columns: Column[] = (Array.isArray(component.columns) && component.columns.length
     ? component.columns.filter((c) => c && typeof c.key === "string")
-    : Object.keys(rows[0] || {}).filter((k) => k !== "id").map((key) => ({ key, label: key }));
+    : Object.keys(rows[0] || {}).filter((k) => k !== "id").map((key) => ({ key, label: key })))
+    .map((c) => (c.format?.kind === "percent" ? { ...c, fractions: percentFractions(rows, c.key) } : c));
   if (!rows.length || !columns.length) return null;
 
   const price = priceColumn(columns, rows);
