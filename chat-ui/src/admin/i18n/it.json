@@ -2276,7 +2276,20 @@
       "defaultColor": "{name}, {hex}",
       "defaultColors": "Colori predefiniti",
       "customColorValue": "Colore personalizzato, {hex}. Scegline un altro",
-      "otherColor": "Altro colore"
+      "otherColor": "Altro colore",
+      "layout": {
+        "topics": "Argomenti",
+        "look": "Aspetto e finestra",
+        "lookShort": "Aspetto",
+        "identity": "Chi risponde",
+        "identityShort": "Assistente",
+        "welcome": "Benvenuto e domande",
+        "welcomeShort": "Benvenuto",
+        "launcher": "Pulsante e invito",
+        "launcherShort": "Pulsante",
+        "behaviour": "Comportamento, animazioni e suoni",
+        "behaviourShort": "Altro"
+      }
     }
   },
   "connection": {

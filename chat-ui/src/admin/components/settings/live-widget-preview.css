@@ -138,6 +138,8 @@
   pointer-events: none;
 }
 #alpharecall-admin-app .we-stage[data-side="left"] .we-stage-note { left: auto; right: 18px; text-align: right; }
+/* The handset sits in the middle of the stage: the note would run over it. */
+#alpharecall-admin-app .we-stage-note[data-device="mobile"] { display: none; }
 @container ar-page (max-width: 760px) {
   #alpharecall-admin-app .we-stage-note { display: none; }
 }

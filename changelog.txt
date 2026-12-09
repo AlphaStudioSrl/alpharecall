@@ -1,4 +1,8 @@
-AlphaRecall changelog: versions before 0.2.2. The current versions are in readme.txt.
+AlphaRecall changelog: versions before 0.2.3. The current versions are in readme.txt.
+
+= 0.2.2 =
+* Chat widget redesign: it reads like a messaging app. Both sides speak in bubbles, the assistant's grouped under its avatar; a new chat opens on the assistant's photo and name; suggested questions sit on the visitor's side and wrap above the message field. In the sidebar the conversation sits on a soft background.
+* The visitor's bubble, the send button and the main buttons now carry white text on a slightly deeper shade of your brand colour whenever that passes WCAG AA, instead of dark text on a mid-tone colour; light colours keep dark text. The preview in Personalizzazione shows the same colours.
 
 = 0.2.1 =
 * Dashboard: in English, the times of the recent activity on Today stay on one line.

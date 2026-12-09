@@ -21,6 +21,7 @@ import { avatarImageUrl, launcherImageUrl } from "@/lib/widget-images";
 import { ChatTabNav } from "@/components/chat-tab-nav";
 import { FaqTab } from "@/components/faq-tab";
 import { HeaderMenu, type HeaderMenuItem } from "@/components/chat/header-menu";
+import { HeaderContacts, headerInfoMode, showsContacts, showsHours, useOpeningLine, type BusinessInfo } from "@/components/chat/header-info";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import {
   AssistantAvatar,
@@ -50,6 +51,8 @@ export interface PreviewFaqEntry {
 
 export interface LivePreviewProps extends MotionSettings {
   language?: string;
+  /** The business's hours and contacts (Dati attività), for the header as on the site. */
+  business?: BusinessInfo;
   soundVolume?: number;
   attention_sound?: string;
   openSound?: string;
@@ -160,6 +163,14 @@ const EN_STRINGS = {
   inputPlaceholder: "Type a message...",
   onlineStatus: "Online now, we reply right away",
   personaStatus: "{business} · replies right away",
+  hoursOpenUntil: "Open · closes at {time}",
+  hoursOpensToday: "Closed · opens at {time}",
+  hoursOpensTomorrow: "Closed · opens tomorrow at {time}",
+  hoursOpensDay: "Closed · opens {day} at {time}",
+  hoursClosed: "Closed",
+  callBusiness: "Call",
+  emailBusiness: "Send an e-mail",
+  directionsBusiness: "Directions",
   sendMessage: "Send message",
   clearConversation: "Clear conversation",
   closeChat: "Close chat",
@@ -180,6 +191,7 @@ export function previewStrings(language?: string) {
 // Stage geometry: the desktop viewport is never narrower than this (smaller
 // stages scale it down), the phone is a fixed handset.
 const DESKTOP_MIN_WIDTH = 760;
+const DESKTOP_MIN_HEIGHT = 760;
 const PHONE = { width: 390, height: 800 };
 
 /* ------------------------------------------------------------------ */
@@ -355,6 +367,9 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
   });
   const title = identity.name;
   const welcomeName = persona || headerTitle || strings.assistantFallbackName;
+  // The header's opening line and contacts, as app.tsx draws them on the site.
+  const infoMode = headerInfoMode({});
+  const openingNow = useOpeningLine(props.business, strings, props.language || "it", showsHours(infoMode));
   const teaserName = persona && headerTitle && persona !== headerTitle ? `${persona} · ${headerTitle}` : title;
   const teaserReplies = (props.customStarterQuestions || []).filter((q) => q.trim()).slice(0, 2);
   const greeting = (props.autoOpenGreeting || "").trim();
@@ -484,9 +499,11 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
     const free = area.width - w;
     const left = free > 340 ? (isLeft ? Math.min(free / 2, 48) : free - Math.min(free / 2, 48)) : free / 2;
     viewport = { left, top: Math.max(12, (area.height - h) / 2), width: PHONE.width, height: PHONE.height, transform: `scale(${scale})` };
-  } else if (measured && area.width < DESKTOP_MIN_WIDTH) {
-    const scale = area.width / DESKTOP_MIN_WIDTH;
-    viewport = { left: 0, top: 0, width: DESKTOP_MIN_WIDTH, height: area.height / scale, transform: `scale(${scale})` };
+  } else if (measured && (area.width < DESKTOP_MIN_WIDTH || area.height < DESKTOP_MIN_HEIGHT)) {
+    // A short stage is drawn as a laptop screen scaled down, not as a short
+    // screen: the popup gets the height it has on a real site.
+    const scale = Math.min(area.width / DESKTOP_MIN_WIDTH, area.height / DESKTOP_MIN_HEIGHT);
+    viewport = { left: 0, top: 0, width: area.width / scale, height: area.height / scale, transform: `scale(${scale})` };
   }
   // A side panel pushes the page aside, as the live widget does with the body.
   const pagePush = isOpen && !isMobile && !isPopup ? panelW : 0;
@@ -581,7 +598,7 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
               inert={!isOpen}
               style={panelStyle}
             >
-              <div className="ar-chat-animate ar-chat-header" data-view={view}>
+              <div className="ar-chat-animate ar-chat-header" data-view={view} data-info={infoMode}>
                 {view === "chat" ? (
                   <div className="ar-chat-identity">
                     {avatarUrl ? (
@@ -592,14 +609,21 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
                     <div className="ar-chat-header-text">
                       <div className="ar-chat-header-name">{title}</div>
                       <div className="ar-chat-header-status">
-                        <span className="ar-status-dot" aria-hidden="true" />
-                        <span className="ar-chat-header-status-text">{identity.status}</span>
+                        <span className="ar-status-dot" aria-hidden="true" data-closed={openingNow && !openingNow.open ? "" : undefined} />
+                        <span className="ar-chat-header-status-text">{openingNow ? openingNow.text : identity.status}</span>
                       </div>
                     </div>
                   </div>
                 ) : null}
+                {view === "chat" && openingNow ? (
+                  <div className="ar-header-note">
+                    <span className="ar-status-dot" aria-hidden="true" data-closed={openingNow.open ? undefined : ""} />
+                    <span>{openingNow.text}</span>
+                  </div>
+                ) : null}
                 {hasFaq ? <ChatTabNav activeTab={view} onChange={setView} chatLabel={strings.chatTab} faqLabel={strings.faqTab} /> : null}
                 <div className="ar-chat-header-actions">
+                  {view === "chat" && showsContacts(infoMode) ? <HeaderContacts business={props.business} strings={strings} /> : null}
                   {view === "chat" ? <HeaderMenu label={strings.moreOptions} items={menuItems} /> : null}
                   <button type="button" className="ar-chat-header-btn ar-chat-header-btn--close" onClick={closePreview} title={t("widget.previewClose")} aria-label={t("widget.previewClose")}>
                     <X aria-hidden="true" />
@@ -618,8 +642,16 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
                       >
                         <div className="ar-thread-stack">
                           {showWelcome ? (
+                            // Same opening as the site (message-thread-full): the contact, then the greeting.
+                            <div className="ar-welcome-profile" aria-hidden="true">
+                              <AssistantAvatar name={welcomeName} imageUrl={avatarUrl} size="lg" />
+                              <span className="ar-welcome-profile-name">{identity.name}</span>
+                              <span className="ar-welcome-profile-status">{identity.status}</span>
+                            </div>
+                          ) : null}
+                          {showWelcome ? (
                             <ChatWelcome
-                              avatar={<AssistantAvatar name={welcomeName} imageUrl={avatarUrl} size="lg" />}
+                              avatar={<AssistantAvatar name={welcomeName} imageUrl={avatarUrl} size="sm" />}
                               intro={welcomeIntroLine(welcomeIntro, persona, strings) || undefined}
                               title={widgetTitle || strings.welcomeHelp}
                               subtitle={welcomeMessage || undefined}
@@ -632,7 +664,8 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
                               </div>
                             </div>
                           ) : (
-                            <div key={message.id} className="ar-turn ar-turn--ai ar-message-enter">
+                            <div key={message.id} className="ar-turn ar-turn--ai ar-message-enter" data-group="start">
+                              <span className="ar-turn-avatar" aria-hidden="true"><AssistantAvatar name={welcomeName} imageUrl={avatarUrl} size="sm" /></span>
                               <div className="ar-answer">
                                 <div className="ar-answer-text">{message.text}</div>
                                 <div className="ar-msg-actions">
@@ -658,7 +691,8 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
                             </div>
                           ))}
                           {isRunning ? (
-                            <div className="ar-turn ar-turn--ai ar-message-enter">
+                            <div className="ar-turn ar-turn--ai ar-message-enter" data-group="start">
+                              <span className="ar-turn-avatar" aria-hidden="true"><AssistantAvatar name={welcomeName} imageUrl={avatarUrl} size="sm" /></span>
                               <div className="ar-answer">
                                 <ChatWorking>
                                   <Shimmer as="span" duration={1.6} className="ar-working-text">{strings.thinking}</Shimmer>
@@ -767,7 +801,7 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
         </div>
       </div>
 
-      <p className="we-stage-note">
+      <p className="we-stage-note" data-device={device}>
         {inviteHint || <>
           {t("widget.previewNote")}
           {autoTheme && <> {siteTheme

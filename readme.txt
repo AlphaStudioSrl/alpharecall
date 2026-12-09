@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.3
+Stable tag: 0.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -366,13 +366,13 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
+= 0.2.4 =
+* Personalizzazione: the widget settings are split into five tabs (Aspetto, Assistente, Benvenuto, Pulsante, Altro) instead of one long page. Opening a tab turns the preview to what it changes, and a text you are still editing stays as it is when you switch tab.
+* The preview in Personalizzazione matches the real chat again: it opens on the contact card, shows the opening hours and the call and e-mail buttons, keeps answers at full width, and is as tall as the chat on a site.
+
 = 0.2.3 =
 * Chat header: when you have entered opening hours, it says whether you are open right now ("Aperto · chiude alle 19:00", "Chiuso · apre domani alle 9:00"), worked out in your business's timezone; with a phone number or e-mail in Dati attività, call and e-mail buttons sit beside the menu. Anything you have not entered stays hidden.
 * Suggested questions are plain words on the visitor's side, with no background or border, and at most two are offered at the start of a chat.
 * A new chat no longer opens under an empty coloured bar, and the conversation has more room.
-
-= 0.2.2 =
-* Chat widget redesign: it reads like a messaging app. Both sides speak in bubbles, the assistant's grouped under its avatar; a new chat opens on the assistant's photo and name; suggested questions sit on the visitor's side and wrap above the message field. In the sidebar the conversation sits on a soft background.
-* The visitor's bubble, the send button and the main buttons now carry white text on a slightly deeper shade of your brand colour whenever that passes WCAG AA, instead of dark text on a mid-tone colour; light colours keep dark text. The preview in Personalizzazione shows the same colours.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

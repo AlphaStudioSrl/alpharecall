@@ -29,6 +29,7 @@ import { BrandColorChoices, useBrandChoices } from "./brand-color-choices";
 import { HEADER_TITLE_MAX, LAUNCHER_LABEL_MAX, textLength, WELCOME_INTRO_MAX, WELCOME_MESSAGE_MAX, WIDGET_TITLE_MAX } from "@/lib/widget-limits";
 import { WIDGET_NUMBERS, widgetNumber, type WidgetNumberKey } from "@/lib/widget-numbers";
 import { WidgetNumberField } from "./widget-number-field";
+import { CustomizerTabs, type CustomizerTopic, type TopicKey } from "./customizer-tabs";
 import "./widget-editor.css";
 
 const CORNER_PRESETS = [
@@ -124,6 +125,7 @@ export function ChatCustomizer() {
 
   const [previewDemo, setPreviewDemo] = useState<PreviewDemo>({ id: 0, event: "open" });
   const [previewFocus, setPreviewFocus] = useState<PreviewFocus | null>(null);
+  const [topic, setTopic] = useState<TopicKey>("look");
 
   /* ── What this visit changed ── */
   const baseline = useRef<Baseline | null>(null);
@@ -297,6 +299,13 @@ export function ChatCustomizer() {
   const previewProps = useMemo(
     () => ({
       language: String(tenantSettings.response_language || "it"),
+      business: {
+        phone: String(tenantSettings.business_phone || ""),
+        email: String(tenantSettings.business_email || ""),
+        mapUrl: String(tenantSettings.business_map_url || ""),
+        hours: (tenantSettings.business_hours && typeof tenantSettings.business_hours === "object" ? tenantSettings.business_hours : undefined) as Record<string, string> | undefined,
+        timezone: String(tenantSettings.timezone || "Europe/Rome"),
+      },
       primaryColor: str("primaryColor", "#10a37f"),
       accentColor: str("accentColor", str("primaryColor", "#10a37f")),
       buttonColor: str("buttonColor", str("primaryColor", "#10a37f")),
@@ -414,7 +423,7 @@ export function ChatCustomizer() {
   const greeting = str("auto_open_greeting");
   const [startersOpen, setStartersOpen] = useState(false);
   // Assistente > Carattere links here to edit the suggested questions.
-  useNavIntent("starters", () => setStartersOpen(true));
+  useNavIntent("starters", () => { setTopic("welcome"); setStartersOpen(true); });
 
   const saveBar = (
     <SaveBar
@@ -428,252 +437,281 @@ export function ChatCustomizer() {
     />
   );
 
+  const groupLook = (
+    <Group
+      label={t("widget.editor.groupLook")}
+      action={
+        <button type="button" className="we-group-link" disabled={resettingBrand} onClick={() => { void resetToBranding(); }}>
+          <RotateCcw className={cn(resettingBrand && "animate-spin")} aria-hidden="true" />
+          {t("widget.editor.fromSite")}
+        </button>
+      }
+    >
+      <SettingRow label={t("widget.editor.color")} help={t("widget.helpPrimaryColor")}
+        description={customBrand ? `${t("widget.editor.customColor")} · ${primary.toLowerCase()}` : undefined}>
+        {/* The picker's shades are saved (and remembered as a recent color) once, when it closes. */}
+        <BrandColorChoices value={primary} state={brandChoices} onPick={setBrandColor} onPickerOpenChange={holdChatSaves} />
+      </SettingRow>
+      <SettingRow label={t("labels.theme")} help={t("widget.helpTheme")}>
+        <Segmented aria-label={t("labels.theme")} size="sm" value={str("theme", "system")} onValueChange={(v) => update({ theme: v })} options={[
+          { value: "system", label: t("widget.editor.themeAuto") },
+          { value: "light", label: t("widget.themeLight") },
+          { value: "dark", label: t("widget.themeDark") },
+        ]} />
+      </SettingRow>
+      <SettingRow label={t("widget.headerStyle")} help={t("widget.helpHeaderStyle")}>
+        <Segmented aria-label={t("widget.headerStyle")} size="sm" value={str("headerStyle", "soft")} onValueChange={(v) => update({ headerStyle: v })} options={[
+          { value: "soft", label: t("widget.headerSoft") },
+          { value: "brand", label: t("widget.editor.headerBrand") },
+        ]} />
+      </SettingRow>
+      <SettingRow label={t("widget.editor.corners")} help={t("widget.helpCornerRadius")}>
+        <Segmented aria-label={t("labels.cornerRadius")} size="sm" value={String(num("radius", 18))} onValueChange={(v) => update({ radius: Number(v) })}
+          options={CORNER_PRESETS.map((p) => ({ value: String(p.value), label: t(`labels.${p.label}`) }))} />
+      </SettingRow>
+      <SettingRow label={t("widget.editor.textSize")} help={t("widget.helpFontScale")}>
+        <Segmented aria-label={t("labels.fontScale")} size="sm" value={String(num("fontScale", 1))} onValueChange={(v) => update({ fontScale: Number(v) })}
+          options={FONT_PRESETS.map((p) => ({ value: String(p.value), label: t(`labels.${p.label}`) }))} />
+      </SettingRow>
+    </Group>
+  );
+  const groupHeader = (
+    <Group label={t("widget.editor.groupHeader")}>
+      <ImageField
+        id="widget-logo-url"
+        label={t("widget.avatarLabel")}
+        help={t("widget.helpLogoUrl")}
+        value={str("logoUrl")}
+        fallbackUrl={str("defaultAvatarUrl")}
+        avatarPool
+        onChange={(url) => update({ logoUrl: url })}
+      />
+      {/* Optional second avatar for the dark chat; empty keeps one avatar for both (card h8dosik1g6ic). */}
+      <ImageField
+        id="widget-logo-url-dark"
+        label={t("widget.avatarDarkLabel")}
+        help={t("widget.helpAvatarDark")}
+        description={t("widget.avatarDarkHint")}
+        actionLabel={t("widget.changeDarkAvatar")}
+        clearLabel={t("widget.sameAvatarBothThemes")}
+        tone="dark"
+        value={str("logoUrlDark")}
+        fallbackUrl={str("logoUrl") || str("defaultAvatarUrl")}
+        avatarPool
+        onChange={(url) => update({ logoUrlDark: url })}
+      />
+      <StackRow label={t("labels.chatTitle")} help={t("widget.helpHeaderTitle")} htmlFor="widget-header-title">
+        {/* Same cap as AlphaRecall_Settings::HEADER_TITLE_MAX; the header cuts a longer saved name with an ellipsis. */}
+        <Input id="widget-header-title" placeholder="AlphaRecall" maxLength={HEADER_TITLE_MAX}
+          aria-describedby="widget-header-title-count" aria-invalid={!!headerTitleError || undefined}
+          value={textValue("headerTitle")} onChange={(e) => editText("headerTitle", e.target.value)} onBlur={() => endTextRound("headerTitle")} />
+        <TextLimit id="widget-header-title-count" value={textValue("headerTitle")} max={HEADER_TITLE_MAX} error={headerTitleError}
+          held={"headerTitle" in textDrafts} clampedKey="widget.editor.textCut" />
+      </StackRow>
+      <StackRow label={t("widget.headerSubtitle")} htmlFor="widget-header-subtitle">
+        <Input id="widget-header-subtitle" maxLength={120} value={str("headerSubtitle")} placeholder={defaultStatus} onChange={(e) => update({ headerSubtitle: e.target.value })} />
+      </StackRow>
+    </Group>
+  );
+  const groupWelcome = (
+    <Group label={t("widget.editor.groupWelcome")}>
+      <StackRow label={t("labels.widgetTitle")} help={t("widget.helpWidgetTitle")} htmlFor="widget-title">
+        {/* Same cap as the PHP save (AlphaRecall_Settings::WIDGET_TITLE_MAX); the widget clamps longer saved titles. */}
+        <Input id="widget-title" maxLength={WIDGET_TITLE_MAX} aria-describedby="widget-title-count" aria-invalid={!!titleError || undefined}
+          placeholder={t("widget.previewWelcome")} value={textValue("widgetTitle")} onChange={(e) => editText("widgetTitle", e.target.value)} onBlur={() => endTextRound("widgetTitle")} />
+        <TextLimit id="widget-title-count" value={textValue("widgetTitle")} max={WIDGET_TITLE_MAX} error={titleError} held={"widgetTitle" in textDrafts} />
+      </StackRow>
+      <StackRow label={t("widget.editor.welcomeIntro")} help={t("widget.editor.welcomeIntroHelp")} htmlFor="widget-welcome-intro">
+        {/* Same cap as AlphaRecall_Settings::WELCOME_INTRO_MAX. Never saved: the default line for the widget's language. */}
+        <Input id="widget-welcome-intro" maxLength={WELCOME_INTRO_MAX}
+          value={typeof chat.welcomeIntro === "string" ? chat.welcomeIntro : previewStrings(previewProps.language).welcomeIntro}
+          onChange={(e) => update({ welcomeIntro: e.target.value })} />
+      </StackRow>
+      <StackRow label={t("labels.welcomeMessage")} help={t("widget.helpWelcomeMessage")} htmlFor="widget-welcome-message">
+        {/* Same cap as AlphaRecall_Settings::WELCOME_MESSAGE_MAX; the widget clamps longer saved welcomes. */}
+        <Textarea id="widget-welcome-message" rows={2} className="min-h-[64px] resize-y" placeholder={t("widget.editor.welcomePlaceholder")}
+          maxLength={WELCOME_MESSAGE_MAX} aria-describedby="widget-welcome-count" aria-invalid={!!welcomeError || undefined}
+          value={textValue("welcomeMessage")} onChange={(e) => editText("welcomeMessage", e.target.value)} onBlur={() => endTextRound("welcomeMessage")} />
+        <TextLimit id="widget-welcome-count" value={textValue("welcomeMessage")} max={WELCOME_MESSAGE_MAX} error={welcomeError} held={"welcomeMessage" in textDrafts} />
+      </StackRow>
+      <button type="button" className="ark-row ark-row-button" onClick={() => setStartersOpen(true)}>
+        <span className="ark-row-text">
+          <span className="ark-row-label">{t("widget.editor.starters")}</span>
+          <small className="ark-row-desc">{customStarters.length
+            ? interpolate(t(customStarters.length === 1 ? "widget.editor.startersOne" : "widget.editor.startersMany"), { n: customStarters.length })
+            : t(helpdeskEntries.length ? "widget.editor.startersFromFaq" : "widget.editor.startersDefault")}</small>
+        </span>
+        <span className="ark-row-value">{t("widget.editor.edit")}</span>
+      </button>
+      <StackRow label={t("widget.editor.starterLayout")} help={t("widget.helpStarterLayout")}>
+        <Segmented aria-label={t("widget.starterLayout")} size="sm" value={str("starterLayout", "cards")} onValueChange={(v) => update({ starterLayout: v })} options={[
+          { value: "cards", label: t("widget.starterCards") },
+          { value: "chips", label: t("widget.starterChips") },
+        ]} />
+      </StackRow>
+      <StackRow label={t("widget.inputPlaceholder")} htmlFor="widget-input-placeholder">
+        <Input id="widget-input-placeholder" maxLength={120} value={str("inputPlaceholder")} placeholder={t("widget.inputDefault")} onChange={(e) => update({ inputPlaceholder: e.target.value })} />
+      </StackRow>
+    </Group>
+  );
+  const groupLauncher = (
+    <Group label={t("widget.editor.groupLauncher")}>
+      <SettingRow label={t("labels.position")} help={t("widget.helpPosition")}>
+        <Segmented aria-label={t("labels.position")} size="sm" value={str("position", "right")} onValueChange={(v) => update({ position: v })} options={[
+          { value: "left", label: t("widget.positionLeft") },
+          { value: "right", label: t("widget.positionRight") },
+        ]} />
+      </SettingRow>
+      <StackRow label={t("widget.editor.launcherShape")}>
+        <LauncherStyleSelector
+          value={str("launcherStyle", "pill") as LauncherStyle}
+          color={str("buttonColor", primary)}
+          onChange={(v) => update({ launcherStyle: v })}
+        />
+      </StackRow>
+      <StackRow label={t("labels.launcherLabel")} help={t("widget.helpLauncherLabel")} htmlFor="widget-launcher-label">
+        {/* Same cap as AlphaRecall_Settings::LAUNCHER_LABEL_MAX; the launcher cuts a longer saved text with an ellipsis. */}
+        <Input id="widget-launcher-label" placeholder={t("chat.launcherDefault")} maxLength={LAUNCHER_LABEL_MAX}
+          aria-describedby="widget-launcher-label-count" aria-invalid={!!launcherLabelError || undefined}
+          value={textValue("launcherLabel")} onChange={(e) => editText("launcherLabel", e.target.value)} onBlur={() => endTextRound("launcherLabel")} />
+        <TextLimit id="widget-launcher-label-count" value={textValue("launcherLabel")} max={LAUNCHER_LABEL_MAX} error={launcherLabelError}
+          held={"launcherLabel" in textDrafts} clampedKey="widget.editor.textCut" />
+      </StackRow>
+      <SettingRow label={t("widget.launcherImageMode")} description={t("widget.editor.launcherImageHelp")}>
+        <SelectPill aria-label={t("widget.launcherImageMode")} value={str("launcherImageMode", "custom")}
+          onValueChange={(value) => update({ launcherImageMode: value })}
+          options={[
+            { value: "logo", label: t("widget.launcherImageLogo") },
+            { value: "custom", label: t("widget.launcherImageCustom") },
+            { value: "icon", label: t("widget.launcherImageNone") },
+          ]} />
+      </SettingRow>
+      {str("launcherImageMode", "custom") === "custom" && <ImageField
+        id="widget-launcher-icon"
+        label={t("widget.launcherIcon")}
+        help={t("widget.helpLauncherIcon")}
+        value={str("launcherIconUrl")}
+        fallbackUrl={str("defaultAvatarUrl")}
+        avatarPool
+        actionLabel={t("widget.changeImage")}
+        onChange={(url) => update({ launcherIconUrl: url })}
+      />}
+      <SettingRow label={t("widget.editor.margins")} help={`${t("widget.helpMarginX")}. ${t("widget.helpMarginY")}.`}
+        description={marginHint ? <span id="widget-margin-hint" role="status">{marginHint}</span> : undefined}>
+        <span className="we-margins">
+          <label className="we-margin">
+            <span>{t("widget.editor.marginSide")}</span>
+            <WidgetNumberField field="marginX" label={t("labels.marginX")} name={t("widget.editor.marginSide")} hintId="widget-margin-hint"
+              value={num("marginX", 24)} onCommit={(value) => update({ marginX: value })} onHint={setMarginHint} />
+          </label>
+          <label className="we-margin">
+            <span>{t("widget.editor.marginBottom")}</span>
+            <WidgetNumberField field="marginY" label={t("labels.marginY")} name={t("widget.editor.marginBottom")} hintId="widget-margin-hint"
+              value={num("marginY", 24)} onCommit={(value) => update({ marginY: value })} onHint={setMarginHint} />
+          </label>
+        </span>
+      </SettingRow>
+    </Group>
+  );
+  const groupInvite = (
+    <Group label={t("widget.editor.groupInvite")}>
+      <SettingRow
+        label={t("widget.editor.invite")}
+        help={t("widget.helpAutoOpenDelay")}
+        htmlFor="widget-invite"
+        description={delay > 0
+          ? interpolate(t(greeting.trim() ? "widget.editor.inviteAfter" : "widget.editor.inviteOpensAfter"), { n: delay })
+          : t("widget.editor.inviteOffShort")}
+      >
+        <Toggle id="widget-invite" checked={delay > 0} onCheckedChange={(on) => update({ auto_open_delay: on ? 20 : 0 })} />
+      </SettingRow>
+      {delay > 0 && <>
+        <SettingRow label={t("widget.autoOpenDelay")}>
+          <SelectPill aria-label={t("widget.autoOpenDelay")} value={String(delay)} onValueChange={(v) => update({ auto_open_delay: Number(v) })}
+            options={(DELAYS.includes(delay) ? DELAYS : [...DELAYS, delay].sort((a, b) => a - b)).map((v) => ({ value: String(v), label: interpolate(t("widget.delaySeconds"), { n: v }) }))} />
+        </SettingRow>
+        <StackRow label={t("widget.greetingMessage")} help={t("widget.helpGreetingMessage")} htmlFor="widget-auto-greeting">
+          <Input id="widget-auto-greeting" placeholder={t("widget.greetingPlaceholder")} value={greeting} maxLength={200}
+            onChange={(e) => update({ auto_open_greeting: e.target.value })} />
+        </StackRow>
+      </>}
+    </Group>
+  );
+  const groupWindow = (
+    <Group label={t("widget.editor.groupWindow")}>
+      <SettingRow label={t("widget.widgetStyle")} help={t("widget.helpWidgetStyle")}>
+        <Segmented aria-label={t("widget.widgetStyle")} size="sm" value={str("widgetStyle", "sidepanel")} onValueChange={(v) => update({ widgetStyle: v })} options={[
+          { value: "sidepanel", label: t("widget.styleSidepanel") },
+          { value: "popup", label: t("widget.stylePopup") },
+        ]} />
+      </SettingRow>
+      <SettingRow label={t("widget.editor.size")} help={t("widget.helpPanelSize")} description={t(isPopup ? "widget.editor.sizePopupHelp" : "widget.editor.sizePanelHelp")}>
+        <Segmented aria-label={t("labels.panelSize")} size="sm" value={sizeValue}
+          onValueChange={(label) => { const p = sizePresets.find((x) => x.label === label); if (p) update({ panelHeight: p.height, panelWidth: p.width }); }}
+          options={sizePresets.map((p) => ({ value: p.label, label: t(`labels.${p.label}`) }))} />
+      </SettingRow>
+    </Group>
+  );
+  const groupBehaviour = (
+    <Group label={t("widget.editor.groupBehaviour")}>
+      {updateTenantDraft && (
+        <SettingRow label={t("widget.editor.askContact")} description={t("widget.editor.askContactHelp")} htmlFor="widget-ask-contact">
+          <Toggle id="widget-ask-contact" checked={!!tenantSettings.require_visitor_info} onCheckedChange={(on) => updateTenant({ require_visitor_info: on })} />
+        </SettingRow>
+      )}
+      <WidgetVisibilityControls chat={chat} onChange={update} />
+      {attribution && (
+        <SettingRow label={t("widget.editor.attribution")} description={t("widget.editor.attributionHelp")} htmlFor="widget-attribution">
+          <Toggle id="widget-attribution" checked={attribution.shown} disabled={savingAttribution}
+            onCheckedChange={(on) => { void saveAttribution(on); }} />
+        </SettingRow>
+      )}
+    </Group>
+  );
+  const groupColors = (
+    <Group label={t("widget.editor.groupColors")}>
+      <ColorRow label={t("widget.editor.primaryColor")} help={t("widget.helpPrimaryColor")} ariaLabel={t("labels.primaryColor")}
+        value={primary} onChange={setPrimaryColor} />
+      <ColorRow label={t("widget.editor.buttonColor")} help={t("widget.helpButtonColor")} ariaLabel={t("labels.buttonColor")}
+        value={str("buttonColor", primary)} onChange={(v) => update({ buttonColor: v })} />
+      <ColorRow label={t("widget.editor.sendColor")} help={t("widget.helpAccentColor")} ariaLabel={t("labels.accentColor")}
+        value={str("accentColor", primary)} onChange={(v) => update({ accentColor: v })} />
+      <ColorRow label={t("widget.editor.titleColor")} help={t("widget.helpTitleColor")} ariaLabel={t("labels.titleColor")}
+        value={str("titleColor", "#ffffff")} onChange={(v) => update({ titleColor: v })} />
+      <ColorRow label={t("widget.editor.activeTabColor")} help={t("widget.helpActiveTabBackgroundColor")} ariaLabel={t("labels.activeTabBackgroundColor")}
+        value={str("activeTabBackgroundColor")} defaultLabel={t("widget.activeTabThemeDefault")}
+        onChange={(v) => update({ activeTabBackgroundColor: v })}
+        extra={<IconButton icon={RotateCcw} size="sm" label={t("widget.resetActiveTabBackgroundColor")}
+          disabled={!str("activeTabBackgroundColor")} onClick={() => update({ activeTabBackgroundColor: "" })} />} />
+    </Group>
+  );
+  const groupExperience = <WidgetExperienceControls chat={chat} update={update} onDemo={(event) => { void unlockAudio(); setPreviewDemo((previous) => ({ id: previous.id + 1, event })); }} />
+
+  /* ── The page's topics, one tab each (customizer-tabs.tsx) ── */
+  const topics: CustomizerTopic[] = [
+    { key: "look", label: t("widget.editor.layout.look"), short: t("widget.editor.layout.lookShort"), focus: "panel",
+      body: <>{groupLook}{groupWindow}{groupColors}</> },
+    { key: "identity", label: t("widget.editor.layout.identity"), short: t("widget.editor.layout.identityShort"), focus: "panel",
+      body: groupHeader },
+    { key: "welcome", label: t("widget.editor.layout.welcome"), short: t("widget.editor.layout.welcomeShort"), focus: "welcome",
+      body: groupWelcome },
+    { key: "launcher", label: t("widget.editor.layout.launcher"), short: t("widget.editor.layout.launcherShort"), focus: "launcher",
+      body: <>{groupLauncher}{groupInvite}</> },
+    { key: "behaviour", label: t("widget.editor.layout.behaviour"), short: t("widget.editor.layout.behaviourShort"), focus: "panel",
+      body: <>{groupBehaviour}{groupExperience}</> },
+  ];
+  // A tab turns the preview to its part: the launcher for Pulsante, the welcome for Benvenuto.
+  const selectTopic = (key: TopicKey) => {
+    setTopic(key);
+    const focus = topics.find((x) => x.key === key)?.focus;
+    if (focus) setPreviewFocus((previous) => ({ id: (previous?.id ?? 0) + 1, target: focus }));
+  };
+
   return (
     <div className="we-page">
       <div className="we-settings">
-        <PageHead title={t("nav.leaves.widget.widget")} subtitle={t("nav.leaves.widget.widgetDescription")} />
-
-        <Group
-          label={t("widget.editor.groupLook")}
-          action={
-            <button type="button" className="we-group-link" disabled={resettingBrand} onClick={() => { void resetToBranding(); }}>
-              <RotateCcw className={cn(resettingBrand && "animate-spin")} aria-hidden="true" />
-              {t("widget.editor.fromSite")}
-            </button>
-          }
-        >
-          <SettingRow label={t("widget.editor.color")} help={t("widget.helpPrimaryColor")}
-            description={customBrand ? `${t("widget.editor.customColor")} · ${primary.toLowerCase()}` : undefined}>
-            {/* The picker's shades are saved (and remembered as a recent color) once, when it closes. */}
-            <BrandColorChoices value={primary} state={brandChoices} onPick={setBrandColor} onPickerOpenChange={holdChatSaves} />
-          </SettingRow>
-          <SettingRow label={t("labels.theme")} help={t("widget.helpTheme")}>
-            <Segmented aria-label={t("labels.theme")} size="sm" value={str("theme", "system")} onValueChange={(v) => update({ theme: v })} options={[
-              { value: "system", label: t("widget.editor.themeAuto") },
-              { value: "light", label: t("widget.themeLight") },
-              { value: "dark", label: t("widget.themeDark") },
-            ]} />
-          </SettingRow>
-          <SettingRow label={t("widget.headerStyle")} help={t("widget.helpHeaderStyle")}>
-            <Segmented aria-label={t("widget.headerStyle")} size="sm" value={str("headerStyle", "soft")} onValueChange={(v) => update({ headerStyle: v })} options={[
-              { value: "soft", label: t("widget.headerSoft") },
-              { value: "brand", label: t("widget.editor.headerBrand") },
-            ]} />
-          </SettingRow>
-          <SettingRow label={t("widget.editor.corners")} help={t("widget.helpCornerRadius")}>
-            <Segmented aria-label={t("labels.cornerRadius")} size="sm" value={String(num("radius", 18))} onValueChange={(v) => update({ radius: Number(v) })}
-              options={CORNER_PRESETS.map((p) => ({ value: String(p.value), label: t(`labels.${p.label}`) }))} />
-          </SettingRow>
-          <SettingRow label={t("widget.editor.textSize")} help={t("widget.helpFontScale")}>
-            <Segmented aria-label={t("labels.fontScale")} size="sm" value={String(num("fontScale", 1))} onValueChange={(v) => update({ fontScale: Number(v) })}
-              options={FONT_PRESETS.map((p) => ({ value: String(p.value), label: t(`labels.${p.label}`) }))} />
-          </SettingRow>
-        </Group>
-
-        <Group label={t("widget.editor.groupHeader")}>
-          <ImageField
-            id="widget-logo-url"
-            label={t("widget.avatarLabel")}
-            help={t("widget.helpLogoUrl")}
-            value={str("logoUrl")}
-            fallbackUrl={str("defaultAvatarUrl")}
-            avatarPool
-            onChange={(url) => update({ logoUrl: url })}
-          />
-          {/* Optional second avatar for the dark chat; empty keeps one avatar for both (card h8dosik1g6ic). */}
-          <ImageField
-            id="widget-logo-url-dark"
-            label={t("widget.avatarDarkLabel")}
-            help={t("widget.helpAvatarDark")}
-            description={t("widget.avatarDarkHint")}
-            actionLabel={t("widget.changeDarkAvatar")}
-            clearLabel={t("widget.sameAvatarBothThemes")}
-            tone="dark"
-            value={str("logoUrlDark")}
-            fallbackUrl={str("logoUrl") || str("defaultAvatarUrl")}
-            avatarPool
-            onChange={(url) => update({ logoUrlDark: url })}
-          />
-          <StackRow label={t("labels.chatTitle")} help={t("widget.helpHeaderTitle")} htmlFor="widget-header-title">
-            {/* Same cap as AlphaRecall_Settings::HEADER_TITLE_MAX; the header cuts a longer saved name with an ellipsis. */}
-            <Input id="widget-header-title" placeholder="AlphaRecall" maxLength={HEADER_TITLE_MAX}
-              aria-describedby="widget-header-title-count" aria-invalid={!!headerTitleError || undefined}
-              value={textValue("headerTitle")} onChange={(e) => editText("headerTitle", e.target.value)} onBlur={() => endTextRound("headerTitle")} />
-            <TextLimit id="widget-header-title-count" value={textValue("headerTitle")} max={HEADER_TITLE_MAX} error={headerTitleError}
-              held={"headerTitle" in textDrafts} clampedKey="widget.editor.textCut" />
-          </StackRow>
-          <StackRow label={t("widget.headerSubtitle")} htmlFor="widget-header-subtitle">
-            <Input id="widget-header-subtitle" maxLength={120} value={str("headerSubtitle")} placeholder={defaultStatus} onChange={(e) => update({ headerSubtitle: e.target.value })} />
-          </StackRow>
-        </Group>
-
-        <Group label={t("widget.editor.groupWelcome")}>
-          <StackRow label={t("labels.widgetTitle")} help={t("widget.helpWidgetTitle")} htmlFor="widget-title">
-            {/* Same cap as the PHP save (AlphaRecall_Settings::WIDGET_TITLE_MAX); the widget clamps longer saved titles. */}
-            <Input id="widget-title" maxLength={WIDGET_TITLE_MAX} aria-describedby="widget-title-count" aria-invalid={!!titleError || undefined}
-              placeholder={t("widget.previewWelcome")} value={textValue("widgetTitle")} onChange={(e) => editText("widgetTitle", e.target.value)} onBlur={() => endTextRound("widgetTitle")} />
-            <TextLimit id="widget-title-count" value={textValue("widgetTitle")} max={WIDGET_TITLE_MAX} error={titleError} held={"widgetTitle" in textDrafts} />
-          </StackRow>
-          <StackRow label={t("widget.editor.welcomeIntro")} help={t("widget.editor.welcomeIntroHelp")} htmlFor="widget-welcome-intro">
-            {/* Same cap as AlphaRecall_Settings::WELCOME_INTRO_MAX. Never saved: the default line for the widget's language. */}
-            <Input id="widget-welcome-intro" maxLength={WELCOME_INTRO_MAX}
-              value={typeof chat.welcomeIntro === "string" ? chat.welcomeIntro : previewStrings(previewProps.language).welcomeIntro}
-              onChange={(e) => update({ welcomeIntro: e.target.value })} />
-          </StackRow>
-          <StackRow label={t("labels.welcomeMessage")} help={t("widget.helpWelcomeMessage")} htmlFor="widget-welcome-message">
-            {/* Same cap as AlphaRecall_Settings::WELCOME_MESSAGE_MAX; the widget clamps longer saved welcomes. */}
-            <Textarea id="widget-welcome-message" rows={2} className="min-h-[64px] resize-y" placeholder={t("widget.editor.welcomePlaceholder")}
-              maxLength={WELCOME_MESSAGE_MAX} aria-describedby="widget-welcome-count" aria-invalid={!!welcomeError || undefined}
-              value={textValue("welcomeMessage")} onChange={(e) => editText("welcomeMessage", e.target.value)} onBlur={() => endTextRound("welcomeMessage")} />
-            <TextLimit id="widget-welcome-count" value={textValue("welcomeMessage")} max={WELCOME_MESSAGE_MAX} error={welcomeError} held={"welcomeMessage" in textDrafts} />
-          </StackRow>
-          <button type="button" className="ark-row ark-row-button" onClick={() => setStartersOpen(true)}>
-            <span className="ark-row-text">
-              <span className="ark-row-label">{t("widget.editor.starters")}</span>
-              <small className="ark-row-desc">{customStarters.length
-                ? interpolate(t(customStarters.length === 1 ? "widget.editor.startersOne" : "widget.editor.startersMany"), { n: customStarters.length })
-                : t(helpdeskEntries.length ? "widget.editor.startersFromFaq" : "widget.editor.startersDefault")}</small>
-            </span>
-            <span className="ark-row-value">{t("widget.editor.edit")}</span>
-          </button>
-          <StackRow label={t("widget.editor.starterLayout")} help={t("widget.helpStarterLayout")}>
-            <Segmented aria-label={t("widget.starterLayout")} size="sm" value={str("starterLayout", "cards")} onValueChange={(v) => update({ starterLayout: v })} options={[
-              { value: "cards", label: t("widget.starterCards") },
-              { value: "chips", label: t("widget.starterChips") },
-            ]} />
-          </StackRow>
-          <StackRow label={t("widget.inputPlaceholder")} htmlFor="widget-input-placeholder">
-            <Input id="widget-input-placeholder" maxLength={120} value={str("inputPlaceholder")} placeholder={t("widget.inputDefault")} onChange={(e) => update({ inputPlaceholder: e.target.value })} />
-          </StackRow>
-        </Group>
-
-        <Group label={t("widget.editor.groupLauncher")}>
-          <SettingRow label={t("labels.position")} help={t("widget.helpPosition")}>
-            <Segmented aria-label={t("labels.position")} size="sm" value={str("position", "right")} onValueChange={(v) => update({ position: v })} options={[
-              { value: "left", label: t("widget.positionLeft") },
-              { value: "right", label: t("widget.positionRight") },
-            ]} />
-          </SettingRow>
-          <StackRow label={t("widget.editor.launcherShape")}>
-            <LauncherStyleSelector
-              value={str("launcherStyle", "pill") as LauncherStyle}
-              color={str("buttonColor", primary)}
-              onChange={(v) => update({ launcherStyle: v })}
-            />
-          </StackRow>
-          <StackRow label={t("labels.launcherLabel")} help={t("widget.helpLauncherLabel")} htmlFor="widget-launcher-label">
-            {/* Same cap as AlphaRecall_Settings::LAUNCHER_LABEL_MAX; the launcher cuts a longer saved text with an ellipsis. */}
-            <Input id="widget-launcher-label" placeholder={t("chat.launcherDefault")} maxLength={LAUNCHER_LABEL_MAX}
-              aria-describedby="widget-launcher-label-count" aria-invalid={!!launcherLabelError || undefined}
-              value={textValue("launcherLabel")} onChange={(e) => editText("launcherLabel", e.target.value)} onBlur={() => endTextRound("launcherLabel")} />
-            <TextLimit id="widget-launcher-label-count" value={textValue("launcherLabel")} max={LAUNCHER_LABEL_MAX} error={launcherLabelError}
-              held={"launcherLabel" in textDrafts} clampedKey="widget.editor.textCut" />
-          </StackRow>
-          <SettingRow label={t("widget.launcherImageMode")} description={t("widget.editor.launcherImageHelp")}>
-            <SelectPill aria-label={t("widget.launcherImageMode")} value={str("launcherImageMode", "custom")}
-              onValueChange={(value) => update({ launcherImageMode: value })}
-              options={[
-                { value: "logo", label: t("widget.launcherImageLogo") },
-                { value: "custom", label: t("widget.launcherImageCustom") },
-                { value: "icon", label: t("widget.launcherImageNone") },
-              ]} />
-          </SettingRow>
-          {str("launcherImageMode", "custom") === "custom" && <ImageField
-            id="widget-launcher-icon"
-            label={t("widget.launcherIcon")}
-            help={t("widget.helpLauncherIcon")}
-            value={str("launcherIconUrl")}
-            fallbackUrl={str("defaultAvatarUrl")}
-            avatarPool
-            actionLabel={t("widget.changeImage")}
-            onChange={(url) => update({ launcherIconUrl: url })}
-          />}
-          <SettingRow label={t("widget.editor.margins")} help={`${t("widget.helpMarginX")}. ${t("widget.helpMarginY")}.`}
-            description={marginHint ? <span id="widget-margin-hint" role="status">{marginHint}</span> : undefined}>
-            <span className="we-margins">
-              <label className="we-margin">
-                <span>{t("widget.editor.marginSide")}</span>
-                <WidgetNumberField field="marginX" label={t("labels.marginX")} name={t("widget.editor.marginSide")} hintId="widget-margin-hint"
-                  value={num("marginX", 24)} onCommit={(value) => update({ marginX: value })} onHint={setMarginHint} />
-              </label>
-              <label className="we-margin">
-                <span>{t("widget.editor.marginBottom")}</span>
-                <WidgetNumberField field="marginY" label={t("labels.marginY")} name={t("widget.editor.marginBottom")} hintId="widget-margin-hint"
-                  value={num("marginY", 24)} onCommit={(value) => update({ marginY: value })} onHint={setMarginHint} />
-              </label>
-            </span>
-          </SettingRow>
-        </Group>
-
-        <Group label={t("widget.editor.groupInvite")}>
-          <SettingRow
-            label={t("widget.editor.invite")}
-            help={t("widget.helpAutoOpenDelay")}
-            htmlFor="widget-invite"
-            description={delay > 0
-              ? interpolate(t(greeting.trim() ? "widget.editor.inviteAfter" : "widget.editor.inviteOpensAfter"), { n: delay })
-              : t("widget.editor.inviteOffShort")}
-          >
-            <Toggle id="widget-invite" checked={delay > 0} onCheckedChange={(on) => update({ auto_open_delay: on ? 20 : 0 })} />
-          </SettingRow>
-          {delay > 0 && <>
-            <SettingRow label={t("widget.autoOpenDelay")}>
-              <SelectPill aria-label={t("widget.autoOpenDelay")} value={String(delay)} onValueChange={(v) => update({ auto_open_delay: Number(v) })}
-                options={(DELAYS.includes(delay) ? DELAYS : [...DELAYS, delay].sort((a, b) => a - b)).map((v) => ({ value: String(v), label: interpolate(t("widget.delaySeconds"), { n: v }) }))} />
-            </SettingRow>
-            <StackRow label={t("widget.greetingMessage")} help={t("widget.helpGreetingMessage")} htmlFor="widget-auto-greeting">
-              <Input id="widget-auto-greeting" placeholder={t("widget.greetingPlaceholder")} value={greeting} maxLength={200}
-                onChange={(e) => update({ auto_open_greeting: e.target.value })} />
-            </StackRow>
-          </>}
-        </Group>
-
-        <Group label={t("widget.editor.groupWindow")}>
-          <SettingRow label={t("widget.widgetStyle")} help={t("widget.helpWidgetStyle")}>
-            <Segmented aria-label={t("widget.widgetStyle")} size="sm" value={str("widgetStyle", "sidepanel")} onValueChange={(v) => update({ widgetStyle: v })} options={[
-              { value: "sidepanel", label: t("widget.styleSidepanel") },
-              { value: "popup", label: t("widget.stylePopup") },
-            ]} />
-          </SettingRow>
-          <SettingRow label={t("widget.editor.size")} help={t("widget.helpPanelSize")} description={t(isPopup ? "widget.editor.sizePopupHelp" : "widget.editor.sizePanelHelp")}>
-            <Segmented aria-label={t("labels.panelSize")} size="sm" value={sizeValue}
-              onValueChange={(label) => { const p = sizePresets.find((x) => x.label === label); if (p) update({ panelHeight: p.height, panelWidth: p.width }); }}
-              options={sizePresets.map((p) => ({ value: p.label, label: t(`labels.${p.label}`) }))} />
-          </SettingRow>
-        </Group>
-
-        <Group label={t("widget.editor.groupBehaviour")}>
-          {updateTenantDraft && (
-            <SettingRow label={t("widget.editor.askContact")} description={t("widget.editor.askContactHelp")} htmlFor="widget-ask-contact">
-              <Toggle id="widget-ask-contact" checked={!!tenantSettings.require_visitor_info} onCheckedChange={(on) => updateTenant({ require_visitor_info: on })} />
-            </SettingRow>
-          )}
-          <WidgetVisibilityControls chat={chat} onChange={update} />
-          {attribution && (
-            <SettingRow label={t("widget.editor.attribution")} description={t("widget.editor.attributionHelp")} htmlFor="widget-attribution">
-              <Toggle id="widget-attribution" checked={attribution.shown} disabled={savingAttribution}
-                onCheckedChange={(on) => { void saveAttribution(on); }} />
-            </SettingRow>
-          )}
-        </Group>
-
-        <Group label={t("widget.editor.groupColors")}>
-          <ColorRow label={t("widget.editor.primaryColor")} help={t("widget.helpPrimaryColor")} ariaLabel={t("labels.primaryColor")}
-            value={primary} onChange={setPrimaryColor} />
-          <ColorRow label={t("widget.editor.buttonColor")} help={t("widget.helpButtonColor")} ariaLabel={t("labels.buttonColor")}
-            value={str("buttonColor", primary)} onChange={(v) => update({ buttonColor: v })} />
-          <ColorRow label={t("widget.editor.sendColor")} help={t("widget.helpAccentColor")} ariaLabel={t("labels.accentColor")}
-            value={str("accentColor", primary)} onChange={(v) => update({ accentColor: v })} />
-          <ColorRow label={t("widget.editor.titleColor")} help={t("widget.helpTitleColor")} ariaLabel={t("labels.titleColor")}
-            value={str("titleColor", "#ffffff")} onChange={(v) => update({ titleColor: v })} />
-          <ColorRow label={t("widget.editor.activeTabColor")} help={t("widget.helpActiveTabBackgroundColor")} ariaLabel={t("labels.activeTabBackgroundColor")}
-            value={str("activeTabBackgroundColor")} defaultLabel={t("widget.activeTabThemeDefault")}
-            onChange={(v) => update({ activeTabBackgroundColor: v })}
-            extra={<IconButton icon={RotateCcw} size="sm" label={t("widget.resetActiveTabBackgroundColor")}
-              disabled={!str("activeTabBackgroundColor")} onClick={() => update({ activeTabBackgroundColor: "" })} />} />
-        </Group>
-
-        <WidgetExperienceControls chat={chat} update={update} onDemo={(event) => { void unlockAudio(); setPreviewDemo((previous) => ({ id: previous.id + 1, event })); }} />
+        <CustomizerTabs active={topic} onSelect={selectTopic} topics={topics}
+          head={<PageHead title={t("nav.leaves.widget.widget")} subtitle={t("nav.leaves.widget.widgetDescription")} />} />
       </div>
 
       <LiveWidgetPreview {...previewProps} demo={previewDemo} focus={previewFocus ?? undefined} overlay={saveBar} className="we-preview" />

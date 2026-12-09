@@ -307,3 +307,17 @@
 #alpharecall-admin-app .we-text-limit[data-invalid] small,
 #alpharecall-admin-app .we-text-error { color: var(--ar-red); }
 #alpharecall-admin-app .we-text-error { flex: 1; text-align: left; }
+
+/* ─── The settings as topics behind tabs (customizer-tabs.tsx) ─── */
+#alpharecall-admin-app .we-topic { display: flex; flex-direction: column; gap: 22px; }
+#alpharecall-admin-app .we-topic[hidden] { display: none; }
+
+/* tabs: words on the canvas, the current one on a soft fill (no stroke, no ring). */
+#alpharecall-admin-app .we-tabs { display: flex; flex: none; gap: 0; margin: -6px 0 -4px; overflow-x: auto; scrollbar-width: none; }
+#alpharecall-admin-app button.we-tab {
+  flex: none; padding: 7px 11px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--ar-ink-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+#alpharecall-admin-app button.we-tab:hover { background: color-mix(in srgb, var(--ar-fill-2) 60%, transparent); color: var(--ar-ink); }
+#alpharecall-admin-app button.we-tab[data-active] { background: var(--ar-fill-2); color: var(--ar-ink); }

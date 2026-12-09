@@ -689,7 +689,7 @@
   /* The floating popup fits the welcome instead of holding the configured height
      open around it (owner: "still too empty"); it grows to that height, upwards
      from the launcher, with the first message. Phone and docked panels keep their frame. */
-  .ar-chat-shell .ar-chat-panel[data-widget-style="popup"]:not([data-docked]):has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) { height: auto !important; }
+  :is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-widget-style="popup"]:not([data-docked]):has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) { height: auto !important; }
   :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-header-btn { color: var(--ar-ink-2); }
   :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-header-btn:hover { background: var(--ar-fill-2); color: var(--ar-ink); }
 }
