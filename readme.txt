@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.9
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -367,10 +367,10 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.2.9 =
-* Bulk actions: tick several rows, or every row that matches the current filter and search, and act on all of them at once. Requests: change status, delete. Logbook (appointments, leads): delete. Conversations: resolve or reopen, mark as read, delete. Contacts: block with one reason, unblock, erase data (WordPress administrators only). Sources: remove from the knowledge base, exclude from or include in the sync. FAQ: turn on, turn off, delete; prepared answers: approve, discard. Unanswered questions: ignore, with undo.
-* Acting on every matching row goes 500 at a time, with progress in the bar; a failure stops it and says how many were done.
-* Every bulk delete asks first and says how many records it removes. If some records cannot be changed, a message says how many and they stay selected.
-* Contacts: exporting, correcting or erasing one person's data (GDPR) works again.
+= 0.3.0 =
+* On a phone, when the chat is not full screen, the keyboard no longer covers it: while you type, the chat uses the space above the keyboard.
+* On a phone, tapping a web link in a chat answer minimizes the chat, so the page you open is visible; the next page starts with the chat closed.
+* Plan page: prices are written like the website, with a thousands separator (€2.988).
+* A disabled dark button now looks disabled.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

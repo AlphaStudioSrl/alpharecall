@@ -105,6 +105,16 @@ type Subscription = {
   pending_update?: { plan: string; billing_interval: string; applies_at: string } | null;
 };
 
+const PRICE_FORMAT = {
+  whole: new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" } as unknown as Intl.NumberFormatOptions),
+  cents: new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" } as unknown as Intl.NumberFormatOptions),
+};
+
+/** A price as the site writes it ("€2.988", "€71,98"): thousands separator, cents only when there are any. */
+export function priceLabel(symbol: string, cents: number): string {
+  return symbol + (cents % 100 ? PRICE_FORMAT.cents : PRICE_FORMAT.whole).format(cents / 100);
+}
+
 type OrderRow = {
   id: string;
   amount: number;
@@ -489,7 +499,7 @@ export function UpgradePage() {
         const cents = bp.price_cents ?? bp.price;
         if (cents > 0) {
           const symbol = bp.currency === "eur" ? "€" : bp.currency === "usd" ? "$" : bp.currency.toUpperCase() + " ";
-          plan.price = `${symbol}${Math.round(cents / 100)}`;
+          plan.price = priceLabel(symbol, Math.round(cents / 100) * 100);
         }
         if (["year", "yearly"].includes(bp.billing_interval || "")) plan.period = t("billing.perYear");
       }

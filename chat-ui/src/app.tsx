@@ -158,13 +158,16 @@ const useMediaQuery = (query: string) => {
 
 /** The thread counts as at the bottom within this many pixels of it. */
 const PINNED_BOTTOM_PX = 8;
+/** Hidden below the visual viewport by more than this is the on-screen keyboard (toolbars hide less). */
+const KEYBOARD_MIN_PX = 120;
 
 /**
  * Phones: the on-screen keyboard (iOS Safari, Chrome's resizes-visual) shrinks only the visual
  * viewport, so a panel anchored to the layout viewport would sit under the keyboard. While
  * `active`, the visual viewport's offset (--ar-vv-top) and the height hidden below it
  * (--ar-vv-bottom) are written on the shell, where widget-design.css's phone rules read them,
- * once per frame at most. A thread that was at its bottom stays there as the panel shrinks.
+ * once per frame at most, with data-keyboard="open" while the keyboard is up (the phone sheet then
+ * uses the space above it, card ejk08bjn3g12). A thread that was at its bottom stays there as the panel shrinks.
  * Focusing the composer scrolls the window back to 0: iOS scrolls the document to reveal the
  * field and would leave the page behind offset under the pinned body.
  */
@@ -187,6 +190,9 @@ function useVisualViewportInsets(
       const bottom = Math.max(0, document.documentElement.clientHeight - vv.height - vv.offsetTop);
       shell.style.setProperty("--ar-vv-top", `${top}px`);
       shell.style.setProperty("--ar-vv-bottom", `${bottom}px`);
+      // The keyboard, not a browser toolbar: the phone sheet then gives up the gap above it.
+      if (bottom > KEYBOARD_MIN_PX) shell.dataset.keyboard = "open";
+      else delete shell.dataset.keyboard;
       if (thread && pinned) thread.scrollTop = thread.scrollHeight;
     };
     const schedule = () => {
@@ -207,6 +213,7 @@ function useVisualViewportInsets(
       if (frame) window.cancelAnimationFrame(frame);
       shell.style.removeProperty("--ar-vv-top");
       shell.style.removeProperty("--ar-vv-bottom");
+      delete shell.dataset.keyboard;
     };
   }, [active, shellRef, panelRef]);
 }
@@ -1535,6 +1542,20 @@ export function App() {
     window.addEventListener(PRODUCT_LINK_EVENT, leaving);
     return () => window.removeEventListener(PRODUCT_LINK_EVENT, leaving);
   }, [isMobile, conversationId]);
+
+  // A web link tapped in the chat on a phone minimizes it (card z57vpoygu23e): open over the page the
+  // visitor would not see that it changed, and the new tab would start open too (the state is shared).
+  // Not tel:/mailto: (no page to see), not links outside the chat, not a chat docked in the page.
+  React.useEffect(() => {
+    if (!isMobile || !isOpen) return undefined;
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.<HTMLAnchorElement>(".ar-chat-panel:not([data-docked]) a[href]");
+      if (!link || !/^https?:$/.test(link.protocol)) return;
+      setIsOpen(false);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [isMobile, isOpen]);
 
   React.useLayoutEffect(() => {
     const body = document.body;

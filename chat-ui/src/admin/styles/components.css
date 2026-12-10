@@ -24,7 +24,9 @@
   font-weight: 500;
   letter-spacing: -0.005em;
 }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-button.bg-primary:not(.ar-chat-shell *) {
+/* Not when disabled: this rule outranks the generic :disabled look (ui-surfaces.css), and a
+   disabled dark button read as clickable (e.g. "Vai al pagamento" before its box is ticked). */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-button.bg-primary:not(:disabled, .ar-chat-shell *) {
   background: var(--ar-ink);
   color: var(--ar-on-ink);
 }

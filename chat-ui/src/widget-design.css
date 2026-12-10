@@ -1498,6 +1498,14 @@
     height: auto !important;
     border-radius: var(--ar-sheet-radius, 18px) !important;
   }
+  /* While typing (keyboard open, data-keyboard from app.tsx) the sheet gives up the gap above it:
+     with the keyboard taking ~40% of the screen, 12dvh more would leave the thread a few lines. */
+  #alpharecall-chat-root .ar-chat-shell[data-keyboard="open"] .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]) {
+    top: calc(8px + var(--ar-vv-top, 0px)) !important;
+  }
+  body.admin-bar #alpharecall-chat-root .ar-chat-shell[data-keyboard="open"] .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]) {
+    top: max(54px, calc(8px + var(--ar-vv-top, 0px))) !important;
+  }
   #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"][data-open="false"] { transform: translate3d(0, 24px, 0); }
   #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"][data-open="true"] { transform: none; }
   #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"] .ar-chat-header { padding-top: 14px; }
