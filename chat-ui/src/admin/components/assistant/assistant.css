@@ -175,7 +175,8 @@
 #alpharecall-admin-app .as-excluded b { color: var(--ar-ink-3); }
 @container ar-page (max-width: 640px) {
   #alpharecall-admin-app .as-col-hide { display: none; }
-  #alpharecall-admin-app .as-lib .ark-tr { grid-template-columns: minmax(0, 1fr) auto 32px !important; }
+  /* The first column is the bulk checkbox, kept narrow. */
+  #alpharecall-admin-app .as-lib .ark-tr { grid-template-columns: var(--ar-bulk-colw, 20px) minmax(0, 1fr) auto 32px !important; }
 }
 #alpharecall-admin-app .as-pager {
   display: flex;
@@ -250,6 +251,10 @@
   background: var(--ar-panel);
 }
 #alpharecall-admin-app .as-draft-q { font-weight: 600; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
+/* Bulk Approva / Scarta: the question with the card's checkbox on its right. */
+#alpharecall-admin-app .as-draft-top { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+#alpharecall-admin-app .as-draft-top .as-draft-q { flex: 1; min-width: 0; }
+#alpharecall-admin-app .as-draft-top > .ar-bulk-check { margin: -3px -4px 0 0; }
 #alpharecall-admin-app .as-draft-a {
   color: var(--ar-ink-2);
   font-size: 12.5px;
@@ -296,6 +301,9 @@
 #alpharecall-admin-app .as-faq-grip:hover,
 #alpharecall-admin-app .as-faq-grip:focus-visible { opacity: 1; }
 #alpharecall-admin-app .as-faq-grip :is(svg, .ar-aicon) { width: 14px; height: 14px; }
+/* Bulk actions: the row's checkbox between the grip and the question; the "select all" line above the groups. */
+#alpharecall-admin-app .as-faq-head > .ar-bulk-check { flex: none; }
+#alpharecall-admin-app .as-faq-listhead { padding: 0 0 0 28px; margin-bottom: -12px; }
 #alpharecall-admin-app .as-faq-toggle {
   flex: 1;
   min-width: 0;
@@ -545,6 +553,9 @@
   padding: 10px 14px 10px 18px;
 }
 #alpharecall-admin-app .as-gap + .as-gap { box-shadow: 0 -1px 0 0 var(--ar-canvas); }
+/* Bulk "Ignora": the header row with the select-all box, and the row boxes before the icon. */
+#alpharecall-admin-app .as-gaps-head { padding: 0 0 0 12px; margin-bottom: -6px; }
+#alpharecall-admin-app .as-gap > .ar-bulk-check { margin-left: -6px; }
 #alpharecall-admin-app .as-gap-icon,
 #alpharecall-admin-app .as-gap > .ar-aicon { width: 15px; height: 15px; flex: none; color: var(--ar-ink-3); }
 #alpharecall-admin-app .as-gap-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; line-height: 1.3; }

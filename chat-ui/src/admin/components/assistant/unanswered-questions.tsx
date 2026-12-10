@@ -1,12 +1,22 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { interpolate } from "@/admin/lib/i18n";
-import { formatRelativeTime } from "@/admin/lib/format";
+import { formatNumber, formatRelativeTime } from "@/admin/lib/format";
+import { cn } from "@/admin/lib/utils";
+import {
+  BulkBar,
+  BulkButton,
+  HeaderCheck,
+  RowCheck,
+  SelectAllBanner,
+  selectedText,
+  useBulkSelection,
+} from "@/admin/components/shared/bulk-select";
 import { useNavigate } from "@/admin/lib/nav-context";
 import { IconButton, Tag } from "@/admin/components/shared/kit";
 import { Button } from "@/components/ui/button";
-import { HelpCircle, MessageSquare, X } from "@/components/icons";
+import { EyeOff, HelpCircle, MessageSquare, X } from "@/components/icons";
 import { filteredOnly, gapDate, useKnowledgeGaps, wasFiltered, type KnowledgeGap } from "./use-knowledge-gaps";
 
 const PREVIEW = 4;
@@ -26,12 +36,47 @@ export function gapMeta(t: (key: string) => string, gap: KnowledgeGap): string {
 export function UnansweredQuestions({ days = 30, canWrite = true }: { days?: number; canWrite?: boolean }) {
   const { t } = useApp();
   const navigate = useNavigate();
-  const { gaps, loading, available, setStatus } = useKnowledgeGaps(days);
+  const { gaps, loading, available, setStatus, setStatusMany } = useKnowledgeGaps(days);
   const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? gaps : gaps.slice(0, PREVIEW);
+
+  /* ----- Bulk "Ignora" (shared/bulk-select.tsx, style a) ----- */
+  // The list holds every open question it read (up to 50); "all N" is those,
+  // shown or folded under "Vedi tutte".
+  const shownKeys = useMemo(() => shown.map((g) => g.key), [shown]);
+  const selection = useBulkSelection(shownKeys, gaps.length, `${days}`);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const bulkDismiss = async () => {
+    const picked = selection.allMatching ? gaps : gaps.filter((g) => selection.isSelected(g.key));
+    if (!picked.length) return;
+    setBulkBusy(true);
+    try {
+      const failed = await setStatusMany(picked, "dismissed");
+      const done = picked.filter((g) => !failed.includes(g));
+      if (failed.length) {
+        toast.error(interpolate(t(done.length ? "bulk.partial" : "bulk.noneDone"), {
+          failed: formatNumber(failed.length), total: formatNumber(picked.length), done: formatNumber(done.length),
+        }));
+        selection.selectOnly(new Set(failed.map((g) => g.key)));
+      } else {
+        selection.clear();
+      }
+      if (done.length) {
+        toast(interpolate(t(done.length === 1 ? "bulk.gaps.dismissedOne" : "bulk.gaps.dismissed"), { n: formatNumber(done.length) }), {
+          action: {
+            label: t("assistant.faq.undo"),
+            onClick: () => void setStatusMany(done, "open").then((back) => { if (back.length) toast.error(t("assistant.gaps.failed")); }, () => toast.error(t("assistant.gaps.failed"))),
+          },
+        });
+      }
+    } catch {
+      toast.error(t("assistant.gaps.failed"));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   if (!available || loading) return null;
-
-  const shown = showAll ? gaps : gaps.slice(0, PREVIEW);
 
   const dismiss = async (gap: KnowledgeGap) => {
     try {
@@ -65,9 +110,26 @@ export function UnansweredQuestions({ days = 30, canWrite = true }: { days?: num
       {gaps.length === 0 ? (
         <p className="as-gaps-empty">{interpolate(t("assistant.gaps.empty"), { days })}</p>
       ) : (
+        <>
+        <SelectAllBanner
+          selection={selection}
+          loadedText={interpolate(t("bulk.gaps.loaded"), { n: formatNumber(selection.loadedCount) })}
+          allText={interpolate(t("bulk.gaps.all"), { n: formatNumber(selection.total) })}
+          selectAllLabel={interpolate(t("bulk.gaps.selectAllN"), { n: formatNumber(selection.total) })}
+          clearLabel={t("bulk.clear")}
+        />
+        <div className="ar-bulk-listhead as-gaps-head">
+          <HeaderCheck selection={selection} label={t("bulk.gaps.selectAllLoaded")} />
+          <span>{selection.count > 0 ? selectedText(t, "bulk.gaps", selection.count) : t("bulk.gaps.selectHint")}</span>
+        </div>
         <ul className="ark-rows ark-on-fill as-gaps" aria-labelledby="as-gaps-title">
           {shown.map((gap, i) => (
-            <li key={gap.key} className="as-gap">
+            <li key={gap.key} className={cn("as-gap ar-bulk-row", selection.isSelected(gap.key) && "ar-bulk-on")}>
+              <RowCheck
+                checked={selection.isSelected(gap.key)}
+                onToggle={() => selection.toggle(gap.key)}
+                label={interpolate(t("bulk.selectRow"), { name: gap.question })}
+              />
               <HelpCircle className="as-gap-icon" aria-hidden="true" />
               <span className="as-gap-text">
                 <b>
@@ -101,7 +163,16 @@ export function UnansweredQuestions({ days = 30, canWrite = true }: { days?: num
             </li>
           ))}
         </ul>
+        </>
       )}
+      <BulkBar
+        visible={selection.count > 0}
+        busy={bulkBusy}
+        countText={selectedText(t, "bulk.gaps", selection.count)}
+        onClear={selection.clear}
+        clearLabel={t("bulk.clear")}
+        actions={<BulkButton disabled={bulkBusy} onClick={() => void bulkDismiss()} icon={<EyeOff aria-hidden="true" />} label={t("bulk.gaps.dismiss")} />}
+      />
     </section>
   );
 }

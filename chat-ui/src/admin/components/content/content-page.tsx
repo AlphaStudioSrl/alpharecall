@@ -55,6 +55,20 @@ import { interpolate, named, plural } from "@/admin/lib/i18n";
 import { NavLink, useNavIntent } from "@/admin/lib/nav-context";
 import { Bones } from "@/admin/components/shared/bones";
 import {
+  BULK_COL,
+  BulkBar,
+  BulkButton,
+  CheckCell,
+  CheckHeadCell,
+  SelectAllBanner,
+  bulkToast,
+  failedKeys,
+  selectedText,
+  useBulkSelection,
+  type BulkResult,
+} from "@/admin/components/shared/bulk-select";
+import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
+import {
   PageHead,
   Group,
   Row,
@@ -178,6 +192,8 @@ function SourceLibrary({
   onDelete,
   onToggleExclude,
   onRefresh,
+  onDeleteMany,
+  onSetExcluded,
 }: {
   documents: IndexedDocument[];
   loading: boolean;
@@ -187,6 +203,10 @@ function SourceLibrary({
   onDelete: (sourceId: string) => Promise<void> | void;
   onToggleExclude: (postId: number) => void;
   onRefresh?: () => void;
+  /** Bulk: take these sources out of the knowledge base. */
+  onDeleteMany: (sourceIds: string[]) => Promise<BulkResult>;
+  /** Bulk: exclude these WordPress posts from the sync (true) or include them again; resolves false when nothing was saved. */
+  onSetExcluded: (postIds: number[], exclude: boolean) => Promise<boolean>;
 }) {
   const { t } = useApp();
   const [query, setQuery] = useState("");
@@ -229,6 +249,58 @@ function SourceLibrary({
   // left `page` past the end: an empty table, and no pager to go back with.
   const current = Math.min(page, totalPages);
   const paginated = filtered.slice((current - 1) * ITEMS_PER_PAGE, current * ITEMS_PER_PAGE);
+
+  /* ----- Bulk actions (shared/bulk-select.tsx, style a) ----- */
+  // The header box ticks this page's rows; "all N" is every source the chip and search match.
+  const pageKeys = useMemo(() => paginated.map((d) => d.source_id), [paginated]);
+  const selection = useBulkSelection(pageKeys, filtered.length, `${filter}|${query.trim()}|${current}`);
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const picked = useMemo(() => {
+    if (selection.allMatching) return filtered;
+    const keys = new Set(selection.selectedKeys);
+    return paginated.filter((d) => keys.has(d.source_id));
+  }, [selection.allMatching, selection.selectedKeys, filtered, paginated]);
+  const postIdsOf = (docs: IndexedDocument[], excluded: boolean) =>
+    docs.filter((d) => isExcluded(d) === excluded).map(wpPostId).filter((id): id is number => id !== null);
+  const toExclude = postIdsOf(picked, false);
+  const toInclude = postIdsOf(picked, true);
+  const setExcluded = async (exclude: boolean) => {
+    const ids = exclude ? toExclude : toInclude;
+    if (!ids.length) return;
+    setBulkBusy(true);
+    try {
+      if (await onSetExcluded(ids, exclude)) {
+        const n = formatNumber(ids.length);
+        toast.success(interpolate(t(`bulk.documents.${exclude ? "excluded" : "included"}${ids.length === 1 ? "One" : ""}`), { n }));
+        selection.clear();
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+  const askBulkDelete = () => {
+    const docs = picked;
+    const n = docs.length;
+    setConfirm({
+      title: interpolate(t(n === 1 ? "bulk.documents.deleteTitleOne" : "bulk.documents.deleteTitle"), { n: formatNumber(n) }),
+      description: t("bulk.documents.deleteBody"),
+      confirmLabel: t("bulk.documents.delete"),
+      failed: t("bulk.failed"),
+      run: async () => {
+        setBulkBusy(true);
+        try {
+          const result = await onDeleteMany(docs.map((d) => d.source_id));
+          bulkToast(t, result, (count) => interpolate(t(result.done === 1 ? "bulk.documents.deletedOne" : "bulk.documents.deleted"), { n: count }));
+          const failed = failedKeys(result, (f) => String(f.id));
+          if (failed.size) selection.selectOnly(failed);
+          else selection.clear();
+        } finally {
+          setBulkBusy(false);
+        }
+      },
+    });
+  };
 
   const typeLabel = (doc: IndexedDocument) => {
     const kind = sourceKind(doc);
@@ -279,8 +351,20 @@ function SourceLibrary({
       ) : (
         // This is the tree `npm run bones` measures for "content-documents".
         <Bones name="content-documents" loading={false}>
-          <SoftTable columns="minmax(0,2.4fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,.8fr) 32px" label={t("assistant.contenuti.libraryTitle")}>
+          <SelectAllBanner
+            selection={selection}
+            loadedText={interpolate(t("bulk.documents.loaded"), { n: formatNumber(selection.loadedCount) })}
+            allText={interpolate(t("bulk.documents.all"), { n: formatNumber(selection.total) })}
+            selectAllLabel={interpolate(t("bulk.documents.selectAllN"), { n: formatNumber(selection.total) })}
+            clearLabel={t("bulk.clear")}
+          />
+          <SoftTable
+            columns={`${BULK_COL} minmax(0,2.4fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,.8fr) 32px`}
+            label={t("assistant.contenuti.libraryTitle")}
+            className="ar-bulk-table"
+          >
             <SoftRow head>
+              <CheckHeadCell selection={selection} label={t("bulk.documents.selectAllLoaded")} />
               <SoftCell head>{t("assistant.contenuti.colSource")}</SoftCell>
               <SoftCell head className="as-col-hide">{t("assistant.contenuti.colType")}</SoftCell>
               <SoftCell head className="as-col-hide">{t("assistant.contenuti.colUpdated")}</SoftCell>
@@ -297,7 +381,12 @@ function SourceLibrary({
               const updated = doc.last_uploaded_at || doc.updated_at || "";
               const title = doc.title || (kind === "site" ? pathOf(url) : doc.source_id);
               return (
-                <SoftRow key={doc.source_id}>
+                <SoftRow key={doc.source_id} className={selection.isSelected(doc.source_id) ? "ar-bulk-on" : undefined}>
+                  <CheckCell
+                    checked={selection.isSelected(doc.source_id)}
+                    onToggle={() => selection.toggle(doc.source_id)}
+                    label={interpolate(t("bulk.selectRow"), { name: title })}
+                  />
                   <SoftCell className={cn(excluded && "as-excluded")}>
                     <span className="as-src-title">
                       <Icon className="as-src-icon" aria-hidden="true" />
@@ -375,6 +464,26 @@ function SourceLibrary({
           )}
         </Bones>
       )}
+      <BulkBar
+        visible={selection.count > 0}
+        busy={bulkBusy}
+        many={toExclude.length > 0 && toInclude.length > 0}
+        countText={selectedText(t, "bulk.documents", selection.count)}
+        onClear={selection.clear}
+        clearLabel={t("bulk.clear")}
+        actions={
+          <>
+            {toExclude.length > 0 && (
+              <BulkButton disabled={bulkBusy} onClick={() => void setExcluded(true)} icon={<EyeOff aria-hidden="true" />} label={t("bulk.documents.exclude")} />
+            )}
+            {toInclude.length > 0 && (
+              <BulkButton disabled={bulkBusy} onClick={() => void setExcluded(false)} icon={<Eye aria-hidden="true" />} label={t("bulk.documents.include")} />
+            )}
+            <BulkButton danger disabled={bulkBusy} onClick={askBulkDelete} icon={<Trash2 aria-hidden="true" />} label={t("bulk.documents.delete")} />
+          </>
+        }
+      />
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={t} />
     </section>
   );
 }
@@ -528,7 +637,7 @@ function latestUpload(docs: IndexedDocument[]): string | null {
 function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
   const { t, settings, updateSettings, licenseTier } = useApp();
   const ingestion = useIngestion();
-  const { documents, loading: docsLoading, remove, refresh } = useDocuments();
+  const { documents, loading: docsLoading, remove, removeMany, refresh } = useDocuments();
   const { bumpIngestion } = useBackgroundJobs();
   const prevStatusRef = useRef<string>("idle");
   const name = assistantName(settings, t("assistant.common.fallbackName"));
@@ -697,6 +806,26 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
     } catch {
       updateSettings({ exclude_page_ids: previous });
       toast.error(t("toast.settingsFailed"));
+    }
+  }, [excludedIds, settings.exclude_page_ids, updateSettings, t]);
+
+  /** Bulk exclusions: one save of the whole list, as a single toggle does. */
+  const setExcluded = useCallback(async (postIds: number[], exclude: boolean) => {
+    const next = new Set(excludedIds);
+    for (const id of postIds) {
+      if (exclude) next.add(id);
+      else next.delete(id);
+    }
+    const list = Array.from(next);
+    const previous = settings.exclude_page_ids;
+    updateSettings({ exclude_page_ids: list.map(String) });
+    try {
+      await saveSettings("/settings", { exclude_page_ids: list });
+      return true;
+    } catch {
+      updateSettings({ exclude_page_ids: previous });
+      toast.error(t("toast.settingsFailed"));
+      return false;
     }
   }, [excludedIds, settings.exclude_page_ids, updateSettings, t]);
 
@@ -895,6 +1024,8 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
         onDelete={remove}
         onToggleExclude={(id) => void toggleExclude(id)}
         onRefresh={refresh}
+        onDeleteMany={removeMany}
+        onSetExcluded={setExcluded}
       />
 
       <div className="as-split">

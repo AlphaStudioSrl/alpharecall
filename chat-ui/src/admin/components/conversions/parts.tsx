@@ -105,6 +105,8 @@ export interface ConfirmRequest {
   run: () => Promise<unknown> | void;
   /** What did not happen, when `run` fails; "Non siamo riusciti a eliminare." by default. */
   failed?: string;
+  /** false: the confirm button is the ordinary one (an unblock, not a removal). */
+  destructive?: boolean;
 }
 
 /** "Eliminare questa richiesta?" before anything is deleted. */
@@ -133,7 +135,7 @@ export function ConfirmDialog({ request, onClose, t }: { request: ConfirmRequest
             </DialogHeader>
             <div className="a3-confirm-actions">
               <Button variant="secondary" onClick={onClose} disabled={busy}>{t("common.cancel") || "Annulla"}</Button>
-              <Button variant="destructive" onClick={() => void confirm()} disabled={busy}>
+              <Button variant={request.destructive === false ? "default" : "destructive"} onClick={() => void confirm()} disabled={busy}>
                 {busy && <RefreshCw className="animate-spin" aria-hidden="true" />}
                 {request.confirmLabel}
               </Button>

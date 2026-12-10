@@ -481,6 +481,44 @@ class AlphaRecall_Rest
             "callback" => [$this, "read_chat_threads"],
         ]);
 
+        // Bulk actions of the admin lists (feat-029): one request per batch,
+        // each with the permission of the single action it stands for.
+        register_rest_route("alpharecall/v1", "/chat-threads/bulk", [
+            "methods" => "POST",
+            "permission_callback" => [$this, "require_support"],
+            "callback" => [$this, "bulk_chat_threads"],
+        ]);
+        register_rest_route("alpharecall/v1", "/requests/bulk-status", [
+            "methods" => "POST",
+            "permission_callback" => [$this, "require_support"],
+            "callback" => [$this, "bulk_request_status"],
+        ]);
+        register_rest_route("alpharecall/v1", "/requests/bulk-delete", [
+            "methods" => "POST",
+            "permission_callback" => [$this, "require_admin"],
+            "callback" => [$this, "bulk_request_delete"],
+        ]);
+        register_rest_route("alpharecall/v1", "/visitors/bulk", [
+            "methods" => "POST",
+            "permission_callback" => [$this, "require_support"],
+            "callback" => [$this, "bulk_visitors"],
+        ]);
+        register_rest_route("alpharecall/v1", "/gdpr/visitors/bulk-erase", [
+            "methods" => "POST",
+            "permission_callback" => [$this, "require_wp_admin"],
+            "callback" => [$this, "gdpr_bulk_erase_visitors"],
+        ]);
+        register_rest_route("alpharecall/v1", "/documents/bulk-delete", [
+            "methods" => "POST",
+            "permission_callback" => [$this, "require_admin"],
+            "callback" => [$this, "bulk_delete_documents"],
+        ]);
+        register_rest_route("alpharecall/v1", "/helpdesk/bulk", [
+            "methods" => "POST",
+            "permission_callback" => [$this, "require_admin"],
+            "callback" => [$this, "bulk_helpdesk"],
+        ]);
+
         register_rest_route("alpharecall/v1", "/chat-threads/(?P<id>\\d+)", [
             "methods" => "GET",
             "permission_callback" => [$this, "require_support"],
@@ -1529,6 +1567,13 @@ class AlphaRecall_Rest
         ["GET", "/chat-threads/counts", "chat_thread_counts", "require_support"],
         ["GET", "/notifications/summary", "notifications_summary", "require_support"],
         ["POST", "/chat-threads/read", "read_chat_threads", "require_support"],
+        ["POST", "/chat-threads/bulk", "bulk_chat_threads", "require_support"],
+        ["POST", "/requests/bulk-status", "bulk_request_status", "require_support"],
+        ["POST", "/requests/bulk-delete", "bulk_request_delete", "require_admin"],
+        ["POST", "/visitors/bulk", "bulk_visitors", "require_support"],
+        ["POST", "/gdpr/visitors/bulk-erase", "gdpr_bulk_erase_visitors", "require_wp_admin"],
+        ["POST", "/documents/bulk-delete", "bulk_delete_documents", "require_admin"],
+        ["POST", "/helpdesk/bulk", "bulk_helpdesk", "require_admin"],
         ["GET", "/chat-threads/(?P<id>\\d+)", "get_chat_thread", "require_support"],
         ["PUT", "/chat-threads/(?P<id>\\d+)/favorite", "favorite_chat_thread", "require_support"],
         ["POST", "/chat-threads/(?P<id>\\d+)/read", "read_chat_thread", "require_support"],
@@ -3475,6 +3520,122 @@ class AlphaRecall_Rest
             return null;
         }
         return new WP_REST_Response(["error" => "Support agents can only change the status."], 403);
+    }
+
+    /**
+     * The paging of a filter ("Seleziona tutte le N"): the explicit all, and the
+     * cursor and frozen scope the API answered on the previous page.
+     */
+    private const BULK_PAGING_KEYS = ["all", "after", "upto_id"];
+
+    /** The keys a bulk status change may carry: which records, the column they move to, the paging. */
+    private const BULK_STATUS_KEYS = ["column", "items", "filter", "all", "after", "upto_id"];
+
+    /**
+     * status_only_for_support, for Richieste's bulk status change: a support
+     * agent's request may carry the records and the column they move to, and
+     * nothing else.
+     */
+    private function bulk_status_only_for_support(WP_REST_Request $request): ?WP_REST_Response
+    {
+        if ($this->require_admin()) {
+            return null;
+        }
+        $payload = self::json_body($request);
+        $extra = array_diff(array_keys($payload), self::BULK_STATUS_KEYS);
+        if ($extra === [] && is_string($payload["column"] ?? null)) {
+            return null;
+        }
+        return new WP_REST_Response(["error" => "Support agents can only change the status."], 403);
+    }
+
+    /** The listed top-level keys of the JSON body, nothing else. */
+    private static function bulk_body(WP_REST_Request $request, array $keys): array
+    {
+        $body = array_intersect_key(self::json_body($request), array_flip($keys));
+        // JSON objects decode to PHP arrays: an empty filter ({} = the whole
+        // list, "Tutte") would go upstream as [] and be refused. The filter,
+        // the frozen scope and a Richieste cursor are objects.
+        foreach (["filter", "upto_id", "after"] as $key) {
+            if (isset($body[$key]) && is_array($body[$key])) {
+                $body[$key] = (object) $body[$key];
+            }
+        }
+        return $body;
+    }
+
+    /**
+     * Run one bulk call upstream: the API answers {done, failed} (and, for a
+     * filter, {next_after, upto_id}: the SPA calls again until next_after is null). Identity and
+     * tenant come from the client's own headers, never from the body.
+     */
+    private function bulk_forward(string $method, array $payload): WP_REST_Response
+    {
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        if (!$tenant_id) {
+            return new WP_REST_Response(["error" => "Website not configured."], 400);
+        }
+        $result = AlphaRecall_Client::get_instance()->$method($tenant_id, $payload);
+        if (is_wp_error($result)) {
+            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
+        }
+        return new WP_REST_Response($result);
+    }
+
+    /** Richieste > Elenco: move many records to a column. Support may (status only). */
+    public function bulk_request_status(WP_REST_Request $request): WP_REST_Response
+    {
+        if ($denied = $this->bulk_status_only_for_support($request)) {
+            return $denied;
+        }
+        return $this->bulk_forward("bulk_request_status", self::bulk_body($request, self::BULK_STATUS_KEYS));
+    }
+
+    /** Richieste > Elenco and Registro strumenti: delete many records (admins). */
+    public function bulk_request_delete(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->bulk_forward("bulk_request_delete", self::bulk_body($request, ["items", "filter", ...self::BULK_PAGING_KEYS]));
+    }
+
+    /** Messaggi > Conversazioni: close, reopen, mark read or delete many chats. */
+    public function bulk_chat_threads(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->bulk_forward("bulk_chat_threads", self::bulk_body($request, ["action", "ids", "filter", ...self::BULK_PAGING_KEYS]));
+    }
+
+    /** Messaggi > Contatti: ban (one reason for all) or unban many people. */
+    public function bulk_visitors(WP_REST_Request $request): WP_REST_Response
+    {
+        $payload = self::bulk_body($request, ["action", "ban_reason", "ids", "filter", ...self::BULK_PAGING_KEYS]);
+        if (isset($payload["ban_reason"])) {
+            $payload["ban_reason"] = sanitize_text_field((string) $payload["ban_reason"]);
+        }
+        return $this->bulk_forward("bulk_visitors", $payload);
+    }
+
+    /** Messaggi > Contatti: GDPR erasure of many people (WordPress administrators only). */
+    public function gdpr_bulk_erase_visitors(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->bulk_forward("gdpr_bulk_erase_visitors", self::bulk_body($request, ["ids", "filter", ...self::BULK_PAGING_KEYS]));
+    }
+
+    /** Addestramento > Contenuti: take many sources out of the knowledge base. */
+    public function bulk_delete_documents(WP_REST_Request $request): WP_REST_Response
+    {
+        $raw = self::json_body($request)["source_ids"] ?? [];
+        $ids = is_array($raw)
+            ? array_values(array_filter(array_map(
+                static fn($id) => is_scalar($id) ? sanitize_text_field((string) $id) : "",
+                $raw
+            ), static fn($id) => $id !== ""))
+            : [];
+        return $this->bulk_forward("bulk_delete_documents", ["source_ids" => $ids]);
+    }
+
+    /** Addestramento > FAQ: switch on or off, approve or delete many entries. */
+    public function bulk_helpdesk(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->bulk_forward("bulk_helpdesk", self::bulk_body($request, ["action", "ids"]));
     }
 
     public function update_appointment(WP_REST_Request $request): WP_REST_Response

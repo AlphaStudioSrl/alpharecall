@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useLiveParams } from "@/admin/lib/nav-context";
 import { Panel } from "@/admin/components/shared/kit";
-import { useConversations, type ChatMessage } from "@/admin/hooks/use-conversations";
+import { FILTER_STATUSES, searchTerm, useConversations, type ChatMessage } from "@/admin/hooks/use-conversations";
+import { apiFetch } from "@/admin/lib/api";
 import { useBlacklist } from "@/admin/hooks/use-blacklist";
 import { useSupportProfiles } from "@/admin/hooks/use-support-profiles";
 import { fetchVisitor, type Visitor } from "@/admin/hooks/use-visitors";
@@ -77,6 +78,8 @@ function InboxPanes() {
     toggleFavorite,
     prefetchThread,
     updating,
+    bulkThreads,
+    total,
   } = useConversations(true, {
     // A deep link or a visitor filter must show its thread whatever its status.
     initialFilter: deepThread || visitorFilter || operatorFilter ? "all" : "attention",
@@ -122,6 +125,44 @@ function InboxPanes() {
     loadMore: loadMoreList,
   });
   const searching = searchStatus !== "idle";
+
+  /*
+   * "Seleziona tutte le N" (bulk actions): how many chats the tab, the search
+   * and the filters match on the server, and the filter that names them, as
+   * the list asks for them (useConversations searchQuery / serverQuery). The
+   * Da gestire / Gestite / Chiuse tabs without a search filter the loaded
+   * pages: their size over every chat comes from /chat-threads/counts, read
+   * only when more chats exist than are loaded.
+   */
+  const term = searchTerm(search);
+  const serverSearch = !!term || operatorFilter !== null;
+  const statuses = FILTER_STATUSES[filter];
+  const needStatusCounts = !serverSearch && visitorFilter === null && !!statuses && listHasMore;
+  const [statusCounts, setStatusCounts] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    if (!needStatusCounts) return;
+    let alive = true;
+    apiFetch<{ by_status?: Record<string, number> }>("/chat-threads/counts")
+      .then((res) => { if (alive && res?.by_status) setStatusCounts(res.by_status); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [needStatusCounts, filter, total]);
+  let bulkScope: { total: number; filter: Record<string, unknown> | null } = { total: threads.length, filter: null };
+  const flags = { favorites_only: filter === "favorites" || undefined, unread_only: filter === "unread" || undefined, status: statuses };
+  if (serverSearch) {
+    if (searchStatus === "done" && searchTotal !== null) {
+      bulkScope = {
+        total: searchTotal,
+        filter: { ...flags, search: term || undefined, visitor_id: visitorFilter ?? undefined, operator_id: operatorFilter ?? undefined },
+      };
+    }
+  } else if (visitorFilter === null) {
+    if (!statuses && total !== null) bulkScope = { total, filter: flags };
+    else if (statuses && !listHasMore) bulkScope = { total: threads.length, filter: flags };
+    else if (statuses && statusCounts) {
+      bulkScope = { total: statuses.split(",").reduce((n, st) => n + (Number(statusCounts[st]) || 0), 0), filter: flags };
+    }
+  }
 
   const hadSelection = useRef(false);
   useEffect(() => {
@@ -224,6 +265,8 @@ function InboxPanes() {
           operators={operators}
           operatorId={operatorFilter}
           onOperatorChange={setOperatorFilter}
+          onBulk={bulkThreads}
+          bulkScope={bulkScope}
         />
       </Panel>
       <Panel

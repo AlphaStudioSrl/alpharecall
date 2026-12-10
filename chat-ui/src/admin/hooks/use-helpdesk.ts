@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { apiFetch } from "../lib/api";
+import { postBulk, type BulkResult } from "../components/shared/bulk-select";
 import { useApp } from "../app-context";
 import { faqErrorText, FaqFileTooBig } from "../components/helpdesk/faq-errors";
 
@@ -211,9 +212,43 @@ export function useHelpdesk() {
     []
   );
 
+  /**
+   * Switch on or off, approve (AI drafts) or delete many entries: one
+   * POST /helpdesk/bulk per 500. The rows change at once; the ones the server
+   * did not change go back to what they were.
+   */
+  const bulk = useCallback(
+    async (action: "enable" | "disable" | "approve" | "delete", ids: Array<number | string>): Promise<BulkResult> => {
+      const touched = new Set(ids.map(String));
+      const before = confirmedItemsRef.current;
+      const change = (item: HelpdeskItem): HelpdeskItem | null => {
+        if (!touched.has(String(item.id))) return item;
+        if (action === "delete") return null;
+        if (action === "approve") return { ...item, source: "reviewed" };
+        return { ...item, enabled: action === "enable" };
+      };
+      setItems((prev) => prev.map(change).filter((i): i is HelpdeskItem => i !== null));
+      setError(null);
+      let result: BulkResult;
+      try {
+        result = await postBulk("/helpdesk/bulk", { action }, { field: "ids", rows: ids.map(Number) });
+      } catch (err) {
+        setItems(before);
+        throw err;
+      }
+      const failed = new Set(result.failed.map((f) => String(f.id)));
+      const next = before
+        .map((item) => (failed.has(String(item.id)) ? item : change(item)))
+        .filter((i): i is HelpdeskItem => i !== null);
+      setConfirmedItems(next);
+      return result;
+    },
+    [setConfirmedItems]
+  );
+
   useEffect(() => {
     load();
   }, [load]);
 
-  return { items, setItems, loading, error, setError, add, update, toggleEnabled, remove, reorder, generate, importFromFile, reload: load };
+  return { items, setItems, loading, error, setError, add, update, toggleEnabled, remove, reorder, generate, importFromFile, bulk, reload: load };
 }

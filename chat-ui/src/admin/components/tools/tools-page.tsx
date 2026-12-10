@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { errorText } from "@/admin/lib/api";
 import { useView } from "@/admin/lib/nav-context";
@@ -8,7 +8,21 @@ import { Badge } from "@/components/ui/badge";
 import { useApp } from "@/admin/app-context";
 import { useTools } from "@/admin/hooks/use-tools";
 import { DataTable } from "./data-table";
-import { formatDate } from "@/admin/lib/format";
+import { formatDate, formatNumber } from "@/admin/lib/format";
+import { interpolate } from "@/admin/lib/i18n";
+import { Trash2 } from "@/components/icons";
+import {
+  BulkBar,
+  BulkButton,
+  SelectAllBanner,
+  bulkToast,
+  failedKeys,
+  selectedText,
+  useBulkSelection,
+  type BulkSelection,
+  bulkProgressText,
+} from "@/admin/components/shared/bulk-select";
+import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
 import type { ToolsTab } from "@/admin/lib/config";
 import { getInitialToolsTab } from "@/admin/lib/config";
 import {
@@ -29,12 +43,12 @@ function linkedToolsTab(value: string | undefined): ToolsTab | null {
 }
 
 export function ToolsPage() {
-  const { t } = useApp();
+  const { t, isAdmin } = useApp();
   // A link with toolsTab (nav.ts routes it here) opens that table; the page is
   // remounted for new parameters, so reading them once is enough.
   const { params } = useView();
   const [activeTab, setActiveTab] = useState<ToolsTab>(() => linkedToolsTab(params.toolsTab) ?? getInitialToolsTab());
-  const { appointments, leads, escalations, products, loading, deleteItem } = useTools();
+  const { appointments, leads, escalations, products, loading, totals, deleteItem, deleteMany } = useTools();
   // A failed delete used to be an unhandled rejection: the row stayed, with no word why.
   const remove = async (type: "appointments" | "leads", id: string) => {
     try {
@@ -43,6 +57,43 @@ export function ToolsPage() {
       toast.error(errorText(err, t("toast.deleteFailed")));
       throw err;
     }
+  };
+
+  /* ----- Bulk delete (shared/bulk-select.tsx, style a): appointments and leads ----- */
+  const apptKeys = useMemo(() => appointments.map((r) => String(r.id)), [appointments]);
+  const leadKeys = useMemo(() => leads.map((r) => String(r.id)), [leads]);
+  const apptSelection = useBulkSelection(apptKeys, totals.appointments ?? apptKeys.length, `appointments|${activeTab}`);
+  const leadSelection = useBulkSelection(leadKeys, totals.leads ?? leadKeys.length, `leads|${activeTab}`);
+  const bulkTab = activeTab === "appointments" || activeTab === "leads" ? activeTab : null;
+  const selection = bulkTab === "leads" ? leadSelection : apptSelection;
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const noun = bulkTab === "leads" ? "bulk.tools.leads" : "bulk.tools.appointments";
+  const askBulkDelete = () => {
+    if (!bulkTab) return;
+    const n = selection.count;
+    const ids = selection.selectedKeys;
+    const all = selection.allMatching;
+    const target = bulkTab;
+    const sel = selection;
+    setConfirm({
+      title: interpolate(t(`${noun}.${n === 1 ? "deleteTitleOne" : "deleteTitle"}`), { n: formatNumber(n) }),
+      description: t("bulk.cannotUndo"),
+      confirmLabel: t("bulk.delete"),
+      failed: t("bulk.failed"),
+      run: async () => {
+        setBulkBusy(true);
+        try {
+          const result = await deleteMany(target, ids, all);
+          bulkToast(t, result, (count) => interpolate(t(`${noun}.${result.done === 1 ? "deletedOne" : "deleted"}`), { n: count }));
+          const failed = failedKeys(result, (f) => String(f.id));
+          if (failed.size) sel.selectOnly(failed);
+          else sel.clear();
+        } finally {
+          setBulkBusy(false);
+        }
+      },
+    });
   };
 
   // Rows are the raw API records (app/schemas.py); the readers are shared
@@ -112,6 +163,7 @@ export function ToolsPage() {
         </CardHeader>
         <CardContent data-tour="tools-table">
           <TabsContent value="appointments" className="mt-0">
+            {isAdmin && <ToolsSelectAll selection={apptSelection} noun="bulk.tools.appointments" />}
             <DataTable
               columns={appointmentColumns}
               data={appointments as Record<string, unknown>[]}
@@ -120,9 +172,12 @@ export function ToolsPage() {
               emptyMessage={t("messages.noData")}
               onDelete={(id) => remove("appointments", id)}
               deleteQuestion={t("messages.confirmDeleteAppointment")}
+              selection={isAdmin ? apptSelection : undefined}
+              rowLabel={(row) => appointmentName(row) || appointmentEmail(row) || `#${String(row.id)}`}
             />
           </TabsContent>
           <TabsContent value="leads" className="mt-0">
+            {isAdmin && <ToolsSelectAll selection={leadSelection} noun="bulk.tools.leads" />}
             <DataTable
               columns={leadColumns}
               data={leads as Record<string, unknown>[]}
@@ -131,6 +186,8 @@ export function ToolsPage() {
               emptyMessage={t("messages.noData")}
               onDelete={(id) => remove("leads", id)}
               deleteQuestion={t("messages.confirmDeleteLead")}
+              selection={isAdmin ? leadSelection : undefined}
+              rowLabel={(row) => leadName(row) || String(row.email || "") || `#${String(row.id)}`}
             />
           </TabsContent>
           <TabsContent value="escalations" className="mt-0">
@@ -151,8 +208,33 @@ export function ToolsPage() {
               emptyMessage={t("messages.noProducts")}
             />
           </TabsContent>
+          <BulkBar
+            visible={!!bulkTab && selection.count > 0}
+            busy={bulkBusy}
+            countText={selectedText(t, noun, selection.count)}
+            progress={bulkProgressText(t, selection.count)}
+            onClear={selection.clear}
+            clearLabel={t("bulk.clear")}
+            actions={<BulkButton danger disabled={bulkBusy} onClick={askBulkDelete} icon={<Trash2 aria-hidden="true" />} label={t("bulk.delete")} />}
+          />
         </CardContent>
       </Tabs>
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={t} />
     </Card>
+  );
+}
+
+/** "Seleziona tutti i 120": the table shows the newest 50, the bar can act on every record. */
+function ToolsSelectAll({ selection, noun }: { selection: BulkSelection; noun: string }) {
+  const { t } = useApp();
+  return (
+    <SelectAllBanner
+      selection={selection}
+      className="mb-3"
+      loadedText={interpolate(t(`${noun}.loaded`), { n: formatNumber(selection.loadedCount) })}
+      allText={interpolate(t(`${noun}.all`), { n: formatNumber(selection.total) })}
+      selectAllLabel={interpolate(t(`${noun}.selectAllN`), { n: formatNumber(selection.total) })}
+      clearLabel={t("bulk.clear")}
+    />
   );
 }

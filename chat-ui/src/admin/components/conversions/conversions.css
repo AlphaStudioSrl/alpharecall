@@ -15,6 +15,10 @@
 }
 /* Board: the page fills the panel (frame "fill"), the columns scroll. */
 #alpharecall-admin-app .a3-req[data-mode="board"] { overflow-y: auto; }
+/* List: the page grows with its rows (the panel scrolls). Shrunk to the panel,
+   the rows overflowed it and the bulk bar, sticky inside it, stopped over the
+   last rows instead of taking its room after them. */
+#alpharecall-admin-app .a3-req:not([data-mode="board"]) { flex-shrink: 0; }
 #alpharecall-admin-app .a3-req[data-mode="board"] .a3-content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 #alpharecall-admin-app .a3-req[data-mode="board"] .a3-bones { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 #alpharecall-admin-app .a3-req[data-mode="board"] .a3-bones > * { flex: 1 1 auto; min-height: 0; }
@@ -513,8 +517,7 @@
 /* ─── Narrow pages ─── */
 @container ar-page (max-width: 1080px) {
   #alpharecall-admin-app .a3-list { --a3-list-cols: minmax(110px, 0.9fr) minmax(140px, 1.3fr) minmax(120px, 0.9fr) 52px 36px; }
-  #alpharecall-admin-app .a3-list .a3-list-detail,
-  #alpharecall-admin-app .a3-list [role="columnheader"]:nth-child(3) { display: none; }
+  #alpharecall-admin-app .a3-list :is(.a3-list-detail, .a3-list-detail-head) { display: none; }
 }
 @container ar-page (max-width: 760px) {
   /* Phone: the board scrolls sideways, a column at a time. */
@@ -541,8 +544,7 @@
   #alpharecall-admin-app .a3-chips-wrap .ark-chips { flex-wrap: nowrap; }
   #alpharecall-admin-app .a3-search { flex: none; width: 100%; }
   #alpharecall-admin-app .a3-list { --a3-list-cols: minmax(0, 1fr) minmax(104px, auto) 36px; }
-  #alpharecall-admin-app .a3-list [role="row"] > :nth-child(1),
-  #alpharecall-admin-app .a3-list [role="row"] > :nth-child(5) { display: none; }
+  #alpharecall-admin-app .a3-list :is(.a3-list-kind, .a3-list-when) { display: none; }
   /* Stacked: the list takes the full width (flex-start would shrink it to its content). */
   #alpharecall-admin-app .a3-agenda-split { flex-direction: column; align-items: stretch; }
   #alpharecall-admin-app .a3-agenda-row { padding: 10px 8px; gap: 10px; }

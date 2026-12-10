@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { apiFetch } from "@/admin/lib/api";
 import { useApp } from "@/admin/app-context";
+import { postBulk, type BulkResult } from "@/admin/components/shared/bulk-select";
 
 export interface Visitor {
   id: number;
@@ -158,6 +159,58 @@ export function useVisitors() {
     [t]
   );
 
+  /**
+   * Block, unblock or erase (GDPR) many contacts in one request per batch, or
+   * every contact matching `filter` (the search, as the list sends it). The
+   * loaded rows change at once; the ones the server did not change go back.
+   */
+  const visitorsRef = useRef<Visitor[]>([]);
+  visitorsRef.current = visitors;
+  const bulkVisitors = useCallback(
+    async (action: "ban" | "unban" | "erase", ids: number[], filter?: Record<string, unknown>, reason?: string): Promise<BulkResult> => {
+      const touched = new Set(ids);
+      const before = visitorsRef.current.filter((v) => touched.has(v.id));
+      const patch = (v: Visitor): Visitor | null => {
+        if (action === "erase") return null;
+        return action === "ban" ? { ...v, is_banned: true, ban_reason: reason || v.ban_reason } : { ...v, is_banned: false };
+      };
+      setVisitors((prev) => prev.flatMap((v) => {
+        if (!touched.has(v.id)) return [v];
+        const next = patch(v);
+        return next ? [next] : [];
+      }));
+      const restore = (failed: Set<number>) => {
+        if (!failed.size) return;
+        setVisitors((prev) => {
+          const back = prev.map((v) => (failed.has(v.id) ? before.find((b) => b.id === v.id) ?? v : v));
+          const missing = before.filter((b) => failed.has(b.id) && !prev.some((v) => v.id === b.id));
+          return missing.length ? [...back, ...missing] : back;
+        });
+      };
+      let result: BulkResult;
+      try {
+        if (action === "erase") {
+          result = await postBulk("/gdpr/visitors/bulk-erase", {}, filter ? { filter, verb: "erase" } : { field: "ids", rows: ids });
+        } else {
+          result = await postBulk("/visitors/bulk", { action, ...(action === "ban" && reason ? { ban_reason: reason } : {}) }, filter ? { filter, verb: "update" } : { field: "ids", rows: ids });
+        }
+      } catch (error) {
+        restore(touched);
+        throw error;
+      }
+      const failed = new Set(result.failed.map((f) => Number(f.id)));
+      restore(failed);
+      if (action === "erase" && !filter) {
+        const gone = ids.filter((id) => !failed.has(id)).length;
+        setTotal((n) => (n === null ? n : Math.max(0, n - gone)));
+      }
+      // "All N" reached contacts that are not loaded: read the list again.
+      if (filter) void load(query.current);
+      return result;
+    },
+    [load]
+  );
+
   useEffect(() => {
     void load();
   }, [load]);
@@ -165,7 +218,7 @@ export function useVisitors() {
   return {
     visitors, loading, loadingMore, error, failed, search, setSearch, load, loadMore,
     total, hasMore: total !== null && visitors.length < total,
-    banVisitor, unbanVisitor, patchVisitor, removeVisitor,
+    banVisitor, unbanVisitor, patchVisitor, removeVisitor, bulkVisitors,
   };
 }
 

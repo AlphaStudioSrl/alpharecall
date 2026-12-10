@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { List, SquareKanban } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,18 +25,32 @@ import { formatNumber } from "@/admin/lib/format";
 import { useConversionsData, type ConversionCollection } from "@/admin/hooks/use-conversions-data";
 import { useFrameLayout } from "@/admin/components/layout/frame-context";
 import { Chips, IconButton, PageHead, SearchField, Segmented, type Option } from "@/admin/components/shared/kit";
+import {
+  BulkBar,
+  bulkProgressText,
+  BulkButton,
+  SelectAllBanner,
+  bulkError,
+  bulkToast,
+  failedKeys,
+  postBulk,
+  selectedText,
+  useBulkSelection,
+  type BulkFailure,
+} from "@/admin/components/shared/bulk-select";
 import { ScrollRow } from "@/admin/components/shared/scroll-row";
 import { Bones } from "@/admin/components/shared/bones";
 import { useLiveParams, useNavBadge, useNavIntent, useView } from "@/admin/lib/nav-context";
-import { Building, Calendar, Download, Mail, MessageSquare, MoreHorizontal, RefreshCw, Search, Star, Trash2 } from "@/components/icons";
+import { ArrowLeftRight, Building, Calendar, ChevronDown, Download, Mail, MessageSquare, MoreHorizontal, RefreshCw, Search, Star, Trash2 } from "@/components/icons";
 import { ConfigureResultsTools, ResultsError, ResultsState } from "./results-state";
-import { ConfirmDialog, LoadMoreBar, applyStatus, exportAll, type ConfirmRequest } from "./parts";
+import { ConfirmDialog, LoadMoreBar, applyStatus, columnLabel, exportAll, type ConfirmRequest } from "./parts";
 import { RequestBoard } from "./request-board";
 import { RequestList } from "./request-list";
 import { RequestSheet } from "./request-sheet";
 import { AgendaPage } from "./agenda-page";
 import { ALL_COLLECTIONS, urlParam, useVisibleCollections } from "./collections";
 import {
+  COLUMNS,
   KIND_ORDER,
   buildItems,
   columnFor,
@@ -43,6 +58,8 @@ import {
   kindTotals,
   kindCollection,
   kindInfo,
+  targetStatus,
+  type Column,
   type RequestItem,
   type RequestKind,
 } from "./request-model";
@@ -130,6 +147,8 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const [overrides, setOverrides] = useState<Record<string, string>>({});
+  // Rows a bulk delete is removing: hidden while its request runs.
+  const [gone, setGone] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState<Set<string>>(() => new Set());
   const [exportOpen, setExportOpen] = useState(false);
   const exportWanted = useRef(false);
@@ -166,10 +185,11 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
   const answered = searched === typed;
   const q = typed.toLowerCase();
   const shown = useMemo(
-    () => items.filter((i) => (filter === "all" || i.kind === filter)
+    () => items.filter((i) => (filter === "all" || i.kind === filter) && !gone.has(i.key)
       && ((answered && serverFiltered[i.collection]) || !q || i.haystack.includes(q))),
-    [items, filter, q, answered, serverFiltered],
+    [items, filter, q, answered, serverFiltered, gone],
   );
+  const pendingSearch = !answered;
   // The open record stays in the sheet while a search answer leaves it out
   // of the rows: the sheet must not close under the reader.
   const lastOpen = useRef<RequestItem | null>(null);
@@ -314,6 +334,129 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
     });
   }, [t]);
 
+  /* ----- Bulk actions on the list (shared/bulk-select.tsx, style a) ----- */
+  // Everything matching the type chip and the search, loaded or not.
+  const matchingTotal = filter === "all"
+    ? visible.reduce((n, c) => n + totals[c], 0)
+    : kindCollection(filter) === "submissions" ? kindCounts[filter] : totals[kindCollection(filter)];
+  const shownKeys = useMemo(() => shown.map((i) => i.key), [shown]);
+  // The typed search scopes the selection (as the conversation list does): a
+  // new term lets go of it, "all N" included, before the server has answered,
+  // so an "all N" of the old term can never run under the new one.
+  const bulkScope = `${filter}|${typed}|${mode}`;
+  const selection = useBulkSelection(shownKeys, pendingSearch ? shownKeys.length : matchingTotal, bulkScope);
+  const selCount = selection.count;
+  const [bulkBusy, setBulkBusy] = useState(false);
+  // No bulk action while a search is on its way: the rows on screen are the old answer.
+  const bulkLocked = bulkBusy || pendingSearch;
+  const selectedItems = useMemo(() => {
+    const keys = new Set(selection.selectedKeys);
+    return shown.filter((i) => keys.has(i.key));
+  }, [shown, selection.selectedKeys]);
+  // Leads have no follow-up status (an email opt-in state): "Cambia stato" leaves them out.
+  const statusKinds = (filter === "all" ? visibleKinds : [filter]).filter((k) => k !== "lead");
+  const canChangeStatus = selection.allMatching ? statusKinds.length > 0 : selectedItems.some((i) => i.kind !== "lead");
+  const bulkFilter = () => ({ kinds: filter === "all" ? visibleKinds : [filter], search: searched || undefined });
+  // What the bar stands for right now: the delete dialog reads it when it is
+  // confirmed (not when it opened), and runs only if it is still the selection
+  // it named.
+  const bulkState = { scope: bulkScope, count: selCount, all: selection.allMatching, items: selectedItems, filter: bulkFilter(), locked: bulkLocked };
+  const bulkNow = useRef(bulkState);
+  bulkNow.current = bulkState;
+  const ref = (i: RequestItem) => ({ kind: i.kind, id: Math.abs(i.id) });
+  const keyOfFailure = (f: BulkFailure) => {
+    const kind = (f.kind || "") as RequestKind;
+    if (!KIND_ORDER.includes(kind)) return "";
+    const id = Number(f.id);
+    return `${kindCollection(kind)}:${kind === "escalation" ? -id : id}`;
+  };
+
+  const bulkStatus = async (column: Column) => {
+    if (bulkLocked) return;
+    const all = selection.allMatching;
+    const leadsLeft = all ? 0 : selectedItems.filter((i) => i.kind === "lead").length;
+    // Each record's own status word for the column; one already there stays as it is.
+    const moving = selectedItems
+      .filter((i) => i.kind !== "lead")
+      .map((i) => ({ item: i, status: i.column === column ? i.status : targetStatus(i, column) }))
+      .filter((m): m is { item: RequestItem; status: string } => !!m.status);
+    const keys = moving.map((m) => m.item.key);
+    setBulkBusy(true);
+    setOverrides((prev) => ({ ...prev, ...Object.fromEntries(moving.map((m) => [m.item.key, m.status])) }));
+    setBusy((prev) => new Set([...prev, ...keys]));
+    try {
+      const result = all
+        ? await postBulk("/requests/bulk-status", { column }, { filter: { ...bulkFilter(), kinds: statusKinds }, verb: "update" })
+        : await postBulk("/requests/bulk-status", { column }, { field: "items", rows: moving.map((m) => ref(m.item)) }, (r) => r.id);
+      const failed = failedKeys(result, keyOfFailure);
+      if (all) {
+        void reload();
+      } else {
+        dataRef.current.applyStatuses(moving
+          .filter((m) => !failed.has(m.item.key))
+          .map((m) => ({ collection: m.item.collection, id: m.item.id, status: m.status })));
+      }
+      const stage = columnLabel(column, t);
+      bulkToast(t, result, (n) => interpolate(t(result.done === 1 ? "bulk.requests.statusDoneOne" : "bulk.requests.statusDone"), { n, stage }));
+      if (leadsLeft > 0) toast.message(interpolate(t(leadsLeft === 1 ? "bulk.requests.leadsKeptOne" : "bulk.requests.leadsKept"), { n: formatNumber(leadsLeft) }));
+      if (failed.size) selection.selectOnly(failed);
+      else selection.clear();
+    } catch (error) {
+      bulkError(t, error);
+    } finally {
+      // Rows the server changed now carry their status; the others go back.
+      setOverrides((prev) => { const next = { ...prev }; for (const k of keys) delete next[k]; return next; });
+      setBusy((prev) => { const next = new Set(prev); for (const k of keys) next.delete(k); return next; });
+      setBulkBusy(false);
+    }
+  };
+
+  const askBulkDelete = () => {
+    if (bulkLocked) return;
+    const asked = bulkNow.current;
+    const n = asked.count;
+    setConfirm({
+      title: n === 1 ? t("bulk.requests.deleteTitleOne") : interpolate(t("bulk.requests.deleteTitle"), { n: formatNumber(n) }),
+      description: t("bulk.cannotUndo"),
+      confirmLabel: t("bulk.delete"),
+      failed: t("bulk.failed"),
+      run: async () => {
+        // The selection as it is now, built at confirm time: if it is no longer
+        // the one the dialog counted (a new search, a reload, an "all" step),
+        // nothing is deleted.
+        const now = bulkNow.current;
+        if (now.locked || now.scope !== asked.scope || now.count !== n || now.all !== asked.all) {
+          toast.message(t("bulk.selectionChanged"));
+          return;
+        }
+        const all = now.all;
+        const items = now.items;
+        const keys = items.map((i) => i.key);
+        setBulkBusy(true);
+        // The rows leave at once; any the server keeps come back.
+        setGone((prev) => new Set([...prev, ...keys]));
+        try {
+          const result = all
+            ? await postBulk("/requests/bulk-delete", {}, { filter: now.filter, verb: "delete" })
+            : await postBulk("/requests/bulk-delete", {}, { field: "items", rows: items.map(ref) }, (r) => r.id);
+          const failed = failedKeys(result, keyOfFailure);
+          if (all) {
+            void reload();
+          } else {
+            dataRef.current.removeRows(items.filter((i) => !failed.has(i.key)).map((i) => ({ collection: i.collection, id: i.id })));
+          }
+          setOpenKey((open) => (open && keys.includes(open) && !failed.has(open) ? null : open));
+          bulkToast(t, result, (count) => interpolate(t(result.done === 1 ? "bulk.requests.deletedOne" : "bulk.requests.deleted"), { n: count }));
+          if (failed.size) selection.selectOnly(failed);
+          else selection.clear();
+        } finally {
+          setGone((prev) => { const next = new Set(prev); for (const k of keys) next.delete(k); return next; });
+          setBulkBusy(false);
+        }
+      },
+    });
+  };
+
   const askDeleteAll = (collection: DeleteAllTarget, count: number) => {
     const body = t(count === 1 ? "conversions.board.deleteAllBodyOne" : "conversions.board.deleteAllBody").replace("{count}", String(count));
     const run = {
@@ -377,7 +520,22 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
             onSetStatus={setStatus}
             onShowLeads={() => setFilter("lead")}
           />
-        : <RequestList items={shown} t={t} busy={busy} onOpen={openRequest} onSetStatus={setStatus} onDelete={askDelete} canDelete={canDelete} />;
+        : (
+          <>
+            <SelectAllBanner
+              selection={selection}
+              loadedText={interpolate(t("bulk.requests.loaded"), { n: formatNumber(selection.loadedCount) })}
+              allText={searched
+                ? interpolate(t("bulk.requests.allSearch"), { n: formatNumber(selection.total), q: searched })
+                : interpolate(t("bulk.requests.all"), { n: formatNumber(selection.total) })}
+              selectAllLabel={searched
+                ? interpolate(t("bulk.requests.selectAllNSearch"), { n: formatNumber(selection.total), q: searched })
+                : interpolate(t("bulk.requests.selectAllN"), { n: formatNumber(selection.total) })}
+              clearLabel={t("bulk.clear")}
+            />
+            <RequestList items={shown} t={t} busy={busy} onOpen={openRequest} onSetStatus={setStatus} onDelete={askDelete} canDelete={canDelete} selection={selection} />
+          </>
+        );
     }
     // A failed collection is not an empty one: its error says so above.
     if (failed.length === scope.length) return null;
@@ -534,6 +692,42 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
           ))}
         </div>
       )}
+
+      <BulkBar
+        visible={!board && selCount > 0}
+        busy={bulkBusy}
+        countText={selectedText(t, "bulk.requests", selCount)}
+        progress={bulkProgressText(t, selCount)}
+        onClear={selection.clear}
+        clearLabel={t("bulk.clear")}
+        actions={
+          <>
+            {canChangeStatus && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <BulkButton
+                    disabled={bulkLocked}
+                    icon={<ArrowLeftRight aria-hidden="true" />}
+                    label={t("bulk.changeStatus")}
+                    trailing={<ChevronDown aria-hidden="true" />}
+                  />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="center" side="top" sideOffset={8} className="a3-menu min-w-[190px]">
+                  <DropdownMenuLabel className="a3-menu-label">{t("conversions.board.moveTo")}</DropdownMenuLabel>
+                  {COLUMNS.map((column) => (
+                    <DropdownMenuItem key={column} className="a3-menu-item" onSelect={() => void bulkStatus(column)}>
+                      {columnLabel(column, t)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            {isAdmin && (
+              <BulkButton danger disabled={bulkLocked} onClick={askBulkDelete} icon={<Trash2 aria-hidden="true" />} label={t("bulk.delete")} />
+            )}
+          </>
+        }
+      />
 
       <RequestSheet
         item={openItem}

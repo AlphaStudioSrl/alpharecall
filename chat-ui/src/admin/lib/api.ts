@@ -107,6 +107,8 @@ const SCOPED_WRITES: Array<[RegExp, string[]]> = [
   [/^\/chat-threads(\/|$)/, ["/chat-threads", "/visitors", "/dashboard"]],
   [/^\/(visitors|blacklisted-visitors|gdpr)(\/|$)/, ["/visitors", "/blacklisted-visitors", "/gdpr", "/chat-threads", "/dashboard"]],
   [/^\/(tools\/(leads|appointments)|contact-submissions|feedback)(\/|$)/, ["/tools/", "/contact-submissions", "/feedback", "/dashboard"]],
+  // Richieste and Registro bulk status / delete: every kind of request at once.
+  [/^\/requests\/bulk-(status|delete)$/, ["/tools/", "/contact-submissions", "/feedback", "/requests", "/dashboard"]],
   [/^\/ui-prefs$/, ["/ui-prefs"]],
   [/^\/support-chat(\/|$)/, ["/support-chat"]],
   // A plan check, not a change of content: it used to wipe every cached and

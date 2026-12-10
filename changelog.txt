@@ -1,4 +1,7 @@
-AlphaRecall changelog: versions before 0.2.8. The current versions are in readme.txt.
+AlphaRecall changelog: versions before 0.2.9. The current versions are in readme.txt.
+
+= 0.2.8 =
+* A visitor whose record was deleted (by you, or on their request) can chat again: on the next message the chat starts a new session by itself instead of asking to reload the page, which never helped. A blocked visitor stays blocked.
 
 = 0.2.7 =
 * Chat cards redesigned: guided questions as steps, request drafts as an e-mail preview, a hand-off line naming who is coming, Sì / No feedback, discount tickets, orders with photos, charts with a cursor, stats month by month, a larger map, room cards with the stay's price, event tickets with seats left, and hours as day pills that open on the day asked. FAQ answers show as a compact list.

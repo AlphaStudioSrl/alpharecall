@@ -480,6 +480,11 @@
   #alpharecall-admin-app .ar-inbox[data-pane="details"] > :not(.ar-inbox-context) { display: none !important; }
   #alpharecall-admin-app .ar-inbox[data-pane="details"] > .ar-inbox-context { display: flex !important; }
   #alpharecall-admin-app .ar-inbox-thread { height: 100%; }
+  /* The list grows with its rows here and the frame scrolls: no scroll box of
+     its own (overflow: clip is not one), so the bulk bar sticks to the foot
+     of the screen instead of the end of a 100-row list. */
+  #alpharecall-admin-app .ar-inbox[data-pane="list"] .ar-inbox-scroll { overflow: visible; }
+  #alpharecall-admin-app .ar-inbox[data-pane="list"] > .ar-inbox-list { overflow: clip; }
   /* The thread pane fits the frame instead of growing with the transcript:
      .ar-thread-scroll is then the one that scrolls (it contains its overscroll,
      so a pane taller than the frame could not be scrolled at all) and the
@@ -519,7 +524,8 @@
 #alpharecall-admin-app .ar-contacts-skel-row .ar-skel-av { width: 26px; height: 26px; }
 
 @container ar-page (max-width: 720px) {
-  #alpharecall-admin-app .ar-contacts-table { --ark-cols: minmax(0, 1fr) auto 32px !important; }
+  /* The checkbox column (bulk actions) stays, narrow. */
+  #alpharecall-admin-app .ar-contacts-table { --ark-cols: var(--ar-bulk-colw, 20px) minmax(0, 1fr) auto 32px !important; }
   #alpharecall-admin-app .ar-contacts-table :is(.ar-col-chats, .ar-col-seen, .ar-col-consent) { display: none; }
   #alpharecall-admin-app .ar-contacts-search { flex: 1 1 100%; width: 100%; }
 }

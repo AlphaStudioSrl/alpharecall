@@ -410,7 +410,7 @@ class AlphaRecall_Client
         $headers = $this->tenant_headers($tenant_id);
         return $this->request(
             "GET",
-            "/gdpr/visitors/" . rawurlencode($visitor_token) . "/export",
+            "/gdpr/visitors/" . rawurlencode($visitor_token) . "/export?tenant_id={$tenant_id}",
             null,
             $headers
         );
@@ -421,7 +421,7 @@ class AlphaRecall_Client
         $headers = $this->tenant_headers($tenant_id);
         return $this->request(
             "POST",
-            "/gdpr/visitors/" . rawurlencode($visitor_token) . "/erase",
+            "/gdpr/visitors/" . rawurlencode($visitor_token) . "/erase?tenant_id={$tenant_id}",
             null,
             $headers
         );
@@ -432,7 +432,7 @@ class AlphaRecall_Client
         $headers = $this->tenant_headers($tenant_id);
         return $this->request(
             "PATCH",
-            "/gdpr/visitors/" . rawurlencode($visitor_token) . "/rectify",
+            "/gdpr/visitors/" . rawurlencode($visitor_token) . "/rectify?tenant_id={$tenant_id}",
             $payload,
             $headers
         );
@@ -443,7 +443,7 @@ class AlphaRecall_Client
         $headers = $this->tenant_headers($tenant_id);
         return $this->request(
             "GET",
-            "/gdpr/visitors/by-id/" . rawurlencode((string) $visitor_id) . "/export",
+            "/gdpr/visitors/by-id/" . rawurlencode((string) $visitor_id) . "/export?tenant_id={$tenant_id}",
             null,
             $headers
         );
@@ -454,7 +454,7 @@ class AlphaRecall_Client
         $headers = $this->tenant_headers($tenant_id);
         return $this->request(
             "POST",
-            "/gdpr/visitors/by-id/" . rawurlencode((string) $visitor_id) . "/erase",
+            "/gdpr/visitors/by-id/" . rawurlencode((string) $visitor_id) . "/erase?tenant_id={$tenant_id}",
             null,
             $headers
         );
@@ -465,10 +465,51 @@ class AlphaRecall_Client
         $headers = $this->tenant_headers($tenant_id);
         return $this->request(
             "PATCH",
-            "/gdpr/visitors/by-id/" . rawurlencode((string) $visitor_id) . "/rectify",
+            "/gdpr/visitors/by-id/" . rawurlencode((string) $visitor_id) . "/rectify?tenant_id={$tenant_id}",
             $payload,
             $headers
         );
+    }
+
+    /* Bulk actions of the admin lists (feat-029): one call per batch, answered {done, failed}. */
+
+    /** A filter ("Seleziona tutte le N") may reach thousands of records, each with its own side effects. */
+    private const BULK_TIMEOUT = 60;
+
+    /** Under /gdpr, like the calls above: the API reads the tenant from the query. */
+    public function gdpr_bulk_erase_visitors(int $tenant_id, array $payload): array|WP_Error
+    {
+        return $this->request("POST", "/gdpr/visitors/bulk-erase?tenant_id={$tenant_id}", $payload, $this->tenant_headers($tenant_id), false, self::BULK_TIMEOUT);
+    }
+
+    public function bulk_request_status(int $tenant_id, array $payload): array|WP_Error
+    {
+        return $this->request("POST", "/tenants/{$tenant_id}/requests/bulk-status", $payload, $this->tenant_headers($tenant_id), false, self::BULK_TIMEOUT);
+    }
+
+    public function bulk_request_delete(int $tenant_id, array $payload): array|WP_Error
+    {
+        return $this->request("POST", "/tenants/{$tenant_id}/requests/bulk-delete", $payload, $this->tenant_headers($tenant_id), false, self::BULK_TIMEOUT);
+    }
+
+    public function bulk_chat_threads(int $tenant_id, array $payload): array|WP_Error
+    {
+        return $this->request("POST", "/tenants/{$tenant_id}/chat-threads/bulk", $payload, $this->tenant_headers($tenant_id), false, self::BULK_TIMEOUT);
+    }
+
+    public function bulk_visitors(int $tenant_id, array $payload): array|WP_Error
+    {
+        return $this->request("POST", "/tenants/{$tenant_id}/visitors/bulk", $payload, $this->tenant_headers($tenant_id), false, self::BULK_TIMEOUT);
+    }
+
+    public function bulk_delete_documents(int $tenant_id, array $payload): array|WP_Error
+    {
+        return $this->request("POST", "/tenants/{$tenant_id}/documents/bulk-delete", $payload, $this->tenant_headers($tenant_id), false, self::BULK_TIMEOUT);
+    }
+
+    public function bulk_helpdesk(int $tenant_id, array $payload): array|WP_Error
+    {
+        return $this->request("POST", "/tenants/{$tenant_id}/helpdesk/bulk", $payload, $this->tenant_headers($tenant_id), false, self::BULK_TIMEOUT);
     }
 
     public function create_chat_thread_message(int $tenant_id, int $thread_id, array $payload): array|WP_Error

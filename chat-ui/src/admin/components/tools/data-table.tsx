@@ -12,6 +12,9 @@ import { Trash2 } from "@/components/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApp } from "@/admin/app-context";
 import { Bones } from "@/admin/components/shared/bones";
+import { HeaderCheck, RowCheck, type BulkSelection } from "@/admin/components/shared/bulk-select";
+import { interpolate } from "@/admin/lib/i18n";
+import { cn } from "@/admin/lib/utils";
 
 interface Column {
   key: string;
@@ -30,6 +33,10 @@ interface DataTableProps {
   deleteQuestion?: string;
   /** Bone registry key. Distinct per table -- see DataTable's body. */
   bonesName?: string;
+  /** Bulk actions: a narrow checkbox column first (style a of shared/bulk-select.tsx). */
+  selection?: BulkSelection;
+  /** "Seleziona {name}" for a row's checkbox. */
+  rowLabel?: (row: Record<string, unknown>) => string;
 }
 
 export function DataTable({
@@ -40,6 +47,8 @@ export function DataTable({
   onDelete,
   deleteQuestion,
   bonesName,
+  selection,
+  rowLabel,
 }: DataTableProps) {
   const { t } = useApp();
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -80,6 +89,11 @@ export function DataTable({
     <Table>
       <TableHeader>
         <TableRow>
+          {selection && (
+            <TableHead className="ar-bulk-th">
+              <HeaderCheck selection={selection} label={t("bulk.tools.selectAllLoaded")} />
+            </TableHead>
+          )}
           {columns.map((col) => (
             <TableHead key={col.key}>{col.label}</TableHead>
           ))}
@@ -87,8 +101,20 @@ export function DataTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {data.map((row, idx) => (
-          <TableRow key={(row.id as string) || idx}>
+        {data.map((row, idx) => {
+          const key = String(row.id ?? idx);
+          const selected = !!selection && selection.isSelected(key);
+          return (
+          <TableRow key={(row.id as string) || idx} className={selection ? cn("ar-bulk-row", selected && "ar-bulk-on") : undefined}>
+            {selection && (
+              <TableCell className="ar-bulk-td">
+                <RowCheck
+                  checked={selected}
+                  onToggle={() => selection.toggle(key)}
+                  label={interpolate(t("bulk.selectRow"), { name: rowLabel ? rowLabel(row) : key })}
+                />
+              </TableCell>
+            )}
             {columns.map((col) => (
               <TableCell key={col.key}>
                 {col.render
@@ -129,7 +155,8 @@ export function DataTable({
               </TableCell>
             )}
           </TableRow>
-        ))}
+          );
+        })}
       </TableBody>
     </Table>
       )}

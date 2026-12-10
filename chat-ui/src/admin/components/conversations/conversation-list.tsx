@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { ListFilter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,8 +14,26 @@ import { useApp } from "@/admin/app-context";
 import { NavLink } from "@/admin/lib/nav-context";
 import { cn } from "@/admin/lib/utils";
 import { Avatar, Empty, IconButton, ListItem, SearchField, Segmented, Status, Tag } from "@/admin/components/shared/kit";
-import { needsPerson, searchTerm, type ChatThread, type ConversationFilter, type SearchStatus } from "@/admin/hooks/use-conversations";
-import { MessageSquare, Search, Star, Users, X, Loader2 } from "@/components/icons";
+import { isClosed, needsPerson, searchTerm, type BulkThreadAction, type ChatThread, type ConversationFilter, type SearchStatus } from "@/admin/hooks/use-conversations";
+import { Check, CheckCheck, MessageSquare, RotateCcw, Search, Star, Trash2, Users, X, Loader2 } from "@/components/icons";
+import {
+  BulkBar,
+  BulkButton,
+  HeaderCheck,
+  RowCheck,
+  SelectAllBanner,
+  bulkError,
+  bulkToast,
+  failedKeys,
+  selectedText,
+  useBulkSelection,
+  useLongPress,
+  type BulkResult,
+  bulkProgressText,
+} from "@/admin/components/shared/bulk-select";
+import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
+import { interpolate } from "@/admin/lib/i18n";
+import { formatNumber } from "@/admin/lib/format";
 import { previewText, previewTitle, smartTime, tf, threadStatus, useBotName, visitorEmail, visitorName } from "./inbox-format";
 import { personName } from "@/admin/lib/record-fields";
 
@@ -47,6 +65,14 @@ interface ConversationListProps {
   /** The chosen team member, or null for every chat. */
   operatorId?: number | null;
   onOperatorChange?: (id: number | null) => void;
+  /**
+   * Bulk actions (feat-029): resolve, reopen, read or delete the chats picked
+   * in the list, or every chat `bulkScope.filter` matches ("Seleziona tutte
+   * le N"). Without it the list has no checkboxes.
+   */
+  onBulk?: (action: BulkThreadAction, ids: number[], filter?: Record<string, unknown>) => Promise<BulkResult>;
+  /** What "all N" means here: how many chats match the tab and search, and the filter that names them (null: only the loaded ones). */
+  bulkScope?: { total: number; filter: Record<string, unknown> | null };
 }
 
 const TABS: ConversationFilter[] = ["attention", "ai", "all"];
@@ -74,10 +100,63 @@ export function ConversationList({
   operators = [],
   operatorId = null,
   onOperatorChange,
+  onBulk,
+  bulkScope,
 }: ConversationListProps) {
   const { t } = useApp();
   const bot = useBotName();
   const [searchDraft, setSearchDraft] = useSearchDraft(search, onSearchChange);
+
+  /* ----- Bulk actions (shared/bulk-select.tsx, style c: the box over the avatar) ----- */
+  const threadKeys = useMemo(() => threads.map((th) => String(th.id)), [threads]);
+  const canSelectAll = !!bulkScope?.filter;
+  const selection = useBulkSelection(
+    threadKeys,
+    canSelectAll ? Math.max(bulkScope!.total, threads.length) : threads.length,
+    `${filter}|${searchTerm(search)}|${operatorId}|${visitorFilter?.name ?? ""}`,
+    "c",
+  );
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const selCount = selection.count;
+  const selText = selectedText(t, "bulk.conversations", selCount);
+  const picked = useMemo(() => {
+    const keys = new Set(selection.selectedKeys);
+    return threads.filter((th) => keys.has(String(th.id)));
+  }, [threads, selection.selectedKeys]);
+  // Risolvi while anything picked is open, Riapri once every one is closed.
+  const allClosed = !selection.allMatching && picked.length > 0 && picked.every(isClosed);
+  const anyUnread = selection.allMatching || picked.some((th) => (th.unread_count ?? 0) > 0);
+
+  const runBulk = async (action: BulkThreadAction, doneKey: string) => {
+    if (!onBulk || bulkBusy) return;
+    const all = selection.allMatching && canSelectAll;
+    const ids = picked.map((th) => th.id);
+    setBulkBusy(true);
+    try {
+      const result = await onBulk(action, ids, all ? bulkScope!.filter! : undefined);
+      bulkToast(t, result, (n) => interpolate(t(`${doneKey}${result.done === 1 ? "One" : ""}`), { n }));
+      const failed = failedKeys(result, (f) => String(f.id));
+      if (failed.size) selection.selectOnly(failed);
+      else selection.clear();
+    } catch (error) {
+      bulkError(t, error);
+      throw error;
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+  const askBulkDelete = () => {
+    const n = selCount;
+    setConfirm({
+      title: n === 1 ? t("bulk.conversations.deleteTitleOne") : interpolate(t("bulk.conversations.deleteTitle"), { n: formatNumber(n) }),
+      description: t("bulk.cannotUndo"),
+      confirmLabel: t("bulk.delete"),
+      failed: t("bulk.failed"),
+      // runBulk has told the user already; the dialog only closes.
+      run: () => runBulk("delete", "bulk.conversations.deleted").catch(() => {}),
+    });
+  };
   const label = (f: ConversationFilter) => tf(t, `inboxPage.filters.${f}`, { bot });
   const tabValue = TABS.includes(filter) ? filter : ("" as ConversationFilter);
   const extra = MORE.includes(filter) ? filter : null;
@@ -221,18 +300,42 @@ export function ConversationList({
         ) : threads.length === 0 ? (
           error ? null : <EmptyList filter={filter} search={term} operator={operatorName} bot={bot} elsewhere={elsewhere} onShowAll={() => onFilterChange("all")} />
         ) : (
-          <ul className="ar-inbox-items">
-            {threads.map((thread) => (
-              <ThreadRow
-                key={thread.id}
-                thread={thread}
-                active={selectedThreadId === thread.id}
-                onSelect={onSelectThread}
-                onPrefetch={onPrefetchThread}
-                bot={bot}
+          <>
+            {onBulk && selection.showAll && (
+              <div className="ar-bulk-listhead">
+                <HeaderCheck selection={selection} label={t("bulk.conversations.selectAllLoaded")} />
+                <span>{selText}</span>
+              </div>
+            )}
+            {onBulk && canSelectAll && (
+              <SelectAllBanner
+                selection={selection}
+                className="mx-1.5"
+                loadedText={interpolate(t("bulk.conversations.loaded"), { n: formatNumber(selection.loadedCount) })}
+                allText={interpolate(t("bulk.conversations.all"), { n: formatNumber(selection.total) })}
+                selectAllLabel={interpolate(t("bulk.conversations.selectAllN"), { n: formatNumber(selection.total) })}
+                clearLabel={t("bulk.clear")}
               />
-            ))}
-          </ul>
+            )}
+            <ul
+              className="ar-inbox-items"
+              data-bulk-selecting={onBulk && selection.showAll ? "" : undefined}
+            >
+              {threads.map((thread) => (
+                <ThreadRow
+                  key={thread.id}
+                  thread={thread}
+                  active={selectedThreadId === thread.id}
+                  onSelect={onSelectThread}
+                  onPrefetch={onPrefetchThread}
+                  bot={bot}
+                  selected={selection.isSelected(String(thread.id))}
+                  clickToggles={selection.clickToggles}
+                  onToggle={onBulk ? selection.toggle : undefined}
+                />
+              ))}
+            </ul>
+          </>
         )}
         {/* Also under an empty list: tabs, search and the visitor filter only
             see the loaded pages, so older matches may be one click away. */}
@@ -244,7 +347,45 @@ export function ConversationList({
             </Button>
           </div>
         )}
+        <BulkBar
+          className="ar-bulk-compact"
+          visible={!!onBulk && selCount > 0}
+          busy={bulkBusy}
+          countText={selText}
+          progress={bulkProgressText(t, selCount)}
+          onClear={selection.clear}
+          clearLabel={t("bulk.clear")}
+          actions={
+            <>
+              {allClosed ? (
+                <BulkButton
+                  disabled={bulkBusy}
+                  onClick={() => void runBulk("reopen", "bulk.conversations.reopened").catch(() => {})}
+                  icon={<RotateCcw aria-hidden="true" />}
+                  label={t("bulk.conversations.reopen")}
+                />
+              ) : (
+                <BulkButton
+                  disabled={bulkBusy}
+                  onClick={() => void runBulk("close", "bulk.conversations.resolved").catch(() => {})}
+                  icon={<Check aria-hidden="true" />}
+                  label={t("bulk.conversations.resolve")}
+                />
+              )}
+              {anyUnread && (
+                <BulkButton
+                  disabled={bulkBusy}
+                  onClick={() => void runBulk("read", "bulk.conversations.read").catch(() => {})}
+                  icon={<CheckCheck aria-hidden="true" />}
+                  label={t("bulk.conversations.markRead")}
+                />
+              )}
+              <BulkButton danger disabled={bulkBusy} onClick={askBulkDelete} icon={<Trash2 aria-hidden="true" />} label={t("bulk.delete")} />
+            </>
+          }
+        />
       </div>
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={t} />
     </div>
   );
 }
@@ -258,13 +399,20 @@ export const ROW_PREFETCH_DELAY_MS = 120;
  * another chat or a quiet poll renders only the rows that changed. The time
  * on each row is refreshed by `minute`, which ticks once a minute.
  */
-const ThreadRow = memo(function ThreadRow({ thread, active, onSelect, onPrefetch, bot }: {
+const ThreadRow = memo(function ThreadRow({ thread, active, onSelect, onPrefetch, bot, selected = false, clickToggles = false, onToggle }: {
   thread: ChatThread;
   active: boolean;
   onSelect: (id: number) => void;
   onPrefetch?: (id: number) => void;
   bot: string;
+  /** Bulk selection (style c): the box over the avatar, and whether this row is ticked. */
+  selected?: boolean;
+  clickToggles?: boolean;
+  onToggle?: (key: string) => void;
 }) {
+  const key = String(thread.id);
+  const toggle = () => onToggle?.(key);
+  const longPress = useLongPress(toggle);
   const { t } = useApp();
   // Read ahead only when the pointer stays: sweeping across the list sends nothing.
   const prefetchTimer = useRef<number | null>(null);
@@ -288,12 +436,31 @@ const ThreadRow = memo(function ThreadRow({ thread, active, onSelect, onPrefetch
   const unread = thread.unread_count ?? 0;
   const preview = previewText(thread);
   const left = needsPerson(thread) ? thread.visitor_left : null;
+  const checkLabel = interpolate(t("bulk.selectRow"), { name });
   return (
-    <li>
+    <li className={cn(onToggle && "ar-bulk-li", selected && "ar-bulk-on")}>
+      {onToggle && <RowCheck checked={selected} onToggle={toggle} label={checkLabel} />}
       <ListItem
-        active={active}
-        onClick={() => { cancelPrefetch(); onSelect(thread.id); }}
-        rootProps={{ onPointerEnter: schedulePrefetch, onPointerLeave: cancelPrefetch, onFocus: schedulePrefetch, onBlur: cancelPrefetch }}
+        active={active && !selected}
+        onClick={() => {
+          if (longPress.consumeClick()) return;
+          if (clickToggles && onToggle) { toggle(); return; }
+          cancelPrefetch();
+          onSelect(thread.id);
+        }}
+        rootProps={{
+          onPointerEnter: schedulePrefetch,
+          onPointerLeave: () => { cancelPrefetch(); longPress.onPointerLeave(); },
+          onFocus: schedulePrefetch,
+          onBlur: cancelPrefetch,
+          ...(onToggle ? {
+            onPointerDown: longPress.onPointerDown,
+            onPointerUp: longPress.onPointerUp,
+            onPointerMove: longPress.onPointerMove,
+            onPointerCancel: longPress.onPointerCancel,
+            onContextMenu: longPress.onContextMenu,
+          } : {}),
+        }}
         className={cn("ar-inbox-item", unread > 0 && "ar-inbox-item-unread")}
         leading={<Avatar name={avatarName(thread, t("common.visitor"))} src={thread.visitor?.avatar_url} />}
         title={

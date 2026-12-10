@@ -1,0 +1,244 @@
+/* ─── Multi-select and bulk actions (feat-029, styles a and c: see bulk-select.tsx) ─── */
+
+/* A checkbox with a bigger hit area than its 16px box. */
+#alpharecall-admin-app .ar-bulk-check {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  cursor: pointer;
+}
+#alpharecall-admin-app .ar-bulk-check .ar-ui-check { cursor: pointer; }
+/*
+ * An empty box reads as a checkbox, not as a grey square: the panel colour
+ * with a drawn edge (neutral ink, inset; not a ring or an outline). Ticked,
+ * it is the shared ink box.
+ */
+#alpharecall-admin-app .ar-bulk-check .ar-ui-check[data-state="unchecked"] {
+  background: var(--ar-panel);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ar-ink) 42%, transparent) !important;
+}
+#alpharecall-admin-app .ar-bulk-check:hover .ar-ui-check[data-state="unchecked"] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ar-ink) 70%, transparent) !important;
+}
+/* (!important: ui-surfaces.css clears every button's shadow with !important.) */
+/* Keyboard focus stays neutral: the box darkens, no ring. */
+#alpharecall-admin-app .ar-bulk-check .ar-ui-check:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ar-ink) !important;
+}
+#alpharecall-admin-app .ar-bulk-check .ar-ui-check:is([data-state="checked"], [data-state="indeterminate"]):focus-visible {
+  box-shadow: 0 0 0 2px var(--ar-panel), 0 0 0 3.5px color-mix(in srgb, var(--ar-ink) 45%, transparent) !important;
+}
+
+/*
+ * A selected row: a neutral tint lighter than the grey of the neutral tags
+ * ("Contatto", "Feedback") and of the placeholder avatar, which turn one step
+ * darker on it so they never melt into the row. Never a ring or an outline.
+ */
+#alpharecall-admin-app {
+  --ar-bulk-tint: color-mix(in srgb, var(--ar-ink) 5.5%, var(--ar-panel));
+  --ar-bulk-on-tint: color-mix(in srgb, var(--ar-ink) 13%, var(--ar-panel));
+}
+#alpharecall-admin-app .ark-tr.ar-bulk-on,
+#alpharecall-admin-app .ark-tr.ar-bulk-on:hover,
+#alpharecall-admin-app .ar-bulk-on > .ark-li,
+#alpharecall-admin-app .ar-bulk-row.ar-bulk-on { background: var(--ar-bulk-tint) !important; }
+#alpharecall-admin-app .ar-bulk-on :is(.ark-b-mute, .a3-av-none, .ar-av-none) { background: var(--ar-bulk-on-tint); }
+
+/* ─── Style a: the checkbox column ─── */
+#alpharecall-admin-app .ar-bulk-col {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  overflow: visible;
+  min-width: 0;
+  padding-right: 0;
+}
+#alpharecall-admin-app .ar-bulk-col > .ar-bulk-check { margin-left: -2px; }
+/* A phone keeps the column narrow, so the names next to it keep their room. */
+@container ar-page (max-width: 760px) {
+  #alpharecall-admin-app .ar-bulk-table { --ar-bulk-colw: 16px; }
+  #alpharecall-admin-app .ar-bulk-table > .ark-tr { column-gap: 10px; padding-inline: 8px; }
+  #alpharecall-admin-app .ar-bulk-table .ar-bulk-col > .ar-bulk-check { margin-left: -4px; }
+}
+
+/* ─── Style c: the checkbox sits where the avatar is ─── */
+#alpharecall-admin-app .ar-bulk-li { position: relative; }
+#alpharecall-admin-app .ar-bulk-li > .ar-bulk-check {
+  position: absolute;
+  z-index: 1;
+  /* Centred on the 32px avatar of the row (10px padding + 16px - half the 24px box). */
+  top: 14px;
+  left: 14px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+#alpharecall-admin-app .ar-bulk-li .ark-li > .ark-av { transition: opacity 0.12s; }
+#alpharecall-admin-app :is(.ar-bulk-li:hover, .ar-bulk-li:focus-within, [data-bulk-selecting] .ar-bulk-li) > .ar-bulk-check { opacity: 1; }
+#alpharecall-admin-app :is(.ar-bulk-li:hover, .ar-bulk-li:focus-within, [data-bulk-selecting] .ar-bulk-li) .ark-li > .ark-av { opacity: 0; }
+/* Touch screens have no hover: the box shows only while selecting (long-press starts it). */
+@media (hover: none) {
+  #alpharecall-admin-app .ar-bulk-li:not([data-bulk-selecting] *):hover > .ar-bulk-check { opacity: 0; }
+  #alpharecall-admin-app .ar-bulk-li:not([data-bulk-selecting] *):hover .ark-li > .ark-av { opacity: 1; }
+}
+
+/* "Seleziona tutte" above the conversations, lined up with the rows' boxes. */
+#alpharecall-admin-app .ar-bulk-listhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 12px 4px 14px;
+  font-size: 12px;
+  color: var(--ar-ink-3);
+}
+
+/* ─── Gmail's step: "Seleziona tutte le N" ─── */
+#alpharecall-admin-app .ar-bulk-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 9px 14px;
+  margin: 0 0 8px;
+  border-radius: 11px;
+  background: var(--ar-fill);
+  color: var(--ar-ink-2);
+  font-size: 12.5px;
+  text-align: center;
+}
+#alpharecall-admin-app .ar-bulk-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ar-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--ar-ink) 35%, transparent);
+  cursor: pointer;
+}
+#alpharecall-admin-app .ar-bulk-link:hover,
+#alpharecall-admin-app .ar-bulk-link:focus-visible { text-decoration-color: currentColor; outline: none; }
+
+/* ─── The bar: ink, floating at the bottom of the list ─── */
+/*
+ * Sticky and in the flow: while the list scrolls the bar floats over it, and
+ * at the end of the list it takes its own room (its height plus the gap), so
+ * the last rows always scroll out from under it.
+ */
+#alpharecall-admin-app .ar-bulk-dock {
+  position: sticky;
+  bottom: 16px;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+  padding-bottom: 4px;
+  pointer-events: none;
+}
+#alpharecall-admin-app .ar-bulk-bar {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 5px 5px 5px 16px;
+  border-radius: 14px;
+  background: var(--ar-ink);
+  color: var(--ar-on-ink);
+  box-shadow: var(--ar-sh-float), 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+  animation: ar-bulk-in 0.16s ease-out;
+}
+@keyframes ar-bulk-in { from { transform: translateY(8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #alpharecall-admin-app .ar-bulk-bar { animation: none; } }
+#alpharecall-admin-app .ar-bulk-count { font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#alpharecall-admin-app .ar-bulk-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 8px 0 12px;
+  background: color-mix(in srgb, var(--ar-on-ink) 22%, transparent);
+  flex: none;
+}
+#alpharecall-admin-app .ar-bulk-actions { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+#alpharecall-admin-app .ar-bulk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#alpharecall-admin-app .ar-bulk-btn :is(svg, .ar-aicon) { width: 15px; height: 15px; flex: none; }
+#alpharecall-admin-app .ar-bulk-btn:hover:not(:disabled),
+#alpharecall-admin-app .ar-bulk-btn:focus-visible,
+#alpharecall-admin-app .ar-bulk-btn[data-state="open"] {
+  background: color-mix(in srgb, var(--ar-on-ink) 13%, transparent);
+  outline: none;
+  box-shadow: none;
+}
+#alpharecall-admin-app .ar-bulk-btn:disabled { opacity: 0.45; cursor: default; }
+#alpharecall-admin-app .ar-bulk-danger { color: color-mix(in srgb, var(--ar-red) 45%, #fff); }
+#alpharecall-admin-app .ar-bulk-clear { color: color-mix(in srgb, var(--ar-on-ink) 72%, transparent); }
+#alpharecall-admin-app .ar-bulk-bar[aria-busy="true"] .ar-bulk-actions { opacity: 0.55; pointer-events: none; }
+
+/* Narrow panes (the conversation list, phones): the clear button is only its X. */
+#alpharecall-admin-app .ar-bulk-compact .ar-bulk-bar { padding-left: 14px; }
+#alpharecall-admin-app .ar-bulk-compact .ar-bulk-sep { margin: 0 4px 0 8px; }
+#alpharecall-admin-app .ar-bulk-compact .ar-bulk-btn { padding: 0 7px; gap: 5px; }
+#alpharecall-admin-app .ar-bulk-compact .ar-bulk-clear-text,
+#alpharecall-admin-app .ar-bulk-many .ar-bulk-clear-text {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+@container ar-page (max-width: 760px) {
+  #alpharecall-admin-app .ar-bulk-dock { bottom: 12px; }
+  #alpharecall-admin-app .ar-bulk-bar { padding-left: 14px; max-width: calc(100% - 8px); }
+  #alpharecall-admin-app .ar-bulk-sep { margin: 0 4px 0 8px; }
+  #alpharecall-admin-app .ar-bulk-btn { padding: 0 9px; }
+  #alpharecall-admin-app .ar-bulk-clear-text {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+}
+/* Style a in the shadcn tables (Registro strumenti). */
+#alpharecall-admin-app :is(th.ar-bulk-th, td.ar-bulk-td) { width: 34px; padding-right: 0; }
+#alpharecall-admin-app tr.ar-bulk-row:hover:not(.ar-bulk-on) { background: var(--ar-fill); }
+
+/*
+ * Narrow places (the conversation list pane, phones): two rows, the count with
+ * the clear X, then the actions with their names, wrapping if they must. One
+ * row cut "Elimina" off at the right edge of a phone.
+ */
+#alpharecall-admin-app .ar-bulk-compact .ar-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  width: calc(100% - 8px);
+  padding: 4px 4px 4px 14px;
+}
+#alpharecall-admin-app .ar-bulk-compact .ar-bulk-count { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#alpharecall-admin-app .ar-bulk-compact .ar-bulk-sep { display: none; }
+#alpharecall-admin-app .ar-bulk-compact .ar-bulk-clear { order: 1; }
+#alpharecall-admin-app .ar-bulk-compact .ar-bulk-actions { order: 2; flex: 1 0 100%; flex-wrap: wrap; margin-left: -7px; }
+@container ar-page (max-width: 520px) {
+  #alpharecall-admin-app .ar-bulk-bar {
+    display: flex;
+    flex-wrap: wrap;
+    width: calc(100% - 8px);
+    padding: 4px 4px 4px 14px;
+  }
+  #alpharecall-admin-app .ar-bulk-count { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #alpharecall-admin-app .ar-bulk-sep { display: none; }
+  #alpharecall-admin-app .ar-bulk-clear { order: 1; }
+  #alpharecall-admin-app .ar-bulk-actions { order: 2; flex: 1 0 100%; flex-wrap: wrap; margin-left: -9px; }
+}

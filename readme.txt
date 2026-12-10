@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.8
+Stable tag: 0.2.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -229,7 +229,7 @@ The libraries compiled into the scripts, each with the public repository of its 
 * @mapbox/point-geometry 1.1.0: https://github.com/mapbox/point-geometry
 * @mapbox/vector-tile 2.0.5: https://github.com/mapbox/vector-tile-js
 * @protomaps/basemaps 5.7.2: https://github.com/protomaps/basemaps
-* @radix-ui/number 1.1.1, @radix-ui/primitive 1.1.3, @radix-ui/react-arrow 1.1.7, @radix-ui/react-collapsible 1.1.12, @radix-ui/react-collection 1.1.7, @radix-ui/react-compose-refs 1.1.2, @radix-ui/react-context 1.1.2, @radix-ui/react-dialog 1.1.15, @radix-ui/react-direction 1.1.1, @radix-ui/react-dismissable-layer 1.1.11, @radix-ui/react-dropdown-menu 2.1.16, @radix-ui/react-focus-guards 1.1.3, @radix-ui/react-focus-scope 1.1.7, @radix-ui/react-id 1.1.1, @radix-ui/react-label 2.1.8, @radix-ui/react-menu 2.1.16, @radix-ui/react-popover 1.1.15, @radix-ui/react-popper 1.2.8, @radix-ui/react-portal 1.1.9, @radix-ui/react-presence 1.1.5, @radix-ui/react-primitive 2.1.3, @radix-ui/react-primitive 2.1.4, @radix-ui/react-roving-focus 1.1.11, @radix-ui/react-select 2.2.6, @radix-ui/react-separator 1.1.8, @radix-ui/react-slot 1.2.3, @radix-ui/react-slot 1.2.4, @radix-ui/react-switch 1.2.6, @radix-ui/react-tabs 1.1.13, @radix-ui/react-use-callback-ref 1.1.1, @radix-ui/react-use-controllable-state 1.2.2, @radix-ui/react-use-escape-keydown 1.1.1, @radix-ui/react-use-layout-effect 1.1.1, @radix-ui/react-use-previous 1.1.1, @radix-ui/react-use-size 1.1.1, @radix-ui/react-visually-hidden 1.2.3: https://github.com/radix-ui/primitives
+* @radix-ui/number 1.1.1, @radix-ui/primitive 1.1.3, @radix-ui/react-arrow 1.1.7, @radix-ui/react-checkbox 1.3.3, @radix-ui/react-collapsible 1.1.12, @radix-ui/react-collection 1.1.7, @radix-ui/react-compose-refs 1.1.2, @radix-ui/react-context 1.1.2, @radix-ui/react-dialog 1.1.15, @radix-ui/react-direction 1.1.1, @radix-ui/react-dismissable-layer 1.1.11, @radix-ui/react-dropdown-menu 2.1.16, @radix-ui/react-focus-guards 1.1.3, @radix-ui/react-focus-scope 1.1.7, @radix-ui/react-id 1.1.1, @radix-ui/react-label 2.1.8, @radix-ui/react-menu 2.1.16, @radix-ui/react-popover 1.1.15, @radix-ui/react-popper 1.2.8, @radix-ui/react-portal 1.1.9, @radix-ui/react-presence 1.1.5, @radix-ui/react-primitive 2.1.3, @radix-ui/react-primitive 2.1.4, @radix-ui/react-roving-focus 1.1.11, @radix-ui/react-select 2.2.6, @radix-ui/react-separator 1.1.8, @radix-ui/react-slot 1.2.3, @radix-ui/react-slot 1.2.4, @radix-ui/react-switch 1.2.6, @radix-ui/react-tabs 1.1.13, @radix-ui/react-use-callback-ref 1.1.1, @radix-ui/react-use-controllable-state 1.2.2, @radix-ui/react-use-escape-keydown 1.1.1, @radix-ui/react-use-layout-effect 1.1.1, @radix-ui/react-use-previous 1.1.1, @radix-ui/react-use-size 1.1.1, @radix-ui/react-visually-hidden 1.2.3: https://github.com/radix-ui/primitives
 * @standard-community/standard-json 0.3.5: https://github.com/standard-community/standard-json
 * @tambo-ai/react 0.75.0: https://github.com/tambo-ai/tambo
 * @tambo-ai/typescript-sdk 0.90.0: https://github.com/tambo-ai/typescript-sdk
@@ -367,7 +367,10 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.2.8 =
-* A visitor whose record was deleted (by you, or on their request) can chat again: on the next message the chat starts a new session by itself instead of asking to reload the page, which never helped. A blocked visitor stays blocked.
+= 0.2.9 =
+* Bulk actions: tick several rows, or every row that matches the current filter and search, and act on all of them at once. Requests: change status, delete. Logbook (appointments, leads): delete. Conversations: resolve or reopen, mark as read, delete. Contacts: block with one reason, unblock, erase data (WordPress administrators only). Sources: remove from the knowledge base, exclude from or include in the sync. FAQ: turn on, turn off, delete; prepared answers: approve, discard. Unanswered questions: ignore, with undo.
+* Acting on every matching row goes 500 at a time, with progress in the bar; a failure stops it and says how many were done.
+* Every bulk delete asks first and says how many records it removes. If some records cannot be changed, a message says how many and they stay selected.
+* Contacts: exporting, correcting or erasing one person's data (GDPR) works again.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

@@ -22,6 +22,8 @@ import {
   Wand2,
   Globe,
   Check,
+  Eye,
+  EyeOff,
 } from "@/components/icons";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
@@ -37,6 +39,7 @@ import { PageHead, Chips, SearchField, IconButton, Tag, Toggle, Empty } from "@/
 import { ScrollRow } from "@/admin/components/shared/scroll-row";
 import { assistantName } from "@/admin/components/assistant/shared";
 import { interpolate, named, plural } from "@/admin/lib/i18n";
+import { formatNumber } from "@/admin/lib/format";
 import {
   useHelpdeskCategories,
   type HelpdeskCategory,
@@ -62,6 +65,18 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Bones } from "@/admin/components/shared/bones";
+import {
+  BulkBar,
+  BulkButton,
+  HeaderCheck,
+  RowCheck,
+  SelectAllBanner,
+  bulkError,
+  bulkToast,
+  selectedText,
+  useBulkSelection,
+} from "@/admin/components/shared/bulk-select";
+import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
 
 /* ─── Inline modal (renders INSIDE #alpharecall-admin-app, NOT via Radix portal) ─── */
 
@@ -172,6 +187,8 @@ function SortableFaqItem({
   onToggle,
   onRemove,
   sortable,
+  selected,
+  onSelect,
 }: {
   item: HelpdeskItem;
   open: boolean;
@@ -180,6 +197,9 @@ function SortableFaqItem({
   onToggle: (enabled: boolean) => void;
   onRemove: () => void;
   sortable: boolean;
+  /** Bulk actions: the row's checkbox (style a). */
+  selected?: boolean;
+  onSelect?: () => void;
 }) {
   const { t } = useApp();
   const {
@@ -204,7 +224,7 @@ function SortableFaqItem({
     <div
       ref={setNodeRef}
       style={style}
-      className={cn("as-faq-item", !isEnabled && "as-faq-off")}
+      className={cn("as-faq-item", !isEnabled && "as-faq-off", onSelect && "ar-bulk-row", selected && "ar-bulk-on")}
       data-dragging={isDragging || undefined}
     >
       <div className="as-faq-head">
@@ -220,6 +240,9 @@ function SortableFaqItem({
           </button>
         ) : (
           <span className="as-faq-grip" aria-hidden="true" style={{ cursor: "default", opacity: 0 }} />
+        )}
+        {onSelect && (
+          <RowCheck checked={!!selected} onToggle={onSelect} label={interpolate(t("bulk.selectRow"), { name: item.question })} />
         )}
         <button
           type="button"
@@ -283,7 +306,16 @@ function Suggestions({
   onWriteGap,
   onDismissGap,
   busyId,
+  onBulkDrafts,
+  clearNonce,
+  onSelectStart,
 }: {
+  /** Bumped when the FAQ list starts a selection: one bar at a time. */
+  clearNonce: number;
+  /** A draft was ticked: the FAQ list drops its selection. */
+  onSelectStart: () => void;
+  /** Bulk Approva / Scarta of the drafted answers (the ids picked). */
+  onBulkDrafts: (action: "approve" | "delete", ids: Array<number | string>) => Promise<Array<number | string>>;
   drafts: HelpdeskItem[];
   /** Questions the assistant could not answer: they need an answer written. */
   gaps: KnowledgeGap[];
@@ -306,6 +338,46 @@ function Suggestions({
   // The preview keeps one unanswered question in view next to the drafts.
   const preview = drafts.length >= 3 && gaps.length ? [...all.slice(0, 2), all[drafts.length]] : all.slice(0, 3);
   const shown = showAll ? all : preview;
+
+  /* ----- Bulk Approva / Scarta of the drafts (shared/bulk-select.tsx, style a) ----- */
+  const shownDraftKeys = useMemo(
+    () => shown.flatMap((e) => (e.kind === "draft" ? [String(e.item.id)] : [])),
+    [shown]
+  );
+  const draftSel = useBulkSelection(shownDraftKeys, drafts.length, "drafts");
+  const clearDrafts = draftSel.clear;
+  useEffect(() => {
+    if (clearNonce) clearDrafts();
+  }, [clearNonce, clearDrafts]);
+  const draftsSelecting = draftSel.count > 0;
+  useEffect(() => {
+    if (draftsSelecting) onSelectStart();
+  }, [draftsSelecting]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const pickedDrafts = () => (draftSel.allMatching ? drafts : drafts.filter((d) => draftSel.isSelected(String(d.id))));
+  const runDrafts = async (action: "approve" | "delete") => {
+    const ids = pickedDrafts().map((d) => d.id);
+    if (!ids.length) return;
+    setBulkBusy(true);
+    try {
+      const failed = await onBulkDrafts(action, ids);
+      if (failed.length) draftSel.selectOnly(new Set(failed.map(String)));
+      else draftSel.clear();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+  const askDiscard = () => {
+    const n = pickedDrafts().length;
+    setConfirm({
+      title: interpolate(t(n === 1 ? "bulk.drafts.discardTitleOne" : "bulk.drafts.discardTitle"), { n: formatNumber(n) }),
+      description: t("bulk.cannotUndo"),
+      confirmLabel: t("bulk.drafts.discard"),
+      failed: t("bulk.failed"),
+      run: () => runDrafts("delete"),
+    });
+  };
 
   if (!all.length) {
     return (
@@ -368,8 +440,15 @@ function Suggestions({
             </div>
           </article>
         ) : (() => { const item = entry.item; return (
-          <article key={item.id} className="as-draft" aria-label={item.question}>
-            <b className="as-draft-q">{item.question}</b>
+          <article key={item.id} className={cn("as-draft ar-bulk-row", draftSel.isSelected(String(item.id)) && "ar-bulk-on")} aria-label={item.question}>
+            <span className="as-draft-top">
+              <b className="as-draft-q">{item.question}</b>
+              <RowCheck
+                checked={draftSel.isSelected(String(item.id))}
+                onToggle={() => draftSel.toggle(String(item.id))}
+                label={interpolate(t("bulk.selectRow"), { name: item.question })}
+              />
+            </span>
             <p className="as-draft-a">{item.answer}</p>
             <span className="as-src self-start"><Globe aria-hidden="true" /><span>{t("assistant.faq.fromSite")}</span></span>
             <div className="as-draft-actions">
@@ -386,6 +465,30 @@ function Suggestions({
           </article>
         ); })())}
       </div>
+      {drafts.length > 1 && (
+        <SelectAllBanner
+          selection={draftSel}
+          className="mt-3"
+          loadedText={interpolate(t("bulk.drafts.loaded"), { n: formatNumber(draftSel.loadedCount) })}
+          allText={interpolate(t("bulk.drafts.all"), { n: formatNumber(draftSel.total) })}
+          selectAllLabel={interpolate(t("bulk.drafts.selectAllN"), { n: formatNumber(draftSel.total) })}
+          clearLabel={t("bulk.clear")}
+        />
+      )}
+      <BulkBar
+        visible={draftSel.count > 0}
+        busy={bulkBusy}
+        countText={selectedText(t, "bulk.drafts", draftSel.count)}
+        onClear={draftSel.clear}
+        clearLabel={t("bulk.clear")}
+        actions={
+          <>
+            <BulkButton disabled={bulkBusy} onClick={() => void runDrafts("approve")} icon={<Check aria-hidden="true" />} label={t("bulk.drafts.approve")} />
+            <BulkButton danger disabled={bulkBusy} onClick={askDiscard} icon={<Trash2 aria-hidden="true" />} label={t("bulk.drafts.discard")} />
+          </>
+        }
+      />
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={t} />
     </section>
   );
 }
@@ -449,6 +552,7 @@ export function HelpdeskPage() {
     reorder,
     generate,
     importFromFile,
+    bulk,
     reload: reloadItems,
   } = useHelpdesk();
   const { runFaqJob } = useBackgroundJobs();
@@ -586,6 +690,62 @@ export function HelpdeskPage() {
 
     return groups;
   }, [filteredItems, categoryMap, items, t]);
+
+  /* ----- Bulk actions on the FAQ list (shared/bulk-select.tsx, style a) ----- */
+  // The rows on screen (a folded group shows its first few); "all N" is every
+  // FAQ the chip and the search match.
+  const visibleFaqKeys = useMemo(
+    () => groupedItems.flatMap((g) => {
+      const expanded = searching || expandedGroups.has(g.key) || g.items.length <= GROUP_PREVIEW + 1;
+      return (expanded ? g.items : g.items.slice(0, GROUP_PREVIEW)).map((i) => String(i.id));
+    }),
+    [groupedItems, searching, expandedGroups]
+  );
+  const faqSel = useBulkSelection(visibleFaqKeys, filteredItems.length, `${activeFilter}|${query.trim()}`);
+  const [faqBulkBusy, setFaqBulkBusy] = useState(false);
+  // One bar at a time: ticking an FAQ drops the drafts' selection (and the other way round).
+  const [draftsClearNonce, setDraftsClearNonce] = useState(0);
+  const faqSelecting = faqSel.count > 0;
+  useEffect(() => {
+    if (faqSelecting) setDraftsClearNonce((n) => n + 1);
+  }, [faqSelecting]);
+  const [bulkConfirm, setBulkConfirm] = useState<ConfirmRequest | null>(null);
+  const pickedFaqs = () => (faqSel.allMatching ? filteredItems : filteredItems.filter((i) => faqSel.isSelected(String(i.id))));
+  const anyOn = faqSel.allMatching || pickedFaqs().some((i) => i.enabled !== false);
+  const anyOff = faqSel.allMatching || pickedFaqs().some((i) => i.enabled === false);
+  /** One bulk request, its toast, and the failed rows kept ticked; returns the ids not changed. */
+  const runFaqBulk = async (action: "enable" | "disable" | "approve" | "delete", ids: Array<number | string>, doneKey: string) => {
+    try {
+      const result = await bulk(action, ids);
+      bulkToast(t, result, (n) => interpolate(t(`${doneKey}${result.done === 1 ? "One" : ""}`), { n }));
+      return result.failed.map((f) => f.id);
+    } catch (err) {
+      bulkError(t, err);
+      return ids;
+    }
+  };
+  const faqBulk = async (action: "enable" | "disable" | "delete") => {
+    const ids = pickedFaqs().map((i) => i.id);
+    if (!ids.length) return;
+    setFaqBulkBusy(true);
+    try {
+      const failed = await runFaqBulk(action, ids, action === "enable" ? "bulk.faq.enabled" : action === "disable" ? "bulk.faq.disabled" : "bulk.faq.deleted");
+      if (failed.length) faqSel.selectOnly(new Set(failed.map(String)));
+      else faqSel.clear();
+    } finally {
+      setFaqBulkBusy(false);
+    }
+  };
+  const askFaqDelete = () => {
+    const n = pickedFaqs().length;
+    setBulkConfirm({
+      title: interpolate(t(n === 1 ? "bulk.faq.deleteTitleOne" : "bulk.faq.deleteTitle"), { n: formatNumber(n) }),
+      description: t("bulk.cannotUndo"),
+      confirmLabel: t("bulk.delete"),
+      failed: t("bulk.failed"),
+      run: () => faqBulk("delete"),
+    });
+  };
 
   const flash = (msg: string) => {
     toast.success(msg);
@@ -1011,6 +1171,9 @@ export function HelpdeskPage() {
         onEdit={openEditModal}
         onDiscard={(item) => void handleDiscard(item)}
         busyId={busyId}
+        clearNonce={draftsClearNonce}
+        onSelectStart={faqSel.clear}
+        onBulkDrafts={(action, ids) => runFaqBulk(action, ids, action === "approve" ? "bulk.drafts.approved" : "bulk.drafts.discarded")}
       />
       )}
 
@@ -1076,6 +1239,17 @@ export function HelpdeskPage() {
                 strategy={verticalListSortingStrategy}
               >
                 <div className="flex min-w-0 flex-col gap-5">
+                  <SelectAllBanner
+                    selection={faqSel}
+                    loadedText={interpolate(t("bulk.faq.loaded"), { n: formatNumber(faqSel.loadedCount) })}
+                    allText={interpolate(t("bulk.faq.all"), { n: formatNumber(faqSel.total) })}
+                    selectAllLabel={interpolate(t("bulk.faq.selectAllN"), { n: formatNumber(faqSel.total) })}
+                    clearLabel={t("bulk.clear")}
+                  />
+                  <div className="ar-bulk-listhead as-faq-listhead">
+                    <HeaderCheck selection={faqSel} label={t("bulk.faq.selectAllLoaded")} />
+                    <span>{faqSel.count > 0 ? selectedText(t, "bulk.faq", faqSel.count) : t("bulk.faq.selectHint")}</span>
+                  </div>
                   {groupedItems.map((group) => {
                     const expanded = searching || expandedGroups.has(group.key) || group.items.length <= GROUP_PREVIEW + 1;
                     const visible = expanded ? group.items : group.items.slice(0, GROUP_PREVIEW);
@@ -1100,6 +1274,8 @@ export function HelpdeskPage() {
                               onEdit={() => openEditModal(item)}
                               onToggle={(enabled) => handleToggle(item.id, enabled)}
                               onRemove={() => setConfirmDelete(item)}
+                              selected={faqSel.isSelected(String(item.id))}
+                              onSelect={() => faqSel.toggle(String(item.id))}
                             />
                           ))}
                           {!expanded && (
@@ -1131,6 +1307,22 @@ export function HelpdeskPage() {
           )}
         </Bones>
       </section>
+
+      <BulkBar
+        visible={faqSel.count > 0}
+        busy={faqBulkBusy}
+        countText={selectedText(t, "bulk.faq", faqSel.count)}
+        onClear={faqSel.clear}
+        clearLabel={t("bulk.clear")}
+        actions={
+          <>
+            {anyOff && <BulkButton disabled={faqBulkBusy} onClick={() => void faqBulk("enable")} icon={<Eye aria-hidden="true" />} label={t("bulk.faq.enable")} />}
+            {anyOn && <BulkButton disabled={faqBulkBusy} onClick={() => void faqBulk("disable")} icon={<EyeOff aria-hidden="true" />} label={t("bulk.faq.disable")} />}
+            <BulkButton danger disabled={faqBulkBusy} onClick={askFaqDelete} icon={<Trash2 aria-hidden="true" />} label={t("bulk.delete")} />
+          </>
+        }
+      />
+      <ConfirmDialog request={bulkConfirm} onClose={() => setBulkConfirm(null)} t={t} />
 
       <Dialog open={confirmGenerate} onOpenChange={setConfirmGenerate}>
         <DialogContent className="sm:max-w-md">

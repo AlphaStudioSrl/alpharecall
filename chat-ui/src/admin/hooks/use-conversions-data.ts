@@ -566,6 +566,93 @@ export function useConversionsData({ search = "", only }: { search?: string; onl
     setFeedbackTotal(0);
   }, []);
 
+  /**
+   * Bulk actions (feat-029) run their request in the page; these fold what
+   * the server did into the loaded rows and the counts. A row is named by its
+   * collection and the id it has in the list (escalations negative).
+   */
+  const applyStatuses = useCallback((changes: { collection: ConversionCollection; id: number; status: string }[]) => {
+    if (!changes.length) return;
+    const rows = rowsRef.current;
+    const by = (collection: ConversionCollection) => new Map(changes.filter((c) => c.collection === collection).map((c) => [c.id, c.status]));
+    const leadsMap = by("leads");
+    const apptMap = by("appointments");
+    const subMap = by("submissions");
+    const fbMap = by("feedback");
+    setCounts((prev) => {
+      let next = prev;
+      for (const a of rows.appointments) {
+        const to = apptMap.get(a.id);
+        if (to && to !== a.status) next = { ...next, appointments: bump(next.appointments, undefined, a.status, to) };
+      }
+      for (const f of rows.feedback) {
+        const to = fbMap.get(f.id);
+        if (to && to !== f.status) next = { ...next, feedback: bump(next.feedback, undefined, f.status, to) };
+      }
+      for (const s of rows.submissions) {
+        const to = subMap.get(s.id);
+        if (to && to !== s.status) next = { ...next, submissions: bump(next.submissions, s.type === "escalation" ? "escalation" : s.type, s.status, to) };
+      }
+      for (const l of rows.leads) {
+        const to = leadsMap.get(l.id);
+        if (to && to !== l.status) next = { ...next, leads: bump(next.leads, undefined, l.status, to) };
+      }
+      return next;
+    });
+    if (apptMap.size) setAppointments((prev) => prev.map((a) => (apptMap.has(a.id) ? { ...a, status: apptMap.get(a.id)! } : a)));
+    if (fbMap.size) setFeedback((prev) => prev.map((f) => (fbMap.has(f.id) ? { ...f, status: fbMap.get(f.id)! } : f)));
+    if (subMap.size) setSubmissions((prev) => prev.map((s) => (subMap.has(s.id) ? { ...s, status: subMap.get(s.id)! } : s)));
+    if (leadsMap.size) setLeads((prev) => prev.map((l) => (leadsMap.has(l.id) ? { ...l, status: leadsMap.get(l.id)! } : l)));
+  }, []);
+
+  const removeRows = useCallback((gone: { collection: ConversionCollection; id: number }[]) => {
+    if (!gone.length) return;
+    const rows = rowsRef.current;
+    const ids = (collection: ConversionCollection) => new Set(gone.filter((g) => g.collection === collection).map((g) => g.id));
+    const leadIds = ids("leads");
+    const apptIds = ids("appointments");
+    const subIds = ids("submissions");
+    const fbIds = ids("feedback");
+    const goneLeads = rows.leads.filter((l) => leadIds.has(l.id));
+    const goneAppts = rows.appointments.filter((a) => apptIds.has(a.id));
+    const goneSubs = rows.submissions.filter((s) => subIds.has(s.id));
+    const goneFb = rows.feedback.filter((f) => fbIds.has(f.id));
+    const goneEscs = goneSubs.filter((s) => s.id < 0).length;
+    const goneRealSubs = goneSubs.length - goneEscs;
+    setCounts((prev) => {
+      let next = prev;
+      for (const l of goneLeads) next = { ...next, leads: bump(next.leads, undefined, l.status, null) };
+      for (const a of goneAppts) next = { ...next, appointments: bump(next.appointments, undefined, a.status, null) };
+      for (const s of goneSubs) next = { ...next, submissions: bump(next.submissions, s.id < 0 ? "escalation" : s.type, s.status, null) };
+      for (const f of goneFb) next = { ...next, feedback: bump(next.feedback, undefined, f.status, null) };
+      return next;
+    });
+    if (goneLeads.length) {
+      setLeads((prev) => prev.filter((l) => !leadIds.has(l.id)));
+      setLeadsTotal((prev) => Math.max(0, prev - goneLeads.length));
+    }
+    if (goneAppts.length) {
+      setAppointments((prev) => prev.filter((a) => !apptIds.has(a.id)));
+      setAppointmentsTotal((prev) => Math.max(0, prev - goneAppts.length));
+    }
+    if (goneSubs.length) {
+      setSubmissions((prev) => prev.filter((s) => !subIds.has(s.id)));
+      setSubmissionsTotal((prev) => Math.max(0, prev - goneSubs.length));
+      if (goneRealSubs) {
+        setSubOffset((prev) => Math.max(0, prev - goneRealSubs));
+        setSubOnlyTotal((prev) => Math.max(0, prev - goneRealSubs));
+      }
+      if (goneEscs) {
+        setEscOffset((prev) => Math.max(0, prev - goneEscs));
+        setEscTotal((prev) => Math.max(0, prev - goneEscs));
+      }
+    }
+    if (goneFb.length) {
+      setFeedback((prev) => prev.filter((f) => !fbIds.has(f.id)));
+      setFeedbackTotal((prev) => Math.max(0, prev - goneFb.length));
+    }
+  }, []);
+
   // The first load, and a new one whenever the search changes.
   useEffect(() => {
     void load();
@@ -607,5 +694,7 @@ export function useConversionsData({ search = "", only }: { search?: string; onl
     deleteAllSubmissions,
     deleteAllEscalations,
     deleteAllFeedback,
+    applyStatuses,
+    removeRows,
   };
 }

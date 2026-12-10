@@ -1,7 +1,8 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { apiFetch } from "@/admin/lib/api";
 import { useApp } from "@/admin/app-context";
+import { postBulk, type BulkResult } from "@/admin/components/shared/bulk-select";
 
 export interface IndexedDocument {
   id: number;
@@ -53,9 +54,34 @@ export function useDocuments() {
     []
   );
 
+  /**
+   * Take many sources out of the knowledge base (POST /documents/bulk-delete,
+   * one request per 500). The rows leave at once; the ones the server kept
+   * come back.
+   */
+  const docsRef = useRef<IndexedDocument[]>([]);
+  docsRef.current = documents;
+  const removeMany = useCallback(async (sourceIds: string[]): Promise<BulkResult> => {
+    const touched = new Set(sourceIds);
+    const before = docsRef.current;
+    setDocuments((prev) => prev.filter((d) => !touched.has(d.source_id)));
+    let result: BulkResult;
+    try {
+      result = await postBulk("/documents/bulk-delete", {}, { field: "source_ids", rows: sourceIds });
+    } catch (error) {
+      setDocuments(before);
+      throw error;
+    }
+    const failed = new Set(result.failed.map((f) => String(f.id)));
+    if (failed.size) {
+      setDocuments((prev) => [...prev, ...before.filter((d) => failed.has(d.source_id) && !prev.some((p) => p.source_id === d.source_id))]);
+    }
+    return result;
+  }, []);
+
   useEffect(() => {
     void load();
   }, [load]);
 
-  return { documents, loading, error, remove, refresh: load };
+  return { documents, loading, error, remove, removeMany, refresh: load };
 }

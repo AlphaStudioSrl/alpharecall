@@ -4,7 +4,8 @@ import { apiFetch, errorText } from "@/admin/lib/api";
 import { RateLimitError } from "@/admin/lib/rate-limit";
 import { useApp } from "@/admin/app-context";
 import { interpolate } from "@/admin/lib/i18n";
-import { CHAT_INBOX_CHANGED, markThreadRead, updateInboxState, type InboxStateUpdate } from "@/admin/lib/chat-inbox";
+import { CHAT_INBOX_CHANGED, markThreadRead, markThreadsRead, updateInboxState, type InboxStateUpdate } from "@/admin/lib/chat-inbox";
+import { postBulk, type BulkResult } from "@/admin/components/shared/bulk-select";
 import { reuseUnchanged } from "@/admin/lib/stable";
 import { usePoll } from "@/admin/lib/poll";
 import type { ChatAttachment } from "@/lib/chat-attachments";
@@ -119,6 +120,9 @@ export function mergeThreadUpdate(current: ChatThread, updated: Partial<ChatThre
   return merged;
 }
 
+/** What the conversation list's bar does to many chats at once. */
+export type BulkThreadAction = "close" | "reopen" | "read" | "delete";
+
 const NEEDS_PERSON = new Set<ChatThread["status"]>(["handoff", "escalated"]);
 const AI_OWNED = new Set<ChatThread["status"]>(["open", "active", "pending"]);
 const CLOSED = new Set<ChatThread["status"]>(["resolved", "closed"]);
@@ -136,7 +140,7 @@ export const SEARCH_PAGE = 50;
 export const SEARCH_DEBOUNCE_MS = 300;
 
 /** The API statuses behind each tab, so a search stays inside the tab it was typed in. */
-const FILTER_STATUSES: Partial<Record<ConversationFilter, string>> = {
+export const FILTER_STATUSES: Partial<Record<ConversationFilter, string>> = {
   attention: "handoff,escalated",
   ai: "open,closed",
   resolved: "closed",
@@ -269,6 +273,8 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   const { t } = useApp();
   const { visitorId = null, operatorId = null } = options;
   const [threads, setThreads] = useState<ChatThread[]>([]);
+  const threadsRef = useRef<ChatThread[]>([]);
+  threadsRef.current = threads;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   // Whose transcript `messages` is. While another thread's loads, the last
   // one stays on screen (dimmed) instead of a blank pane and a spinner.
@@ -398,9 +404,13 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   // The operator filter has no field in the loaded threads: the API answers it, like a search.
   const searchKey = term || operatorId !== null ? JSON.stringify([term, filter, visitorId, operatorId]) : "";
   const [found, setFound] = useState<SearchResult | null>(null);
+  const foundRef = useRef<SearchResult | null>(null);
+  foundRef.current = found;
   const [searchStatus, setSearchStatus] = useState<SearchStatus>("idle");
   const [searchError, setSearchError] = useState<string | null>(null);
   const searchRun = useRef<{ key: string; controller: AbortController | null }>({ key: "", controller: null });
+  // A bulk action over "all N" changed rows the search answered: bumping this asks again.
+  const [searchNonce, setSearchNonce] = useState(0);
 
   useEffect(() => {
     searchRun.current.controller?.abort();
@@ -444,7 +454,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     };
     // `searchKey` carries term, filter, visitorId and operatorId.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchKey]);
+  }, [searchKey, searchNonce]);
 
   /** The next page of search results. */
   const loadMoreResults = useCallback(async (): Promise<boolean> => {
@@ -778,6 +788,109 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     [selectedThreadId, t, showingTranscriptOf]
   );
 
+  /* ---------- bulk actions (feat-029) ---------- */
+
+  /**
+   * Resolve, reopen, mark read or delete many chats in one request per batch
+   * (POST /chat-threads/bulk), or every chat matching `filter` (the tab, the
+   * search and the person filters as the list sends them). `ids` are the
+   * loaded rows it covers: they change at once and go back if the server
+   * did not change them. Read on picked rows uses the bell's route with each
+   * chat's own cursor, so a message that arrived after the list was drawn
+   * stays unread.
+   */
+  const bulkThreads = useCallback(
+    async (action: BulkThreadAction, ids: number[], filter?: Record<string, unknown>): Promise<BulkResult> => {
+      const touched = new Set(ids);
+      // Search answers can hold chats the loaded pages do not: both are covered.
+      const before = new Map([...(foundRef.current?.items ?? []), ...threadsRef.current]
+        .filter((th) => touched.has(th.id)).map((th) => [th.id, th]));
+      const foundBefore = foundRef.current;
+      const patch = (th: ChatThread): ChatThread | null => {
+        if (action === "delete") return null;
+        if (action === "close") return { ...th, status: "closed" };
+        // Reopening hands the chat to the team (app/main.py update_chat_thread).
+        if (action === "reopen") return { ...th, status: "handoff" };
+        return { ...th, unread_count: 0 };
+      };
+      const apply = (list: ChatThread[], only: Set<number>) => list.flatMap((th) => {
+        if (!only.has(th.id)) return [th];
+        const next = patch(th);
+        return next ? [next] : [];
+      });
+      const loadedBefore = new Set(threadsRef.current.map((th) => th.id));
+      const restore = (failed: Set<number>) => {
+        if (!failed.size) return;
+        setThreads((prev) => {
+          const present = new Set(prev.map((th) => th.id));
+          const back = prev.map((th) => (failed.has(th.id) && before.has(th.id) ? before.get(th.id)! : th));
+          // Deleted rows come back (the next read of the list orders them).
+          const missing = [...failed].filter((id) => !present.has(id) && loadedBefore.has(id)).map((id) => before.get(id)!);
+          return missing.length ? [...back, ...missing] : back;
+        });
+        // The search answer as it was, for the rows that did not change.
+        if (foundBefore) {
+          setFound((prev) => (prev && prev.key === foundBefore.key ? {
+            ...prev,
+            items: foundBefore.items.flatMap((th) => {
+              if (failed.has(th.id)) return [th];
+              const now = prev.items.find((p) => p.id === th.id);
+              return now ? [now] : [];
+            }),
+            total: prev.total + foundBefore.items.filter((th) => failed.has(th.id) && !prev.items.some((p) => p.id === th.id)).length,
+          } : prev));
+        }
+      };
+      for (const id of ids) settledRevision.current.set(id, ++threadRevision.current);
+      setThreads((prev) => apply(prev, touched));
+      setFound((prev) => {
+        if (!prev) return prev;
+        const items = apply(prev.items, touched);
+        return { ...prev, items, total: Math.max(0, prev.total - (prev.items.length - items.length)) };
+      });
+      if (action === "delete") {
+        if (selectedIdRef.current !== null && touched.has(selectedIdRef.current)) {
+          setSelectedThreadId(null);
+          selectedIdRef.current = null;
+          ++messageVersion.current;
+          setMessages([]);
+          showingTranscriptOf(null);
+        }
+      }
+      let result: BulkResult;
+      try {
+        if (action === "read" && !filter) {
+          const items = [...before.values()].map((th) => ({ threadId: th.id, messageId: Number(th.last_visitor_message?.id) || 0 }));
+          const moved = await markThreadsRead(items);
+          if (moved === null) throw new Error("bulk read unavailable");
+          result = { done: ids.length, failed: [] };
+        } else {
+          result = await postBulk("/chat-threads/bulk", { action }, filter ? { filter, verb: action === "delete" ? "delete" : "update" } : { field: "ids", rows: ids });
+        }
+      } catch (error) {
+        restore(touched);
+        throw error;
+      }
+      restore(new Set(result.failed.map((f) => Number(f.id))));
+      if (action === "delete") {
+        for (const id of ids) {
+          if (result.failed.some((f) => Number(f.id) === id)) continue;
+          transcripts.current.forget(id);
+          firstPageIds.current.delete(id);
+          olderIds.current.delete(id);
+        }
+      }
+      // "All N" reached rows that are not loaded: read the list (and the search) again.
+      if (filter) {
+        setFound(null);
+        setSearchNonce((n) => n + 1);
+        void loadThreads(true);
+      }
+      return result;
+    },
+    [loadThreads, showingTranscriptOf]
+  );
+
   /* ---------- generate title via LLM ---------- */
 
   const generateTitle = useCallback(
@@ -936,6 +1049,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     sendReply,
     updateThread,
     deleteThread,
+    bulkThreads,
     generateTitle,
     toggleFavorite,
     prefetchThread,

@@ -125,7 +125,7 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-check:not(.ar-chat-shell *) {
   border-radius: 5px;
 }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-check[data-state="checked"]:not(.ar-chat-shell *) {
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-check:is([data-state="checked"], [data-state="indeterminate"]):not(.ar-chat-shell *) {
   background: var(--ar-ink);
   color: var(--ar-on-ink);
 }

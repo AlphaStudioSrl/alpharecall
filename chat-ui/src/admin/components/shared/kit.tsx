@@ -571,9 +571,10 @@ export function SoftTable({ columns, label, children, className }: { columns: st
  * row of a plain table (only in grid/treegrid).
  */
 /** `dataKey` names the record (data-key), so focus can find the row again after a re-render. */
-export function SoftRow({ head, active, onClick, children, className, dataKey }: { head?: boolean; active?: boolean; onClick?: () => void; children: React.ReactNode; className?: string; dataKey?: string }) {
+export function SoftRow({ head, active, onClick, children, className, dataKey, rootProps }: { head?: boolean; active?: boolean; onClick?: () => void; children: React.ReactNode; className?: string; dataKey?: string; rootProps?: React.HTMLAttributes<HTMLDivElement> }) {
   return (
     <div
+      {...rootProps}
       role="row"
       data-key={dataKey}
       className={cn("ark-tr", head && "ark-th", active && "ark-tr-on", onClick && "ark-tr-click", className)}

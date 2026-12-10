@@ -45,6 +45,22 @@ import { EXPORT_MAX_ROWS } from "@/admin/hooks/use-conversions-data";
 import { readPages } from "@/admin/lib/paging";
 import { Download, Loader2, MessageSquare, MoreHorizontal, ShieldBan, ShieldCheck, Users, Pencil, Trash2, FileText } from "@/components/icons";
 import { anonymousVisitorLabel, smartTime, syncParam, tf, useBotName } from "./inbox-format";
+import {
+  BULK_COL,
+  BulkBar,
+  BulkButton,
+  CheckCell,
+  CheckHeadCell,
+  SelectAllBanner,
+  bulkError,
+  bulkToast,
+  failedKeys,
+  selectedText,
+  useBulkSelection,
+  bulkProgressText,
+} from "@/admin/components/shared/bulk-select";
+import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
+import { interpolate } from "@/admin/lib/i18n";
 import { cachedContactSignals, loadContactSignals, type ContactSignals, type Signal } from "./contact-signals";
 import "./inbox.css";
 import { personName } from "@/admin/lib/record-fields";
@@ -91,14 +107,14 @@ const COLUMNS = "minmax(0,1.9fr) minmax(0,1fr) minmax(0,.45fr) minmax(0,.8fr) mi
 
 /** Inbox > Contatti: everyone who wrote to the assistant, with privacy controls. */
 export function VisitorList() {
-  const { t, isAdmin } = useApp();
+  const { t, isAdmin, isWpAdmin } = useApp();
   const bot = useBotName();
   const navigate = useNavigate();
   // Ctrl K on a person while Contatti is open opens their card in place.
   const { params, visit, clearParams } = useLiveParams();
   const {
     visitors, loading, loadingMore, failed, search, setSearch, load, loadMore, total, hasMore,
-    banVisitor, unbanVisitor, patchVisitor, removeVisitor,
+    banVisitor, unbanVisitor, patchVisitor, removeVisitor, bulkVisitors,
   } = useVisitors();
   // What the box searches for: spaces alone are no search.
   const term = search.trim();
@@ -350,6 +366,63 @@ export function VisitorList() {
     return true;
   }), [visitors, filter, signals]);
 
+  /* ---------- Bulk actions (shared/bulk-select.tsx, style a) ---------- */
+
+  const shownKeys = useMemo(() => shown.map((v) => String(v.id)), [shown]);
+  // "All N" is the server's list: every contact who wrote, matching the search.
+  // The other chips filter the loaded pages, so there it is the rows shown.
+  const serverScope = filter === "all" && total !== null && searched.current === term;
+  const selection = useBulkSelection(shownKeys, serverScope ? total : shown.length, `${filter}|${term}`);
+  const selCount = selection.count;
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkBan, setBulkBan] = useState<{ reason: string } | null>(null);
+  const [bulkConfirm, setBulkConfirm] = useState<ConfirmRequest | null>(null);
+  const picked = useMemo(() => {
+    const keys = new Set(selection.selectedKeys);
+    return shown.filter((v) => keys.has(String(v.id)));
+  }, [shown, selection.selectedKeys]);
+  const all = selection.allMatching && serverScope;
+  const anyBlocked = all || picked.some((v) => v.is_banned);
+  const anyOpen = all || picked.some((v) => !v.is_banned);
+  const runBulk = async (action: "ban" | "unban" | "erase", doneKey: string, reason?: string) => {
+    setBulkBusy(true);
+    try {
+      const ids = picked.map((v) => v.id);
+      const result = await bulkVisitors(action, ids, all ? { search: term || undefined, has_chats: true } : undefined, reason);
+      bulkToast(t, result, (n) => interpolate(t(`${doneKey}${result.done === 1 ? "One" : ""}`), { n }));
+      if (action === "erase" && openId !== null && ids.includes(openId) && !result.failed.some((f) => Number(f.id) === openId)) closeSheet();
+      const failed = failedKeys(result, (f) => String(f.id));
+      if (failed.size) selection.selectOnly(failed);
+      else selection.clear();
+      if (opened && ids.includes(opened.id) && action !== "erase") {
+        setOpened({ ...opened, is_banned: action === "ban" });
+      }
+    } catch (error) {
+      bulkError(t, error);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+  const askBulkUnban = () => {
+    const n = selCount;
+    setBulkConfirm({
+      title: interpolate(t(n === 1 ? "bulk.contacts.unbanTitleOne" : "bulk.contacts.unbanTitle"), { n: formatNumber(n) }),
+      description: t("bulk.contacts.unbanBody"),
+      confirmLabel: t("bulk.contacts.unban"),
+      destructive: false,
+      run: () => runBulk("unban", "bulk.contacts.unbanned"),
+    });
+  };
+  const askBulkErase = () => {
+    const n = selCount;
+    setBulkConfirm({
+      title: interpolate(t(n === 1 ? "bulk.contacts.eraseTitleOne" : "bulk.contacts.eraseTitle"), { n: formatNumber(n) }),
+      description: t("bulk.contacts.eraseBody"),
+      confirmLabel: t("bulk.contacts.erase"),
+      run: () => runBulk("erase", "bulk.contacts.erased"),
+    });
+  };
+
   const filterOptions: Array<{ value: ContactFilter; label: string; count?: number }> = [
     { value: "all", label: t("inboxPage.contacts.filters.all"), count: total ?? undefined },
     { value: "withContact", label: t("inboxPage.contacts.filters.withContact"), count: complete ? counts.withContact : undefined },
@@ -474,8 +547,21 @@ export function VisitorList() {
           ? <Empty icon={Users} title={t("inboxPage.contacts.emptyFilteredTitle")} description={t("inboxPage.contacts.emptyFilteredBody")} />
           : <Empty icon={Users} title={t("inboxPage.contacts.emptyTitle")} description={tf(t, "inboxPage.contacts.emptyBody", { bot })} />
       ) : (
-        <SoftTable columns={COLUMNS} label={t("inboxPage.contacts.title")} className="ar-contacts-table">
+        <>
+        <SelectAllBanner
+          selection={selection}
+          loadedText={interpolate(t("bulk.contacts.loaded"), { n: formatNumber(selection.loadedCount) })}
+          allText={term
+            ? interpolate(t("bulk.contacts.allSearch"), { n: formatNumber(selection.total), q: term })
+            : interpolate(t("bulk.contacts.all"), { n: formatNumber(selection.total) })}
+          selectAllLabel={term
+            ? interpolate(t("bulk.contacts.selectAllNSearch"), { n: formatNumber(selection.total), q: term })
+            : interpolate(t("bulk.contacts.selectAllN"), { n: formatNumber(selection.total) })}
+          clearLabel={t("bulk.clear")}
+        />
+        <SoftTable columns={`${BULK_COL} ${COLUMNS}`} label={t("inboxPage.contacts.title")} className="ar-contacts-table ar-bulk-table">
           <SoftRow head>
+            <CheckHeadCell selection={selection} label={t("bulk.contacts.selectAllLoaded")} />
             <SoftCell head>{t("inboxPage.contacts.cols.person")}</SoftCell>
             <SoftCell head>{t("inboxPage.contacts.cols.status")}</SoftCell>
             <SoftCell head className="ar-col-chats">{t("inboxPage.contacts.cols.chats")}</SoftCell>
@@ -487,7 +573,17 @@ export function VisitorList() {
             const status = statusOf(visitor, signals, t);
             const contact = contactOf(visitor);
             return (
-              <SoftRow key={visitor.id} active={openId === visitor.id} onClick={() => openVisitor(visitor)}>
+              <SoftRow
+                key={visitor.id}
+                active={openId === visitor.id && !selection.isSelected(String(visitor.id))}
+                onClick={() => openVisitor(visitor)}
+                className={selection.isSelected(String(visitor.id)) ? "ar-bulk-on" : undefined}
+              >
+                <CheckCell
+                  checked={selection.isSelected(String(visitor.id))}
+                  onToggle={() => selection.toggle(String(visitor.id))}
+                  label={interpolate(t("bulk.selectRow"), { name: nameOf(visitor, t) })}
+                />
                 <div role="cell" className="ark-td ark-who">
                   <Avatar name={visitor.display_name || contact || t("common.visitor").charAt(0)} src={visitor.avatar_url} size="s" />
                   <span>
@@ -510,6 +606,7 @@ export function VisitorList() {
             );
           })}
         </SoftTable>
+        </>
       )}
 
       {hasMore && visitors.length > 0 && total !== null && (
@@ -519,6 +616,60 @@ export function VisitorList() {
             {tf(t, "inboxPage.contacts.loadMore", { shown: visitors.length, total })}
           </Button>
         </div>
+      )}
+
+      <BulkBar
+        visible={selCount > 0}
+        busy={bulkBusy}
+        many={isWpAdmin}
+        countText={selectedText(t, "bulk.contacts", selCount)}
+        progress={bulkProgressText(t, selCount)}
+        onClear={selection.clear}
+        clearLabel={t("bulk.clear")}
+        actions={
+          <>
+            {anyOpen && (
+              <BulkButton disabled={bulkBusy} onClick={() => setBulkBan({ reason: "" })} icon={<ShieldBan aria-hidden="true" />} label={t("bulk.contacts.ban")} />
+            )}
+            {anyBlocked && (
+              <BulkButton disabled={bulkBusy} onClick={askBulkUnban} icon={<ShieldCheck aria-hidden="true" />} label={t("bulk.contacts.unban")} />
+            )}
+            {/* GDPR erasure is a WordPress administrator's action, as on each contact (the proxy refuses anyone else). */}
+            {isWpAdmin && (
+              <BulkButton danger disabled={bulkBusy} onClick={askBulkErase} icon={<Trash2 aria-hidden="true" />} label={t("bulk.contacts.erase")} />
+            )}
+          </>
+        }
+      />
+      <ConfirmDialog request={bulkConfirm} onClose={() => setBulkConfirm(null)} t={t} />
+      {bulkBan && (
+        <Dialog open onOpenChange={(o) => { if (!o && !bulkBusy) setBulkBan(null); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{interpolate(t(selCount === 1 ? "bulk.contacts.banTitleOne" : "bulk.contacts.banTitle"), { n: formatNumber(selCount) })}</DialogTitle>
+              <DialogDescription>{t("bulk.contacts.banBody")}</DialogDescription>
+            </DialogHeader>
+            <Textarea
+              value={bulkBan.reason}
+              onChange={(e) => setBulkBan({ reason: e.target.value })}
+              placeholder={t("visitors.banReasonPlaceholder") || "Reason (optional)"}
+              aria-label={t("visitors.banReason")}
+              maxLength={500}
+              rows={3}
+            />
+            <DialogFooter>
+              <Button variant="outline" disabled={bulkBusy} onClick={() => setBulkBan(null)}>{t("common.cancel") || "Cancel"}</Button>
+              <Button
+                variant="destructive"
+                disabled={bulkBusy}
+                onClick={() => void runBulk("ban", "bulk.contacts.banned", bulkBan.reason.trim() || undefined).then(() => setBulkBan(null))}
+              >
+                {bulkBusy && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
+                {t("bulk.contacts.ban")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Person card */}

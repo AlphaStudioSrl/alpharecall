@@ -111,5 +111,40 @@ export function useKnowledgeGaps(days = 30) {
     []
   );
 
-  return { gaps, loading, available, reload: load, setStatus };
+  /**
+   * Change many groups' status: one request per 100 keys (the route's cap).
+   * They leave the list at once; a failed request puts its groups back and
+   * the ones not changed are returned. "open" (undo) puts them back.
+   */
+  const setStatusMany = useCallback(async (list: KnowledgeGap[], status: GapStatus): Promise<KnowledgeGap[]> => {
+    const keys = new Set(list.map((g) => g.key));
+    const putBack = (back: KnowledgeGap[]) =>
+      setGaps((prev) => {
+        const have = new Set(prev.map((g) => g.key));
+        const add = back.filter((g) => !have.has(g.key));
+        return add.length ? [...prev, ...add].sort((a, b) => b.count - a.count) : prev;
+      });
+    if (status !== "open") setGaps((prev) => prev.filter((g) => !keys.has(g.key)));
+    const failed: KnowledgeGap[] = [];
+    for (let i = 0; i < list.length; i += 100) {
+      const part = list.slice(i, i + 100);
+      try {
+        await apiFetch("/knowledge-gaps/status", {
+          method: "POST",
+          body: JSON.stringify({ keys: part.map((g) => g.key), status }),
+        });
+      } catch (err) {
+        if (i === 0 && part.length === list.length) {
+          if (status !== "open") putBack(list);
+          throw err;
+        }
+        failed.push(...part);
+      }
+    }
+    if (status === "open") putBack(list.filter((g) => !failed.includes(g)));
+    else if (failed.length) putBack(failed);
+    return failed;
+  }, []);
+
+  return { gaps, loading, available, reload: load, setStatus, setStatusMany };
 }
