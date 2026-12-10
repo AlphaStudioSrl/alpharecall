@@ -124,6 +124,22 @@ export function hoursRows(hours: BusinessHours, today: number): HoursRow[] {
   return rows;
 }
 
+/** Every day of the week on its own row ("Lunedì", "Chiuso"), today marked: the week the map card opens. */
+export function weekRows(hours: BusinessHours, today: number): HoursRow[] {
+  const copy = widgetCopy();
+  return DAY_KEYS.map((key, day) => {
+    const value = hours[key];
+    const raw = typeof value === "string" ? value.trim() : "";
+    const ranges = parseDay(raw);
+    const name = copy.daysLong[day];
+    return {
+      label: name.charAt(0).toUpperCase() + name.slice(1),
+      value: ranges === null ? raw : ranges.length ? ranges.map((r) => `${formatTime(r.start)} – ${formatTime(r.end)}`).join(", ") : copy.closed,
+      today: day === today,
+    };
+  });
+}
+
 /** "Aperto ora · chiude alle 19:00", or when it opens next. Null when the hours cannot be read. */
 export function openState(hours: BusinessHours, now: { day: number; minute: number }): OpenState {
   const copy = widgetCopy();

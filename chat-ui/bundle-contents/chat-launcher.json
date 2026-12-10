@@ -2,14 +2,18 @@
   "files": {
     "js/chat.js": {
       "sources": [
+        "generated/launcher-css.ts",
         "src/launcher/launcher.ts",
         "src/launcher/main.ts",
+        "src/launcher/phone-query.ts",
         "src/lib/brand-color.ts",
+        "src/lib/chat-session.ts",
         "src/lib/consent-storage.ts",
         "src/lib/dock-slot-find.ts",
         "src/lib/host-theme.ts",
         "src/lib/invite-gate.ts",
         "src/lib/launcher-style.ts",
+        "src/lib/public-signature.ts",
         "src/lib/storage-expiry.ts",
         "src/lib/widget-boot.ts",
         "src/lib/widget-image-urls.ts",

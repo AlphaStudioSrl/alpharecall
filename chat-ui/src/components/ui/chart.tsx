@@ -2,6 +2,7 @@ import * as React from "react"
 import * as RechartsPrimitive from "recharts"
 
 import { cn } from "@/lib/utils"
+import { formatNumber, widgetLocale } from "@/lib/number-format"
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const
@@ -288,9 +289,11 @@ const ChartTooltipContent = React.forwardRef<
                             {itemConfig?.label || item.name}
                           </span>
                         </div>
-                        {item.value && (
+                        {item.value != null && item.value !== "" && (
                           <span className="font-mono font-medium tabular-nums text-foreground">
-                            {item.value.toLocaleString(locale)}
+                            {typeof item.value === "number"
+                              ? formatNumber(item.value, { locale: locale || widgetLocale() })
+                              : String(item.value)}
                           </span>
                         )}
                       </div>

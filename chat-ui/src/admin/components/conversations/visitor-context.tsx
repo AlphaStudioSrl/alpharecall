@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/admin/app-context";
 import { NavLink } from "@/admin/lib/nav-context";
 import { formatShortDate } from "@/admin/lib/datetime";
@@ -22,7 +22,9 @@ interface VisitorContextProps {
  * (the records the assistant's tools created) and what its answers were
  * built from.
  */
-export function VisitorContext({ thread, messages, onBlacklistVisitor, onClose }: VisitorContextProps) {
+export const VisitorContext = memo(VisitorContextView);
+
+function VisitorContextView({ thread, messages, onBlacklistVisitor, onClose }: VisitorContextProps) {
   const { t, isAdmin } = useApp();
   const bot = useBotName();
   const visitorId = thread.visitor?.id ?? null;

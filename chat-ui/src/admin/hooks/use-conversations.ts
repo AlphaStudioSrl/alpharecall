@@ -5,6 +5,7 @@ import { RateLimitError } from "@/admin/lib/rate-limit";
 import { useApp } from "@/admin/app-context";
 import { interpolate } from "@/admin/lib/i18n";
 import { CHAT_INBOX_CHANGED, markThreadRead, updateInboxState, type InboxStateUpdate } from "@/admin/lib/chat-inbox";
+import { reuseUnchanged } from "@/admin/lib/stable";
 import { usePoll } from "@/admin/lib/poll";
 import type { ChatAttachment } from "@/lib/chat-attachments";
 
@@ -78,6 +79,11 @@ export interface ChatMessage {
   rating?: "up" | "down" | null;
   /** An answer the visitor stopped (Stop / Ricomincia): only what they saw. */
   stopped?: boolean;
+  /**
+   * A reply of this operator on its way to the server: shown at once with a
+   * temporary negative id, replaced by the server's message when it lands.
+   */
+  pending?: boolean;
 }
 
 /**
@@ -217,11 +223,64 @@ export interface UseConversationsOptions {
   operatorId?: number | null;
 }
 
+/**
+ * How long after a row was hovered or focused its transcript may be read from
+ * the short GET cache (or the prefetch still in flight) instead of asked for
+ * again. The 10 s poll brings anything newer.
+ */
+export const PREFETCH_FRESH_MS = 10000;
+
+/** Parse a thread detail's transcript (the shape /chat-threads/{id} answers with). */
+function transcriptOf(detail: unknown): ChatMessage[] {
+  const source = (detail as { messages?: unknown } | null)?.messages ?? detail;
+  return normalizeCollection<ChatMessage>(source).map((m, i) => ({
+    ...m,
+    id: m.id || i,
+    content: typeof m.content === "string" ? m.content : String(m.content ?? ""),
+    role: m.role || "user",
+    created_at: m.created_at || "",
+  }));
+}
+
+/** `transcript`, with the replies to that thread still on their way (in `prev`) kept at the end. */
+function withPending(prev: ChatMessage[], transcript: ChatMessage[], threadId: number): ChatMessage[] {
+  const pending = prev.filter((message) => message.pending && message.thread_id === threadId);
+  return pending.length ? [...transcript, ...pending] : transcript;
+}
+
+/** The transcripts of the last few threads opened, newest last. */
+class RecentTranscripts {
+  private entries = new Map<number, ChatMessage[]>();
+  constructor(private readonly size = 8) {}
+  get(threadId: number): ChatMessage[] | undefined {
+    return this.entries.get(threadId);
+  }
+  remember(threadId: number, messages: ChatMessage[]): void {
+    this.entries.delete(threadId);
+    this.entries.set(threadId, messages);
+    while (this.entries.size > this.size) this.entries.delete(this.entries.keys().next().value as number);
+  }
+  forget(threadId: number): void {
+    this.entries.delete(threadId);
+  }
+}
+
 export function useConversations(isViewing = true, options: UseConversationsOptions = {}) {
   const { t } = useApp();
   const { visitorId = null, operatorId = null } = options;
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // Whose transcript `messages` is. While another thread's loads, the last
+  // one stays on screen (dimmed) instead of a blank pane and a spinner.
+  const [messagesFor, setMessagesFor] = useState<number | null>(null);
+  const messagesForRef = useRef<number | null>(null);
+  const showingTranscriptOf = useCallback((threadId: number | null) => {
+    messagesForRef.current = threadId;
+    setMessagesFor(threadId);
+  }, []);
+  /** When each row's transcript was last prefetched (hover, focus). */
+  const prefetchedAt = useRef(new Map<number, number>());
+  const pendingSeq = useRef(0);
   const [selectedThreadId, setSelectedThreadId] = useState<number | null>(null);
   const [filter, setFilterState] = useState<ConversationFilter>(options.initialFilter ?? "all");
   const [total, setTotal] = useState<number | null>(null);
@@ -232,6 +291,8 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   // paged out so far: the next offset, which a deep-linked thread pulled in
   // on its own must not shift.
   const firstPageIds = useRef(new Set<number>());
+  // The last transcripts opened, shown at once when one is reopened.
+  const transcripts = useRef(new RecentTranscripts());
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -280,7 +341,9 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
           && (thread.id === selectedIdRef.current || olderIds.current.has(thread.id)));
         const fresh = data.map((thread) => changedSince(thread.id, revision)
           ? prev.find((p) => p.id === thread.id) ?? thread : thread);
-        return kept.length ? [...fresh, ...kept] : fresh;
+        // A quiet poll mostly brings back the same list: keep the same
+        // objects (and the same array) so rows and effects do not re-run.
+        return reuseUnchanged(prev, kept.length ? [...fresh, ...kept] : fresh, (thread) => thread.id);
       });
     } catch (err) {
       if (version !== listVersion.current) return err;
@@ -413,9 +476,21 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     const version = ++messageVersion.current;
     const revision = inboxRevision.current;
     const statusRevision = threadRevision.current;
+    // Hovered or focused a moment ago: the prefetch's answer (in the GET
+    // cache, or still in flight) is fresh enough; the poll brings anything newer.
+    const prefetched = !quiet && Date.now() - (prefetchedAt.current.get(threadId) ?? -Infinity) < PREFETCH_FRESH_MS;
     if (!quiet) {
-      setLoadingMessages(true);
-      setMessages([]);
+      // A thread opened a moment ago shows its last transcript at once while
+      // the fresh one loads behind it. Otherwise the transcript on screen
+      // stays (dimmed by the pane) until this one arrives: no blank pane.
+      const recent = transcripts.current.get(threadId);
+      if (recent) {
+        setMessages((prev) => withPending(prev, recent, threadId));
+        showingTranscriptOf(threadId);
+        setLoadingMessages(false);
+      } else {
+        setLoadingMessages(true);
+      }
     }
 
     try {
@@ -423,22 +498,26 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
       // no legacy /conversations/{id} route: the old fallback only produced a
       // second 404 and an admin-ajax retry on every failure.
       const detail = await apiFetch<ChatThread & { messages: ChatMessage[] }>(
-        `/chat-threads/${encodeURIComponent(threadId)}`, { cache: "reload" }
+        `/chat-threads/${encodeURIComponent(threadId)}`, prefetched ? {} : { cache: "reload" }
       );
       if (selectedIdRef.current !== threadId || version !== messageVersion.current) return;
-      const msgs = normalizeCollection<ChatMessage>(detail?.messages ?? detail).map((m, i) => ({
-        ...m,
-        id: m.id || i,
-        content: typeof m.content === "string" ? m.content : String(m.content ?? ""),
-        role: m.role || "user",
-        created_at: m.created_at || "",
-      }));
-      setMessages(msgs);
+      const msgs = transcriptOf(detail);
+      // The poll's transcript is mostly the one on screen: same objects,
+      // same array, so the bubbles, the scroll and mark-read effects rest.
+      // Replies of this thread still on their way stay at the end.
+      setMessages((prev) => reuseUnchanged(prev, withPending(prev, msgs, threadId), (message) => message.id));
+      showingTranscriptOf(threadId);
+      transcripts.current.remember(threadId, msgs);
       const currentDetail = revision === inboxRevision.current ? detail : { ...detail, ...latestInboxState.current.get(threadId) };
-      setThreads((prev) => prev.some((thread) => thread.id === threadId)
-        ? changedSince(threadId, statusRevision) ? prev
-          : prev.map((thread) => thread.id === threadId ? mergeThreadUpdate(thread, currentDetail) : thread)
-        : [currentDetail, ...prev]);
+      setThreads((prev) => {
+        if (!prev.some((thread) => thread.id === threadId)) return [currentDetail, ...prev];
+        if (changedSince(threadId, statusRevision)) return prev;
+        return reuseUnchanged(
+          prev,
+          prev.map((thread) => thread.id === threadId ? mergeThreadUpdate(thread, currentDetail) : thread),
+          (thread) => thread.id
+        );
+      });
     } catch (err) {
       if (selectedIdRef.current !== threadId || version !== messageVersion.current) return;
       // A rate-limited background refresh keeps the open chat: the next poll
@@ -450,10 +529,37 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
       toast.error(t("conversations.loadFailed") || "Impossibile caricare questa conversazione.");
       setSelectedThreadId(null);
       selectedIdRef.current = null;
+      setMessages([]);
+      showingTranscriptOf(null);
     } finally {
       if (version === messageVersion.current) setLoadingMessages(false);
     }
-  }, [t]);
+  }, [t, showingTranscriptOf]);
+
+  /**
+   * Read a thread's transcript ahead (the pointer rests on its row, or the row
+   * has focus), so opening it shows the transcript at once. Through the short
+   * GET cache: the click that follows reads the same answer instead of asking
+   * again. One prefetch at a time, none for the open thread or one already
+   * held.
+   */
+  const prefetchInFlight = useRef(false);
+  const prefetchThread = useCallback((threadId: number) => {
+    if (prefetchInFlight.current || threadId === selectedIdRef.current || transcripts.current.get(threadId)) return;
+    if (Date.now() - (prefetchedAt.current.get(threadId) ?? -Infinity) < PREFETCH_FRESH_MS) return;
+    prefetchInFlight.current = true;
+    prefetchedAt.current.set(threadId, Date.now());
+    apiFetch<unknown>(`/chat-threads/${encodeURIComponent(threadId)}`)
+      .then((detail) => {
+        // Opened meanwhile: loadMessages has (or will have) the fresh one.
+        if (selectedIdRef.current !== threadId && !transcripts.current.get(threadId)) {
+          transcripts.current.remember(threadId, transcriptOf(detail));
+        }
+      })
+      // A prefetch is a guess: a failure is the click's to report, if it comes.
+      .catch(() => { prefetchedAt.current.delete(threadId); })
+      .finally(() => { prefetchInFlight.current = false; });
+  }, []);
 
   /* ---------- select a thread ---------- */
 
@@ -466,9 +572,10 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
         void loadMessages(threadId);
       } else {
         setMessages([]);
+        showingTranscriptOf(null);
       }
     },
-    [loadMessages]
+    [loadMessages, showingTranscriptOf]
   );
 
   useEffect(() => {
@@ -518,11 +625,37 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   /* ---------- send reply ---------- */
 
   const sendReply = useCallback(
-    async (content: string, profileInfo?: { profile_id?: number; profile_name?: string; profile_avatar?: string }, attachmentIds: string[] = []) => {
-      if (!selectedThreadId || !content.trim()) return;
+    async (
+      content: string,
+      profileInfo?: { profile_id?: number; profile_name?: string; profile_avatar?: string },
+      attachmentIds: string[] = [],
+      /** The files themselves, for the reply shown while it is on its way. */
+      attachmentFiles: ChatAttachment[] = [],
+    ) => {
+      const threadId = selectedThreadId;
+      if (!threadId || !content.trim()) return;
+
+      // The reply shows at once, as this operator will see it, with a
+      // temporary negative id; the server's message replaces it.
+      const tempId = -(++pendingSeq.current);
+      const pendingReply: ChatMessage = {
+        id: tempId,
+        thread_id: threadId,
+        role: "admin",
+        content: content.trim(),
+        created_at: new Date().toISOString(),
+        pending: true,
+        ...(profileInfo?.profile_id ? { profile_id: profileInfo.profile_id } : {}),
+        ...(profileInfo?.profile_name ? { profile_name: profileInfo.profile_name } : {}),
+        ...(profileInfo?.profile_avatar ? { profile_avatar: profileInfo.profile_avatar } : {}),
+        ...(attachmentFiles.length ? { attachments: attachmentFiles } : {}),
+      };
+      const dropPending = () => setMessages((prev) => prev.some((message) => message.id === tempId)
+        ? prev.filter((message) => message.id !== tempId) : prev);
 
       setSending(true);
       setError(null);
+      setMessages((prev) => [...prev, pendingReply]);
       try {
         const body: Record<string, unknown> = { content: content.trim(), format: "markdown" };
         if (attachmentIds.length) body.attachment_ids = attachmentIds;
@@ -531,34 +664,48 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
         if (profileInfo?.profile_avatar) body.profile_avatar = profileInfo.profile_avatar;
 
         const res = await apiFetch<ChatMessage>(
-          `/chat-threads/${encodeURIComponent(selectedThreadId)}/messages`,
+          `/chat-threads/${encodeURIComponent(threadId)}/messages`,
           {
             method: "POST",
             body: JSON.stringify(body),
           }
         );
 
-        // Optimistic: append the message or reload
-        if (res && res.id && selectedIdRef.current === selectedThreadId) {
-          ++messageVersion.current; // Fence any transcript poll started before this reply.
-          setLoadingMessages(false);
-          setMessages((prev) => prev.some((message) => message.id === res.id) ? prev : [...prev, res]);
-        } else if (selectedIdRef.current === selectedThreadId) {
-          await loadMessages(selectedThreadId);
+        if (res && res.id && selectedIdRef.current === threadId) {
+          if (messagesForRef.current === threadId) {
+            // The transcript on screen is this thread's: the server's message
+            // takes the pending one's place, and a transcript poll started
+            // before this reply (without it) is fenced off.
+            ++messageVersion.current;
+            setLoadingMessages(false);
+            setMessages((prev) => {
+              const rest = prev.filter((message) => message.id !== tempId);
+              return rest.some((message) => message.id === res.id) ? rest : [...rest, res];
+            });
+          } else {
+            // Sent before the transcript arrived: read it again, reply included.
+            dropPending();
+            void loadMessages(threadId, true).catch(() => {});
+          }
+        } else {
+          dropPending();
+          if (selectedIdRef.current === threadId) await loadMessages(threadId, true);
         }
 
         // Refresh threads so preview updates. No toast either way: the reply
         // shows in the transcript, a failure in the alert above the composer,
-        // and on phones a toast would sit on the send button.
-        void loadThreads();
+        // and on phones a toast would sit on the send button. Quietly: a
+        // background refresh must not mark the list as loading.
+        void loadThreads(true);
       } catch (err) {
+        dropPending();
         setError(errorText(err, t("inboxPage.errors.reply")));
-        throw err; // The composer retains its draft only when the send rejects.
+        throw err; // The composer puts the draft back only when the send rejects.
       } finally {
         setSending(false);
       }
     },
-    [selectedThreadId, loadMessages, loadThreads]
+    [selectedThreadId, loadMessages, loadThreads, t]
   );
 
   /* ---------- update thread (title, status) ---------- */
@@ -612,6 +759,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
           method: "DELETE",
         });
         setThreads((prev) => prev.filter((t) => t.id !== threadId));
+        transcripts.current.forget(threadId);
         // The server's pages close up over the deleted row.
         firstPageIds.current.delete(threadId);
         olderIds.current.delete(threadId);
@@ -620,13 +768,14 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
           selectedIdRef.current = null;
           ++messageVersion.current;
           setMessages([]);
+          showingTranscriptOf(null);
         }
         toast.success(t("toast.conversationDeleted"));
       } catch (err) {
         toast.error(errorText(err, t("inboxPage.errors.delete")));
       }
     },
-    [selectedThreadId, t]
+    [selectedThreadId, t, showingTranscriptOf]
   );
 
   /* ---------- generate title via LLM ---------- */
@@ -724,6 +873,15 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     void loadThreads();
   }, [loadThreads]);
 
+  // The reopened copy follows what the open thread shows (a reply just sent).
+  // Only the server's messages: a pending reply is not part of it yet.
+  useEffect(() => {
+    const id = selectedIdRef.current;
+    if (id === null || loadingMessages || messagesFor !== id) return;
+    transcripts.current.remember(id, messages.some((message) => message.pending)
+      ? messages.filter((message) => !message.pending) : messages);
+  }, [messages, loadingMessages, messagesFor]);
+
   // Live refresh of the list and the open transcript: paused in a hidden tab,
   // one debounced refresh on return, backing off on errors and 429s.
   usePoll(async () => {
@@ -756,6 +914,8 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     searchTotal: currentResult?.total ?? null,
     searchError,
     messages,
+    /** Whose transcript `messages` is: another thread's while the selected one loads. */
+    messagesThreadId: messagesFor,
     selectedThreadId,
     // A search result that is not among the loaded pages is shown from the
     // result until its transcript (which carries the thread) arrives.
@@ -778,6 +938,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     deleteThread,
     generateTitle,
     toggleFavorite,
+    prefetchThread,
     refresh: loadThreads,
   };
 }

@@ -1,5 +1,4 @@
 export { StatsDisplay } from "./stats-display";
-export { Sparkline, type SparklineProps } from "./sparkline";
 export {
   type SerializableStatsDisplay,
   type StatsDisplayProps,

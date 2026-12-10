@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -19,7 +19,7 @@ interface PlusIconProps extends HTMLAttributes<HTMLDivElement> {
   strokeWidth?: number | string;
 }
 
-const PlusIcon = forwardRef<PlusIconHandle, PlusIconProps>(
+const PlusIcon = /* @__PURE__ */ forwardRef<PlusIconHandle, PlusIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -56,41 +56,41 @@ const PlusIcon = forwardRef<PlusIconHandle, PlusIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <motion.svg
-          animate={controls}
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          transition={{ type: "spring", stiffness: 100, damping: 15 }}
-          variants={{
-            normal: {
-              rotate: 0,
-            },
-            animate: {
-              rotate: 180,
-            },
-          }}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <path d="M5 12h14" />
-          <path d="M12 5v14" />
-        </motion.svg>
-      </div>
+          <m.svg
+            animate={controls}
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            transition={{ type: "spring", stiffness: 100, damping: 15 }}
+            variants={{
+              normal: {
+                rotate: 0,
+              },
+              animate: {
+                rotate: 180,
+              },
+            }}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path d="M5 12h14" />
+            <path d="M12 5v14" />
+          </m.svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-PlusIcon.displayName = "PlusIcon";
 
 export { PlusIcon };

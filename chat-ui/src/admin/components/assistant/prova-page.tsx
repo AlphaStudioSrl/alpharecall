@@ -1,18 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/admin/app-context";
 import { getConfig } from "@/admin/lib/config";
 import { formatNumber } from "@/admin/lib/format";
 import { interpolate, named } from "@/admin/lib/i18n";
 import { useMessageLimit } from "@/lib/message-limit";
-import { useFrameLayout } from "@/admin/components/layout/frame-context";
 import { useNavigate } from "@/admin/lib/nav-context";
 import { PageHead, Tag, ProgressBar, Empty } from "@/admin/components/shared/kit";
 import { Button } from "@/components/ui/button";
-import { SafeMarkdown } from "@/components/safe-markdown";
 import { RotateCcw, Sparkles, ShieldCheck, Wrench, LayoutGrid, Pencil, Loader2, AlertCircle, Lock, Headset, RefreshCw } from "@/components/icons";
 import { assistantName, hostOf, pathOf, sourceKind } from "./shared";
 import { askAssistant, ProvaError, type ProvaErrorKind, type ProvaReply } from "./prova-client";
-import { ProvaComponentPreview, provaMarkdownComponents, widgetCard } from "./prova-components";
+import { ProvaComponentPreview, widgetCard } from "./prova-components";
+
+// The markdown renderer is ~500 KB: it loads with the first answer (or the
+// first keystroke in the composer), not with the empty page.
+let replyText: Promise<typeof import("./prova-reply")> | null = null;
+const loadReplyText = () => (replyText ??= import("./prova-reply").catch((err) => {
+  replyText = null; // a failed fetch is tried again by the next caller
+  throw err;
+}));
+const ProvaReplyText = lazy(loadReplyText);
 
 /** After this long without an answer the typing dots say that long answers take a while. */
 const SLOW_HINT_MS = 15_000;
@@ -43,7 +50,6 @@ const TONE_KEYS = ["friendly", "professional", "creative"];
  * assistant through the visitor's own chat path; nothing here is simulated.
  */
 export function ProvaPage() {
-  useFrameLayout({ fill: true });
   const { t, settings, licenseTier } = useApp();
   // Fixing an answer writes an FAQ entry, which needs a plan with FAQs.
   const canWriteFaq = licenseTier === "business" || licenseTier === "enterprise";
@@ -293,7 +299,10 @@ export function ProvaPage() {
                           <div className="as-ai-body">
                             {turn.reply?.output.trim() && (
                               <div className="as-ai-text as-md">
-                                <SafeMarkdown components={provaMarkdownComponents}>{turn.reply.output}</SafeMarkdown>
+                                {/* The plain text shows until the markdown renderer has loaded (first answer only). */}
+                                <Suspense fallback={<p className="whitespace-pre-wrap">{turn.reply.output}</p>}>
+                                  <ProvaReplyText text={turn.reply.output} />
+                                </Suspense>
                               </div>
                             )}
                             {turn.reply && <AnswerComponents reply={turn.reply} />}
@@ -350,6 +359,8 @@ export function ProvaPage() {
               value={draft}
               onChange={(e) => {
                 setDraft(e.target.value);
+                // A question is on its way: fetch the answer's renderer meanwhile.
+                loadReplyText().catch(() => {});
                 // Grow with the text up to the CSS max-height.
                 e.target.style.height = "auto";
                 e.target.style.height = `${e.target.scrollHeight}px`;

@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { AnimatePresence, motion, useAnimation } from "motion/react";
+import { AnimatePresence, LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -46,7 +46,7 @@ const VARIANTS: Variants = {
   }),
 };
 
-const CalendarDaysIcon = forwardRef<
+const CalendarDaysIcon = /* @__PURE__ */ forwardRef<
   CalendarDaysIconHandle,
   CalendarDaysIconProps
 >(({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
@@ -84,48 +84,48 @@ const CalendarDaysIcon = forwardRef<
   );
 
   return (
-    <div
-      className={cn("ar-aicon", className)}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      {...props}
-    >
-      <svg
-        fill="none"
-        height={size}
-        stroke={color ?? "currentColor"}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={strokeWidth ?? 2}
-        viewBox="0 0 24 24"
-        width={size}
-        xmlns="http://www.w3.org/2000/svg"
+    <LazyMotion features={domAnimation}>
+      <div
+        className={cn("ar-aicon", className)}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        {...props}
       >
-        <path d="M8 2v4" />
-        <path d="M16 2v4" />
-        <rect height="18" rx="2" width="18" x="3" y="4" />
-        <path d="M3 10h18" />
-        <AnimatePresence>
-          {DOTS.map((dot, index) => (
-            <motion.circle
-              animate={controls}
-              custom={index}
-              cx={dot.cx}
-              cy={dot.cy}
-              fill="currentColor"
-              initial="normal"
-              key={`${dot.cx}-${dot.cy}`}
-              r="1"
-              stroke="none"
-              variants={VARIANTS}
-            />
-          ))}
-        </AnimatePresence>
-      </svg>
-    </div>
+        <svg
+          fill="none"
+          height={size}
+          stroke={color ?? "currentColor"}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={strokeWidth ?? 2}
+          viewBox="0 0 24 24"
+          width={size}
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path d="M8 2v4" />
+          <path d="M16 2v4" />
+          <rect height="18" rx="2" width="18" x="3" y="4" />
+          <path d="M3 10h18" />
+          <AnimatePresence>
+            {DOTS.map((dot, index) => (
+              <m.circle
+                animate={controls}
+                custom={index}
+                cx={dot.cx}
+                cy={dot.cy}
+                fill="currentColor"
+                initial="normal"
+                key={`${dot.cx}-${dot.cy}`}
+                r="1"
+                stroke="none"
+                variants={VARIANTS}
+              />
+            ))}
+          </AnimatePresence>
+        </svg>
+      </div>
+    </LazyMotion>
   );
 });
-
-CalendarDaysIcon.displayName = "CalendarDaysIcon";
 
 export { CalendarDaysIcon };

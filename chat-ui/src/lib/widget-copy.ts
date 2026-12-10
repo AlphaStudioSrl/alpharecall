@@ -102,6 +102,7 @@ const IT = {
   hours: "Orari",
   days: ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"],
   daysLong: ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"],
+  weekHours: "Orari della settimana",
 };
 
 type WidgetCopy = typeof IT;
@@ -207,6 +208,7 @@ const EN: WidgetCopy = {
   hours: "Opening hours",
   days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   daysLong: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+  weekHours: "Opening hours this week",
 };
 
 export function widgetCopy(locale?: string): WidgetCopy {

@@ -2,9 +2,10 @@
  * The page's part of the widget (assets/js/chat.js): a few KB with no React.
  *
  * It draws the launcher exactly as the app draws it (same DOM, classes and
- * inline styles, styled by assets/css/chat.css, which it loads without
- * blocking the page) and loads the app (assets/js/chat-app.js, src/main.tsx)
- * only when it is wanted:
+ * inline styles), styled at once by the launcher's own rules of chat.css
+ * (generated/launcher-css.ts, bundled here: no request, see
+ * build-tools/launcher-css.ts), and loads the app (assets/js/chat-app.js,
+ * src/main.tsx) and its full assets/css/chat.css only when it is wanted:
  *
  * - right away when the chat must be on screen at load: the chat was left open
  *   (restored after a reload) or the page has a slot (data-alpharecall-dock);
@@ -15,9 +16,17 @@
  * - on a click, or an "alpharecall:open" event from the page: the app then
  *   opens the chat as soon as it mounts (window.AlphaRecallChat.boot).
  *
- * While the page is idle the app is only fetched into the cache (prefetch),
- * never run: running it costs the main thread, which is what this split saves.
+ * Once the visitor has moved, scrolled, touched or typed, the app is fetched
+ * into the cache at the next idle moment (prefetch), never run: running it
+ * costs the main thread, which is what this split saves. A page nobody uses
+ * (a crawler, a speed test) and a visitor asking to save data (Save-Data, a
+ * 2G connection) do not download it ahead of time.
  * React's first commit replaces the launcher with its own identical one.
+ *
+ * The chat's session (POST /chat-session: the signature, and the nonce of a
+ * logged-in user) starts with the app, on the same triggers, so it is usually
+ * there by the first message. The page carries none of it, which keeps the
+ * page cacheable; a prefetch of the app asks for none either (lib/chat-session).
  */
 import { findVisibleDockSlot } from "@/lib/dock-slot-find";
 import { getGatedItem } from "@/lib/consent-storage";
@@ -28,11 +37,16 @@ import { detectHostTheme } from "@/lib/host-theme";
 import { applyWidgetRootTheme } from "@/lib/widget-root-theme";
 import { inviteDelaySeconds, inviteMayShow } from "@/lib/invite-gate";
 import { widgetBoot, type WidgetBoot } from "@/lib/widget-boot";
+import { prefetchChatSession } from "@/lib/chat-session";
 import { motionDuration, scheduleVisibleTimeout, startLauncherMotion } from "@/widget-timing";
 import {
   LAUNCHER_ICONS, PEEK_HOLD_MS, PEEK_DELAY_MS, launcherFaceUrl, launcherParts, launcherShowsFace, launcherStyleOf, launcherTexts,
   type LauncherIconName,
 } from "@/lib/launcher-style";
+import { isPhoneViewport } from "./phone-query";
+// Written by the app build with chat.css (vite.config.ts, build-tools/launcher-css.ts): chat.css's rules
+// that can style the closed widget, byte for byte and in chat.css's order.
+import { LAUNCHER_CSS } from "../../generated/launcher-css";
 
 const ROOT_ID = "alpharecall-chat-root";
 /** Load the app this long before the invite is due, so it is drawn on time. */
@@ -41,6 +55,8 @@ export const INVITE_LEAD_MS = 2000;
 export const ACTIVITY_EVENTS = ["pointermove", "pointerdown", "touchstart", "keydown", "wheel", "scroll"] as const;
 /** The latest the idle prefetch waits for an idle moment. */
 const IDLE_TIMEOUT_MS = 4000;
+/** The widget's Latin font (chat.css's @font-face), the subset an Italian or English page draws in. */
+const FONT_FILE = "../assets/geist-latin-wght-normal.woff2";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Config = Record<string, any>;
@@ -93,6 +109,30 @@ export function appAssetUrls(config: Config, scriptSrc = "", appVersion = ""): {
   };
 }
 
+/**
+ * The Latin Geist file, as chat.css's url() names it (next to the stylesheet,
+ * no query string): a preload only helps when it is the very URL the
+ * stylesheet asks for.
+ */
+export function fontUrlFor(cssUrl: string | null): string | null {
+  if (!cssUrl) return null;
+  try {
+    const target = new URL(FONT_FILE, new URL(cssUrl, window.location.href));
+    target.search = "";
+    target.hash = "";
+    return target.href;
+  } catch {
+    return null;
+  }
+}
+
+/** The visitor asked to save data, or the connection is too slow to fetch the app before it is wanted. */
+export function saveDataConnection(): boolean {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (!connection) return false;
+  return connection.saveData === true || connection.effectiveType === "slow-2g" || connection.effectiveType === "2g";
+}
+
 /** The saved "chat left open" flag, read as the app reads it. */
 export function savedChatOpen(): boolean {
   try {
@@ -139,14 +179,82 @@ export function loadStylesheet(href: string | null): Promise<void> {
   return stylesheetReady(link);
 }
 
-function hint(rel: "preload" | "prefetch", href: string) {
-  const known = Array.from(document.querySelectorAll<HTMLLinkElement>(`link[rel="${rel}"]`)).some((link) => link.href === href);
+/**
+ * A preload or prefetch hint, once per file: a prefetch still downloading and
+ * a preload of the same URL are two requests in some browsers, and the script
+ * that follows reuses whichever fetch already started.
+ */
+export function hint(rel: "preload" | "prefetch", href: string, as: "script" | "style" | "font" = "script") {
+  const known = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="preload"], link[rel="prefetch"]'))
+    .some((link) => link.href === href);
   if (known) return;
   const link = document.createElement("link");
   link.rel = rel;
-  link.as = "script";
+  link.as = as;
+  if (as === "font") {
+    // Fonts are fetched in CORS mode: a hint without it would not match the stylesheet's request.
+    link.type = "font/woff2";
+    link.crossOrigin = "anonymous";
+  }
   link.href = href;
   document.head.appendChild(link);
+}
+
+/**
+ * The launcher's stylesheet with its url()s (the Geist files) made absolute against chat.css,
+ * where they live: inlined, they would otherwise resolve against the page. Without chat.css's URL
+ * the fonts are left out (the button draws in the fallback face, as chat.css could not load either).
+ */
+export function launcherCss(css: string, cssUrl: string | null): string {
+  let base: URL | null = null;
+  try {
+    base = cssUrl ? new URL(cssUrl, window.location.href) : null;
+  } catch {
+    base = null;
+  }
+  if (!base) return css.replace(/@font-face\s*\{[^}]*\}/g, "");
+  return css.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (match, quote: string, ref: string) => {
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#)/i.test(ref)) return match;
+    return `url(${quote}${new URL(ref, base!).href}${quote})`;
+  });
+}
+
+/**
+ * The launcher's rules on the page, synchronously: the button draws without waiting for the 250 KB
+ * chat.css. Every rule here is also in chat.css, which the app later adds after it, so the button
+ * looks the same before and after. A chat.css the page already links (the alpharecall.com demo)
+ * keeps the last word: the rules go before it.
+ */
+export function injectLauncherStyles(cssUrl: string | null): HTMLStyleElement {
+  const existing = document.head.querySelector<HTMLStyleElement>('style[data-alpharecall="launcher-css"]');
+  if (existing) return existing;
+  const style = document.createElement("style");
+  style.dataset.alpharecall = "launcher-css";
+  style.textContent = launcherCss(LAUNCHER_CSS, cssUrl);
+  const linked = cssUrl
+    ? Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).find((link) => samePath(link.href, cssUrl))
+    : undefined;
+  if (linked?.parentNode) linked.parentNode.insertBefore(style, linked);
+  else document.head.appendChild(style);
+  return style;
+}
+
+/**
+ * A side panel left open on the last page pads this one now, as the app does when it mounts
+ * (app.tsx: same classes, same width), so the page does not move under the visitor while
+ * chat-app.js downloads. Not with a page slot (the chat starts in it), not for a popup, not on a
+ * phone (the panel covers the page there). Returns the undo, for an app that fails to load.
+ */
+export function padPageForRestoredPanel(config: Config): (() => void) | null {
+  if (config.widgetStyle === "popup" || findVisibleDockSlot() || isPhoneViewport()) return null;
+  const body = document.body;
+  const side = config.position === "left" ? "ar-chat-open-left" : "ar-chat-open-right";
+  body.style.setProperty("--ar-chat-panel-width", `${Number(config.panelWidth || 420)}px`);
+  body.classList.add("ar-chat-host", side);
+  return () => {
+    body.classList.remove(side);
+    body.style.removeProperty("--ar-chat-panel-width");
+  };
 }
 
 function injectScript(src: string): Promise<void> {
@@ -276,6 +384,15 @@ export function schedulePeek(root: HTMLElement, boot: WidgetBoot): void {
   }, PEEK_DELAY_MS);
 }
 
+/** Runs once, on the visitor's first move, scroll, touch or key. */
+function onFirstActivity(callback: () => void) {
+  const once = () => {
+    for (const type of ACTIVITY_EVENTS) window.removeEventListener(type, once, true);
+    callback();
+  };
+  for (const type of ACTIVITY_EVENTS) window.addEventListener(type, once, { capture: true, passive: true });
+}
+
 function onIdle(callback: () => void) {
   const run = () => {
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
@@ -296,11 +413,14 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
   const boot: WidgetBoot = widgetBoot();
   boot.startedAt = typeof performance !== "undefined" ? performance.now() : 0;
   const urls = appAssetUrls(config, options.scriptSrc, options.appVersion);
-  const theme = !config.theme || config.theme === "system" ? detectHostTheme() : config.theme === "dark" ? "dark" : "light";
-  applyWidgetRootTheme(root, config, theme);
+  const fontUrl = fontUrlFor(urls.css);
   document.body.classList.add("ar-chat-host");
+  injectLauncherStyles(urls.css);
 
-  const cssReady = loadStylesheet(urls.css).catch((error) => {
+  // chat.css belongs to the app: fetched with it (interest, a click, the invite, a restore), never to
+  // draw the button.
+  let cssReady: Promise<void> | null = null;
+  const loadAppCss = () => cssReady ??= loadStylesheet(urls.css).catch((error) => {
     console.error("[AlphaRecall]", error);
   });
   let button: HTMLButtonElement | null = null;
@@ -311,6 +431,8 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
   const loadApp = (why: string): Promise<void> => {
     if (pending) return pending;
     reason = why;
+    // The chat is wanted: its session downloads alongside chat.css and the app.
+    prefetchChatSession();
     if (!urls.js) {
       console.error("[AlphaRecall] chat URL unknown");
       return Promise.resolve();
@@ -320,7 +442,9 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
     // Not on a page in another encoding: Chrome decodes a preloaded script with the
     // page's encoding, ignoring the script's charset (the bundle is UTF-8).
     if (document.characterSet.toLowerCase() === "utf-8") hint("preload", src);
-    pending = cssReady
+    // The panel's text is in Geist: fetch it with the app, not once the panel first draws text.
+    if (fontUrl) hint("preload", fontUrl, "font");
+    pending = loadAppCss()
       .then(() => {
         if (motion) boot.motionPlayed = motion.played();
         return injectScript(src);
@@ -353,6 +477,11 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
   const strings = chat.strings && typeof chat.strings === "object" ? chat.strings : {};
   const drawLauncher = () => {
     if (root.hasAttribute("data-ar-app")) return;
+    // The host's colours are read here, in the frame that draws the button (showLauncher), not at
+    // script start: detectHostTheme measures the page, which would force a style and layout pass
+    // ahead of the one the frame does anyway. The app reads them again itself.
+    const theme = !config.theme || config.theme === "system" ? detectHostTheme() : config.theme === "dark" ? "dark" : "light";
+    applyWidgetRootTheme(root, config, theme);
     button = renderLauncher(root, config, theme, strings);
     schedulePeek(root, boot);
     const current = button;
@@ -385,7 +514,9 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
   const showLauncher = () => {
     if (launcherShown) return;
     launcherShown = true;
-    void cssReady.then(drawLauncher);
+    // Its rules are already on the page (injectLauncherStyles): the next frame, not chat.css.
+    if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(drawLauncher);
+    else window.setTimeout(drawLauncher, 0);
   };
 
   // The chat is on screen at load: no launcher of ours, the app draws the panel.
@@ -394,10 +525,18 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
   // click can try again.
   const eager = savedChatOpen() ? "restore" : findVisibleDockSlot() ? "dock" : null;
   if (eager) {
+    const unpad = eager === "restore" ? padPageForRestoredPanel(config) : null;
     void loadApp(eager).then(() => {
-      if (!pending) showLauncher();
+      if (pending) return;
+      unpad?.();
+      showLauncher();
     });
     return { boot: loadApp, bootReason: () => reason, get button() { return button; } };
+  }
+  // A button with words draws them in Geist: ask for the font at once, so the label does not
+  // paint in the fallback face first and then change width.
+  if (fontUrl && launcherParts(launcherStyleOf(config.launcherStyle), false).some((part) => part === "label" || part === "lines")) {
+    hint("preload", fontUrl, "font");
   }
   showLauncher();
 
@@ -407,20 +546,23 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
   const delay = inviteDelaySeconds(config);
   if (delay > 0 && inviteMayShow(config)) {
     const startedAt = Date.now();
-    const onFirstActivity = () => {
-      for (const type of ACTIVITY_EVENTS) window.removeEventListener(type, onFirstActivity, true);
+    onFirstActivity(() => {
       const wait = delay * 1000 - INVITE_LEAD_MS - (Date.now() - startedAt);
       scheduleVisibleTimeout(() => void loadApp("invite"), Math.max(0, wait));
-    };
-    for (const type of ACTIVITY_EVENTS) window.addEventListener(type, onFirstActivity, { capture: true, passive: true });
+    });
   }
 
-  // Into the HTTP cache while the page is idle, so the first open does not wait on the network.
-  if (urls.js) {
+  // Into the HTTP cache at an idle moment once someone is using the page, so the first open does not
+  // wait on the network. Not for a page nobody touches, nor on a connection that asks to save data:
+  // interest in the button (hover, touch, focus) still fetches the app ahead of the click there.
+  if (urls.js && !saveDataConnection()) {
     const src = urls.js;
-    onIdle(() => {
-      if (!pending) hint("prefetch", src);
-    });
+    onFirstActivity(() => onIdle(() => {
+      if (pending) return;
+      hint("prefetch", src);
+      if (urls.css) hint("prefetch", urls.css, "style");
+      if (fontUrl) hint("prefetch", fontUrl, "font");
+    }));
   }
 
   return { boot: loadApp, bootReason: () => reason, get button() { return button; } };

@@ -2,12 +2,14 @@ import {
   createContext,
   useCallback,
   useContext,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { apiFetch } from "@/admin/lib/api";
 import { usePoll } from "@/admin/lib/poll";
+import { sameData } from "@/admin/lib/stable";
 import type { IngestionRun, IngestionStatus } from "@/admin/hooks/use-ingestion";
 
 export interface IngestionProgress {
@@ -101,13 +103,16 @@ export function BackgroundJobsProvider({
     const s = (run.status?.toLowerCase() || "idle") as IngestionStatus;
     statusRef.current = s;
     setIngestionStatus(s);
-    setIngestionRun(run);
+    // The idle poll mostly reads back the same finished run: keep the object,
+    // or every reader of the context re-renders every 30 s for nothing.
+    setIngestionRun((prev) => (sameData(prev, run) ? prev : run));
     if (isActiveStatus(s)) {
-      setIngestionProgress({
+      const progress = {
         processed: run.stats?.processed_items,
         total: run.stats?.total_items,
         current: run.stats?.current_item,
-      });
+      };
+      setIngestionProgress((prev) => (sameData(prev, progress) ? prev : progress));
     } else {
       setIngestionProgress(null);
     }
@@ -132,11 +137,9 @@ export function BackgroundJobsProvider({
     }
   }, []);
 
-  return (
-    <BackgroundJobsContext.Provider
-      value={{ ingestionStatus, ingestionProgress, ingestionRun, ingestionLive: enabled, faqRunning, runFaqJob, bumpIngestion }}
-    >
-      {children}
-    </BackgroundJobsContext.Provider>
+  const value = useMemo(
+    () => ({ ingestionStatus, ingestionProgress, ingestionRun, ingestionLive: enabled, faqRunning, runFaqJob, bumpIngestion }),
+    [ingestionStatus, ingestionProgress, ingestionRun, enabled, faqRunning, runFaqJob, bumpIngestion]
   );
+  return <BackgroundJobsContext.Provider value={value}>{children}</BackgroundJobsContext.Provider>;
 }

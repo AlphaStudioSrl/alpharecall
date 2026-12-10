@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { motion, useAnimation, type Variants } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation, type Variants } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -33,7 +33,7 @@ const PHONE_VARIANTS: Variants = {
   },
 };
 
-const PhoneIcon = forwardRef<PhoneIconHandle, PhoneIconProps>(
+const PhoneIcon = /* @__PURE__ */ forwardRef<PhoneIconHandle, PhoneIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -69,33 +69,33 @@ const PhoneIcon = forwardRef<PhoneIconHandle, PhoneIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <motion.svg
-          animate={controls}
-          fill="none"
-          height={size}
-          initial="normal"
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          variants={PHONE_VARIANTS}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" />
-        </motion.svg>
-      </div>
+          <m.svg
+            animate={controls}
+            fill="none"
+            height={size}
+            initial="normal"
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            variants={PHONE_VARIANTS}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" />
+          </m.svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-PhoneIcon.displayName = "PhoneIcon";
 
 export { PhoneIcon };

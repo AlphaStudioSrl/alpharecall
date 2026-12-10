@@ -11,7 +11,7 @@
  * measures them, so an early `if (loading) return <Skeleton/>` would give it
  * nothing to measure.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Skeleton as BoneSkeleton, configureBoneyard } from "boneyard-js/react";
 
 import { PageSkeleton } from "./loading-skeleton";
@@ -171,6 +171,30 @@ interface BonesProps {
   className?: string;
 }
 
+/**
+ * How much of a pinned skeleton is on screen: from its top to the bottom of
+ * the app's scroller (.ar-main). Null when there is no scroller (dev pages,
+ * tests) or nothing is pinned.
+ */
+function useVisibleRoom(ref: React.RefObject<HTMLDivElement | null>, active: boolean): number | null {
+  const [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!active) return;
+    const el = ref.current;
+    const main = el?.closest<HTMLElement>(".ar-main");
+    if (!el || !main) return;
+    const measure = () => {
+      const bottom = main.getBoundingClientRect().top + main.clientHeight;
+      const space = Math.ceil(bottom - el.getBoundingClientRect().top);
+      setRoom(space > 0 ? space : null);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [ref, active]);
+  return active ? room : null;
+}
+
 export function Bones({ name, loading, children, fallback, className }: BonesProps) {
   const viewport = useViewportWidth(loading);
   const height = loading ? capturedHeight(name, viewport) : undefined;
@@ -178,8 +202,20 @@ export function Bones({ name, loading, children, fallback, className }: BonesPro
   // Keeps the highlight in step with the bones below; see applyShimmer.
   applyShimmer(theme);
   const palette = PALETTE[theme];
+  // The captured height is the page of the tenant it was captured on: a
+  // 2000px skeleton on a phone made a scroll area that collapsed when a
+  // shorter page arrived, moving the scrollbar and the scroll position. The
+  // skeleton keeps that height (boneyard scales bones to its box, so a
+  // shorter box would squash them) but is clipped to what is on screen.
+  // The wrapper is display: contents once loaded, the same element
+  // throughout, so the content is not remounted and boneyard still fades.
+  const clipRef = useRef<HTMLDivElement>(null);
+  const room = useVisibleRoom(clipRef, Boolean(loading && height));
+  const clip: React.CSSProperties =
+    loading && height ? { maxHeight: room ?? undefined, overflow: "hidden" } : { display: "contents" };
 
   return (
+    <div ref={clipRef} style={clip}>
     <BoneSkeleton
       name={name}
       loading={loading}
@@ -205,5 +241,6 @@ export function Bones({ name, loading, children, fallback, className }: BonesPro
         children
       )}
     </BoneSkeleton>
+    </div>
   );
 }

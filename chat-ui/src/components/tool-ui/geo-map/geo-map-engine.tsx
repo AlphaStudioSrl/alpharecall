@@ -19,6 +19,7 @@ import {
 import { BasemapLayer, type BasemapState } from "./basemap-layer";
 import { createClusterIcon, resolveMarkerIcon } from "./geo-map-icons";
 import { GeoMapOverlays } from "./geo-map-overlays";
+import { ensureLeafletStyles } from "./leaflet-styles";
 import type {
   GeoMapClustering,
   GeoMapFitTarget,
@@ -384,6 +385,28 @@ function resolveMarkerAriaLabel(marker: GeoMapMarker): string {
   );
 }
 
+export type GeoMapEngineProps = {
+  id: string;
+  markers: GeoMapMarker[];
+  routes?: GeoMapRoute[];
+  clustering?: GeoMapClustering;
+  viewport?: GeoMapViewport;
+  showZoomControl: boolean;
+  basemap: Basemap;
+  mapAriaLabel: string;
+  tooltipClassName?: string;
+  popupClassName?: string;
+  onMarkerClick?: (marker: GeoMapMarker) => void;
+  onRouteClick?: (route: GeoMapRoute) => void;
+  onReadyChange?: (isReady: boolean) => void;
+  onBasemapStateChange?: (state: BasemapState) => void;
+};
+
+/**
+ * The Leaflet map inside the map card. In the chat widget it is a separate
+ * script, assets/js/chat-card-map.js (entry ./bundle.ts), loaded the first time
+ * a map is shown; geo-map.tsx keeps the card and its loading overlay meanwhile.
+ */
 export const GeoMapEngine = memo(function GeoMapEngine({
   id,
   markers,
@@ -399,22 +422,9 @@ export const GeoMapEngine = memo(function GeoMapEngine({
   onRouteClick,
   onReadyChange,
   onBasemapStateChange,
-}: {
-  id: string;
-  markers: GeoMapMarker[];
-  routes?: GeoMapRoute[];
-  clustering?: GeoMapClustering;
-  viewport?: GeoMapViewport;
-  showZoomControl: boolean;
-  basemap: Basemap;
-  mapAriaLabel: string;
-  tooltipClassName?: string;
-  popupClassName?: string;
-  onMarkerClick?: (marker: GeoMapMarker) => void;
-  onRouteClick?: (route: GeoMapRoute) => void;
-  onReadyChange?: (isReady: boolean) => void;
-  onBasemapStateChange?: (state: BasemapState) => void;
-}) {
+}: GeoMapEngineProps) {
+  // Leaflet's own stylesheet, once per page, before the map is laid out.
+  ensureLeafletStyles();
   const resolvedRoutes = routes ?? EMPTY_ROUTES;
   const leafletRuntime = useMemo<LeafletRuntime>(
     () => ({ divIcon, latLngBounds }),

@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Transition } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -25,7 +25,7 @@ const DEFAULT_TRANSITION: Transition = {
   duration: 0.5,
 };
 
-const ChevronRightIcon = forwardRef<
+const ChevronRightIcon = /* @__PURE__ */ forwardRef<
   ChevronRightIconHandle,
   ChevronRightIconProps
 >(({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
@@ -63,37 +63,37 @@ const ChevronRightIcon = forwardRef<
   );
 
   return (
-    <div
-      className={cn("ar-aicon", className)}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      {...props}
-    >
-      <svg
-        fill="none"
-        height={size}
-        stroke={color ?? "currentColor"}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={strokeWidth ?? 2}
-        viewBox="0 0 24 24"
-        width={size}
-        xmlns="http://www.w3.org/2000/svg"
+    <LazyMotion features={domAnimation}>
+      <div
+        className={cn("ar-aicon", className)}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        {...props}
       >
-        <motion.path
-          animate={controls}
-          d="m9 18 6-6-6-6"
-          transition={DEFAULT_TRANSITION}
-          variants={{
-            normal: { x: 0 },
-            animate: { x: [0, 2, 0] },
-          }}
-        />
-      </svg>
-    </div>
+        <svg
+          fill="none"
+          height={size}
+          stroke={color ?? "currentColor"}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={strokeWidth ?? 2}
+          viewBox="0 0 24 24"
+          width={size}
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <m.path
+            animate={controls}
+            d="m9 18 6-6-6-6"
+            transition={DEFAULT_TRANSITION}
+            variants={{
+              normal: { x: 0 },
+              animate: { x: [0, 2, 0] },
+            }}
+          />
+        </svg>
+      </div>
+    </LazyMotion>
   );
 });
-
-ChevronRightIcon.displayName = "ChevronRightIcon";
 
 export { ChevronRightIcon };

@@ -359,9 +359,46 @@ class AlphaRecall_Settings
         }
     }
 
+    /**
+     * The last get_options() result and what it was built from. A page view
+     * or a REST call asks for the options several times; while the stored
+     * option, the home URL and the environment settings are the same, the
+     * defaults merge and the two decryptions are not redone. Keyed on the
+     * stored value itself, so any write (persist(), a direct update_option(),
+     * another request seen through reload_options()) rebuilds it.
+     *
+     * @var array{key: array<mixed>, options: array<string, mixed>}|null
+     */
+    private static ?array $options_memo = null;
+
     public static function get_options(): array
     {
         $raw = (array) get_option(self::OPTION_KEY, []);
+        $key = [
+            $raw,
+            home_url(),
+            self::env_setting("ALPHARECALL_API_BASE"),
+            self::env_setting("ALPHARECALL_AUTO_CREATE_SECRET"),
+        ];
+        if (self::$options_memo !== null && self::$options_memo["key"] === $key) {
+            $options = self::$options_memo["options"];
+        } else {
+            $options = self::build_options($raw);
+            // The build may have written the option (a key moved to its
+            // encrypted copy, a new public token): key on what is stored now.
+            $key[0] = (array) get_option(self::OPTION_KEY, []);
+            self::$options_memo = ["key" => $key, "options" => $options];
+        }
+        // Runtime-only fallback: custom image fields stay empty/editable, and
+        // clearing an upload restores this same tenant portrait immediately.
+        // Read on every call: the assignment lives in its own option.
+        $options["chat_config"]["defaultAvatarUrl"] = self::default_bot_avatar_url($options);
+        return $options;
+    }
+
+    /** get_options() without the portrait: the stored option merged, migrated and decrypted. */
+    private static function build_options(array $raw): array
+    {
         $options = wp_parse_args($raw, self::defaults());
         // Message avatars are always enabled, including on sites with an old
         // saved opt-out. The "Powered by" credit is the owner's opt-in (AlphaRecall_Connect).
@@ -424,9 +461,6 @@ class AlphaRecall_Settings
             $options["chat_public_token"] = wp_generate_password(32, false, false);
             self::persist($options);
         }
-        // Runtime-only fallback: custom image fields stay empty/editable, and
-        // clearing an upload restores this same tenant portrait immediately.
-        $options["chat_config"]["defaultAvatarUrl"] = self::default_bot_avatar_url($options);
         return $options;
     }
 
@@ -684,11 +718,159 @@ class AlphaRecall_Settings
         ];
         if ($visibility($before) === $visibility($after)) { return; }
         // Retire cached public markup when switching a site into demo mode.
-        do_action("litespeed_purge_all");
-        foreach (["rocket_clean_domain", "wp_cache_clear_cache", "w3tc_flush_all", "wpfc_clear_all_cache"] as $purge) {
+        self::purge_page_caches();
+        do_action("alpharecall_widget_visibility_changed", $after, $before);
+    }
+
+    /** The plugin version whose pages the site's page caches hold (purge_page_caches_after_update). */
+    public const PAGE_CACHE_VERSION_OPTION = "alpharecall_page_cache_version";
+    /** Claimed with add_option (unique key): the one request that schedules a version's purge. */
+    public const PAGE_CACHE_PURGE_CLAIM_PREFIX = "alpharecall_page_cache_purge_";
+    /** The wp-cron event that empties the caches after an update (argument: the version). */
+    public const PAGE_CACHE_PURGE_HOOK = "alpharecall_purge_page_caches";
+    /** Network option: the zone-wide purges of a version ran on one site of the network. */
+    public const ZONE_PURGE_NETWORK_PREFIX = "alpharecall_zone_purge_";
+
+    /**
+     * Empty the site's page caches through each cache plugin's own public
+     * function or action, whichever of them is installed.
+     *
+     * @param bool $zone_wide also the caches that serve a whole domain or
+     *                        install (Cloudflare, WP Engine): false on the
+     *                        other sites of a network once one site ran them.
+     */
+    public static function purge_page_caches(bool $zone_wide = true): void
+    {
+        $actions = [
+            "litespeed_purge_all",               // LiteSpeed Cache
+            "rt_nginx_helper_purge_all",         // Nginx Helper
+            "breeze_clear_all_cache",            // Breeze
+            "cache_enabler_clear_complete_cache", // Cache Enabler
+            "wphb_clear_page_cache",             // Hummingbird
+        ];
+        foreach ($actions as $action) {
+            if (has_action($action)) { do_action($action); }
+        }
+        $functions = [
+            "rocket_clean_domain",   // WP Rocket
+            "w3tc_flush_all",        // W3 Total Cache
+            "wp_cache_clear_cache",  // WP Super Cache
+            "wpfc_clear_all_cache",  // WP Fastest Cache
+            "wpo_cache_flush",       // WP-Optimize
+        ];
+        foreach ($functions as $purge) {
             if (function_exists($purge)) { $purge(); }
         }
-        do_action("alpharecall_widget_visibility_changed", $after, $before);
+        // SiteGround Optimizer.
+        if (function_exists("sg_cachepress_purge_everything")) {
+            sg_cachepress_purge_everything();
+        } elseif (function_exists("sg_cachepress_purge_cache")) {
+            sg_cachepress_purge_cache();
+        }
+        // Autoptimize: with "also aggregate inline JS" on, the page's inline config sits in its files.
+        if (class_exists("autoptimizeCache") && method_exists("autoptimizeCache", "clearall")) {
+            autoptimizeCache::clearall();
+        }
+        if (!$zone_wide) {
+            return;
+        }
+        // Cloudflare (APO): no purge action of its own, only this method (4.x namespace, then 3.x).
+        foreach (["\\Cloudflare\\APO\\WordPress\\Hooks", "\\CF\\WordPress\\Hooks"] as $cloudflare) {
+            if (class_exists($cloudflare) && method_exists($cloudflare, "purgeCacheEverything")) {
+                try {
+                    (new $cloudflare())->purgeCacheEverything();
+                } catch (\Throwable $e) {
+                    // A Cloudflare API failure must not break the admin request that triggered the purge.
+                }
+                break;
+            }
+        }
+        // WP Engine's own page cache.
+        if (class_exists("WpeCommon") && method_exists("WpeCommon", "purge_varnish_cache")) {
+            WpeCommon::purge_varnish_cache();
+        }
+    }
+
+    /**
+     * Once per plugin version (admin_init, and wp-cron for automatic updates):
+     * pages cached by an earlier version carry that version's widget config,
+     * up to 0.2.6 a visitor's nonce and signature. A fresh install has no
+     * such pages. admin_init also runs for a guest's admin-ajax call, so this
+     * only reads an autoloaded option once the version is recorded, and never
+     * purges in the request: it schedules one wp-cron event.
+     */
+    public static function purge_page_caches_after_update(): void
+    {
+        $recorded = (string) get_option(self::PAGE_CACHE_VERSION_OPTION, "");
+        if ($recorded === ALPHARECALL_PLUGIN_VERSION) {
+            return;
+        }
+        self::schedule_page_cache_purge(ALPHARECALL_PLUGIN_VERSION, $recorded);
+    }
+
+    /**
+     * upgrader_process_complete: runs in the request that installed the update,
+     * so with the code of the version being replaced. It claims the version now
+     * on disk (the new main file's header), so the new code's admin_init finds
+     * it done and does not purge again.
+     *
+     * @param mixed $upgrader
+     * @param mixed $options
+     */
+    public static function purge_page_caches_on_upgrade($upgrader, $options): void
+    {
+        if (!is_array($options) || ($options["action"] ?? "") !== "update" || ($options["type"] ?? "") !== "plugin") {
+            return;
+        }
+        $updated = isset($options["plugins"]) ? (array) $options["plugins"] : [(string) ($options["plugin"] ?? "")];
+        if (!in_array(plugin_basename(ALPHARECALL_PLUGIN_PATH . "alpharecall.php"), $updated, true)) {
+            return;
+        }
+        $header = get_file_data(ALPHARECALL_PLUGIN_PATH . "alpharecall.php", ["Version" => "Version"]);
+        $version = trim((string) ($header["Version"] ?? ""));
+        if ($version === "") {
+            return;
+        }
+        $recorded = (string) get_option(self::PAGE_CACHE_VERSION_OPTION, "");
+        if ($recorded === $version) {
+            return;
+        }
+        self::schedule_page_cache_purge($version, $recorded);
+    }
+
+    /**
+     * The one request that adds the version's claim (add_option fails on an
+     * existing key, so two concurrent requests cannot both win) records the
+     * version and schedules the purge; the others only settle the version.
+     */
+    private static function schedule_page_cache_purge(string $version, string $recorded): void
+    {
+        $fresh_install = $recorded === "" && get_option(self::OPTION_KEY, false) === false;
+        if (!add_option(self::PAGE_CACHE_PURGE_CLAIM_PREFIX . $version, 1, "", false)) {
+            update_option(self::PAGE_CACHE_VERSION_OPTION, $version, true);
+            return;
+        }
+        update_option(self::PAGE_CACHE_VERSION_OPTION, $version, true);
+        if ($recorded !== "" && $recorded !== $version) {
+            delete_option(self::PAGE_CACHE_PURGE_CLAIM_PREFIX . $recorded);
+        }
+        if ($fresh_install) {
+            return;
+        }
+        wp_schedule_single_event(time(), self::PAGE_CACHE_PURGE_HOOK, [$version]);
+    }
+
+    /**
+     * The wp-cron event. On a network every site empties its own caches, but
+     * the zone-wide ones (one domain, one install) run once for the version.
+     *
+     * @param mixed $version
+     */
+    public static function run_scheduled_page_cache_purge($version = ""): void
+    {
+        $version = (string) $version;
+        $zone_wide = !is_multisite() || add_network_option(null, self::ZONE_PURGE_NETWORK_PREFIX . $version, 1);
+        self::purge_page_caches($zone_wide);
     }
 
     public function redirect_legacy_settings_page(): void

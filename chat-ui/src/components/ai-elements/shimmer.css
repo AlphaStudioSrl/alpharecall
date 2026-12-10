@@ -1,0 +1,18 @@
+/* The thinking line's light sweep (src/components/ai-elements/shimmer.tsx): a CSS animation of
+   the highlight's background position, so the chat bundle needs no animation library for it.
+   The duration comes from the component (inline animation-duration). */
+@keyframes ar-shimmer-sweep {
+  from { background-position: 100% center; }
+  to { background-position: 0% center; }
+}
+
+.ar-shimmer {
+  background-position: 100% center;
+  animation: ar-shimmer-sweep 2s linear infinite;
+}
+
+/* Still text, highlight off to the side: the plain muted line. */
+@media (prefers-reduced-motion: reduce) {
+  .ar-shimmer { animation: none; }
+}
+[data-motion="none"] .ar-shimmer { animation: none; }

@@ -5,7 +5,7 @@
  * connection state sits in the head, with the existing one-click connect.
  */
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Calendar as CalendarWidget } from "@/components/ui/calendar";
@@ -67,16 +67,21 @@ interface Entry {
   status: string;
 }
 
+/** The booking's time is over. */
+function isPast(e: Entry, now: number): boolean {
+  return !!e.when && e.when.getTime() < now;
+}
+
 /** The colour of a booking: waiting (warn), confirmed (accent), done/cancelled (mute/red). */
-function entryTone(e: Entry, now: number): Tone {
+function entryTone(e: Entry, past: boolean): Tone {
   if (e.status === "cancelled") return "red";
   if (e.status === "confirmed") return "accent";
   if (e.status === "completed") return "mute";
-  return e.when && e.when.getTime() < now ? "mute" : "warn";
+  return past ? "mute" : "warn";
 }
 
-function entryLabel(e: Entry, now: number, t: T): string {
-  if (e.status === "scheduled" && (!e.when || e.when.getTime() >= now)) return t("conversions.agenda.toConfirm");
+function entryLabel(e: Entry, past: boolean, t: T): string {
+  if (e.status === "scheduled" && !past) return t("conversions.agenda.toConfirm");
   if (e.status === "scheduled") return t("conversions.agenda.notConfirmed");
   return statusLabel(t, e.status);
 }
@@ -95,11 +100,33 @@ function dayHeading(key: string, today: string, t: T): string {
   return capitalize(label);
 }
 
-/** Re-render every minute so the "now" line moves. */
+/** The time, once a minute: the "now" line's label. */
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
+
+/**
+ * The time the agenda is grouped by. It moves only when that changes
+ * something: a booking's start passes (to confirm, the now line, past) or the
+ * day turns. A blind tick every minute re-rendered every row.
+ */
+function useAgendaNow(entries: Entry[]): number {
+  const [now, setNow] = useState(() => Date.now());
+  const latest = useRef({ now, entries });
+  latest.current = { now, entries };
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const { now: prev, entries } = latest.current;
+      const next = Date.now();
+      const crossed = toZonedDateKey(new Date(prev)) !== toZonedDateKey(new Date(next))
+        || entries.some((e) => !!e.when && e.when.getTime() >= prev && e.when.getTime() <= next);
+      if (crossed) setNow(next);
+    }, 60_000);
     return () => window.clearInterval(id);
   }, []);
   return now;
@@ -127,7 +154,6 @@ export function AgendaPage() {
   // Bookings only: the other collections were four unused requests per visit.
   const data = useConversionsData({ only: ["appointments"] });
   const { appointments, appointmentsTotal, loading, loadingMore, errors, loadMoreErrors, reload, loadMore } = data;
-  const now = useNow();
   const rootRef = useRef<HTMLDivElement>(null);
   const width = useWidth(rootRef);
   const docked = width >= 900;
@@ -163,11 +189,20 @@ export function AgendaPage() {
   useGoogleCalendarReturn({ en: lang === "en", onConnected: setGcal });
 
   /* ----- Entries and groups ----- */
-  const today = toZonedDateKey(new Date(now));
-  const entries = useMemo<Entry[]>(() => appointments.map((a) => {
+  const baseEntries = useMemo<Entry[]>(() => appointments.map((a) => {
     const when = appointmentDate(a);
-    return { a, when, day: when ? toZonedDateKey(when) : "", status: overrides[a.id] ?? (a.status || "scheduled") };
-  }), [appointments, overrides]);
+    return { a, when, day: when ? toZonedDateKey(when) : "", status: a.status || "scheduled" };
+  }), [appointments]);
+  // A status in flight makes a new entry for that booking only: the other rows keep theirs (and their memo).
+  const entries = useMemo<Entry[]>(() => {
+    if (Object.keys(overrides).length === 0) return baseEntries;
+    return baseEntries.map((e) => {
+      const status = overrides[e.a.id];
+      return status && status !== e.status ? { ...e, status } : e;
+    });
+  }, [baseEntries, overrides]);
+  const now = useAgendaNow(entries);
+  const today = toZonedDateKey(new Date(now));
 
   const groups = useMemo(() => {
     const asc = (x: Entry, y: Entry) => (x.when!.getTime() - y.when!.getTime());
@@ -216,13 +251,18 @@ export function AgendaPage() {
 
   useNavIntent("export", () => void exportAll(EXPORT_PATHS.appointments, t, exportWriter("appointments", "csv", t)));
 
-  const select = (e: Entry) => {
+  const select = useCallback((e: Entry) => {
     setSelectedId(e.a.id);
     if (!docked) setSheetOpen(true);
-  };
+  }, [docked]);
 
   /* ----- Actions ----- */
+  // The data hook hands back a new object each render: read it through a ref
+  // so the handlers below keep one identity for the memoised rows.
+  const dataRef = useRef(data);
+  dataRef.current = data;
   const setStatus = useCallback(async (a: AppointmentRecord, status: string) => {
+    const data = dataRef.current;
     setOverrides((prev) => ({ ...prev, [a.id]: status }));
     setBusy((prev) => new Set(prev).add(a.id));
     try {
@@ -233,7 +273,8 @@ export function AgendaPage() {
       setOverrides((prev) => { const next = { ...prev }; delete next[a.id]; return next; });
       setBusy((prev) => { const next = new Set(prev); next.delete(a.id); return next; });
     }
-  }, [data, t]);
+  }, [t]);
+  const confirmBooking = useCallback((a: AppointmentRecord) => void setStatus(a, "confirmed"), [setStatus]);
 
   const askCancel = (a: AppointmentRecord) => setConfirm({
     title: t("conversions.agenda.cancelTitle"),
@@ -272,29 +313,41 @@ export function AgendaPage() {
     .replace("{week}", String(weekCount))
     .replace("{confirm}", String(groups.toConfirm.length));
 
-  const rowProps = { t, now, busy, selectedId, onSelect: select, onConfirm: (a: AppointmentRecord) => void setStatus(a, "confirmed") };
+  const row = (e: Entry, showDay?: boolean) => (
+    <AgendaRow
+      key={e.a.id}
+      entry={e}
+      showDay={showDay}
+      t={t}
+      past={isPast(e, now)}
+      busy={busy.has(e.a.id)}
+      on={selectedId === e.a.id}
+      onSelect={select}
+      onConfirm={confirmBooking}
+    />
+  );
 
   const listView = (
     <div className="a3-agenda-groups">
       {groups.toConfirm.length > 0 && (
         <AgendaGroup label={t("conversions.agenda.toConfirmGroup")}>
-          {groups.toConfirm.map((e) => <AgendaRow key={e.a.id} entry={e} showDay {...rowProps} />)}
+          {groups.toConfirm.map((e) => row(e, true))}
         </AgendaGroup>
       )}
       {groups.days.map(([day, list]) => (
         <AgendaGroup key={day} label={dayHeading(day, today, t)}>
-          {day === today ? <TodayRows list={list} now={now} t={t} rowProps={rowProps} /> : list.map((e) => <AgendaRow key={e.a.id} entry={e} {...rowProps} />)}
+          {day === today ? <TodayRows list={list} now={now} t={t} row={row} /> : list.map((e) => row(e))}
         </AgendaGroup>
       ))}
       {groups.undated.length > 0 && (
         <AgendaGroup label={t("conversions.agenda.undated")}>
-          {groups.undated.map((e) => <AgendaRow key={e.a.id} entry={e} {...rowProps} />)}
+          {groups.undated.map((e) => row(e))}
         </AgendaGroup>
       )}
       {groups.past.length > 0 && (
         showPast ? (
           <AgendaGroup label={t("conversions.agenda.past")}>
-            {groups.past.map((e) => <AgendaRow key={e.a.id} entry={e} showDay {...rowProps} />)}
+            {groups.past.map((e) => row(e, true))}
           </AgendaGroup>
         ) : (
           <button type="button" className="a3-agenda-past" onClick={() => setShowPast(true)}>
@@ -323,7 +376,7 @@ export function AgendaPage() {
         />
       </div>
       <AgendaGroup label={dayHeading(calKey, today, t)}>
-        {entries.filter((e) => e.day === calKey).sort((x, y) => x.when!.getTime() - y.when!.getTime()).map((e) => <AgendaRow key={e.a.id} entry={e} {...rowProps} />)}
+        {entries.filter((e) => e.day === calKey).sort((x, y) => x.when!.getTime() - y.when!.getTime()).map((e) => row(e))}
         {!entries.some((e) => e.day === calKey) && <p className="a3-agenda-none">{t("conversions.noAppointmentsOnDate")}</p>}
       </AgendaGroup>
     </div>
@@ -449,47 +502,54 @@ function AgendaGroup({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-interface RowProps {
-  t: T;
-  now: number;
-  busy: Set<number>;
-  selectedId: number | null;
-  onSelect: (e: Entry) => void;
-  onConfirm: (a: AppointmentRecord) => void;
-}
-
 /** Today's rows with the "now" line between what is over and what is next. */
-function TodayRows({ list, now, t, rowProps }: { list: Entry[]; now: number; t: T; rowProps: RowProps }) {
+function TodayRows({ list, now, t, row }: { list: Entry[]; now: number; t: T; row: (e: Entry) => ReactNode }) {
   const split = list.findIndex((e) => e.when!.getTime() > now);
   const at = split === -1 ? list.length : split;
-  const marker = (
-    <div className="a3-now" key="now" role="note" aria-label={t("conversions.agenda.now").replace("{time}", clock(new Date(now)))}>
-      <span>{t("conversions.agenda.now").replace("{time}", clock(new Date(now)))}</span>
-    </div>
-  );
   return (
     <>
-      {list.slice(0, at).map((e) => <AgendaRow key={e.a.id} entry={e} {...rowProps} />)}
-      {marker}
-      {list.slice(at).map((e) => <AgendaRow key={e.a.id} entry={e} {...rowProps} />)}
+      {list.slice(0, at).map((e) => row(e))}
+      <NowLine key="now" t={t} />
+      {list.slice(at).map((e) => row(e))}
       {list.length === 0 && <p className="a3-agenda-none">{t("conversions.agenda.nothingToday")}</p>}
     </>
   );
 }
 
-function AgendaRow({ entry, showDay, t, now, busy, selectedId, onSelect, onConfirm }: RowProps & { entry: Entry; showDay?: boolean }) {
+/** The "now" line: its own minute clock, so only the label renders each minute. */
+function NowLine({ t }: { t: T }) {
+  const label = t("conversions.agenda.now").replace("{time}", clock(new Date(useNow())));
+  return (
+    <div className="a3-now" role="note" aria-label={label}>
+      <span>{label}</span>
+    </div>
+  );
+}
+
+/** One booking. Memoised: a status change or the agenda's clock renders only the rows they change. */
+const AgendaRow = memo(function AgendaRow({ entry, showDay, t, past, busy, on, onSelect, onConfirm }: {
+  entry: Entry;
+  showDay?: boolean;
+  t: T;
+  /** The booking's time is over. */
+  past: boolean;
+  busy: boolean;
+  /** The booking shown in the detail panel. */
+  on: boolean;
+  onSelect: (e: Entry) => void;
+  onConfirm: (a: AppointmentRecord) => void;
+}) {
   const { a, when } = entry;
   const name = appointmentName(a) || appointmentEmail(a) || t("conversions.board.visitor");
   const service = appointmentService(a);
-  const tone = entryTone(entry, now);
-  const waiting = entry.status === "scheduled" && (!when || when.getTime() >= now);
+  const tone = entryTone(entry, past);
+  const waiting = entry.status === "scheduled" && !past;
   const second = [
     service,
-    showDay && when ? shortDay(when) : waiting ? "" : entryLabel(entry, now, t),
+    showDay && when ? shortDay(when) : waiting ? "" : entryLabel(entry, past, t),
   ].filter(Boolean).join(" · ") || (when ? "" : a.timeslot);
-  const on = selectedId === a.id;
   return (
-    <div className={cn("a3-agenda-row", on && "a3-on", entry.status === "cancelled" && "a3-cancelled", busy.has(a.id) && "a3-row-busy")} data-appointment-id={a.id}>
+    <div className={cn("a3-agenda-row", on && "a3-on", entry.status === "cancelled" && "a3-cancelled", busy && "a3-row-busy")} data-appointment-id={a.id}>
       <button type="button" className="a3-agenda-open" aria-current={on || undefined} onClick={() => onSelect(entry)}>
         <span className="a3-agenda-time">{when ? clock(when) : "–"}</span>
         <span className={cn("a3-dot", `ark-c-${tone}`)} aria-hidden="true" />
@@ -497,17 +557,17 @@ function AgendaRow({ entry, showDay, t, now, busy, selectedId, onSelect, onConfi
           <b>{name}</b>
           {second && <small>{second}</small>}
         </span>
-        <span className="sr-only">{entryLabel(entry, now, t)}</span>
+        <span className="sr-only">{entryLabel(entry, past, t)}</span>
       </button>
       {waiting && when && (
-        <Button size="sm" variant={on ? "default" : "secondary"} className="a3-agenda-confirm" disabled={busy.has(a.id)} onClick={() => onConfirm(a)}
+        <Button size="sm" variant={on ? "default" : "secondary"} className="a3-agenda-confirm" disabled={busy} onClick={() => onConfirm(a)}
           aria-label={`${t("conversions.agenda.confirm")}: ${name}`}>
           {t("conversions.agenda.confirm")}
         </Button>
       )}
     </div>
   );
-}
+});
 
 function AgendaDetail({ entry, now, t, busy, onStatus, onCancel, onMove, onDelete, onClose }: {
   entry: Entry;
@@ -532,7 +592,7 @@ function AgendaDetail({ entry, now, t, busy, onStatus, onCancel, onMove, onDelet
   return (
     <div className="a3-detail">
       <div className="a3-detail-top">
-        <Tag tone={entryTone(entry, now)}>{entryLabel(entry, now, t)}</Tag>
+        <Tag tone={entryTone(entry, isPast(entry, now))}>{entryLabel(entry, isPast(entry, now), t)}</Tag>
         <span className="a3-sp" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

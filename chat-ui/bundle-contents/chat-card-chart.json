@@ -1,0 +1,16 @@
+{
+  "files": {
+    "js/chat-card-chart.js": {
+      "sources": [
+        "src/components/tool-ui/chart/bundle.ts",
+        "src/components/tool-ui/chart/chart-box.ts",
+        "src/components/tool-ui/chart/chart-plot.tsx",
+        "src/lib/card-bundle-shared.ts",
+        "src/lib/card-copy.ts",
+        "src/lib/number-format.ts"
+      ],
+      "packages": []
+    }
+  },
+  "packages": []
+}

@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback } from "react";
+import { memo, useMemo, useState, useCallback } from "react";
 import DOMPurify from "dompurify";
 import { CircleStop, ThumbsDown, ThumbsUp } from "lucide-react";
 import { cn } from "@/admin/lib/utils";
@@ -6,11 +6,12 @@ import { formatTime, formatDateTime } from "@/admin/lib/datetime";
 import { useApp } from "@/admin/app-context";
 import { Avatar } from "@/admin/components/shared/kit";
 import type { ChatMessage, ThreadVisitor } from "@/admin/hooks/use-conversations";
-import { Copy, Check, Sparkles } from "@/components/icons";
+import { Copy, Check, Loader2, Sparkles } from "@/components/icons";
 import { MessageAttachments } from "@/components/chat/attachments";
 import { wpAttachmentClient } from "@/lib/chat-attachments";
 import { toolNote } from "./inbox-format";
 import { personName } from "@/admin/lib/record-fields";
+import { sameData } from "@/admin/components/shared/same-data";
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -154,15 +155,26 @@ export function renderMarkdown(text: string, { links = false }: { links?: boolea
 /** DOMPurify drops `target` unless told to keep it; it still vets every href. */
 const PURIFY = { ADD_ATTR: ["target"] };
 
+/** One client for every bubble: it holds no state and reads the nonce on each request. */
+let operatorAttachments: ReturnType<typeof wpAttachmentClient> | null = null;
+const attachmentClientFor = () => (operatorAttachments ??= wpAttachmentClient("operator-chat-attachments"));
+
 /**
  * One turn of the transcript. The visitor writes on the right on a soft fill
  * (x-v); the assistant answers on the left as plain text after a bare spark
  * (x-ai), with what its tool did on a quiet line under it (x-note); a person
  * from the team answers on the left with their avatar and name.
  */
-export function MessageBubble({ message, visitor, visitorLabel, botName }: MessageBubbleProps) {
+export const MessageBubble = memo(MessageBubbleView, (prev, next) =>
+  prev.visitorLabel === next.visitorLabel
+  && prev.botName === next.botName
+  // The transcript poll brings back new but identical messages every 10 s.
+  && sameData(prev.message, next.message)
+  && sameData(prev.visitor, next.visitor));
+
+function MessageBubbleView({ message, visitor, visitorLabel, botName }: MessageBubbleProps) {
   const { t, lang } = useApp();
-  const attachmentClient = useMemo(() => wpAttachmentClient("operator-chat-attachments"), []);
+  const attachmentClient = attachmentClientFor();
   const isUser = message.role === "user";
   const isAssistant = message.role === "assistant";
   const isHuman = message.role === "admin" || message.role === "human";
@@ -204,7 +216,12 @@ export function MessageBubble({ message, visitor, visitorLabel, botName }: Messa
     return content.trim() ? <p className="ar-msg-system">{content}</p> : null;
   }
 
-  const time = (
+  // A reply on its way has no time of its own yet: a small spinner holds its place.
+  const time = message.pending ? (
+    <span className="ar-msg-time">
+      <Loader2 className="ar-msg-sending animate-spin" aria-hidden="true" />
+    </span>
+  ) : (
     <time className="ar-msg-time" dateTime={message.created_at} title={formatDateTime(message.created_at)}>
       {formatTime(message.created_at)}
       {message.rating === "up" && <ThumbsUp className="ar-msg-rating" aria-label={t("inboxPage.rating.up")} />}
@@ -243,7 +260,7 @@ export function MessageBubble({ message, visitor, visitorLabel, botName }: Messa
   }
 
   return (
-    <div className={cn("ar-msg ar-msg-team", isHuman && "ar-msg-human")}>
+    <div className={cn("ar-msg ar-msg-team", isHuman && "ar-msg-human", message.pending && "ar-msg-pending")} aria-busy={message.pending || undefined}>
       {isAssistant ? (
         <Sparkles className="ar-msg-mark" aria-hidden="true" />
       ) : (

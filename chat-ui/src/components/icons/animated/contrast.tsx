@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -33,7 +33,7 @@ const PATH_VARIANT: Variants = {
   },
 };
 
-const ContrastIcon = forwardRef<ContrastIconHandle, ContrastIconProps>(
+const ContrastIcon = /* @__PURE__ */ forwardRef<ContrastIconHandle, ContrastIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -69,36 +69,36 @@ const ContrastIcon = forwardRef<ContrastIconHandle, ContrastIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <svg
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <circle cx="12" cy="12" r="10" />
-          <motion.path
-            animate={controls}
-            d="M12 18a6 6 0 0 0 0-12v12z"
-            initial="normal"
-            variants={PATH_VARIANT}
-          />
-        </svg>
-      </div>
+          <svg
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <m.path
+              animate={controls}
+              d="M12 18a6 6 0 0 0 0-12v12z"
+              initial="normal"
+              variants={PATH_VARIANT}
+            />
+          </svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-ContrastIcon.displayName = "ContrastIcon";
 
 export { ContrastIcon };

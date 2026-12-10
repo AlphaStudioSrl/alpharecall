@@ -1,9 +1,9 @@
-import React, { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import React, { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useNav, useNavBadge } from "@/admin/lib/nav-context";
 import { useAppViewport } from "@/admin/hooks/use-app-viewport";
-import { CommandPalette } from "@/admin/components/command-palette/command-palette";
+import { PaletteLauncher } from "./palette-launcher";
 import { PageHeadView } from "@/admin/components/shared/kit";
 import { cn } from "@/admin/lib/utils";
 import { TopBar } from "./top-bar";
@@ -43,8 +43,17 @@ class SupportChunkBoundary extends Component<{ onFail: () => void; children: Rea
 function Frame({ children }: { children: React.ReactNode }) {
   useAppViewport();
   const { t } = useApp();
-  const { leaf, route } = useNav();
+  const { leaf, route, visit } = useNav();
   const frame = useFrame();
+  const mainRef = useRef<HTMLDivElement>(null);
+
+  // Every navigation opens its page at the top, as a page load would: links,
+  // navigate(), the WordPress menu and Back/Forward alike. The app scrolls
+  // .ar-main, not the window, so the browser does nothing here by itself.
+  // After commit, before paint: the new page is already the one scrolled.
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [visit]);
   const label = useLeafLabel();
   const description = useLeafDescription();
   const inboxCount = useInboxCount();
@@ -81,6 +90,7 @@ function Frame({ children }: { children: React.ReactNode }) {
             the pages' own <aside>s and named panels (nested complementary,
             duplicate "Conversazioni" landmarks). */}
         <div
+          ref={mainRef}
           className={cn(
             "ar-main",
             layout.panels && "ar-main-panels",
@@ -106,7 +116,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           </Suspense>
         </SupportChunkBoundary>
       )}
-      <CommandPalette />
+      <PaletteLauncher />
     </div>
   );
 }

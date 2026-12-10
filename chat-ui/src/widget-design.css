@@ -394,6 +394,19 @@
 }
 :is(.ar-chat-shell, .lp-root) .ar-chat-tab-icon,
 :is(.ar-chat-shell, .lp-root) .ar-chat-tabs button svg { width: 14px; height: 14px; flex: none; opacity: 0.8; }
+/* Selection also sets the weight (450 to 500). The label keeps a hidden copy at
+   the selected weight, so each tab is always as wide as when it is selected and
+   the centred switch never resizes or shifts on a tap. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-tab-label { display: inline-flex; flex-direction: column; align-items: center; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-tab-label[data-label]::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 500;
+  user-select: none;
+  pointer-events: none;
+}
 
 /* ── Thread ─────────────────────────────────────────────────────────────── */
 :is(.ar-chat-shell, .lp-root) .ar-thread { background: var(--ar-panel); }
@@ -589,8 +602,14 @@
    reply mark and no fill or stroke (owner's pick, 2026-12-09); a fill shows only
    under the pointer. One tap sends them. */
 :is(.ar-chat-shell, .lp-root) .ar-starter-chips { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 0; margin: 0; }
-/* Follow-ups above the composer: one per line and wrapping, so none is cut at the edge. */
-:is(.ar-chat-shell, .lp-root) .ar-followups { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 0 2px; margin: 0; }
+/* Follow-ups at the end of the thread, right after the last answer, scrolling with it (not
+   pinned on the composer, where on a phone they rode up with the keyboard as a floating block).
+   One per line and wrapping, so none is cut at the edge. While the visitor types they fade out
+   in place (ChatFollowups sets data-hidden and an inline visibility: hidden, which the delay
+   holds back until the fade ends) and fade back in. */
+:is(.ar-chat-shell, .lp-root) .ar-followups { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 0 2px; margin: 0; transition: opacity 140ms ease, visibility 0s linear 0s; }
+:is(.ar-chat-shell, .lp-root) .ar-thread-stack > .ar-followups { margin-top: -12px; }
+:is(.ar-chat-shell, .lp-root) .ar-followups[data-hidden] { opacity: 0; transition: opacity 140ms ease, visibility 0s linear 140ms; }
 :is(.ar-chat-shell, .lp-root) :is(.ar-followup, .ar-starter-chip) {
   display: inline-flex;
   align-items: baseline;
@@ -745,6 +764,7 @@
 
 /* ── Composer ───────────────────────────────────────────────────────────── */
 :is(.ar-chat-shell, .lp-root) .ar-composer-area {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -835,12 +855,20 @@
 /* The preview keeps its own composer markup: give its buttons the same shape. */
 :is(.ar-chat-shell, .lp-root) .ar-chat-composer > button:not(.ar-send):not(.ar-attachment-add) { width: 36px; height: 36px; border-radius: 50%; }
 
+/* Over the bottom of the thread, out of the composer area's flow: showing it
+   must not take ~40px from the thread (the conversation jumped by that much). */
 :is(.ar-chat-shell, .lp-root) .ar-jump-latest {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  align-self: center;
+  margin: 0 0 8px;
   padding: 6px 12px;
+  white-space: nowrap;
   border: 0;
   border-radius: 999px;
   background: var(--ar-panel);
@@ -851,6 +879,10 @@
   cursor: pointer;
 }
 :is(.ar-chat-shell, .lp-root) .ar-jump-latest svg { width: 14px; height: 14px; }
+@keyframes ar-jump-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ar-chat-shell, .lp-root) .ar-jump-latest { animation: ar-jump-in 160ms ease-out; }
+}
 
 /* Connection problems: a calm inline line with a retry, never a modal. */
 :is(.ar-chat-shell, .lp-root) .ar-alert {
@@ -1145,8 +1177,12 @@
   font-size: max(16px, calc(14px * var(--ar-font-scale, 1)));
   line-height: 1.4;
 }
+/* Not on a phone (launcher/phone-query.ts PHONE_QUERY, negated): a narrow screen or a touch
+   screen held sideways keeps 16px, under which iOS zooms the page on focus. */
 @media (min-width: 769px) {
-  :is(#alpharecall-chat-root, .lp-root) .ar-field :is(input, textarea, select) { font-size: calc(14px * var(--ar-font-scale, 1)); }
+  @media not all and (pointer: coarse) and (max-height: 500px) {
+    :is(#alpharecall-chat-root, .lp-root) .ar-field :is(input, textarea, select) { font-size: calc(14px * var(--ar-font-scale, 1)); }
+  }
 }
 :is(.ar-chat-shell, .lp-root) .ar-field :is(input, textarea)::placeholder { color: hsl(var(--ar-placeholder)); }
 
@@ -1269,7 +1305,9 @@
   appearance: none;
 }
 @media (min-width: 769px) {
-  :is(#alpharecall-chat-root, .lp-root) .ar-faq-search input { font-size: calc(14.5px * var(--ar-font-scale, 1)); }
+  @media not all and (pointer: coarse) and (max-height: 500px) {
+    :is(#alpharecall-chat-root, .lp-root) .ar-faq-search input { font-size: calc(14.5px * var(--ar-font-scale, 1)); }
+  }
 }
 :is(.ar-chat-shell, .lp-root) .ar-faq-search input::-webkit-search-cancel-button { display: none; }
 :is(.ar-chat-shell, .lp-root) .ar-faq-clear { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ar-ink-3); cursor: pointer; }
@@ -1428,11 +1466,17 @@
 :is(.ar-chat-shell, .lp-root) .ar-turn--user .ar-message-attachments { justify-items: end; }
 
 /* ── Phones ─────────────────────────────────────────────────────────────── */
+/* The query is launcher/phone-query.ts PHONE_QUERY, written out (CSS cannot import it):
+   narrow screens and a touch screen held sideways. phone-query-css.test.ts keeps them equal. */
 .ar-chat-panel[inert] { visibility: hidden; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
   /* Anchored to both screen edges instead of a dvh height: while a mobile
-     browser resizes its toolbars the panel keeps covering the backdrop. */
-  .ar-chat-shell .ar-chat-panel:not([data-docked]) { inset: 0; height: auto !important; border: 0; border-radius: 0 !important; }
+     browser resizes its toolbars the panel keeps covering the backdrop.
+     The on-screen keyboard does not shrink the layout viewport (iOS Safari, Chrome's
+     resizes-visual): while the panel is open on a phone the app writes the visual
+     viewport's offset (--ar-vv-top) and the height hidden below it (--ar-vv-bottom),
+     so the header stays in view and the composer sits on the keyboard. Unset, both are 0. */
+  .ar-chat-shell .ar-chat-panel:not([data-docked]) { inset: var(--ar-vv-top, 0px) 0 var(--ar-vv-bottom, 0px); height: auto !important; border: 0; border-radius: 0 !important; }
   .ar-chat-shell .ar-chat-header { padding-top: max(14px, env(safe-area-inset-top)); }
   .ar-chat-shell .ar-thread-viewport { padding: 6px 16px 10px; }
   .ar-chat-shell .ar-chat-composer textarea { font-size: max(16px, calc(14.5px * var(--ar-font-scale, 1))); }
@@ -1444,12 +1488,12 @@
   .ar-chat-shell :is(.ar-followup, .ar-starter-chip) { min-height: 44px; }
   .ar-chat-shell .ar-send { width: 40px; height: 40px; }
   .ar-chat-shell .ar-composer-field { padding-left: 16px; border-radius: 24px; }
-  body.admin-bar #alpharecall-chat-root .ar-chat-shell .ar-chat-panel:not([data-docked]) { top: 46px !important; height: auto !important; }
+  body.admin-bar #alpharecall-chat-root .ar-chat-shell .ar-chat-panel:not([data-docked]) { top: max(46px, var(--ar-vv-top, 0px)) !important; height: auto !important; }
   /* "Schermo intero sul telefono" off (lib/phone-frame.ts, card 9khuv3tqzh3f): a sheet that leaves the
      top of the page in view over the dimmed backdrop, with the widget's corners, rising instead of sliding. */
   #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]),
   body.admin-bar #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]) {
-    inset: max(56px, 12dvh) 8px 8px !important;
+    inset: calc(max(56px, 12dvh) + var(--ar-vv-top, 0px)) 8px calc(8px + var(--ar-vv-bottom, 0px)) !important;
     width: auto !important;
     height: auto !important;
     border-radius: var(--ar-sheet-radius, 18px) !important;
@@ -1491,6 +1535,12 @@
 :is(.ar-chat-shell, .lp-root) .ar-chat-panel,
 :is(.ar-chat-shell, .lp-root) .ar-thread-viewport {
   overscroll-behavior: contain;
+}
+/* Taps register at once and a quick second tap on a chip or send never zooms the
+   page, also on hosts without a width=device-width viewport; no grey tap flash. */
+:is(.ar-chat-shell, .lp-root) :is(button, a, [role="button"], label, summary) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* In a page slot (lib/dock-slot.ts) the panel is part of the page: it does not
@@ -1569,10 +1619,6 @@
   transition: none !important;
   scroll-behavior: auto !important;
 }
-@media (prefers-reduced-motion: reduce) {
-  body.ar-chat-host { transition: none !important; }
-}
-
 :is(.ar-chat-shell, .lp-root)[data-motion="none"] .ar-aicon * {
   transform: none !important;
   opacity: 1 !important;

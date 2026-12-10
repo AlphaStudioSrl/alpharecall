@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -26,7 +26,7 @@ const WIFI_LEVELS = [
   { d: "M2 8.82a15 15 0 0 1 20 0", initialOpacity: 1, delay: 0.3 },
 ];
 
-const WifiIcon = forwardRef<WifiIconHandle, WifiIconProps>(
+const WifiIcon = /* @__PURE__ */ forwardRef<WifiIconHandle, WifiIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
 
@@ -65,52 +65,52 @@ const WifiIcon = forwardRef<WifiIconHandle, WifiIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <svg
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          {WIFI_LEVELS.map((level, index) => (
-            <motion.path
-              animate={controls}
-              d={level.d}
-              initial={{ opacity: level.initialOpacity }}
-              key={index}
-              variants={{
-                fadeOut: {
-                  opacity: index === 0 ? 1 : 0,
-                  transition: { duration: 0.2 },
-                },
-                fadeIn: {
-                  opacity: 1,
-                  transition: {
-                    type: "spring",
-                    stiffness: 300,
-                    damping: 20,
-                    delay: level.delay,
+          <svg
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            {WIFI_LEVELS.map((level, index) => (
+              <m.path
+                animate={controls}
+                d={level.d}
+                initial={{ opacity: level.initialOpacity }}
+                key={index}
+                variants={{
+                  fadeOut: {
+                    opacity: index === 0 ? 1 : 0,
+                    transition: { duration: 0.2 },
                   },
-                },
-              }}
-            />
-          ))}
-        </svg>
-      </div>
+                  fadeIn: {
+                    opacity: 1,
+                    transition: {
+                      type: "spring",
+                      stiffness: 300,
+                      damping: 20,
+                      delay: level.delay,
+                    },
+                  },
+                }}
+              />
+            ))}
+          </svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-WifiIcon.displayName = "WifiIcon";
 
 export { WifiIcon };

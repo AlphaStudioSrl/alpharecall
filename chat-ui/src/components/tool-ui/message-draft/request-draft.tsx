@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Check, Pencil, CircleCheck } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Send } from "lucide-react";
 import { cardCopy } from "@/lib/card-copy";
+import { DrawnCheck, useAutoHeight } from "@/lib/card-motion";
 
 export type DraftField = {
   id: string;
@@ -30,6 +31,8 @@ export interface RequestDraftProps {
   id: string;
   fields: DraftField[];
   sendLabel: string;
+  /** Who receives it (the business), shown on the "A" line of the preview. */
+  to?: string;
   consentLine?: string;
   outcome?: "sent" | "cancelled";
   /** When the request was actually sent (ISO); a reloaded card shows this, never the reload time. */
@@ -91,6 +94,7 @@ export function RequestDraft({
   id,
   fields,
   sendLabel,
+  to,
   consentLine,
   outcome,
   sentAt: sentAtProp,
@@ -105,7 +109,10 @@ export function RequestDraft({
   const copy = cardCopy();
   const initial = React.useMemo(() => Object.fromEntries(fields.map((f) => [f.id, f.value])), [fields]);
   const [values, setValues] = React.useState<Record<string, string>>(initial);
+  // Picker A: one "Modifica" opens every field at once; the string names the field to focus.
   const [editing, setEditing] = React.useState<string | null>(null);
+  const [peek, setPeek] = React.useState(false);
+  const [outer, inner] = useAutoHeight<HTMLElement>();
   const [state, setState] = React.useState<DraftState>(() => stateFromOutcome(outcome));
   const [countdown, setCountdown] = React.useState(Math.ceil(undoGracePeriod / 1000));
   // A card that arrives already sent (a reload) knows its time only from the
@@ -205,115 +212,158 @@ export function RequestDraft({
   const done = state === "sent";
   const closed = !!error?.final;
   const editable = state === "review" && !closed;
-  // An empty field the visitor may fill (a missing phone or e-mail) stays as an "add" row while the card is editable.
-  const visible = fields.filter((f) => (values[f.id] ?? "").trim() || editing === f.id || (editable && !f.readOnly));
+  const open = editable && editing !== null;
+  const value = (fid: string) => values[fid] ?? "";
+  const set = (fid: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setValues((v) => ({ ...v, [fid]: e.target.value }));
+  const byId = (fid: string) => fields.find((f) => f.id === fid);
+  const name = byId("name"), email = byId("email"), phone = byId("phone"), subject = byId("subject");
+  const body = fields.find((f) => f.id === "body") || fields.find((f) => f.multiline);
+  const known = new Set([name, email, phone, subject, body].filter(Boolean).map((f) => f!.id));
+  const others = fields.filter((f) => !known.has(f.id));
+  const closeKeys = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.stopPropagation(); setEditing(null); }
+  };
+  const input = (field: DraftField, cls = "ar-draft-in") => (
+    <input key={field.id} id={`${id}-${field.id}`} className={cls} type={field.inputType || "text"} value={value(field.id)}
+      aria-label={field.label} placeholder={field.label} autoFocus={editing === field.id}
+      autoComplete={field.inputType === "email" ? "email" : field.inputType === "tel" ? "tel" : field.id === "name" ? "name" : "off"}
+      onChange={set(field.id)}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setEditing(null); } closeKeys(e); }} />
+  );
+  // An empty field the visitor may fill offers "Aggiungi ..." in its place while the card is editable.
+  const add = (field: DraftField) => (
+    <button type="button" className="ar-text-btn ar-draft-add" aria-label={copy.draftAdd(field.label)} onClick={() => setEditing(field.id)}>
+      <Plus aria-hidden="true" />{copy.draftAddShort}
+    </button>
+  );
+  // A line holding "+ Aggiungi" centres its label: a button reports no text baseline to align on.
+  const line = (k: string, label: string, content: React.ReactNode) => (
+    <div className="ar-draft-line" data-k={k} data-add={React.isValidElement(content) && content.type === "button" ? "true" : undefined}>
+      <span className="ar-draft-key">{label}</span>{content}
+    </div>
+  );
+
+  if (done) {
+    const replyTo = value(email?.id || "").trim();
+    const peekTitle = value(subject?.id || "").trim() || copy.draftBody;
+    const bodyText = value(body?.id || "").trim();
+    return (
+      <article ref={outer} className={`ar-card ar-draft-card ar-m-card${className ? ` ${className}` : ""}`} data-slot="message-draft"
+        data-tool-ui-id={id} data-state={state} aria-labelledby={titleId}>
+        <div ref={inner} className="ar-draft-inner">
+          <div className="ar-card-head" role="status">
+            <span className="ar-draft-done-mark" aria-hidden="true"><DrawnCheck /></span>
+            <div className="ar-card-heading">
+              <h3 id={titleId} className="ar-card-title">{repeated ? copy.draftAlreadySent : sentTitle || copy.draftSent}</h3>
+              {(showSentTime && !repeated && sentAt) || replyTo ? (
+                <p className="ar-card-sub ar-m-in" style={{ "--i": 3 } as React.CSSProperties}>
+                  {showSentTime && !repeated && sentAt ? <span>{copy.draftSentAt(formatTime(sentAt))}</span> : null}
+                  {showSentTime && !repeated && sentAt && replyTo ? " · " : null}
+                  {replyTo ? <span>{copy.draftReplyTo(replyTo)}</span> : null}
+                </p>
+              ) : null}
+            </div>
+          </div>
+          {bodyText ? (
+            <>
+              <button type="button" className="ar-draft-peek" aria-expanded={peek} onClick={() => setPeek((v) => !v)}>
+                <span>{peekTitle}</span><ChevronDown aria-hidden="true" className="ar-chev" />
+              </button>
+              {peek ? <p className="ar-draft-body ar-draft-body--sent ar-m-fade">{bodyText}</p> : null}
+            </>
+          ) : null}
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article
-      className={`ar-card ar-draft-card${className ? ` ${className}` : ""}`}
+      ref={outer}
+      className={`ar-card ar-draft-card ar-m-card${className ? ` ${className}` : ""}`}
       data-slot="message-draft"
       data-tool-ui-id={id}
       data-state={state}
       aria-labelledby={titleId}
     >
-      {done ? (
-        <div className="ar-card-head" role="status">
-          <CircleCheck aria-hidden="true" className="ar-card-icon ar-card-icon--ok" />
-          <div className="ar-card-heading">
-            <h3 id={titleId} className="ar-card-title">{repeated ? copy.draftAlreadySent : sentTitle || copy.draftSent}</h3>
-            {showSentTime && !repeated && sentAt ? <p className="ar-card-sub">{copy.draftSentAt(formatTime(sentAt))}</p> : null}
-          </div>
-        </div>
-      ) : (
+      <div ref={inner} className="ar-draft-inner">
         <h3 id={titleId} className="ar-sr-only">{copy.draftLabel}</h3>
-      )}
-
-      {visible.length ? <dl className="ar-draft-rows">
-        {visible.map((field) => {
-          const value = values[field.id] ?? "";
-          const isEditing = editing === field.id && editable;
-          const inputId = `${id}-${field.id}`;
-          if (isEditing) {
-            const close = () => setEditing(null);
-            return (
-              <div key={field.id} className="ar-draft-row" data-editing="true">
-                <label className="ar-field ar-draft-edit" htmlFor={inputId}>
-                  <span className="ar-field-label">{field.label}</span>
-                  {field.multiline ? (
-                    <textarea id={inputId} rows={3} value={value} autoFocus
-                      onChange={(e) => setValues((v) => ({ ...v, [field.id]: e.target.value }))}
-                      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }} />
-                  ) : (
-                    <input id={inputId} type={field.inputType || "text"} value={value} autoFocus
-                      autoComplete={field.inputType === "email" ? "email" : field.inputType === "tel" ? "tel" : field.id === "name" ? "name" : "off"}
-                      onChange={(e) => setValues((v) => ({ ...v, [field.id]: e.target.value }))}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") { e.preventDefault(); close(); }
-                        if (e.key === "Escape") { e.stopPropagation(); close(); }
-                      }} />
-                  )}
-                </label>
-                <button type="button" className="ar-icon-btn" aria-label={copy.draftDone} onClick={close}>
-                  <Check aria-hidden="true" />
-                </button>
-              </div>
-            );
-          }
-          if (!value.trim()) {
-            return (
-              <div key={field.id} className="ar-draft-row" data-empty="true">
-                <button type="button" className="ar-text-btn" onClick={() => setEditing(field.id)}>
-                  {copy.draftAdd(field.label)}
-                </button>
-              </div>
-            );
-          }
-          return (
-            <div key={field.id} className="ar-draft-row">
-              <div className="ar-draft-text">
-                <dt className="ar-field-label">{field.label}</dt>
-                <dd><FieldValue field={field} value={value} /></dd>
-              </div>
-              {!field.readOnly && editable ? (
-                <button type="button" className="ar-icon-btn" aria-label={copy.draftEdit(field.label)}
-                  onClick={() => setEditing(field.id)}>
-                  <Pencil aria-hidden="true" />
-                </button>
-              ) : null}
+        <div className="ar-draft-meta">
+          {to ? line("to", copy.draftTo, <b>{to}</b>) : null}
+          {name || email ? line("from", copy.draftFrom, open ? (
+            <div className="ar-draft-ins ar-m-fade">
+              {[name, email].filter((f) => f && !f.readOnly).map((f) => input(f!))}
             </div>
-          );
-        })}
-      </dl> : null}
-
-      {state === "review" && error ? (
-        <p className="ar-note ar-note--start ar-draft-error" role="alert" data-error="true">{error.message}</p>
-      ) : null}
-
-      {editable ? (
-        <div className="ar-draft-actions">
-          <div className="ar-btn-row ar-btn-row--main">
-            <button type="button" className="ar-btn ar-btn--secondary" onClick={cancel}>{copy.draftCancel}</button>
-            {/* A retry sends right away: the visitor already waited out the undo window once. */}
-            <button type="button" className="ar-btn ar-btn--primary" onClick={error ? () => void submit() : startSend}>
-              {error ? copy.draftRetry : sendLabel}
-            </button>
+          ) : (
+            <span className="ar-draft-from ar-m-fade" key="v">
+              {name && value(name.id).trim() ? <b>{value(name.id)}</b> : name && editable ? add(name) : null}
+              {email && value(email.id).trim() ? <em>{value(email.id)}</em> : email && editable ? add(email) : null}
+            </span>
+          )) : null}
+          {phone && (value(phone.id).trim() || editable) ? line("tel", copy.draftTel, open && !phone.readOnly ? (
+            <div className="ar-draft-ins ar-m-fade">{input(phone)}</div>
+          ) : value(phone.id).trim() ? <b>{value(phone.id)}</b> : add(phone)) : null}
+          {others.filter((f) => value(f.id).trim() || (editable && !f.readOnly)).map((f) => (
+            <React.Fragment key={f.id}>{line(f.id, f.label, open && !f.readOnly ? (
+              <div className="ar-draft-ins ar-m-fade">{f.multiline
+                ? <textarea className="ar-draft-in" rows={3} aria-label={f.label} value={value(f.id)} onChange={set(f.id)} onKeyDown={closeKeys} autoFocus={editing === f.id} />
+                : input(f)}</div>
+            ) : value(f.id).trim() ? <b><FieldValue field={f} value={value(f.id)} /></b> : add(f))}</React.Fragment>
+          ))}
+        </div>
+        {subject || body ? (
+          <div className="ar-draft-mail" data-edit={open ? "true" : "false"}>
+            {subject ? (open && !subject.readOnly ? input(subject, "ar-draft-subj-in ar-m-fade") : value(subject.id).trim()
+              ? <p className="ar-draft-subj ar-m-fade">{value(subject.id)}</p> : editable ? add(subject) : null) : null}
+            {body ? (open && !body.readOnly ? (
+              <textarea id={`${id}-${body.id}`} className="ar-draft-body-in ar-m-fade" rows={6} aria-label={body.label} placeholder={body.label}
+                value={value(body.id)} onChange={set(body.id)} onKeyDown={closeKeys} autoFocus={editing === body.id} />
+            ) : value(body.id).trim() ? (
+              <div className="ar-draft-body ar-m-fade"><FieldValue field={body} value={value(body.id)} /></div>
+            ) : editable ? add(body) : null) : null}
           </div>
-          {consentLine ? <p className="ar-note">{consentLine}</p> : null}
-        </div>
-      ) : null}
+        ) : null}
 
-      {state === "submitting" ? (
-        <div className="ar-draft-sending" aria-live="polite">
-          <span>{copy.draftSubmitting}</span>
-        </div>
-      ) : null}
+        {state === "review" && error ? (
+          <p className="ar-note ar-note--start ar-draft-error" role="alert" data-error="true">{error.message}</p>
+        ) : null}
 
-      {state === "sending" ? (
-        <div className="ar-draft-sending" aria-live="polite">
-          <span>{copy.draftSendingIn(countdown)}</span>
-          <button ref={undoRef} type="button" className="ar-btn ar-btn--secondary" onClick={undo}>{copy.draftUndo}</button>
-        </div>
-      ) : null}
+        {editable ? (
+          <>
+            <div className="ar-draft-foot">
+              <button type="button" className="ar-text-btn ar-draft-cancel" onClick={cancel}>{copy.draftCancel}</button>
+              <div className="ar-draft-acts">
+                {fields.some((f) => !f.readOnly) ? (
+                  <button type="button" className="ar-btn ar-btn--secondary ar-btn--sm" aria-pressed={open}
+                    onClick={() => setEditing(open ? null : "")}>
+                    {open ? copy.draftDone : <><Pencil aria-hidden="true" />{copy.draftEditAll}</>}
+                  </button>
+                ) : null}
+                {/* A retry sends right away: the visitor already waited out the undo window once. */}
+                <button type="button" className="ar-btn ar-btn--primary ar-btn--sm ar-draft-send" aria-label={error ? undefined : sendLabel}
+                  onClick={error ? () => void submit() : startSend}>
+                  {error ? copy.draftRetry : <><Send aria-hidden="true" />{copy.draftSendShort}</>}
+                </button>
+              </div>
+            </div>
+            {consentLine ? <p className="ar-note ar-note--start ar-draft-consent">{consentLine}</p> : null}
+          </>
+        ) : null}
+
+        {state === "submitting" ? (
+          <div className="ar-draft-sending" aria-live="polite">
+            <span>{copy.draftSubmitting}</span>
+          </div>
+        ) : null}
+
+        {state === "sending" ? (
+          <div className="ar-draft-sending ar-m-fade" aria-live="polite">
+            <span>{copy.draftSendingIn(countdown)}</span>
+            <button ref={undoRef} type="button" className="ar-btn ar-btn--secondary ar-btn--sm" onClick={undo}>{copy.draftUndo}</button>
+          </div>
+        ) : null}
+      </div>
     </article>
   );
 }

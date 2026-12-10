@@ -43,7 +43,7 @@ import { assistantName } from "@/admin/components/assistant/shared";
 import { formatRelativeTime } from "@/admin/lib/format";
 import { appointmentName, appointmentTime, leadName } from "@/admin/lib/record-fields";
 import { useLeafDescription, useLeafLabel } from "@/admin/components/layout/sub-nav";
-import { OPEN_PALETTE_EVENT, OPEN_SUPPORT_EVENT } from "@/admin/components/layout/frame-events";
+import { isPaletteShortcut, OPEN_PALETTE_EVENT, OPEN_SUPPORT_EVENT } from "@/admin/components/layout/frame-events";
 import { cn } from "@/admin/lib/utils";
 import { anonymousVisitorLabel, visitorName } from "@/admin/components/conversations/inbox-format";
 import type { ChatThread } from "@/admin/hooks/use-conversations";
@@ -283,14 +283,8 @@ function useRemoteResults(query: string, enabled: boolean, canRequests: boolean)
   return { items, loading };
 }
 
-/**
- * Ctrl K / Cmd K, unless WordPress's own command palette is already open
- * (its admin bar button opens it): that key is then its own to close it.
- */
-export function isPaletteShortcut(event: KeyboardEvent): boolean {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "k") return false;
-  return !document.querySelector(".commands-command-menu");
-}
+// Lives with the frame events: the frame's launcher needs it before this chunk loads.
+export { isPaletteShortcut };
 
 export function CommandPalette() {
   const { t, theme, toggleTheme, toggleLang, isAdmin, resetTutorialSections, settings } = useApp();

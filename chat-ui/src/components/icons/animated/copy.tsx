@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Transition } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -27,7 +27,7 @@ const DEFAULT_TRANSITION: Transition = {
   mass: 1,
 };
 
-const CopyIcon = forwardRef<CopyIconHandle, CopyIconProps>(
+const CopyIcon = /* @__PURE__ */ forwardRef<CopyIconHandle, CopyIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -63,52 +63,52 @@ const CopyIcon = forwardRef<CopyIconHandle, CopyIconProps>(
       [controls, onMouseLeave]
     );
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <svg
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <motion.rect
-            animate={controls}
-            height="14"
-            rx="2"
-            ry="2"
-            transition={DEFAULT_TRANSITION}
-            variants={{
-              normal: { translateY: 0, translateX: 0 },
-              animate: { translateY: -3, translateX: -3 },
-            }}
-            width="14"
-            x="8"
-            y="8"
-          />
-          <motion.path
-            animate={controls}
-            d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
-            transition={DEFAULT_TRANSITION}
-            variants={{
-              normal: { x: 0, y: 0 },
-              animate: { x: 3, y: 3 },
-            }}
-          />
-        </svg>
-      </div>
+          <svg
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <m.rect
+              animate={controls}
+              height="14"
+              rx="2"
+              ry="2"
+              transition={DEFAULT_TRANSITION}
+              variants={{
+                normal: { translateY: 0, translateX: 0 },
+                animate: { translateY: -3, translateX: -3 },
+              }}
+              width="14"
+              x="8"
+              y="8"
+            />
+            <m.path
+              animate={controls}
+              d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+              transition={DEFAULT_TRANSITION}
+              variants={{
+                normal: { x: 0, y: 0 },
+                animate: { x: 3, y: 3 },
+              }}
+            />
+          </svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-CopyIcon.displayName = "CopyIcon";
 
 export { CopyIcon };

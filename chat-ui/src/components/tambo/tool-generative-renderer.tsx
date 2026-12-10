@@ -13,6 +13,7 @@ import { TableCard } from "@/components/generative-ui/table-card";
 import { HandoffCard } from "@/components/generative-ui/handoff-card";
 import { FeedbackReceipt } from "@/components/generative-ui/feedback-sheet";
 import { InfoCard, type BusinessInfo } from "@/components/generative-ui/info-card";
+import { FaqListCard, faqListItems } from "@/components/generative-ui/faq-list-card";
 import { GeoMap } from "@/components/tool-ui/geo-map";
 import { RequestDraft, type DraftField, type DraftSendOutcome } from "@/components/tool-ui/message-draft";
 import { OrderSummary } from "@/components/tool-ui/order-summary";
@@ -23,10 +24,12 @@ import { ConsentCard, type ConsentRequiredComponent } from "@/components/consent
 import { widgetCopy } from "@/lib/widget-copy";
 import { cardCopy, widgetNames } from "@/lib/card-copy";
 import { sendRequestDraftDecision, type DraftDecisionResult } from "@/lib/request-draft-sender";
-import { formatProductPrice, productLink } from "@/lib/product-format";
+import { formatProductPrice, priceAmount, productLink } from "@/lib/product-format";
+import { moneyDecimals, widgetLocale } from "@/lib/number-format";
 import "@/widget-cards.css";
 
 type ToolComponent = {
+  id?: string;
   type?: string;
   tool?: string;
   title?: string;
@@ -53,6 +56,9 @@ type Product = {
   url: string;
   badge: string;
   ctaLabel: string;
+  /** A room for a stay: the nights and the price of one (price is then the stay total). */
+  nights: number;
+  pricePerNight: string;
 };
 
 type FormField = {
@@ -80,6 +86,11 @@ export interface GenerativeToolRendererParams {
    * card could not tell answered from ignored).
    */
   stale?: boolean;
+  /**
+   * Charts draw their bars in: only for the newest answer, written in this session (defaults to
+   * isLatest). A chart in the history, or the last answer of a reloaded thread, is drawn still.
+   */
+  animate?: boolean;
 }
 
 const DEFAULT_MAX_PRODUCTS = 12;
@@ -101,6 +112,12 @@ const toText = (value: unknown) => {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return "";
+};
+
+/** Which question of a guided choice a clarify card is (app/agent.py _clarify_step); 1 when unknown. */
+const clarifyStep = (value: unknown): number => {
+  const step = Number(value);
+  return Number.isInteger(step) && step >= 1 && step <= 50 ? step : 1;
 };
 
 /** A clarify option as the model sends it: a string, or an object with a label, value or text. */
@@ -202,6 +219,8 @@ const normalizeProduct = (item: unknown): Product => {
     url: toText(source.url) || toText(source.link) || toText(source.permalink),
     badge: toText(source.badge),
     ctaLabel: toText(source.cta_label) || toText(source.cta),
+    nights: Number.isInteger(Number(source.nights)) && Number(source.nights) > 0 ? Number(source.nights) : 0,
+    pricePerNight: toText(source.price_per_night),
   };
 };
 
@@ -362,10 +381,48 @@ function CardForm({ title, description, fields, submitText, icon, onSubmit }: {
 }
 
 /** The products a search or a booking engine returned, as swipeable cards. */
+/** "19-21 dic · 2 notti · 2 ospiti" (or "30 dic - 2 gen") from the stay a rooms card carries; "" when unreadable. */
+function stayLine(stay: unknown): string {
+  if (!isRecord(stay)) return "";
+  const day = (value: unknown) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(toText(value));
+    return match ? new Date(Date.UTC(+match[1], +match[2] - 1, +match[3])) : null;
+  };
+  const from = day(stay.check_in);
+  const to = day(stay.check_out);
+  if (!from || !to || to <= from) return "";
+  const copy = cardCopy();
+  const locale = widgetLocale();
+  const write = (date: Date, parts: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { ...parts, timeZone: "UTC" }).format(date).replace(/\.$/, "");
+  const sameMonth = from.getUTCMonth() === to.getUTCMonth() && from.getUTCFullYear() === to.getUTCFullYear();
+  const dates = sameMonth
+    ? `${from.getUTCDate()}-${write(to, { day: "numeric", month: "short" })}`
+    : `${write(from, { day: "numeric", month: "short" })} - ${write(to, { day: "numeric", month: "short" })}`;
+  const nights = Math.round((to.getTime() - from.getTime()) / 86_400_000);
+  const guests = typeof stay.guests === "number" && stay.guests > 0 ? copy.stayGuests(stay.guests) : "";
+  return [dates, copy.stayNights(nights), guests].filter(Boolean).join(" · ");
+}
+
 function productCards(items: Product[]): CarouselCard[] {
   const copy = cardCopy();
+  const locale = widgetLocale();
+  // One way of writing money across the carousel: if one price has cents,
+  // every price, per night and total shows them ("89,90 €" next to "20,00 €").
+  const amounts = items.flatMap((p) => [priceAmount(p.price), p.nights ? priceAmount(p.pricePerNight) : null])
+    .filter((v): v is number => v != null);
+  const decimals = moneyDecimals(amounts);
   return items.map((p, i) => {
-    const price = formatProductPrice(p.price, p.currency);
+    let price = formatProductPrice(p.price, p.currency, locale, decimals);
+    let priceNote = "";
+    let priceUnit = "";
+    // A room: "86 € a notte", and under it "258 € per 3 notti" for more than one night.
+    const night = p.nights && priceAmount(p.pricePerNight) != null ? formatProductPrice(p.pricePerNight, p.currency, locale, decimals) : "";
+    if (night) {
+      if (p.nights > 1 && price) priceNote = copy.stayTotal(price, p.nights);
+      price = night;
+      priceUnit = copy.perNight;
+    }
     const link = productLink(p.url);
     const label = p.ctaLabel && p.ctaLabel.length <= 18 ? p.ctaLabel : copy.open;
     return {
@@ -373,6 +430,10 @@ function productCards(items: Product[]): CarouselCard[] {
       title: p.title,
       sub: p.description || undefined,
       price: price || undefined,
+      priceUnit: priceUnit || undefined,
+      priceNote: priceNote || undefined,
+      // "1 camera disponibile": the last one left reads as such.
+      low: /^1\s/.test(p.badge) || undefined,
       image: /^https?:\/\//i.test(p.image) ? p.image : undefined,
       badge: p.badge || undefined,
       // The whole card opens the product page; the chip says so. The link's
@@ -380,7 +441,7 @@ function productCards(items: Product[]): CarouselCard[] {
       // command that reads the chip still finds the link (WCAG 2.5.3).
       action: link ? { label } : undefined,
       link: link
-        ? { href: link.href, sameSite: link.sameSite, ariaLabel: [`${label} ${p.title}`, price].filter(Boolean).join(", ") }
+        ? { href: link.href, sameSite: link.sameSite, ariaLabel: [`${label} ${p.title}`, [price, priceUnit].filter(Boolean).join(" "), priceNote].filter(Boolean).join(", ") }
         : undefined,
     };
   });
@@ -447,6 +508,7 @@ function ConfirmableRequest({ tool, data, draft, onSendMessage }: {
         id={`draft-${tool}-${uid}`}
         fields={fields}
         sendLabel={copy.draftSend(business.length <= 22 ? business : "")}
+        to={business || undefined}
         consentLine={copy.draftConsent}
         outcome={sent ? "sent" : undefined}
         sentAt={draft.confirmedAt}
@@ -467,6 +529,7 @@ function ConfirmableRequest({ tool, data, draft, onSendMessage }: {
       id={`draft-${tool}-${uid}`}
       fields={fields}
       sendLabel={copy.draftSend(business.length <= 22 ? business : "")}
+      to={business || undefined}
       consentLine={copy.draftConsent}
       onSend={(changes) => {
         const lines = fields
@@ -495,6 +558,7 @@ const infoFromLines = (component: Record<string, any>): BusinessInfo => {
     if (toText(component[key]).trim()) (info as Record<string, unknown>)[key] = toText(component[key]).trim();
   }
   if (isRecord(component.hours)) info.hours = component.hours as BusinessInfo["hours"];
+  if (typeof component.focus_day === "string" || typeof component.focus_day === "number") info.focus_day = component.focus_day;
   return info;
 };
 
@@ -534,6 +598,7 @@ export function buildGenerativeToolComponent({
   isLatest = false,
   messageId,
   stale = false,
+  animate = isLatest,
 }: GenerativeToolRendererParams): React.ReactNode | null {
   try {
   const payload = isRecord(result) ? (result as ToolPayload) : null;
@@ -568,14 +633,17 @@ export function buildGenerativeToolComponent({
       );
     }
     if (type === "clarify" || type === "question_flow") {
-      const opts = asArray(component.items || (component as any).options).map(optionLabel).filter(Boolean);
+      const opts = asArray(component.items || (component as any).options)
+        .map((option) => ({ label: optionLabel(option), description: isRecord(option) ? toText(option.description ?? option.detail).trim() : "" }))
+        .filter((option) => option.label);
       if (opts.length) {
         return (
           <QuestionFlow
             id={messageId ? `qf-${tool}-${messageId}` : `qf-${tool}`}
-            step={1}
+            step={clarifyStep((component as any).step)}
+            showProgress={(component as any).guided === true}
             title={toText((component as any).question || component.message || component.title) || widgetCopy().chooseOption}
-            options={opts.map((label, i) => ({ id: `opt-${i}`, label }))}
+            options={opts.map((option, i) => ({ id: `opt-${i}`, label: option.label, description: option.description || undefined }))}
             autoOpen={isLatest}
             stale={stale}
             onAnswer={onSendMessage}
@@ -588,6 +656,11 @@ export function buildGenerativeToolComponent({
     }
     if (type === "event_list") {
       return <EventCards component={component as any} onSendMessage={onSendMessage} />;
+    }
+    if (type === "faq_list") {
+      // faq_search's entries: nothing to show when none has a question and an answer.
+      if (faqListItems((component as any).items).length === 0) continue;
+      return <FaqListCard component={component as any} />;
     }
     if (type === "geo_map" || type === "map" || type === "locations") {
       // business_info names an unnamed place "Location" / "Our Location" in English.
@@ -616,7 +689,7 @@ export function buildGenerativeToolComponent({
     if (type === "chart" || type === "bar_chart" || type === "line_chart" || type === "area_chart") {
       // Chart component's `type` prop is "bar"|"line", different from the routing type
       const chartType = (component as any).chart_type || (type === "bar_chart" ? "bar" : type === "line_chart" ? "line" : "bar");
-      return <Chart {...(component as any)} type={chartType} />;
+      return <Chart {...(component as any)} type={chartType} animate={animate} />;
     }
     if (type === "stats" || type === "stats_display") {
       const language = String((typeof window !== "undefined" && (window as any).AlphaRecallChat?.language) || "it");
@@ -629,10 +702,13 @@ export function buildGenerativeToolComponent({
       const cartCard = components.find((c) => toText(c.id).startsWith("cart-link-"));
       if (cartCard && cartCard !== component) continue;
       const items = asArray(component.items).slice(0, DEFAULT_MAX_PRODUCTS).map(normalizeProduct);
-      if (items.length) return <CardCarousel items={productCards(items)} label={toText(component.title) || undefined} />;
+      if (items.length) {
+        const label = toText(component.title) || undefined;
+        return <CardCarousel items={productCards(items)} label={label} meta={stayLine((component as any).stay) || label} />;
+      }
     }
     if (type === "tool_status" && toText(component.tool).toLowerCase() === "coupon_check") {
-      return <CouponResult component={component as any} />;
+      return <CouponResult component={component as any} onSendMessage={onSendMessage} live={isLatest} />;
     }
     // tool_status for known tools → render via tool-name routing using toolOutput data
     if (type === "tool_status") {
@@ -735,7 +811,7 @@ export function buildGenerativeToolComponent({
     return null;
   }
   if (tool === "coupon_check") {
-    return <CouponResult component={(out || {}) as any} />;
+    return <CouponResult component={(out || {}) as any} onSendMessage={onSendMessage} live={isLatest} />;
   }
 
   // Business info → map card when the profile has coordinates, details card otherwise
@@ -769,7 +845,8 @@ export function buildGenerativeToolComponent({
   }
 
   // Tools that don't need a rich component — agent's text response is sufficient:
-  // appointment, email_lead, feedback, newsletter_subscribe, faq_search
+  // appointment, email_lead, feedback, newsletter_subscribe (faq_search shows its
+  // faq_list component above when it found entries)
   // These return null so only the AI text shows (no component card).
 
   if (!isEcommerceTool(tool)) {

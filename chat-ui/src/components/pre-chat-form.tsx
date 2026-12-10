@@ -49,9 +49,36 @@ export function PreChatForm({
   const emailId = useId();
   const consentId = useId();
 
+  // The name field takes focus once the sheet has risen (ar-sheet-up): on a phone the keyboard
+  // then opens on a still sheet instead of resizing the screen mid-animation. preventScroll: in a
+  // page slot the panel is part of the page, which must not jump to the field.
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => nameRef.current?.focus());
-    return () => window.cancelAnimationFrame(frame);
+    const sheet = dialogRef.current;
+    let done = false;
+    let frame = 0;
+    let timer = 0;
+    const focusName = () => {
+      if (done) return;
+      done = true;
+      nameRef.current?.focus({ preventScroll: true });
+    };
+    const onEnd = (event: AnimationEvent) => {
+      if (event.target === sheet) focusName();
+    };
+    const animation = sheet ? window.getComputedStyle(sheet).animationName : "";
+    if (sheet && animation && animation !== "none") {
+      sheet.addEventListener("animationend", onEnd);
+      // Longer than any --ar-duration: focus still lands if the animation never reports its end.
+      timer = window.setTimeout(focusName, 700);
+    } else {
+      frame = window.requestAnimationFrame(focusName);
+    }
+    return () => {
+      done = true;
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      sheet?.removeEventListener("animationend", onEnd);
+    };
   }, []);
 
   const validate = () => {

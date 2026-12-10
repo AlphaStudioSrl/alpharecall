@@ -47,8 +47,8 @@ export const ThreadContainer = React.forwardRef<
         "flex flex-col overflow-hidden bg-background",
         "h-full",
 
-        // Add smooth transitions for layout changes
-        "transition-all duration-200 ease-in-out",
+        // No transition here: this box holds the whole thread, and animating its layout
+        // re-wrapped every message on each frame of a resize or rotation.
 
         // Sidebar spacing based on history position (unless disabled)
         !disableSidebarSpacing &&

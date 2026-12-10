@@ -1,14 +1,18 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { MapPin, Phone } from "lucide-react";
-import { hoursRows, localNow, normalizeHours, openState, type BusinessHours } from "./geo-map-hours";
-import { cn } from "./_adapter";
-import { GeoMapEngine } from "./geo-map-engine";
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ChevronDown, MapPin, Navigation, Phone } from "lucide-react";
+import { localNow, normalizeHours, openState, weekRows, type BusinessHours } from "./geo-map-hours";
+import { cn } from "@/lib/utils";
+import { loadGeoMapEngine } from "@/lib/card-bundles";
 import styles from "./geo-map-theme.module.css";
 import type { GeoMapMarker, GeoMapProps, GeoMapStyle } from "./schema";
 import { resolveBasemap, widgetMapConfig } from "@/lib/map-tiles";
 import { widgetCopy } from "@/lib/widget-copy";
+
+// Leaflet and the map engine load with the first map (in the widget, as their own script):
+// meanwhile the card shows its "Carico la mappa..." overlay in the map's fixed-height box.
+const GeoMapEngine = lazy(loadGeoMapEngine);
 
 function getSystemTheme(): "light" | "dark" {
   if (typeof window === "undefined") return "light";
@@ -168,16 +172,13 @@ export const GeoMap = memo(function GeoMap({
   // Model-written components arrive unvalidated: odd day keys or non-text
   // values must not render a week of "Chiuso", nor throw.
   const weekHours: BusinessHours | null = useMemo(() => normalizeHours(hours), [hours]);
-  const hasHours = weekHours !== null;
   const now = weekHours ? localNow(timezone) : null;
-  const rows = weekHours && now ? hoursRows(weekHours, now.day) : [];
+  const rows = weekHours && now ? weekRows(weekHours, now.day) : [];
+  const [weekOpen, setWeekOpen] = useState(false);
   const status = weekHours && now ? openState(weekHours, now) : null;
   const single = markers.length === 1 ? markers[0] : null;
-  // A lone place keeps its name pinned on the map, like a label on a sign.
-  const shownMarkers = useMemo(
-    () => (markers.length === 1 ? markers.map((m) => ({ ...m, tooltip: m.tooltip ?? ("always" as const) })) : markers),
-    [markers],
-  );
+  // A lone place has its name in the floating card: no label pinned on the map too.
+  const shownMarkers = markers;
   // Model-written markers arrive unvalidated: no route to "undefined,undefined".
   const directions = safeHref(mapUrl || map_url) || (single && Number.isFinite(single.lat) && Number.isFinite(single.lng)
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${single.lat},${single.lng}`)}`
@@ -194,10 +195,30 @@ export const GeoMap = memo(function GeoMap({
     : [];
   const hasDetails = !!(address || description || rows.length || call || directions || places.length);
 
+  // Picker A "Mappa protagonista": the map fills the card and the place floats
+  // over it (name, address, open state); two actions below; the week opens on demand.
+  const placeName = (single && typeof single.label === "string" && single.label.trim()) || title || null;
+  const placeLine = address || description || null;
+  const statusLine = status ? (
+    <p className="ar-map-status" data-open={status.open ? "true" : "false"}>
+      <span className="ar-status-dot" aria-hidden="true" />
+      <b>{status.open ? copy.openNow : copy.closedNow}</b>
+      <span>· {status.text}</span>
+    </p>
+  ) : null;
+  const float = placeName || placeLine || status ? (
+    <div className="ar-map-float">
+      {placeName ? <b>{placeName}</b> : null}
+      {placeLine && placeLine !== placeName ? <span>{placeLine}</span> : null}
+      {statusLine}
+    </div>
+  ) : null;
+  const weekId = `${id}-week`;
+
   return (
     <div
       ref={rootRef}
-      className={cn("ar-card ar-map-card", styles.root, className)}
+      className={cn("ar-card ar-map-card ar-map-a ar-m-card", styles.root, className)}
       style={resolvedRootStyle}
       data-slot="geo-map"
       data-tool-ui-id={id}
@@ -209,6 +230,7 @@ export const GeoMap = memo(function GeoMap({
             <p>{copy.mapUnavailable}</p>
           </div>
         ) : (
+        <Suspense fallback={null}>
         <GeoMapEngine
           id={id}
           markers={shownMarkers}
@@ -225,6 +247,7 @@ export const GeoMap = memo(function GeoMap({
           onReadyChange={setIsMapReady}
           onBasemapStateChange={(state) => setBasemapFailed(state === "failed")}
         />
+        </Suspense>
         )}
 
         {!isMapReady && showMap && (
@@ -232,8 +255,11 @@ export const GeoMap = memo(function GeoMap({
             <span data-slot="geo-map-loading-label">{copy.mapLoading}</span>
           </div>
         )}
+        {showMap ? float : null}
       </div>
       ) : null}
+      {!showMap && !places.length ? float : null}
+      {!showMap && places.length ? statusLine : null}
 
       {places.length ? (
         <ul className={styles.places} aria-label={title || copy.map}>
@@ -253,42 +279,37 @@ export const GeoMap = memo(function GeoMap({
         </ul>
       ) : null}
 
-      {(address || description) && (!hasHours || !showMap) ? (
-        <p className="ar-map-address">{address || description}</p>
-      ) : null}
-
-      {status ? (
-        <p className="ar-map-status" data-open={status.open ? "true" : "false"}>
-          <span className="ar-status-dot" aria-hidden="true" />
-          <b>{status.open ? copy.openNow : copy.closedNow}</b>
-          <span>· {status.text}</span>
-        </p>
-      ) : null}
-
-      {rows.length ? (
-        <dl className="ar-map-hours" aria-label={copy.hours}>
-          {rows.map((row) => (
-            <div key={row.label} className={row.today ? "is-today" : undefined}>
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-
       {call || directions ? (
-        <div className="ar-btn-row">
+        <div className="ar-map-acts">
+          {directions ? (
+            <a className="ar-btn ar-btn--primary" href={directions} target="_blank" rel="noopener noreferrer">
+              <Navigation aria-hidden="true" />{copy.directions}
+            </a>
+          ) : null}
           {call ? (
             <a className="ar-btn ar-btn--secondary" href={call}>
               <Phone aria-hidden="true" />{copy.call}
             </a>
           ) : null}
-          {directions ? (
-            <a className="ar-btn ar-btn--primary" href={directions} target="_blank" rel="noopener noreferrer">
-              <MapPin aria-hidden="true" />{copy.directions}
-            </a>
-          ) : null}
         </div>
+      ) : null}
+
+      {rows.length ? (
+        <>
+          <button type="button" className="ar-map-more" aria-expanded={weekOpen} aria-controls={weekId} onClick={() => setWeekOpen((v) => !v)}>
+            <span>{copy.weekHours}</span><ChevronDown className="ar-chev" aria-hidden="true" />
+          </button>
+          {weekOpen ? (
+            <dl id={weekId} className="ar-map-week" aria-label={copy.hours} data-stagger>
+              {rows.map((row) => (
+                <div key={row.label} data-today={row.today ? "true" : undefined} style={{ "--i": rows.indexOf(row) } as CSSProperties}>
+                  <dt>{row.label}</dt>
+                  <dd>{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </>
       ) : null}
     </div>
   );

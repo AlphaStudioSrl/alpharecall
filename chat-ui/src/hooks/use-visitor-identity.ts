@@ -33,6 +33,14 @@ interface UseVisitorIdentityArgs {
   /** Whether the tenant has configured a privacy_notice_url. When false, convenience
    *  items fall back to legacy unconditional access (zero-impact for existing tenants). */
   privacyNoticeConfigured?: boolean;
+  /** The chat is (or was) on screen: open, or in a page slot. Only then is an anonymous session
+   *  created ahead of the first message; a hover or an invite that loads the app costs nothing. */
+  sessionWanted?: boolean;
+  /**
+   * The chat session (lib/chat-session): awaited before registering, asked
+   * again with `force` after a 403. Without it the props above are used.
+   */
+  getSession?: (options?: { force?: boolean }) => Promise<{ chatSig: string; chatTs: string; nonce: string }>;
 }
 
 interface UseVisitorIdentityReturn {
@@ -89,6 +97,8 @@ export function useVisitorIdentity({
   requireVisitorInfo,
   autoRegisterWpUsers,
   privacyNoticeConfigured,
+  sessionWanted = false,
+  getSession,
 }: UseVisitorIdentityArgs): UseVisitorIdentityReturn {
   const [visitorToken, setVisitorToken] = useState<string | null>(() => {
     return readStoredToken();
@@ -111,15 +121,31 @@ export function useVisitorIdentity({
     visitorTokenRef.current = visitorToken;
   }, [visitorToken]);
 
+  /** POST /visitor-register with the session's headers, once more with a new session after a 403. */
+  const postRegister = useCallback(async (body: Record<string, unknown>): Promise<Response> => {
+    const send = (session: { chatSig?: string; chatTs?: string; nonce?: string }) => {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      // A guest sends no X-WP-Nonce at all.
+      if (session.nonce) headers["X-WP-Nonce"] = session.nonce;
+      if (session.chatSig) headers["X-AlphaRecall-Signature"] = session.chatSig;
+      if (session.chatTs) headers["X-AlphaRecall-Timestamp"] = session.chatTs;
+      if (deviceId) headers["X-AlphaRecall-Device-Id"] = deviceId;
+      return fetchWithProofOfWork(`${restBase}/visitor-register`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+    };
+    if (!getSession) return send({ chatSig, chatTs, nonce });
+    const response = await send(await getSession());
+    if (response.status !== 403) return response;
+    const renewed = await getSession({ force: true }).catch(() => null);
+    return renewed ? send(renewed) : response;
+  }, [restBase, nonce, chatSig, chatTs, deviceId, getSession]);
+
   const registerVisitor = useCallback(async (name: string, email: string, notifyOptIn: boolean, wpUserId?: number, avatarUrl?: string, consent?: ConsentExtra) => {
     setIsRegistering(true);
     try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (nonce) headers["X-WP-Nonce"] = nonce;
-      if (chatSig) headers["X-AlphaRecall-Signature"] = chatSig;
-      if (chatTs) headers["X-AlphaRecall-Timestamp"] = chatTs;
-      if (deviceId) headers["X-AlphaRecall-Device-Id"] = deviceId;
-
       const body: Record<string, unknown> = { email, display_name: name, notification_consent: notifyOptIn };
       if (wpUserId) body.wp_user_id = wpUserId;
       if (avatarUrl) body.avatar_url = avatarUrl;
@@ -137,11 +163,7 @@ export function useVisitorIdentity({
       if (consent?.policyVersion) body.policy_version = consent.policyVersion;
       if (consent?.policyTextHash) body.policy_text_hash = consent.policyTextHash;
 
-      const res = await fetchWithProofOfWork(`${restBase}/visitor-register`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
-      });
+      const res = await postRegister(body);
       if (!res.ok) throw new Error("Registration failed");
       const data = await res.json();
       const token = data.visitor_token || data.data?.visitor_token;
@@ -166,24 +188,12 @@ export function useVisitorIdentity({
     } finally {
       setIsRegistering(false);
     }
-  }, [restBase, nonce, chatSig, chatTs, deviceId, privacyNoticeConfigured]);
+  }, [postRegister, privacyNoticeConfigured]);
 
   const registerAnonymousVisitor = useCallback(async (): Promise<string | null> => {
     setIsRegistering(true);
     try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (nonce) headers["X-WP-Nonce"] = nonce;
-      const currentChatSig = (window as any).AlphaRecallChat?.chatSig || chatSig;
-      const currentChatTs = (window as any).AlphaRecallChat?.chatTs || chatTs;
-      if (currentChatSig) headers["X-AlphaRecall-Signature"] = currentChatSig;
-      if (currentChatTs) headers["X-AlphaRecall-Timestamp"] = currentChatTs;
-      if (deviceId) headers["X-AlphaRecall-Device-Id"] = deviceId;
-
-      const res = await fetchWithProofOfWork(`${restBase}/visitor-register`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ anonymous: true }),
-      });
+      const res = await postRegister({ anonymous: true });
       if (!res.ok) throw new Error("Anonymous session registration failed");
       const data = await res.json();
       const token = data.visitor_token || data.data?.visitor_token;
@@ -197,7 +207,7 @@ export function useVisitorIdentity({
     } finally {
       setIsRegistering(false);
     }
-  }, [restBase, nonce, chatSig, chatTs, deviceId]);
+  }, [postRegister]);
 
   const ensureVisitorToken = useCallback(async (): Promise<string | null> => {
     if (visitorTokenRef.current) return visitorTokenRef.current;
@@ -239,18 +249,32 @@ export function useVisitorIdentity({
 
   // Even when the tenant does not ask for contact details, create an opaque
   // visitor session so transcript reads and thread continuation stay bound to
-  // the browser that started the conversation.
+  // the browser that started the conversation. Only once the chat is on screen,
+  // and when the browser is idle: the request (and its proof of work) must not
+  // compete with the panel opening. A send before then registers on its own
+  // (ensureVisitorToken is shared), so the first message never waits on this.
   useEffect(() => {
     if (
-      !requireVisitorInfo &&
-      (!wpUser || autoRegisterWpUsers === false) &&
-      !visitorToken &&
-      !didRegisterAnonymous.current
+      !sessionWanted ||
+      requireVisitorInfo ||
+      (wpUser && autoRegisterWpUsers !== false) ||
+      visitorToken ||
+      didRegisterAnonymous.current
     ) {
+      return undefined;
+    }
+    const run = () => {
+      if (didRegisterAnonymous.current) return;
       didRegisterAnonymous.current = true;
       void ensureVisitorToken().catch(() => undefined);
-    }
-  }, [requireVisitorInfo, wpUser, visitorToken, autoRegisterWpUsers, ensureVisitorToken]);
+    };
+    const idle = typeof window.requestIdleCallback === "function";
+    const handle = idle ? window.requestIdleCallback(run, { timeout: 2000 }) : window.setTimeout(run, 200);
+    return () => {
+      if (idle) window.cancelIdleCallback(handle);
+      else window.clearTimeout(handle);
+    };
+  }, [sessionWanted, requireVisitorInfo, wpUser, visitorToken, autoRegisterWpUsers, ensureVisitorToken]);
 
   const isIdentified = !requireVisitorInfo || !!visitorToken;
 

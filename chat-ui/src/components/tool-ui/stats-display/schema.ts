@@ -45,6 +45,8 @@ export type StatDiff = z.infer<typeof StatDiffSchema>;
 export const StatSparklineSchema = z.object({
   data: z.array(z.number()).min(2),
   color: z.string().optional(),
+  /** What each point is ("Gennaio", "Febbraio" ...): names the periods of the strip. */
+  labels: z.array(z.string()).optional(),
 });
 
 export type StatSparkline = z.infer<typeof StatSparklineSchema>;
@@ -66,6 +68,8 @@ export const SerializableStatsDisplaySchema = z.object({
   title: z.string().optional(),
   description: z.string().optional(),
   stats: z.array(StatItemSchema).min(1),
+  /** Names of the sparkline points, for every stat at once (a stat's own labels win). */
+  periods: z.array(z.string()).optional(),
 });
 
 export type SerializableStatsDisplay = z.infer<

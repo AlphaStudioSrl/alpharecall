@@ -12,7 +12,8 @@ import { expireWidgetStorage } from "@/lib/storage-expiry";
 import "@fontsource-variable/geist";
 import "@/index.css";
 import "@/widget-design.css";
-import "leaflet/dist/leaflet.css";
+// leaflet.css is not here: the map code adds it with the first map
+// (src/components/tool-ui/geo-map/leaflet-styles.ts, in assets/js/chat-card-map.js).
 
 const root = document.getElementById("alpharecall-chat-root");
 // One app per page, even if the bundle is injected twice.

@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Transition, Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -34,7 +34,7 @@ const SVG_TRANSITION: Transition = {
   ease: "easeInOut",
 };
 
-const MoonIcon = forwardRef<MoonIconHandle, MoonIconProps>(
+const MoonIcon = /* @__PURE__ */ forwardRef<MoonIconHandle, MoonIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -70,33 +70,33 @@ const MoonIcon = forwardRef<MoonIconHandle, MoonIconProps>(
       [controls, onMouseLeave]
     );
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <motion.svg
-          animate={controls}
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          transition={SVG_TRANSITION}
-          variants={SVG_VARIANTS}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-        </motion.svg>
-      </div>
+          <m.svg
+            animate={controls}
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            transition={SVG_TRANSITION}
+            variants={SVG_VARIANTS}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </m.svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-MoonIcon.displayName = "MoonIcon";
 
 export { MoonIcon };

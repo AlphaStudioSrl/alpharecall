@@ -104,6 +104,14 @@ export default defineConfig({
         format: "es",
         entryFileNames: `${CHUNK_DIR}/app-[hash].js`,
         chunkFileNames: `${CHUNK_DIR}/[name]-[hash].js`,
+        // React and react-dom in a chunk of their own: they change only with
+        // a dependency bump, so a plugin update that touches app code no
+        // longer makes returning admins download them again inside the
+        // entry. Only what the entry needs anyway: a wider vendor group
+        // (Radix, charts) would pull lazy pages' libraries into the first load.
+        codeSplitting: {
+          groups: [{ name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+        },
         assetFileNames: (assetInfo) => {
           if (assetInfo.name && assetInfo.name.endsWith(".css")) {
             return "css/admin.css";

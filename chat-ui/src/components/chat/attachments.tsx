@@ -43,14 +43,14 @@ export function useAttachmentDraft(client?: AttachmentClient, scope?: string, lo
     const version = generation.current;
     const batch = selected.map(file => ({ key: crypto.randomUUID(), filename: file.name, state: "uploading" as const }));
     update([...items.current, ...batch]);
-    for (let index = 0; index < selected.length; index++) {
-      const item = batch[index];
-      if (version !== generation.current || !items.current.some(value => value.key === item.key)) continue;
+    const client = clientRef.current;
+    const uploadOne = async (file: File, item: DraftFile) => {
+      if (version !== generation.current || !items.current.some(value => value.key === item.key)) return;
       const controller = new AbortController(); requests.current.set(item.key, controller);
       try {
-        const attachment = await clientRef.current.upload(selected[index], controller.signal);
+        const attachment = await client.upload(file, controller.signal);
         if (controller.signal.aborted || version !== generation.current) {
-          void clientRef.current.remove(attachment.id).catch(() => {}); continue;
+          void client.remove(attachment.id).catch(() => {}); return;
         }
         update(items.current.map(value => value.key === item.key ? { ...value, filename: attachment.filename, state: "ready", attachment } : value));
       } catch (cause) {
@@ -60,7 +60,9 @@ export function useAttachmentDraft(client?: AttachmentClient, scope?: string, lo
           update(items.current.map(value => value.key === item.key ? { ...value, state: "error", error } : value));
         }
       } finally { requests.current.delete(item.key); }
-    }
+    };
+    // All at once (a draft holds at most ATTACHMENT_MAX_FILES): the wait is the slowest file, not the sum.
+    await Promise.allSettled(selected.map((file, index) => uploadOne(file, batch[index])));
   };
   const remove = (key: string) => {
     requests.current.get(key)?.abort();

@@ -13,7 +13,7 @@ import { avatarImageUrl, WidgetThemeContext } from "@/lib/widget-images";
 import { launcherFaceUrl, launcherHeight, launcherShowsFace, launcherStyleOf, launcherTexts } from "@/lib/launcher-style";
 import { LauncherContent } from "@/components/launcher-content";
 import { FaqTab } from "@/components/faq-tab";
-import { findVisibleDockSlot, prefillComposer, useDockSlot } from "@/lib/dock-slot";
+import { DOCKED_FRAME_STYLE, findVisibleDockSlot, prefillComposer, useDockSlot } from "@/lib/dock-slot";
 import { phoneOpensFullscreen } from "@/lib/phone-frame";
 import { getChatStrings } from "@/strings";
 import {
@@ -31,11 +31,15 @@ import { applyWidgetRootTheme } from "@/lib/widget-root-theme";
 import { bootElapsedMs, widgetBoot } from "@/lib/widget-boot";
 import { TEASER_DISMISSED_KEY, TEASER_SESSION_KEY } from "@/lib/invite-gate";
 import {
-  parsePublicChatSignature,
-  publicSignatureNeedsRefresh,
-  publicSignatureRefreshDelayMs,
-  type PublicChatSignature,
-} from "@/lib/public-signature";
+  EMPTY_CHAT_SESSION,
+  chatSessionHeaders,
+  chatSessionRefreshDelayMs,
+  currentChatSession,
+  fetchWithChatSession,
+  loadChatSession,
+  subscribeChatSession,
+  type ChatSession,
+} from "@/lib/chat-session";
 import { playWidgetSound, unlockAudio, hasWidgetSounds, getSoundMuted, subscribeSoundMuted, setSoundMuted } from "@/sounds";
 import { motionDuration, useLauncherMotion, scheduleVisibleTimeout } from "@/widget-motion";
 import { BookOpen, RotateCcw, Star, Volume2, VolumeX } from "lucide-react";
@@ -58,6 +62,8 @@ import { PRODUCT_LINK_EVENT } from "@/lib/product-format";
 import { widgetNumber } from "@/lib/widget-numbers";
 import { detectHostTheme, rememberHostTheme, watchHostTheme, type ResolvedTheme } from "@/lib/host-theme";
 import { restEndpoint } from "@/lib/rest-url";
+import { lockPageScroll } from "@/lib/page-scroll-lock";
+import { PHONE_QUERY } from "@/launcher/phone-query";
 
 
 // config.stateScope keeps a second widget on the same host (the alpharecall.com demo) from
@@ -149,6 +155,61 @@ const useMediaQuery = (query: string) => {
   return matches;
 };
 
+/** The thread counts as at the bottom within this many pixels of it. */
+const PINNED_BOTTOM_PX = 8;
+
+/**
+ * Phones: the on-screen keyboard (iOS Safari, Chrome's resizes-visual) shrinks only the visual
+ * viewport, so a panel anchored to the layout viewport would sit under the keyboard. While
+ * `active`, the visual viewport's offset (--ar-vv-top) and the height hidden below it
+ * (--ar-vv-bottom) are written on the shell, where widget-design.css's phone rules read them,
+ * once per frame at most. A thread that was at its bottom stays there as the panel shrinks.
+ * Focusing the composer scrolls the window back to 0: iOS scrolls the document to reveal the
+ * field and would leave the page behind offset under the pinned body.
+ */
+function useVisualViewportInsets(
+  shellRef: React.RefObject<HTMLElement | null>,
+  panelRef: React.RefObject<HTMLElement | null>,
+  active: boolean,
+) {
+  React.useLayoutEffect(() => {
+    const shell = shellRef.current;
+    const panel = panelRef.current;
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!active || !shell || !vv) return undefined;
+    let frame = 0;
+    const apply = () => {
+      frame = 0;
+      const thread = panelRef.current?.querySelector<HTMLElement>(".ar-thread-viewport");
+      const pinned = !!thread && thread.scrollHeight - thread.scrollTop - thread.clientHeight <= PINNED_BOTTOM_PX;
+      const top = Math.max(0, vv.offsetTop);
+      const bottom = Math.max(0, document.documentElement.clientHeight - vv.height - vv.offsetTop);
+      shell.style.setProperty("--ar-vv-top", `${top}px`);
+      shell.style.setProperty("--ar-vv-bottom", `${bottom}px`);
+      if (thread && pinned) thread.scrollTop = thread.scrollHeight;
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(apply);
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest?.(".ar-chat-composer")) window.scrollTo(0, 0);
+    };
+    apply();
+    vv.addEventListener("resize", schedule);
+    vv.addEventListener("scroll", schedule);
+    panel?.addEventListener("focusin", onFocusIn);
+    return () => {
+      vv.removeEventListener("resize", schedule);
+      vv.removeEventListener("scroll", schedule);
+      panel?.removeEventListener("focusin", onFocusIn);
+      if (frame) window.cancelAnimationFrame(frame);
+      shell.style.removeProperty("--ar-vv-top");
+      shell.style.removeProperty("--ar-vv-bottom");
+    };
+  }, [active, shellRef, panelRef]);
+}
+
 const useHumanPolling = ({
   conversationId,
   restBase,
@@ -158,6 +219,7 @@ const useHumanPolling = ({
   visitorToken,
   deviceId,
   enabled,
+  renewSession,
 }: {
   conversationId: number | null;
   restBase: string;
@@ -167,8 +229,13 @@ const useHumanPolling = ({
   visitorToken?: string | null;
   deviceId?: string | null;
   enabled: boolean;
+  /** A 403 may be an expired or dropped session: renewed once per conversation before polling stops. */
+  renewSession?: () => Promise<unknown>;
 }) => {
   const { appendHumanMessage, setConversationStatus, forgetConversation } = useChatRuntime();
+  const renewedForRef = React.useRef<number | null>(null);
+  const renewSessionRef = React.useRef(renewSession);
+  renewSessionRef.current = renewSession;
   const lastSeenRef = React.useRef<string | null>(null);
   const seenHumanRef = React.useRef<Set<string>>(new Set());
 
@@ -213,13 +280,18 @@ const useHumanPolling = ({
         const after = lastSeenRef.current ? `?after=${encodeURIComponent(lastSeenRef.current)}` : "";
         const res = await fetch(restEndpoint(restBase, `/chat-threads/${conversationId}/messages${after}`), {
           headers: {
-            "X-WP-Nonce": nonce || "",
-            ...(chatSig ? { "X-AlphaRecall-Signature": chatSig } : {}),
-            ...(chatTs ? { "X-AlphaRecall-Timestamp": chatTs } : {}),
+            ...chatSessionHeaders({ chatSig: chatSig || "", chatTs: chatTs || "", nonce: nonce || "" }),
             ...(visitorToken ? { "X-Visitor-Token": visitorToken } : {}),
             ...(deviceId ? { "X-AlphaRecall-Device-Id": deviceId } : {}),
           },
         });
+        if (res.status === 403 && renewSessionRef.current && renewedForRef.current !== conversationId) {
+          // A new session changes chatSig, which restarts this effect; if it does not,
+          // the next poll (scheduled below) tries once more and then stops.
+          renewedForRef.current = conversationId;
+          void renewSessionRef.current().catch(() => undefined);
+          return;
+        }
         if (res.status === 403 || res.status === 404) {
           // Not this visitor's thread any more, or gone (retention): polling
           // again cannot help. A new conversation or token restarts the effect.
@@ -355,6 +427,25 @@ type ChatShellProps = {
   setTeaserDismissed: (dismissed: boolean) => void;
   helpdeskEntries: any[];
   logoRemoval: boolean;
+  /** Called while the chat is on screen (open or docked). */
+  onShown: () => void;
+  /** Ask for a new chat session (after a 403). */
+  renewSession?: () => Promise<unknown>;
+};
+
+// The launcher's exit and return, on the panel's clock (--ar-duration, --ar-ease): transform and
+// opacity only, visibility held until the fade ends as the panel does. The reduced-motion and
+// "no motion" rules in widget-design.css are !important and still switch these off.
+const LAUNCHER_HIDDEN_STYLE: React.CSSProperties = {
+  opacity: 0,
+  transform: "scale(0.9)",
+  visibility: "hidden",
+  pointerEvents: "none",
+  transition: "opacity var(--ar-duration) ease, transform var(--ar-duration) var(--ar-ease), filter 160ms ease, visibility 0s linear var(--ar-duration)",
+};
+// Only while it comes back: at rest the launcher is exactly what src/launcher draws before the app loads.
+const LAUNCHER_RETURN_STYLE: React.CSSProperties = {
+  transition: "opacity var(--ar-duration) ease, transform 160ms ease, filter 160ms ease",
 };
 
 const DOCK_DISMISSED_KEY = "alpharecall-dock-dismissed";
@@ -396,6 +487,8 @@ function ChatShell({
   setTeaserDismissed,
   helpdeskEntries,
   logoRemoval,
+  onShown,
+  renewSession,
 }: ChatShellProps) {
   const runtime = useChatRuntime();
   const { clearConversation, isRunning } = runtime;
@@ -406,6 +499,18 @@ function ChatShell({
   const [dockDismissed, setDockDismissed] = React.useState(readDockDismissed);
   // Closed with a slot on the page, the panel lives in the slot instead of hiding.
   const docked = !!dock.slot && !isOpen && !dockDismissed;
+  // Closed in the slot, the panel fades out where it is (dismissDock) before it leaves the slot's
+  // frame: the floating position never shows. `dockLeaving` holds the frame for that fade, and
+  // `dockSettling` takes the panel to its hidden floating place with no transition, for one frame.
+  const [dockLeaving, setDockLeaving] = React.useState(false);
+  const [dockSettling, setDockSettling] = React.useState(false);
+  const dockFadeRef = React.useRef<Animation | null>(null);
+  const panelDocked = docked || (dockLeaving && !isOpen);
+  const shellRef = React.useRef<HTMLDivElement>(null);
+  useVisualViewportInsets(shellRef, panelRef, isOpen && isMobile && !panelDocked);
+  React.useEffect(() => {
+    if (isOpen || docked) onShown();
+  }, [isOpen, docked, onShown]);
   const humanHandling = !!runtime.humanHandling;
   // Raw thread status and whether a team member has actually written, for
   // cards that must tell "waiting for the team" from "a person joined".
@@ -422,9 +527,7 @@ function ChatShell({
       conversationId: id,
       state,
       headers: {
-        "X-WP-Nonce": nonce || "",
-        ...(chatSig ? { "X-AlphaRecall-Signature": chatSig } : {}),
-        ...(chatTs ? { "X-AlphaRecall-Timestamp": chatTs } : {}),
+        ...chatSessionHeaders({ chatSig: chatSig || "", chatTs: chatTs || "", nonce: nonce || "" }),
         ...(visitorToken ? { "X-Visitor-Token": visitorToken } : {}),
         ...(deviceId ? { "X-AlphaRecall-Device-Id": deviceId } : {}),
       },
@@ -438,15 +541,20 @@ function ChatShell({
     chatTs,
     visitorToken,
     deviceId,
-    enabled: (isOpen || docked) && !!visitorToken,
+    enabled: (isOpen || docked) && !!visitorToken && !!chatSig,
+    renewSession,
   });
   const isPopup = widgetStyle === "popup";
   const isLeft = position === "left";
   // On a phone the chat covers the screen, or (setting off) opens as a sheet under the top of the page.
   const fullPhone = isMobile && phoneOpensFullscreen(config);
-  const phoneSheet = isMobile && !fullPhone && !docked;
+  const phoneSheet = isMobile && !fullPhone && !panelDocked;
   const hasFaq = helpdeskEntries.length > 0;
   const [view, setView] = React.useState<"chat" | "faq">("chat");
+  // Once opened, the FAQ stays mounted (hidden like the chat view): its search, open answer and
+  // scroll survive a trip to the chat, and its entrance plays once.
+  const [faqSeen, setFaqSeen] = React.useState(false);
+  if (view === "faq" && !faqSeen) setFaqSeen(true);
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
   // Feedback is offered once the assistant has answered; while the team is
   // replying a chat turn would reach a person, not the feedback tool.
@@ -462,6 +570,18 @@ function ChatShell({
   const muted = React.useSyncExternalStore(subscribeSoundMuted, getSoundMuted, () => false);
   const [bootMotionPlayed] = React.useState(() => !!widgetBoot().motionPlayed);
   const launcherMotion = useLauncherMotion(config.launcher_animation || config.launcherAnimation || "none", !isOpen && !isRestoringState, config, 0, bootMotionPlayed);
+  // The render that closes the chat starts the launcher's return; it ends after one --ar-duration.
+  const [launcherReturning, setLauncherReturning] = React.useState(false);
+  const [launcherOpenSeen, setLauncherOpenSeen] = React.useState(isOpen);
+  if (launcherOpenSeen !== isOpen) {
+    setLauncherOpenSeen(isOpen);
+    setLauncherReturning(!isOpen);
+  }
+  React.useEffect(() => {
+    if (!launcherReturning) return undefined;
+    const timer = window.setTimeout(() => setLauncherReturning(false), motionDuration(config.motionSpeed) + 50);
+    return () => window.clearTimeout(timer);
+  }, [launcherReturning, config.motionSpeed]);
   const handleClose = () => onOpenChange(false);
   const wasOpen = React.useRef(false);
   const externalTriggerRef = React.useRef<HTMLElement | null>(null);
@@ -490,6 +610,21 @@ function ChatShell({
     .slice(0, MAX_STARTER_QUESTIONS);
 
   const dismissDock = () => {
+    const panel = panelRef.current;
+    const reduced = typeof window.matchMedia === "function" && !!window.matchMedia("(prefers-reduced-motion: reduce)")?.matches;
+    const duration = reduced || config.motionStyle === "none" ? 0 : motionDuration(config.motionSpeed);
+    if (panel && duration > 0 && typeof panel.animate === "function") {
+      const fade = panel.animate([{ opacity: 1 }, { opacity: 0 }], { duration, easing: "ease", fill: "forwards" });
+      dockFadeRef.current = fade;
+      setDockLeaving(true);
+      fade.finished.then(() => {
+        if (dockFadeRef.current !== fade) return;
+        setDockSettling(true);
+        setDockLeaving(false);
+      }, () => undefined);
+    } else {
+      setDockSettling(true);
+    }
     setDockDismissed(true);
     try { sessionStorage.setItem(DOCK_DISMISSED_KEY, "1"); } catch { /* private mode: this page view only */ }
     // The launcher comes back in place of the panel; keyboard focus goes with it.
@@ -508,11 +643,35 @@ function ChatShell({
     if (canRedock) redock();
     else onOpenChange(true);
   };
+  // Back in the slot or opened again before the fade ended: the fade stops where the panel is wanted.
+  React.useLayoutEffect(() => {
+    if (!dockLeaving || (!docked && !isOpen)) return;
+    dockFadeRef.current?.cancel();
+    dockFadeRef.current = null;
+    setDockLeaving(false);
+  }, [dockLeaving, docked, isOpen]);
+  // The fade is over and the panel has its hidden floating place: drop the held opacity, then give
+  // the open/close transition back a frame later, when nothing is left for it to animate.
+  React.useLayoutEffect(() => {
+    if (!dockSettling) return undefined;
+    dockFadeRef.current?.cancel();
+    dockFadeRef.current = null;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setDockSettling(false));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [dockSettling]);
   const dockRef = React.useRef({ docked, inView: dock.inView, canRedock, redock });
   dockRef.current = { docked, inView: dock.inView, canRedock, redock };
-  // Scrolling back to the slot while the floating panel is open returns the chat to it.
+  // Scrolling back to the slot while the floating panel is open returns the chat to it, before
+  // paint: the panel goes straight into the slot (docked, no transition) instead of showing a frame
+  // in the corner after the slot is already on screen.
   // On a phone the open panel covers the page, so the slot cannot come into view.
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (dock.inView && isOpen && !isMobile && !dockDismissed) onOpenChange(false);
     // Only the moment the slot comes back: opening the panel must not close it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -520,8 +679,8 @@ function ChatShell({
   // The slot's own fallback (no JavaScript, chat unavailable) steps aside for the real panel.
   React.useEffect(() => {
     if (!dock.slot) return;
-    dock.slot.dataset.arDock = docked ? "docked" : "floating";
-  }, [dock.slot, docked]);
+    dock.slot.dataset.arDock = panelDocked ? "docked" : "floating";
+  }, [dock.slot, panelDocked]);
   const prefill = dock.slot?.dataset.alpharecallPrefill;
   // Once per page, even if the slot hides and returns at a breakpoint: later the composer belongs to the visitor.
   const prefilledRef = React.useRef(false);
@@ -554,8 +713,8 @@ function ChatShell({
         externalTriggerRef.current = trigger;
       }
       setView("chat");
+      // Focus is the open effect's (below): here the panel is still inert and the call would do nothing.
       onOpenChange(true);
-      panelRef.current?.querySelector<HTMLButtonElement>(".ar-chat-header-btn--close")?.focus({ preventScroll: true });
     };
     window.addEventListener("alpharecall:open", openFromPage);
     return () => window.removeEventListener("alpharecall:open", openFromPage);
@@ -616,11 +775,18 @@ function ChatShell({
     }
     wasOpen.current = isOpen;
   }, [isOpen]);
-  // On phones the panel covers the page, so page scrolling is locked while it is open.
-  React.useEffect(() => {
+  // On phones the panel covers the page, so page scrolling is locked while it is open: the body
+  // is pinned where it was (lib/page-scroll-lock) and given its offset back on close. Before paint,
+  // so the page never shows a frame scrolled to the top.
+  React.useLayoutEffect(() => {
     const lock = isOpen && isMobile;
     document.documentElement.classList.toggle("ar-chat-open", lock);
-    return () => { document.documentElement.classList.remove("ar-chat-open"); };
+    if (!lock) return undefined;
+    const release = lockPageScroll();
+    return () => {
+      document.documentElement.classList.remove("ar-chat-open");
+      release();
+    };
   }, [isOpen, isMobile]);
   const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (docked) return;
@@ -697,19 +863,8 @@ function ChatShell({
     }] : []),
   ];
 
-  const dockedStyle: React.CSSProperties = dock.frame ? {
-    position: "absolute",
-    top: `${dock.frame.top}px`,
-    left: `${dock.frame.left}px`,
-    right: "auto",
-    bottom: "auto",
-    width: `${dock.frame.width}px`,
-    height: `${dock.frame.height}px`,
-    maxWidth: "none",
-    maxHeight: "none",
-    borderRadius: dock.frame.radius,
-    zIndex: 1,
-  } : {};
+  // The slot's box, kept up to date on the panel itself by useDockSlot (lib/dock-slot).
+  const dockedStyle: React.CSSProperties = DOCKED_FRAME_STYLE;
   const panelPositionStyle = isPopup && !isMobile ? {
     top: "auto",
     bottom: `${marginY + launcherSpace}px`,
@@ -724,7 +879,7 @@ function ChatShell({
   } : {};
 
   return (
-    <div className="ar-chat-shell" data-theme={resolvedTheme} data-widget-style={widgetStyle}
+    <div ref={shellRef} className="ar-chat-shell" data-theme={resolvedTheme} data-widget-style={widgetStyle}
       style={{ ...activeTabColorVars(config.activeTabBackgroundColor), "--ar-font-scale": Number(config.fontScale || 1), "--ar-duration": `${motionDuration(config.motionSpeed)}ms` } as React.CSSProperties}
       data-motion={config.motionStyle || "subtle"}
       data-animate-messages={config.animateMessages !== false ? "true" : "false"}
@@ -732,7 +887,8 @@ function ChatShell({
       data-starter-layout={config.starterLayout || "cards"}
       data-show-avatars="true">
       {isMobile && (
-        <div className={cn("ar-chat-overlay", isOpen && "is-open")} onClick={handleClose} />
+        // No drag on the dimmed page reaches the page behind (the sheet leaves it in view).
+        <div className={cn("ar-chat-overlay", isOpen && "is-open")} onClick={handleClose} style={{ touchAction: "none" }} />
       )}
       <div
         className={cn(
@@ -779,22 +935,30 @@ function ChatShell({
             ) : null}
           </div>
         ) : null}
-        {!isOpen ? (
-          <button
-            className="ar-chat-launcher"
-            data-style={launcherStyle}
-            data-animation={launcherMotion.animation}
-            type="button"
-            aria-label={launcherText.aria}
-            aria-expanded={isOpen}
-            aria-controls="ar-chat-panel"
-            onClick={() => (isOpen ? onOpenChange(false) : openChat())}
-            style={{ "--ar-launcher-brand": launcherBrand, "--ar-launcher-ink": contrastColor(launcherBrand) } as React.CSSProperties}
-          >
-            <LauncherContent style={launcherStyle} label={launcherText.label} sub={launcherText.sub}
-              faceUrl={isSafeImageUrl(launcherFace) ? launcherFace : null} />
-          </button>
-        ) : null}
+        {/* Stays mounted while the chat is open: it fades and shrinks away as the panel comes in and
+            back as it leaves, instead of popping out of and into the page. */}
+        <button
+          className="ar-chat-launcher"
+          data-style={launcherStyle}
+          data-animation={launcherMotion.animation}
+          data-hidden={isOpen ? "true" : undefined}
+          type="button"
+          aria-label={launcherText.aria}
+          aria-expanded={isOpen}
+          aria-controls="ar-chat-panel"
+          aria-hidden={isOpen || undefined}
+          inert={isOpen || undefined}
+          tabIndex={isOpen ? -1 : undefined}
+          onClick={() => (isOpen ? onOpenChange(false) : openChat())}
+          style={{
+            "--ar-launcher-brand": launcherBrand,
+            "--ar-launcher-ink": contrastColor(launcherBrand),
+            ...(isOpen ? LAUNCHER_HIDDEN_STYLE : launcherReturning ? LAUNCHER_RETURN_STYLE : null),
+          } as React.CSSProperties}
+        >
+          <LauncherContent style={launcherStyle} label={launcherText.label} sub={launcherText.sub}
+            faceUrl={isSafeImageUrl(launcherFace) ? launcherFace : null} />
+        </button>
       </div>
 
       <div
@@ -806,13 +970,14 @@ function ChatShell({
         onKeyDown={handlePanelKeyDown}
         className={cn(
           "ar-chat-panel fixed z-[9999] flex flex-col",
-          !isPopup && !phoneSheet && "top-0 h-screen",
-          fullPhone && "top-0 h-screen w-screen",
+          // On a phone the box comes from the stylesheet (inset: 0, or the sheet's insets), never 100vw/100vh:
+          // 100vh is the tall viewport with the toolbars hidden, 100vw counts a scrollbar.
+          !isPopup && !isMobile && "top-0 h-screen",
           !isPopup && !isMobile && (isLeft ? "left-0" : "right-0"),
         )}
         data-phone-fullscreen={phoneSheet ? "false" : undefined}
-        data-open={isOpen || docked ? "true" : "false"}
-        data-docked={docked ? "true" : undefined}
+        data-open={isOpen || panelDocked ? "true" : "false"}
+        data-docked={panelDocked ? "true" : undefined}
         data-position={position}
         data-widget-style={widgetStyle}
         data-view={view}
@@ -823,20 +988,18 @@ function ChatShell({
         data-restoring={isRestoringState ? "true" : undefined}
         aria-hidden={!isOpen && !docked}
         inert={!isOpen && !docked}
-        style={docked ? dockedStyle : {
+        style={panelDocked ? dockedStyle : {
+          ...(dockSettling ? { transition: "none" } : null),
           ...(phoneSheet ? {
             // The sheet's box is in widget-design.css (Phones); only the corner radius comes from here.
             "--ar-sheet-radius": `${widgetNumber("radius", config.radius)}px`,
-          } as React.CSSProperties : !isPopup ? {
-            width: isMobile ? "100vw" : `${panelWidth}px`,
+          } as React.CSSProperties : isMobile ? {} : !isPopup ? {
+            width: `${panelWidth}px`,
             height: "100dvh",
-            marginLeft: isLeft && !isMobile ? "0px" : undefined,
-            marginRight: !isLeft && !isMobile ? "0px" : undefined,
+            marginLeft: isLeft ? "0px" : undefined,
+            marginRight: !isLeft ? "0px" : undefined,
             borderRadius: "0px",
-          } : (isMobile ? {
-            width: "100vw",
-            height: "100dvh",
-          } : {})),
+          } : {}),
           ...panelPositionStyle,
         }}
       >
@@ -894,9 +1057,10 @@ function ChatShell({
               <div className="ar-chat-animate ar-view ar-view--chat" hidden={view !== "chat"}>
                 <MessageThreadFull className="h-full" />
               </div>
-              {hasFaq && view === "faq" ? (
-                <div className="ar-chat-animate ar-view ar-view--faq">
+              {hasFaq && (faqSeen || view === "faq") ? (
+                <div className="ar-chat-animate ar-view ar-view--faq" hidden={view !== "faq"}>
                   <FaqTab
+                    active={view === "faq"}
                     entries={helpdeskEntries}
                     assistantName={persona || title}
                     onAskAbout={(q) => {
@@ -967,17 +1131,28 @@ export function App() {
   chatConfig.deviceId = deviceId;
   const restBase = String(chatConfig.restUrl || "").replace(/\/$/, "");
   const streamUrl = String(chatConfig.streamUrl || "");
-  const nonce = chatConfig.nonce || "";
-  const chatSigTtl = Number(chatConfig.chatSigTtl) > 0 ? Number(chatConfig.chatSigTtl) : 3600;
-  const [publicSignature, setPublicSignature] = React.useState<PublicChatSignature>(() => ({
-    chatSig: String(chatConfig.chatSig || ""),
-    chatTs: String(chatConfig.chatTs || ""),
-  }));
-  const publicSignatureRef = React.useRef(publicSignature);
-  const signatureRefreshRef = React.useRef<Promise<PublicChatSignature> | null>(null);
-  const chatSig = publicSignature.chatSig;
-  const chatTs = publicSignature.chatTs;
-  const wpUser = chatConfig.user || null;
+  // The session (the signature, and a logged-in user's nonce and details) comes from
+  // POST /chat-session, never from the page, which stays cacheable (lib/chat-session.ts).
+  // The launcher started it with this app; it is renewed five minutes before it expires,
+  // and again after a 403. Values an older cached page printed are not read.
+  const [session, setSession] = React.useState<ChatSession>(() => currentChatSession() ?? EMPTY_CHAT_SESSION);
+  const sessionRef = React.useRef(session);
+  React.useEffect(() => {
+    const take = (next: ChatSession) => {
+      if (sessionRef.current === next) return;
+      sessionRef.current = next;
+      setSession(next);
+    };
+    const unsubscribe = subscribeChatSession(take);
+    // One that arrived between the first render and this subscription.
+    const latest = currentChatSession();
+    if (latest) take(latest);
+    return unsubscribe;
+  }, []);
+  const nonce = session.nonce;
+  const chatSig = session.chatSig;
+  const chatTs = session.chatTs;
+  const wpUser = session.user;
   const requireVisitorInfo = config.requireVisitorInfo === true;
   // The "Powered by Alpha Recall" credit is opt-in: it shows only when PHP says the owner
   // asked for it (logoRemoval === false). A config without the key shows no credit.
@@ -991,46 +1166,27 @@ export function App() {
   // ePrivacy: whether the tenant has configured a privacy notice (enables consent gate)
   const privacyNoticeConfigured = !!privacyNoticeUrl;
 
-  const ensureFreshPublicSignature = React.useCallback(async (): Promise<PublicChatSignature> => {
-    const current = publicSignatureRef.current;
-    if (!publicSignatureNeedsRefresh(current, chatSigTtl)) return current;
-    if (signatureRefreshRef.current) return signatureRefreshRef.current;
-
-    const refresh = (async () => {
-      const headers: Record<string, string> = {};
-      if (nonce) headers["X-WP-Nonce"] = nonce;
-      if (current.chatSig) headers["X-AlphaRecall-Signature"] = current.chatSig;
-      if (current.chatTs) headers["X-AlphaRecall-Timestamp"] = current.chatTs;
-      if (deviceId) headers["X-AlphaRecall-Device-Id"] = deviceId;
-      const response = await fetch(`${restBase}/chat-signature`, {
-        method: "GET",
-        headers,
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error("Unable to refresh chat request capability");
-      const next = parsePublicChatSignature(await response.json());
-      if (!next) throw new Error("Invalid chat request capability response");
-      publicSignatureRef.current = next;
-      setPublicSignature(next);
-      if (typeof window !== "undefined" && (window as any).AlphaRecallChat) {
-        (window as any).AlphaRecallChat.chatSig = next.chatSig;
-        (window as any).AlphaRecallChat.chatTs = next.chatTs;
-      }
-      return next;
-    })();
-    signatureRefreshRef.current = refresh;
-    try {
-      return await refresh;
-    } finally {
-      if (signatureRefreshRef.current === refresh) signatureRefreshRef.current = null;
-    }
-  }, [chatSigTtl, deviceId, nonce, restBase]);
+  const ensureFreshPublicSignature = React.useCallback(
+    (options?: { force?: boolean }): Promise<ChatSession> => loadChatSession(options),
+    []
+  );
+  const renewSession = React.useCallback(() => loadChatSession({ force: true }), []);
+  const visitorHeaders = React.useCallback((current: ChatSession, token: string): Record<string, string> => ({
+    "Content-Type": "application/json",
+    ...chatSessionHeaders(current),
+    "X-Visitor-Token": token,
+    ...(deviceId ? { "X-AlphaRecall-Device-Id": deviceId } : {}),
+  }), [deviceId]);
 
   React.useEffect(() => {
     let retryTimer: number | null = null;
-    const delay = publicSignatureRefreshDelayMs(publicSignatureRef.current, chatSigTtl);
+    // A refresh still in flight when the effect is cleaned up must not schedule a retry nobody clears.
+    let disposed = false;
+    // No session yet (0): ask now, which joins the request the launcher started.
+    const delay = chatSessionRefreshDelayMs(sessionRef.current);
     const timer = window.setTimeout(() => {
       void ensureFreshPublicSignature().catch(() => {
+        if (disposed) return;
         retryTimer = window.setTimeout(() => {
           void ensureFreshPublicSignature().catch(() => undefined);
         }, 30000);
@@ -1044,13 +1200,18 @@ export function App() {
     document.addEventListener("visibilitychange", refreshOnResume);
     window.addEventListener("focus", refreshOnResume);
     return () => {
+      disposed = true;
       window.clearTimeout(timer);
       if (retryTimer !== null) window.clearTimeout(retryTimer);
       document.removeEventListener("visibilitychange", refreshOnResume);
       window.removeEventListener("focus", refreshOnResume);
     };
-  }, [chatSigTtl, chatTs, ensureFreshPublicSignature]);
+  }, [chatTs, ensureFreshPublicSignature]);
 
+  // Set once the chat is on screen (opened, or shown in a page slot): from then on an anonymous
+  // visitor session may be prepared ahead of the first message. A hover that loads the app does not.
+  const [chatShown, setChatShown] = React.useState(false);
+  const markChatShown = React.useCallback(() => setChatShown(true), []);
   const { visitorToken, visitorName, isRegistering, registerVisitor, ensureVisitorToken } = useVisitorIdentity({
     restBase,
     nonce,
@@ -1061,6 +1222,8 @@ export function App() {
     requireVisitorInfo,
     autoRegisterWpUsers,
     privacyNoticeConfigured,
+    sessionWanted: chatShown,
+    getSession: ensureFreshPublicSignature,
   });
   React.useEffect(() => {
     const handleConsentDecision = (event: Event) => {
@@ -1079,28 +1242,20 @@ export function App() {
 
       void (async () => {
         try {
-          const signature = await ensureFreshPublicSignature();
+          await ensureFreshPublicSignature();
           const token = await ensureVisitorToken();
           if (!token) {
             detail.respond!({ ok: false, status: 403 });
             return;
           }
-          const headers: Record<string, string> = {
-            "Content-Type": "application/json",
-            "X-AlphaRecall-Signature": signature.chatSig,
-            "X-AlphaRecall-Timestamp": signature.chatTs,
-            "X-Visitor-Token": token,
-          };
-          if (nonce) headers["X-WP-Nonce"] = nonce;
-          if (deviceId) headers["X-AlphaRecall-Device-Id"] = deviceId;
-          const response = await fetch(`${restBase}/visitor-consent-decision`, {
+          const response = await fetchWithChatSession(`${restBase}/visitor-consent-decision`, (current) => ({
             method: "POST",
-            headers,
+            headers: visitorHeaders(current, token),
             body: JSON.stringify({
               action_id: detail.action_id,
               decision: detail.decision,
             }),
-          });
+          }));
           detail.respond!({ ok: response.ok, status: response.status });
         } catch {
           detail.respond!({ ok: false, status: 0 });
@@ -1110,50 +1265,34 @@ export function App() {
 
     window.addEventListener("alpharecall:consent-decision", handleConsentDecision);
     return () => window.removeEventListener("alpharecall:consent-decision", handleConsentDecision);
-  }, [deviceId, ensureFreshPublicSignature, ensureVisitorToken, nonce, restBase]);
+  }, [deviceId, ensureFreshPublicSignature, ensureVisitorToken, restBase, visitorHeaders]);
   // Thumbs on answers post through the same signed visitor headers.
   React.useEffect(() => registerMessageRatingSender(async (id, rating) => {
     try {
-      const signature = await ensureFreshPublicSignature();
+      await ensureFreshPublicSignature();
       const token = await ensureVisitorToken();
       if (!token) return false;
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        "X-AlphaRecall-Signature": signature.chatSig,
-        "X-AlphaRecall-Timestamp": signature.chatTs,
-        "X-Visitor-Token": token,
-      };
-      if (nonce) headers["X-WP-Nonce"] = nonce;
-      if (deviceId) headers["X-AlphaRecall-Device-Id"] = deviceId;
-      const response = await fetch(`${restBase}/chat-messages/${id}/rating`, {
+      const response = await fetchWithChatSession(`${restBase}/chat-messages/${id}/rating`, (current) => ({
         method: "POST",
-        headers,
+        headers: visitorHeaders(current, token),
         body: JSON.stringify({ rating }),
-      });
+      }));
       return response.ok;
     } catch {
       return false;
     }
-  }), [deviceId, ensureFreshPublicSignature, ensureVisitorToken, nonce, restBase]);
+  }), [deviceId, ensureFreshPublicSignature, ensureVisitorToken, restBase, visitorHeaders]);
   // Contact, quote and call-back cards: the request is stored only by this confirm.
   React.useEffect(() => registerRequestDraftSender(async (draftId, decision, fields) => {
     try {
-      const signature = await ensureFreshPublicSignature();
+      await ensureFreshPublicSignature();
       const token = await ensureVisitorToken();
       if (!token) return { ok: false, status: 403 };
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        "X-AlphaRecall-Signature": signature.chatSig,
-        "X-AlphaRecall-Timestamp": signature.chatTs,
-        "X-Visitor-Token": token,
-      };
-      if (nonce) headers["X-WP-Nonce"] = nonce;
-      if (deviceId) headers["X-AlphaRecall-Device-Id"] = deviceId;
-      const response = await fetch(`${restBase}/visitor-request-draft`, {
+      const response = await fetchWithChatSession(`${restBase}/visitor-request-draft`, (current) => ({
         method: "POST",
-        headers,
+        headers: visitorHeaders(current, token),
         body: JSON.stringify({ draft_id: draftId, decision, ...(fields && Object.keys(fields).length ? { fields } : {}) }),
-      });
+      }));
       if (!response.ok) return { ok: false, status: response.status };
       const body = await response.json().catch(() => null);
       return {
@@ -1165,7 +1304,7 @@ export function App() {
     } catch {
       return { ok: false, status: 0 };
     }
-  }), [deviceId, ensureFreshPublicSignature, ensureVisitorToken, nonce, restBase]);
+  }), [deviceId, ensureFreshPublicSignature, ensureVisitorToken, restBase, visitorHeaders]);
   const consentGateVersion = getConsentGateVersion(policyVersion);
   const [consentGranted, setConsentGranted] = React.useState(() => {
     if (typeof window === "undefined" || readConsent() !== "granted") return false;
@@ -1193,6 +1332,7 @@ export function App() {
           visitorToken: token,
           chatSig: signature.chatSig,
           chatTs: signature.chatTs,
+          nonce: signature.nonce,
         };
       }
       // Refresh before opening the consent gate so visitor registration also
@@ -1207,6 +1347,7 @@ export function App() {
         ...permission,
         chatSig: signature.chatSig,
         chatTs: signature.chatTs,
+        nonce: signature.nonce,
       };
     } catch (error) {
       if (import.meta.env.DEV) console.warn("Chat signature refresh failed:", error);
@@ -1228,22 +1369,14 @@ export function App() {
     if (!conversationId) return undefined;
     return registerHandoffContactSender(async (body) => {
       try {
-        const signature = await ensureFreshPublicSignature();
+        await ensureFreshPublicSignature();
         const token = await ensureVisitorToken();
         if (!token) return { ok: false, status: 403 };
-        const headers: Record<string, string> = {
-          "Content-Type": "application/json",
-          "X-AlphaRecall-Signature": signature.chatSig,
-          "X-AlphaRecall-Timestamp": signature.chatTs,
-          "X-Visitor-Token": token,
-        };
-        if (nonce) headers["X-WP-Nonce"] = nonce;
-        if (deviceId) headers["X-AlphaRecall-Device-Id"] = deviceId;
-        const response = await fetch(`${restBase}/visitor-handoff-contact`, {
+        const response = await fetchWithChatSession(`${restBase}/visitor-handoff-contact`, (current) => ({
           method: "POST",
-          headers,
+          headers: visitorHeaders(current, token),
           body: JSON.stringify({ thread_id: conversationId, ...body }),
-        });
+        }));
         if (!response.ok) return { ok: false, status: response.status };
         const data = await response.json().catch(() => null);
         return { ok: true, stage: data?.stage === "sent" ? "sent" : "details" };
@@ -1251,7 +1384,7 @@ export function App() {
         return { ok: false, status: 0 };
       }
     });
-  }, [conversationId, deviceId, ensureFreshPublicSignature, ensureVisitorToken, nonce, restBase]);
+  }, [conversationId, deviceId, ensureFreshPublicSignature, ensureVisitorToken, restBase, visitorHeaders]);
   const conversationIdRef = React.useRef(conversationId);
   conversationIdRef.current = conversationId;
   // "Valuta la conversazione" stores feedback directly. A backend without the
@@ -1259,27 +1392,19 @@ export function App() {
   // chat turn. Any other failure is an error the visitor can retry.
   React.useEffect(() => registerFeedbackSender(async ({ rating, comment, idempotencyKey }) => {
     try {
-      const signature = await ensureFreshPublicSignature();
+      await ensureFreshPublicSignature();
       const token = await ensureVisitorToken();
       if (!token) return "error";
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        "X-AlphaRecall-Signature": signature.chatSig,
-        "X-AlphaRecall-Timestamp": signature.chatTs,
-        "X-Visitor-Token": token,
-      };
-      if (nonce) headers["X-WP-Nonce"] = nonce;
-      if (deviceId) headers["X-AlphaRecall-Device-Id"] = deviceId;
-      const response = await fetch(`${restBase}/visitor-feedback`, {
+      const response = await fetchWithChatSession(`${restBase}/visitor-feedback`, (current) => ({
         method: "POST",
-        headers,
+        headers: visitorHeaders(current, token),
         body: JSON.stringify({
           rating,
           comment,
           conversation_id: conversationIdRef.current,
           idempotency_key: idempotencyKey,
         }),
-      });
+      }));
       if (response.ok) return "ok";
       if (response.status === 404 || response.status === 405) return "missing";
       const body = await response.json().catch(() => null);
@@ -1295,12 +1420,11 @@ export function App() {
     } catch {
       return "error";
     }
-  }), [deviceId, ensureFreshPublicSignature, ensureVisitorToken, nonce, restBase]);
+  }), [deviceId, ensureFreshPublicSignature, ensureVisitorToken, restBase, visitorHeaders]);
   const [followups, setFollowups] = React.useState<string[]>([]);
   const [showTeaser, setShowTeaser] = React.useState(false);
   const [teaserDismissed, setTeaserDismissed] = React.useState(false);
-  const isMobile = useMediaQuery("(max-width: 768px)");
-  const previousOverflowRef = React.useRef<string>("");
+  const isMobile = useMediaQuery(PHONE_QUERY);
 
   // Track whether this is the initial render so we can skip animations
   // when restoring a previously-open chat across page navigation.
@@ -1381,54 +1505,38 @@ export function App() {
     return () => window.removeEventListener(PRODUCT_LINK_EVENT, leaving);
   }, [isMobile, conversationId]);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const body = document.body;
-    previousOverflowRef.current = body.style.overflow;
     body.classList.add("ar-chat-host");
     return () => {
       body.classList.remove("ar-chat-host");
       body.style.removeProperty("--ar-chat-panel-width");
-      body.style.removeProperty("--ar-page-duration");
       body.classList.remove("ar-chat-open-right");
       body.classList.remove("ar-chat-open-left");
-      body.style.overflow = previousOverflowRef.current;
     };
   }, []);
 
-  React.useEffect(() => {
-    document.body.style.setProperty("--ar-page-duration", config.motionStyle === "none" ? "0ms" : `${motionDuration(config.motionSpeed)}ms`);
+  // Before paint: a side panel restored open on page load pads the page in the same frame
+  // that shows the panel, instead of one frame later (the page snapped left by the panel width).
+  // The launcher (src/launcher, padPageForRestoredPanel) already applied the same classes and
+  // width at load, so this takes over without a change. The push is one step (index.css: the body
+  // has no transition), so nothing needs switching off around it.
+  React.useLayoutEffect(() => {
     const panelWidth = Number(config.panelWidth || 420);
     const position = config.position === "left" ? "left" : "right";
     const currentWidgetStyle = config.widgetStyle === "popup" ? "popup" : "sidepanel";
 
     if (currentWidgetStyle === "sidepanel") {
       document.body.style.setProperty("--ar-chat-panel-width", `${panelWidth}px`);
-      // When restoring state from a previous session, temporarily disable the
-      // body padding transition so the page doesn't visually shift on load.
-      if (isRestoringState) {
-        document.body.classList.add("ar-chat-no-transition");
-      }
       const shouldOpen = isOpen && !isMobile;
       document.body.classList.toggle("ar-chat-open-right", shouldOpen && position === "right");
       document.body.classList.toggle("ar-chat-open-left", shouldOpen && position === "left");
-      if (isRestoringState) {
-        // Force layout, then remove the no-transition class so future
-        // open/close actions animate normally.
-        void document.body.offsetHeight;
-        document.body.classList.remove("ar-chat-no-transition");
-      }
     } else {
       // Popup mode: no body push
       document.body.classList.remove("ar-chat-open-right", "ar-chat-open-left");
       document.body.style.removeProperty("--ar-chat-panel-width");
     }
-
-    if (isOpen && isMobile) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = previousOverflowRef.current;
-    }
-  }, [isOpen, isMobile, isRestoringState, config.panelWidth, config.position, config.widgetStyle, config.motionStyle, config.motionSpeed]);
+  }, [isOpen, isMobile, config.panelWidth, config.position, config.widgetStyle]);
 
   React.useEffect(() => {
     const root = document.getElementById("alpharecall-chat-root");
@@ -1455,11 +1563,12 @@ export function App() {
       visitorToken,
       deviceId,
       beforeSend: requestSendPermission,
+      getSession: ensureFreshPublicSignature,
       onFeedback: playWidgetSound,
       setConversationId: (id: number | null) => setConversationId(id),
       setFollowups: (items: string[]) => setFollowups(items),
     }),
-    [restBase, streamUrl, nonce, chatSig, chatTs, conversationId, visitorToken, deviceId, requestSendPermission]
+    [restBase, streamUrl, nonce, chatSig, chatTs, conversationId, visitorToken, deviceId, requestSendPermission, ensureFreshPublicSignature]
   );
 
   return (
@@ -1516,6 +1625,8 @@ export function App() {
           setTeaserDismissed={setTeaserDismissed}
           helpdeskEntries={config.helpdeskEntries || []}
           logoRemoval={logoRemoval}
+          onShown={markChatShown}
+          renewSession={renewSession}
         />
       </FollowupsProvider>
     </ChatRuntimeProvider>

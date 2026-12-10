@@ -99,6 +99,12 @@ export type ChartDataPoint = {
 
 export type ChartClientProps = {
   className?: string;
+  /**
+   * Draw the bars/lines in (recharts animation). Pass false for a chart
+   * loaded from history. Reduced motion and the widget's "none" motion style
+   * always draw it still.
+   */
+  animate?: boolean;
   onDataPointClick?: (point: ChartDataPoint) => void;
 };
 

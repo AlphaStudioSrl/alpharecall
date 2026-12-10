@@ -40,6 +40,8 @@ function alpharecall_uninstall_site(): void
         "alpharecall_mailpoet_sync",
         "alpharecall_ninja_forms_process_queue",
         "alpharecall_ninja_forms_reverse_sync",
+        "alpharecall_purge_page_caches",
+        "alpharecall_refresh_widget_data",
         "alpharecall_woocommerce_deferred_event",
         "alpharecall_woocommerce_process_queue",
         "alpharecall_woocommerce_resync",
@@ -105,6 +107,11 @@ global $wpdb;
 foreach (["alpharecall\\_notification\\_preferences\\_%", "ar\\_notification\\_preferences\\_%"] as $alpharecall_meta_pattern) {
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- per-site/per-tenant keys, one-off cleanup on uninstall.
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $alpharecall_meta_pattern));
+}
+// The network's markers of zone-wide cache purges (AlphaRecall_Settings::ZONE_PURGE_NETWORK_PREFIX).
+if (is_multisite()) {
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off cleanup on uninstall.
+    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->sitemeta} WHERE meta_key LIKE %s", "alpharecall\\_zone\\_purge\\_%"));
 }
 // Per-user capabilities granted from the Team page.
 foreach (get_users(["fields" => "ID", "blog_id" => 0]) as $alpharecall_user_id) {

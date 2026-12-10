@@ -1,3 +1,4 @@
+import { memo, useEffect, useRef, useState } from "react";
 import { ListFilter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +26,8 @@ interface ConversationListProps {
   search: string;
   loading: boolean;
   onSelectThread: (id: number) => void;
+  /** The pointer rests on a row (or it has focus): its transcript can be read ahead. Keep it stable. */
+  onPrefetchThread?: (id: number) => void;
   onFilterChange: (f: ConversationFilter) => void;
   onSearchChange: (q: string) => void;
   /** Tab counts; null while the API filters the list (favorites, unread). */
@@ -57,6 +60,7 @@ export function ConversationList({
   search,
   loading,
   onSelectThread,
+  onPrefetchThread,
   onFilterChange,
   onSearchChange,
   counts,
@@ -73,6 +77,7 @@ export function ConversationList({
 }: ConversationListProps) {
   const { t } = useApp();
   const bot = useBotName();
+  const [searchDraft, setSearchDraft] = useSearchDraft(search, onSearchChange);
   const label = (f: ConversationFilter) => tf(t, `inboxPage.filters.${f}`, { bot });
   const tabValue = TABS.includes(filter) ? filter : ("" as ConversationFilter);
   const extra = MORE.includes(filter) ? filter : null;
@@ -150,8 +155,8 @@ export function ConversationList({
           }))}
         />
         <SearchField
-          value={search}
-          onChange={onSearchChange}
+          value={searchDraft}
+          onChange={setSearchDraft}
           placeholder={t("inboxPage.list.search")}
           className="ar-inbox-search"
         />
@@ -217,48 +222,16 @@ export function ConversationList({
           error ? null : <EmptyList filter={filter} search={term} operator={operatorName} bot={bot} elsewhere={elsewhere} onShowAll={() => onFilterChange("all")} />
         ) : (
           <ul className="ar-inbox-items">
-            {threads.map((thread) => {
-              const name = visitorName(thread, t);
-              const status = threadStatus(thread, t, bot);
-              const unread = thread.unread_count ?? 0;
-              const preview = previewText(thread);
-              const left = needsPerson(thread) ? thread.visitor_left : null;
-              return (
-                <li key={thread.id}>
-                  <ListItem
-                    active={selectedThreadId === thread.id}
-                    onClick={() => onSelectThread(thread.id)}
-                    className={cn("ar-inbox-item", unread > 0 && "ar-inbox-item-unread")}
-                    leading={<Avatar name={avatarName(thread, t("common.visitor"))} src={thread.visitor?.avatar_url} />}
-                    title={
-                      <>
-                        {name}
-                        {thread.is_favorite && <Star className="ar-inbox-star" aria-label={t("filters.favorites")} />}
-                      </>
-                    }
-                    meta={smartTime(thread.last_message_at || thread.created_at, t)}
-                    preview={
-                      <>
-                        {previewTitle(thread.title, name, preview) && <span className="ar-inbox-item-title">{thread.title}: </span>}
-                        {preview || t("conversations.noMessagesYet")}
-                      </>
-                    }
-                    status={
-                      <span className="ar-inbox-item-foot">
-                        {left
-                          ? <Tag tone="mute" className="ar-inbox-left">{t(`inboxPage.visitorLeft.${left.reason}`)}</Tag>
-                          : <Status tone={status.tone}>{status.label}</Status>}
-                        {unread > 0 && (
-                          <span className="ar-inbox-unread" aria-label={`${t("conversations.unreadMessages")}: ${unread}`}>
-                            {unread > 99 ? "99+" : unread}
-                          </span>
-                        )}
-                      </span>
-                    }
-                  />
-                </li>
-              );
-            })}
+            {threads.map((thread) => (
+              <ThreadRow
+                key={thread.id}
+                thread={thread}
+                active={selectedThreadId === thread.id}
+                onSelect={onSelectThread}
+                onPrefetch={onPrefetchThread}
+                bot={bot}
+              />
+            ))}
           </ul>
         )}
         {/* Also under an empty list: tabs, search and the visitor filter only
@@ -274,6 +247,151 @@ export function ConversationList({
       </div>
     </div>
   );
+}
+
+/** How long the pointer (or focus) rests on a row before its transcript is read ahead. */
+export const ROW_PREFETCH_DELAY_MS = 120;
+
+/**
+ * One thread in the list. Memoised: useConversations keeps a thread's object
+ * across polls while it is unchanged, so typing in the search box, opening
+ * another chat or a quiet poll renders only the rows that changed. The time
+ * on each row is refreshed by `minute`, which ticks once a minute.
+ */
+const ThreadRow = memo(function ThreadRow({ thread, active, onSelect, onPrefetch, bot }: {
+  thread: ChatThread;
+  active: boolean;
+  onSelect: (id: number) => void;
+  onPrefetch?: (id: number) => void;
+  bot: string;
+}) {
+  const { t } = useApp();
+  // Read ahead only when the pointer stays: sweeping across the list sends nothing.
+  const prefetchTimer = useRef<number | null>(null);
+  const cancelPrefetch = () => {
+    if (prefetchTimer.current !== null) window.clearTimeout(prefetchTimer.current);
+    prefetchTimer.current = null;
+  };
+  const schedulePrefetch = () => {
+    if (!onPrefetch || active) return;
+    cancelPrefetch();
+    prefetchTimer.current = window.setTimeout(() => {
+      prefetchTimer.current = null;
+      onPrefetch(thread.id);
+    }, ROW_PREFETCH_DELAY_MS);
+  };
+  useEffect(() => cancelPrefetch, []);
+  // Relative times ("ieri", "lun") move on without a new thread object.
+  useMinuteTick();
+  const name = visitorName(thread, t);
+  const status = threadStatus(thread, t, bot);
+  const unread = thread.unread_count ?? 0;
+  const preview = previewText(thread);
+  const left = needsPerson(thread) ? thread.visitor_left : null;
+  return (
+    <li>
+      <ListItem
+        active={active}
+        onClick={() => { cancelPrefetch(); onSelect(thread.id); }}
+        rootProps={{ onPointerEnter: schedulePrefetch, onPointerLeave: cancelPrefetch, onFocus: schedulePrefetch, onBlur: cancelPrefetch }}
+        className={cn("ar-inbox-item", unread > 0 && "ar-inbox-item-unread")}
+        leading={<Avatar name={avatarName(thread, t("common.visitor"))} src={thread.visitor?.avatar_url} />}
+        title={
+          <>
+            {name}
+            {thread.is_favorite && <Star className="ar-inbox-star" aria-label={t("filters.favorites")} />}
+          </>
+        }
+        meta={smartTime(thread.last_message_at || thread.created_at, t)}
+        preview={
+          <>
+            {previewTitle(thread.title, name, preview) && <span className="ar-inbox-item-title">{thread.title}: </span>}
+            {preview || t("conversations.noMessagesYet")}
+          </>
+        }
+        status={
+          <span className="ar-inbox-item-foot">
+            {left
+              ? <Tag tone="mute" className="ar-inbox-left">{t(`inboxPage.visitorLeft.${left.reason}`)}</Tag>
+              : <Status tone={status.tone}>{status.label}</Status>}
+            {unread > 0 && (
+              <span className="ar-inbox-unread" aria-label={`${t("conversations.unreadMessages")}: ${unread}`}>
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
+          </span>
+        }
+      />
+    </li>
+  );
+});
+
+/**
+ * Re-render once a minute, on the minute, so the rows' relative times
+ * ("14:02", "ieri") follow the clock now that a quiet poll keeps their thread
+ * objects. One timer for every row: they all subscribe to it.
+ */
+const minuteListeners = new Set<() => void>();
+let minuteTimer: number | null = null;
+function scheduleMinute() {
+  minuteTimer = window.setTimeout(() => {
+    minuteTimer = null;
+    for (const listener of [...minuteListeners]) listener();
+    if (minuteListeners.size) scheduleMinute();
+  }, 60_000 - (Date.now() % 60_000) + 50);
+}
+function useMinuteTick() {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const listener = () => setTick((n) => n + 1);
+    minuteListeners.add(listener);
+    if (minuteTimer === null) scheduleMinute();
+    return () => {
+      minuteListeners.delete(listener);
+      if (!minuteListeners.size && minuteTimer !== null) {
+        window.clearTimeout(minuteTimer);
+        minuteTimer = null;
+      }
+    };
+  }, []);
+}
+
+/** The pause in typing before the box's text reaches the inbox (and filters the list). */
+export const SEARCH_INPUT_DELAY_MS = 150;
+
+/**
+ * The search box's text, kept here so a keystroke renders only the box: the
+ * inbox hears of it after a short pause, and at once when the box is emptied.
+ * A value set from outside (`value` changing to something this box did not
+ * send) replaces the text.
+ */
+function useSearchDraft(value: string, onChange: (q: string) => void, delay = SEARCH_INPUT_DELAY_MS) {
+  const [draft, setDraft] = useState(value);
+  const sent = useRef(value);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  useEffect(() => {
+    if (value === sent.current) return;
+    sent.current = value;
+    setDraft(value);
+  }, [value]);
+
+  useEffect(() => {
+    if (draft === sent.current) return;
+    const send = () => {
+      sent.current = draft;
+      onChangeRef.current(draft);
+    };
+    if (!searchTerm(draft)) {
+      send();
+      return;
+    }
+    const timer = window.setTimeout(send, delay);
+    return () => window.clearTimeout(timer);
+  }, [draft, delay]);
+
+  return [draft, setDraft] as const;
 }
 
 /** Initials from the name or the address; a lone "V" for anonymous visitors. */

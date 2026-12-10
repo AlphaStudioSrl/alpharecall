@@ -8,7 +8,7 @@
  * the Lead filter the board shows them as a grid of cards: still a board,
  * not a switch to the list.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -62,7 +62,14 @@ export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onShowLeads,
     if (status) onSetStatus(item, status);
   };
 
-  const leads = items.filter((i) => i.column === null);
+  // One pass per change of the cards, not per render: the columns are memoised on these arrays.
+  const byColumn = useMemo(() => {
+    const out = { leads: [] as RequestItem[] } as Record<Column | "leads", RequestItem[]>;
+    for (const column of COLUMNS) out[column] = [];
+    for (const i of items) out[i.column ?? "leads"].push(i);
+    return out;
+  }, [items]);
+  const leads = byColumn.leads;
   if (leadsOnly) {
     return <LeadGrid leads={leads} total={leadsTotal ?? leads.length} t={t} onOpen={onOpen} />;
   }
@@ -76,7 +83,7 @@ export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onShowLeads,
           <BoardColumn
             key={column}
             column={column}
-            items={items.filter((i) => i.column === column)}
+            items={byColumn[column]}
             total={totals?.[column]}
             t={t}
             busy={busy}
@@ -180,7 +187,12 @@ function LeadGrid({ leads, total, t, onOpen }: {
   );
 }
 
-function BoardColumn({ column, items, total, t, busy, dragging, onOpen, onSetStatus }: {
+/**
+ * A column and its cards. dnd-kit renders every droppable and draggable on
+ * each pointer move of a drag; the card faces are memoised, so a move costs
+ * the hooks and a wrapper, not the whole card.
+ */
+const BoardColumn = memo(function BoardColumn({ column, items, total, t, busy, dragging, onOpen, onSetStatus }: {
   column: Column;
   items: RequestItem[];
   /** The column's size over the whole collections, when known. */
@@ -213,9 +225,9 @@ function BoardColumn({ column, items, total, t, busy, dragging, onOpen, onSetSta
       </div>
     </section>
   );
-}
+});
 
-function BoardCard({ item, t, busy, onOpen, onSetStatus }: {
+const BoardCard = memo(function BoardCard({ item, t, busy, onOpen, onSetStatus }: {
   item: RequestItem;
   t: T;
   busy: boolean;
@@ -226,31 +238,19 @@ function BoardCard({ item, t, busy, onOpen, onSetStatus }: {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: item.key, disabled: !movable || busy });
   return (
     <div ref={setNodeRef} {...listeners} className={cn("a3-card-slot", isDragging && "a3-card-ghost")}>
-      <CardFace
-        item={item}
-        t={t}
-        busy={busy}
-        onOpen={onOpen}
-        menu={
-          <StatusMenu
-            item={item}
-            t={t}
-            onSet={onSetStatus}
-            trigger={<IconButton icon={MoreHorizontal} size="sm" className="a3-card-menu" label={`${t("conversions.board.changeStatus")}: ${item.name}`} />}
-          />
-        }
-      />
+      <CardFace item={item} t={t} busy={busy} onOpen={onOpen} onSetStatus={onSetStatus} />
     </div>
   );
-}
+});
 
-function CardFace({ item, t, busy, overlay, onOpen, menu }: {
+/** The card itself; with `onSetStatus` it carries the status menu. */
+const CardFace = memo(function CardFace({ item, t, busy, overlay, onOpen, onSetStatus }: {
   item: RequestItem;
   t: T;
   busy?: boolean;
   overlay?: boolean;
   onOpen?: (item: RequestItem) => void;
-  menu?: ReactNode;
+  onSetStatus?: (item: RequestItem, status: string) => void;
 }) {
   // Requests that wait on a person lead with the chat (mockup: Escalation > Apri chat).
   const chatFirst = item.kind === "escalation" && item.column !== "done" && item.conversationId;
@@ -260,7 +260,14 @@ function CardFace({ item, t, busy, overlay, onOpen, menu }: {
         <KindTag kind={item.kind} t={t} />
         <span className="a3-sp" />
         <time className="a3-card-age" dateTime={item.createdAt}>{ageLabel(item.createdAt, t)}</time>
-        {menu}
+        {onSetStatus && (
+          <StatusMenu
+            item={item}
+            t={t}
+            onSet={onSetStatus}
+            trigger={<IconButton icon={MoreHorizontal} size="sm" className="a3-card-menu" label={`${t("conversions.board.changeStatus")}: ${item.name}`} />}
+          />
+        )}
       </div>
       <h3 className="a3-card-name">
         {onOpen ? (
@@ -280,4 +287,4 @@ function CardFace({ item, t, busy, overlay, onOpen, menu }: {
       )}
     </article>
   );
-}
+});

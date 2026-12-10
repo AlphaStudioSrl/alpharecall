@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, useCallback, useMemo, Fragment } from "react";
+import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, Fragment } from "react";
 import { AttachmentDraftList, AttachmentPicker, useAttachmentDraft } from "@/components/chat/attachments";
-import { wpAttachmentClient } from "@/lib/chat-attachments";
+import { wpAttachmentClient, type ChatAttachment } from "@/lib/chat-attachments";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -47,8 +47,18 @@ interface ConversationDetailProps {
   thread: ChatThread | null;
   messages: ChatMessage[];
   loading: boolean;
+  /**
+   * While `loading`, the thread `messages` belong to (the one open before):
+   * its transcript stays on screen, dimmed, until this thread's arrives.
+   */
+  previousThread?: ChatThread | null;
   sending: boolean;
-  onSendReply: (content: string, profileInfo?: { profile_id?: number; profile_name?: string; profile_avatar?: string }, attachmentIds?: string[]) => Promise<void>;
+  onSendReply: (
+    content: string,
+    profileInfo?: { profile_id?: number; profile_name?: string; profile_avatar?: string },
+    attachmentIds?: string[],
+    attachmentFiles?: ChatAttachment[],
+  ) => Promise<void>;
   /** Resolves false when nothing was saved (another change was pending, or it failed). */
   onUpdateThread?: (threadId: number, updates: ThreadUpdate) => Promise<boolean | void>;
   onDeleteThread?: (threadId: number) => Promise<void>;
@@ -92,10 +102,17 @@ export function replyAsSelfName(user: { name?: string; public_name?: string } | 
   return (user?.public_name ?? user?.name ?? "").trim();
 }
 
-export function ConversationDetail({
+/**
+ * Memoised: a keystroke in the list's search box or a change elsewhere in the
+ * inbox does not render the open transcript again.
+ */
+export const ConversationDetail = memo(ConversationDetailView);
+
+function ConversationDetailView({
   thread,
   messages,
   loading,
+  previousThread = null,
   sending,
   onSendReply,
   onUpdateThread,
@@ -161,14 +178,34 @@ export function ConversationDetail({
     return () => el.removeEventListener("scroll", handler);
   }, [thread?.id]);
 
-  // Auto-scroll only when user was at bottom (or first load)
-  useEffect(() => {
+  // Auto-scroll only when user was at bottom (or first load). Before paint:
+  // an opened chat shows its last message at once, never its top then a jump.
+  useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     if (isScrolledRef.current || messages.length <= 1) {
       el.scrollTop = el.scrollHeight;
     }
   }, [messages]);
+
+  // Content that grows after that (an attachment preview, the "unanswered"
+  // note) keeps the bottom in view while the reader is there.
+  useEffect(() => {
+    const el = scrollRef.current;
+    const log = el?.firstElementChild;
+    if (!el || !log || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (isScrolledRef.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, [thread?.id]);
+
+  // The day of each message, worked out once per transcript (not twice per row per render).
+  const dayKeys = useMemo(
+    () => messages.map((msg) => toZonedDateKey(parseApiDate(msg.created_at) ?? new Date())),
+    [messages]
+  );
 
   // Focus title input when editing
   useEffect(() => {
@@ -198,18 +235,25 @@ export function ConversationDetail({
       ? { profile_id: agentProfile.id, profile_name: agentProfile.name, profile_avatar: agentProfile.avatar_url }
       : undefined;
 
-  // #5 + NEW-3 fix: Defer clear + local double-submit guard
+  // The composer empties at once: the reply shows in the transcript as
+  // pending (useConversations sendReply). A failed send puts the draft back
+  // (the files never left it) and the hook shows the error. Local guard
+  // against a double submit.
   const handleSend = useCallback(async () => {
     if ((!reply.trim() && !attachments.ready.length) || attachments.blocked || sending || isSendingRef.current) return;
     isSendingRef.current = true;
+    const draft = reply;
     const text = reply.trim() || attachments.labels.defaultMessage;
+    const files = attachments.ready;
     const targetId = thread?.id;
+    setReply("");
     try {
-      if (attachments.ready.length) await onSendReply(text, replyProfile, attachments.ready.map(file => file.id));
+      if (files.length) await onSendReply(text, replyProfile, files.map(file => file.id), files);
       else await onSendReply(text, replyProfile);
-      if (prevThreadId.current === targetId) { setReply(""); attachments.clearSent(); }
+      if (prevThreadId.current === targetId) attachments.clearSent();
     } catch {
-      // Keep reply text so user doesn't lose their message
+      // Whatever was typed meanwhile stays; an empty box gets the draft back.
+      if (prevThreadId.current === targetId) setReply((current) => current.trim() ? current : draft);
     } finally {
       isSendingRef.current = false;
     }
@@ -285,6 +329,8 @@ export function ConversationDetail({
     : tf(t, "inboxPage.composer.placeholder", { name: firstName });
   const takeoverAction: "takeover" | "resume_ai" | null = isClosed ? null : thread.status === "handoff" ? "resume_ai" : "takeover";
   const unanswered = loading ? null : unansweredMessage(thread, messages);
+  // The transcript on screen while this thread's loads, when there is one.
+  const staleFrom = loading && previousThread && previousThread.id !== thread.id && messages.length > 0 ? previousThread : null;
   // The buttons show the server's settled state: while a change is in flight
   // they are disabled, and the one that sent it spins.
   const busy = !!updating;
@@ -462,7 +508,20 @@ export function ConversationDetail({
       {/* Messages area */}
       <div ref={scrollRef} className="ar-thread-scroll">
         <div className="ar-thread-msgs" role="log" aria-label={name} aria-busy={loading || undefined}>
-          {loading ? (
+          {loading && staleFrom ? (
+            <>
+              {/* The chat open before, dimmed and out of reach, until this one's arrives: no blank pane. */}
+              <span className="sr-only" role="status">{t("inboxPage.thread.loading")}</span>
+              <div className="ar-thread-stale" inert aria-hidden="true">
+                {messages.map((msg, i) => (
+                  <Fragment key={msg.id}>
+                    {(i === 0 || dayKeys[i] !== dayKeys[i - 1]) && <p className="ar-thread-day">{dayLabel(msg.created_at, t)}</p>}
+                    <MessageBubble message={msg} visitor={staleFrom.visitor} visitorLabel={visitorName(staleFrom, t)} botName={bot} />
+                  </Fragment>
+                ))}
+              </div>
+            </>
+          ) : loading ? (
             <div className="ar-thread-state" role="status">
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
               <span>{t("inboxPage.thread.loading")}</span>
@@ -474,11 +533,9 @@ export function ConversationDetail({
             </div>
           ) : (
             messages.map((msg, i) => {
-              const key = toZonedDateKey(parseApiDate(msg.created_at) ?? new Date());
-              const prevKey = i > 0 ? toZonedDateKey(parseApiDate(messages[i - 1].created_at) ?? new Date()) : null;
               return (
                 <Fragment key={msg.id}>
-                  {key !== prevKey && <p className="ar-thread-day">{dayLabel(msg.created_at, t)}</p>}
+                  {(i === 0 || dayKeys[i] !== dayKeys[i - 1]) && <p className="ar-thread-day">{dayLabel(msg.created_at, t)}</p>}
                   <MessageBubble message={msg} visitor={thread.visitor} visitorLabel={name} botName={bot} />
                   {msg === unanswered && (
                     <p className="ar-thread-unanswered">
@@ -535,7 +592,8 @@ export function ConversationDetail({
                 </span>
               </div>
             )}
-            <AttachmentDraftList draft={attachments} disabled={sending} />
+            {/* While a reply is on its way its files show in the pending bubble. */}
+            {!sending && <AttachmentDraftList draft={attachments} />}
             <textarea
               ref={inputRef}
               rows={1}
@@ -545,7 +603,10 @@ export function ConversationDetail({
               onChange={(e) => setReply(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
-              disabled={sending}
+              // Read-only, not disabled, while a reply is on its way: the box
+              // keeps focus, so the next message can follow right after.
+              readOnly={sending}
+              aria-busy={sending || undefined}
             />
             <div className="ar-composer-row">
               {isAdmin && profiles.length > 0 && (

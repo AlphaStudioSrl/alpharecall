@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -74,7 +74,7 @@ const ARROW_VARIANTS: Variants = {
   },
 };
 
-const TrendingUpIcon = forwardRef<TrendingUpIconHandle, TrendingUpIconProps>(
+const TrendingUpIcon = /* @__PURE__ */ forwardRef<TrendingUpIconHandle, TrendingUpIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -111,44 +111,44 @@ const TrendingUpIcon = forwardRef<TrendingUpIconHandle, TrendingUpIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <motion.svg
-          animate={controls}
-          fill="none"
-          height={size}
-          initial="normal"
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          variants={SVG_VARIANTS}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <motion.polyline
+          <m.svg
             animate={controls}
+            fill="none"
+            height={size}
             initial="normal"
-            points="22 7 13.5 15.5 8.5 10.5 2 17"
-            variants={PATH_VARIANTS}
-          />
-          <motion.polyline
-            animate={controls}
-            initial="normal"
-            points="16 7 22 7 22 13"
-            variants={ARROW_VARIANTS}
-          />
-        </motion.svg>
-      </div>
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            variants={SVG_VARIANTS}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <m.polyline
+              animate={controls}
+              initial="normal"
+              points="22 7 13.5 15.5 8.5 10.5 2 17"
+              variants={PATH_VARIANTS}
+            />
+            <m.polyline
+              animate={controls}
+              initial="normal"
+              points="16 7 22 7 22 13"
+              variants={ARROW_VARIANTS}
+            />
+          </m.svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-TrendingUpIcon.displayName = "TrendingUpIcon";
 
 export { TrendingUpIcon };

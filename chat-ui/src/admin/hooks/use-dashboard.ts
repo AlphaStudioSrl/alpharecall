@@ -201,6 +201,9 @@ let cachedTenant = "";
 
 export function useDashboard(): UseDashboardReturn {
   const { settings, updateSettings } = useApp();
+  // The tenant settings on hand, to tell whether a fresh copy changes anything.
+  const tenantSettingsRef = useRef(settings.tenant_settings);
+  tenantSettingsRef.current = settings.tenant_settings;
   // Seed from cache so the first paint after a tab switch has content.
   const seed = cachedTenant === settings.tenant_id ? cachedData : null;
   const [data, setData] = useState<DashboardData | null>(seed);
@@ -245,6 +248,19 @@ export function useDashboard(): UseDashboardReturn {
       apiFetch<unknown>(DASHBOARD_ROWS.feedback, live),
       apiFetch<unknown>(DASHBOARD_ROWS.escalations, live),
     ]);
+    // Tenant settings keep the assistant's name and tools on Oggi in sync
+    // (matches the old admin). Sent with the rest, not after the whole page
+    // loaded (a serial round trip of its own), and applied only when the
+    // copy differs: every new object re-renders each reader of the settings.
+    void apiFetch<Record<string, unknown>>("/tenant-settings")
+      .then((tenantSettings) => {
+        if (!tenantSettings || typeof tenantSettings !== "object") return;
+        if (JSON.stringify(tenantSettings) === JSON.stringify(tenantSettingsRef.current ?? null)) return;
+        updateSettings({ tenant_settings: tenantSettings });
+      })
+      .catch(() => {
+        // ignore tenant settings load failures
+      });
     try {
       const result = await apiFetch<DashboardData>("/dashboard", live);
 
@@ -295,13 +311,6 @@ export function useDashboard(): UseDashboardReturn {
       cachedData = result;
       cachedAt = now;
       cachedTenant = settings.tenant_id;
-      // Also fetch tenant-settings to keep them in sync (matches old admin)
-      try {
-        const tenantSettings = await apiFetch<Record<string, unknown>>("/tenant-settings");
-        updateSettings({ tenant_settings: tenantSettings });
-      } catch {
-        // ignore tenant settings load failures
-      }
     } catch (err) {
       if (!latest()) return;
       if (dataRef.current) {

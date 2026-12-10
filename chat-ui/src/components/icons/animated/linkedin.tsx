@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -86,7 +86,7 @@ const CIRCLE_VARIANTS: Variants = {
   },
 };
 
-const LinkedinIcon = forwardRef<LinkedinIconHandle, LinkedinIconProps>(
+const LinkedinIcon = /* @__PURE__ */ forwardRef<LinkedinIconHandle, LinkedinIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const pathControls = useAnimation();
     const rectControls = useAnimation();
@@ -138,52 +138,52 @@ const LinkedinIcon = forwardRef<LinkedinIconHandle, LinkedinIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <svg
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <motion.path
-            animate={pathControls}
-            d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"
-            initial="normal"
-            variants={PATH_VARIANTS}
-          />
-          <motion.rect
-            animate={rectControls}
-            height="12"
-            initial="normal"
-            variants={RECT_VARIANTS}
-            width="4"
-            x="2"
-            y="9"
-          />
-          <motion.circle
-            animate={circleControls}
-            cx="4"
-            cy="4"
-            initial="normal"
-            r="2"
-            variants={CIRCLE_VARIANTS}
-          />
-        </svg>
-      </div>
+          <svg
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <m.path
+              animate={pathControls}
+              d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"
+              initial="normal"
+              variants={PATH_VARIANTS}
+            />
+            <m.rect
+              animate={rectControls}
+              height="12"
+              initial="normal"
+              variants={RECT_VARIANTS}
+              width="4"
+              x="2"
+              y="9"
+            />
+            <m.circle
+              animate={circleControls}
+              cx="4"
+              cy="4"
+              initial="normal"
+              r="2"
+              variants={CIRCLE_VARIANTS}
+            />
+          </svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-LinkedinIcon.displayName = "LinkedinIcon";
 
 export { LinkedinIcon };

@@ -1,7 +1,10 @@
-import { Building2, Clock, Mail, MapPin, Moon, Phone } from "lucide-react";
+import * as React from "react";
+import { Clock, Mail, Navigation, Phone } from "lucide-react";
 import { cardCopy } from "@/lib/card-copy";
 import { widgetCopy } from "@/lib/widget-copy";
-import { hoursRows, localNow, normalizeHours, openState, type BusinessHours } from "@/components/tool-ui/geo-map/geo-map-hours";
+import { Glide } from "@/lib/card-motion";
+import { moveRadioFocus } from "./radio-keys";
+import { DAY_KEYS, formatTime, localNow, normalizeHours, openState, parseDay, type BusinessHours } from "@/components/tool-ui/geo-map/geo-map-hours";
 
 export type BusinessInfo = {
   name?: string;
@@ -12,6 +15,14 @@ export type BusinessInfo = {
   timezone?: string;
   map_url?: string;
   mapUrl?: string;
+  /** The day the visitor asked about ("sun", or 0-6 from Monday): the card opens on it. */
+  focus_day?: string | number;
+};
+
+/** The index (0 = Monday) of a focus day, or -1 when it cannot be read. */
+const focusIndex = (value: unknown): number => {
+  if (typeof value === "number") return Number.isInteger(value) && value >= 0 && value <= 6 ? value : -1;
+  return typeof value === "string" ? (DAY_KEYS as readonly string[]).indexOf(value.trim().toLowerCase()) : -1;
 };
 
 const safeHref = (value?: string) => {
@@ -29,9 +40,12 @@ const telHref = (phone?: string) => {
 };
 const mailHref = (email?: string) => (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? `mailto:${email}` : null);
 
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
- * Business details when the profile has no coordinates for a map: where, when
- * (open now or when it reopens) and one tap to call or get directions.
+ * Business details when the profile has no coordinates for a map (picker C
+ * "Settimana a pillole"): seven days in a row with today chosen; a tap on a
+ * day shows its time slots in large type below. Call and directions under it.
  */
 export function InfoCard({ info }: { info: BusinessInfo }) {
   const copy = cardCopy();
@@ -41,39 +55,59 @@ export function InfoCard({ info }: { info: BusinessInfo }) {
   const hoursText = typeof info.hours === "string" ? info.hours.trim() : "";
   const hasHours = !!hours && Object.values(hours).some((v) => typeof v === "string" && v.trim());
   const now = hasHours ? localNow(info.timezone) : null;
-  const rows = hours && hasHours && now ? hoursRows(hours, now.day) : [];
   const status = hours && hasHours && now ? openState(hours, now) : null;
+  const today = now?.day ?? -1;
+  // The day the visitor asked about wins over today; "Oggi" stays on today's pill.
+  const focus = hasHours ? focusIndex(info.focus_day) : -1;
+  const [day, setDay] = React.useState(focus >= 0 ? focus : today);
   const call = telHref(info.phone);
   const mail = mailHref(info.email);
   const directions = safeHref(info.mapUrl || info.map_url)
     || (info.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(info.address)}` : null);
   if (!info.name && !info.address && !hasHours && !hoursText && !call && !mail) return null;
 
+  const raw = hours && day >= 0 ? (typeof hours[DAY_KEYS[day]] === "string" ? String(hours[DAY_KEYS[day]]).trim() : "") : "";
+  const ranges = raw ? parseDay(raw) : [];
+  const dayName = day >= 0 ? capital(wcopy.daysLong[day]) : "";
+
   return (
-    <section className="ar-card ar-info-card" aria-label={info.name || wcopy.hours}>
-      <div className="ar-card-head">
-        <Building2 aria-hidden="true" className="ar-card-icon" />
+    <section className="ar-card ar-info-card ar-info-c ar-m-card" aria-label={info.name || wcopy.hours}>
+      {info.name || info.address ? (
         <div className="ar-card-heading">
           {info.name ? <h3 className="ar-card-title">{info.name}</h3> : null}
           {info.address ? <p className="ar-card-sub">{info.address}</p> : null}
         </div>
-      </div>
-      {status ? (
-        <p className="ar-info-status" data-open={status.open ? "true" : "false"}>
-          {status.open ? <span className="ar-live-dot" aria-hidden="true" /> : <Moon aria-hidden="true" />}
-          <b>{status.open ? wcopy.openNow : wcopy.closedNow}</b>
-          <span>· {status.text}</span>
-        </p>
       ) : null}
-      {rows.length ? (
-        <dl className="ar-map-hours" aria-label={copy.infoHours}>
-          {rows.map((row) => (
-            <div key={row.label} className={row.today ? "is-today" : undefined}>
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
+      {hours && hasHours && day >= 0 ? (
+        <>
+          <div className="ar-info-days ar-glide-host" role="radiogroup" aria-label={copy.infoDay}
+            onKeyDown={(event) => moveRadioFocus(event, (el) => setDay(Number(el.dataset.day)))}>
+            <Glide />
+            {DAY_KEYS.map((key, i) => (
+              <button key={key} type="button" role="radio" data-day={i} aria-checked={i === day}
+                aria-label={i === today ? `${capital(wcopy.daysLong[i])}, ${copy.infoToday.toLowerCase()}` : capital(wcopy.daysLong[i])}
+                data-today={i === today ? "true" : undefined} tabIndex={i === day ? 0 : -1} onClick={() => setDay(i)}>
+                {i === today ? copy.infoToday : wcopy.days[i]}
+              </button>
+            ))}
+          </div>
+          <div className="ar-info-slots" aria-live="polite">
+            <p className="ar-info-dayname">
+              <span className="ar-m-fade" key={day}>{day === today && status ? `${dayName} · ${(status.open ? wcopy.openNow : wcopy.closedNow).toLowerCase()}` : dayName}</span>
+            </p>
+            {ranges === null ? (
+              <p className="ar-info-slot-text">{raw}</p>
+            ) : ranges.length ? (
+              ranges.map((range, i) => (
+                <div key={`${day}-${i}`} className="ar-info-slot ar-m-in" style={{ "--i": i } as React.CSSProperties}>
+                  <b>{formatTime(range.start)}</b><span aria-hidden="true" /><span className="ar-sr-only"> – </span><b>{formatTime(range.end)}</b>
+                </div>
+              ))
+            ) : (
+              <p className="ar-info-slot-text ar-m-in">{wcopy.closed}</p>
+            )}
+          </div>
+        </>
       ) : hoursText ? (
         <p className="ar-info-line"><Clock aria-hidden="true" />{hoursText}</p>
       ) : null}
@@ -83,7 +117,7 @@ export function InfoCard({ info }: { info: BusinessInfo }) {
           {!call && mail ? <a className="ar-btn ar-btn--secondary" href={mail}><Mail aria-hidden="true" />{copy.infoEmail}</a> : null}
           {directions ? (
             <a className="ar-btn ar-btn--primary" href={directions} target="_blank" rel="noopener noreferrer">
-              <MapPin aria-hidden="true" />{copy.infoDirections}
+              <Navigation aria-hidden="true" />{copy.infoDirections}
             </a>
           ) : null}
         </div>

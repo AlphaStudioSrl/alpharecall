@@ -257,7 +257,12 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
   }, [loading, exportable, isAdmin]);
 
   /* ----- Actions ----- */
+  // The hook hands back a new object each render; the handlers read it through
+  // a ref so they keep one identity and the memoised rows and cards hold.
+  const dataRef = useRef(data);
+  dataRef.current = data;
   const setStatus = useCallback(async (item: RequestItem, status: string) => {
+    const data = dataRef.current;
     const run = () => {
       switch (item.kind) {
         case "appointment": return data.updateAppointmentStatus(item.id, status);
@@ -276,13 +281,16 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
       setOverrides((prev) => { const next = { ...prev }; delete next[item.key]; return next; });
       setBusy((prev) => { const next = new Set(prev); next.delete(item.key); return next; });
     }
-  }, [data, t]);
+  }, [t]);
+
+  const openRequest = useCallback((item: RequestItem) => setOpenKey(item.key), []);
 
   // The support role changes a request's status; deleting stays with admins
   // (as the REST routes do), for every kind, feedback and escalations included.
-  const canDelete = (_item: RequestItem) => isAdmin;
+  const canDelete = useCallback((_item: RequestItem) => isAdmin, [isAdmin]);
 
-  const askDelete = (item: RequestItem) => {
+  const askDelete = useCallback((item: RequestItem) => {
+    const data = dataRef.current;
     // Anonymous feedback is named by its comment (already in quotes), not "Anonimo".
     const name = item.kind === "lead"
       ? item.email || item.name
@@ -301,10 +309,10 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
         // Escalations are listed under their negated id (escalationToSubmission).
         else if (item.kind === "escalation") await data.deleteEscalation(-item.id);
         else await data.deleteSubmission(item.id);
-        if (openKey === item.key) setOpenKey(null);
+        setOpenKey((open) => (open === item.key ? null : open));
       },
     });
-  };
+  }, [t]);
 
   const askDeleteAll = (collection: DeleteAllTarget, count: number) => {
     const body = t(count === 1 ? "conversions.board.deleteAllBodyOne" : "conversions.board.deleteAllBody").replace("{count}", String(count));
@@ -365,11 +373,11 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
             totals={pending ? null : columnSizes(scopeKinds)}
             leadsTotal={pending ? undefined : leadsTotal}
             leadsOnly={filter === "lead"}
-            onOpen={(i) => setOpenKey(i.key)}
+            onOpen={openRequest}
             onSetStatus={setStatus}
             onShowLeads={() => setFilter("lead")}
           />
-        : <RequestList items={shown} t={t} busy={busy} onOpen={(i) => setOpenKey(i.key)} onSetStatus={setStatus} onDelete={askDelete} canDelete={canDelete} />;
+        : <RequestList items={shown} t={t} busy={busy} onOpen={openRequest} onSetStatus={setStatus} onDelete={askDelete} canDelete={canDelete} />;
     }
     // A failed collection is not an empty one: its error says so above.
     if (failed.length === scope.length) return null;

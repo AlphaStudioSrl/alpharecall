@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Transition, Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -30,7 +30,7 @@ const SYNC_TRANSITION: Transition = {
   ease: "easeInOut",
 };
 
-const FolderSyncIcon = forwardRef<FolderSyncIconHandle, FolderSyncIconProps>(
+const FolderSyncIcon = /* @__PURE__ */ forwardRef<FolderSyncIconHandle, FolderSyncIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -66,41 +66,41 @@ const FolderSyncIcon = forwardRef<FolderSyncIconHandle, FolderSyncIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <svg
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v.5" />
-          <motion.g
-            animate={controls}
-            initial="normal"
-            transition={SYNC_TRANSITION}
-            variants={SYNC_VARIANTS}
+          <svg
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
           >
-            <path d="M12 10v4h4" />
-            <path d="m12 14 1.535-1.605a5 5 0 0 1 8 1.5" />
-            <path d="M22 22v-4h-4" />
-            <path d="m22 18-1.535 1.605a5 5 0 0 1-8-1.5" />
-          </motion.g>
-        </svg>
-      </div>
+            <path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v.5" />
+            <m.g
+              animate={controls}
+              initial="normal"
+              transition={SYNC_TRANSITION}
+              variants={SYNC_VARIANTS}
+            >
+              <path d="M12 10v4h4" />
+              <path d="m12 14 1.535-1.605a5 5 0 0 1 8 1.5" />
+              <path d="M22 22v-4h-4" />
+              <path d="m22 18-1.535 1.605a5 5 0 0 1-8-1.5" />
+            </m.g>
+          </svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-FolderSyncIcon.displayName = "FolderSyncIcon";
 
 export { FolderSyncIcon };

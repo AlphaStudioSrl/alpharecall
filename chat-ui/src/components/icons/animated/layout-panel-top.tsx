@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -19,7 +19,7 @@ interface LayoutPanelTopIconProps extends HTMLAttributes<HTMLDivElement> {
   strokeWidth?: number | string;
 }
 
-const LayoutPanelTopIcon = forwardRef<
+const LayoutPanelTopIcon = /* @__PURE__ */ forwardRef<
   LayoutPanelTopIconHandle,
   LayoutPanelTopIconProps
 >(({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
@@ -58,90 +58,90 @@ const LayoutPanelTopIcon = forwardRef<
   );
 
   return (
-    <div
-      className={cn("ar-aicon", className)}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      {...props}
-    >
-      <svg
-        fill="none"
-        height={size}
-        stroke={color ?? "currentColor"}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={strokeWidth ?? 2}
-        viewBox="0 0 24 24"
-        width={size}
-        xmlns="http://www.w3.org/2000/svg"
+    <LazyMotion features={domAnimation}>
+      <div
+        className={cn("ar-aicon", className)}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        {...props}
       >
-        <motion.rect
-          animate={controls}
-          height="7"
-          initial="normal"
-          rx="1"
-          variants={{
-            normal: { opacity: 1, translateY: 0 },
-            animate: {
-              opacity: [0, 1],
-              translateY: [-5, 0],
-              transition: {
-                opacity: { duration: 0.5, times: [0.2, 1] },
-                duration: 0.5,
+        <svg
+          fill="none"
+          height={size}
+          stroke={color ?? "currentColor"}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={strokeWidth ?? 2}
+          viewBox="0 0 24 24"
+          width={size}
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <m.rect
+            animate={controls}
+            height="7"
+            initial="normal"
+            rx="1"
+            variants={{
+              normal: { opacity: 1, translateY: 0 },
+              animate: {
+                opacity: [0, 1],
+                translateY: [-5, 0],
+                transition: {
+                  opacity: { duration: 0.5, times: [0.2, 1] },
+                  duration: 0.5,
+                },
               },
-            },
-          }}
-          width="18"
-          x="3"
-          y="3"
-        />
-        <motion.rect
-          animate={controls}
-          height="7"
-          initial="normal"
-          rx="1"
-          variants={{
-            normal: { opacity: 1, translateX: 0 },
-            animate: {
-              opacity: [0, 1],
-              translateX: [-10, 0],
-              transition: {
-                opacity: { duration: 0.7, times: [0.5, 1] },
-                translateX: { delay: 0.3 },
-                duration: 0.5,
+            }}
+            width="18"
+            x="3"
+            y="3"
+          />
+          <m.rect
+            animate={controls}
+            height="7"
+            initial="normal"
+            rx="1"
+            variants={{
+              normal: { opacity: 1, translateX: 0 },
+              animate: {
+                opacity: [0, 1],
+                translateX: [-10, 0],
+                transition: {
+                  opacity: { duration: 0.7, times: [0.5, 1] },
+                  translateX: { delay: 0.3 },
+                  duration: 0.5,
+                },
               },
-            },
-          }}
-          width="7"
-          x="3"
-          y="14"
-        />
-        <motion.rect
-          animate={controls}
-          height="7"
-          initial="normal"
-          rx="1"
-          variants={{
-            normal: { opacity: 1, translateX: 0 },
-            animate: {
-              opacity: [0, 1],
-              translateX: [10, 0],
-              transition: {
-                opacity: { duration: 0.8, times: [0.5, 1] },
-                translateX: { delay: 0.4 },
-                duration: 0.5,
+            }}
+            width="7"
+            x="3"
+            y="14"
+          />
+          <m.rect
+            animate={controls}
+            height="7"
+            initial="normal"
+            rx="1"
+            variants={{
+              normal: { opacity: 1, translateX: 0 },
+              animate: {
+                opacity: [0, 1],
+                translateX: [10, 0],
+                transition: {
+                  opacity: { duration: 0.8, times: [0.5, 1] },
+                  translateX: { delay: 0.4 },
+                  duration: 0.5,
+                },
               },
-            },
-          }}
-          width="7"
-          x="14"
-          y="14"
-        />
-      </svg>
-    </div>
+            }}
+            width="7"
+            x="14"
+            y="14"
+          />
+        </svg>
+      </div>
+    </LazyMotion>
   );
 });
-
-LayoutPanelTopIcon.displayName = "LayoutPanelTopIcon";
 
 export { LayoutPanelTopIcon };

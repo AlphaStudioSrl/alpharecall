@@ -48,6 +48,7 @@ import {
 } from "./nav";
 import { installWpMenuNavigation, pushRoute, replaceRoute, syncWpMenu } from "./wp-nav";
 import { confirmLeave } from "./leave-guard";
+import { prefetchLeaf } from "./page-prefetch";
 
 /** go() result: the user chose to stay on a page with unsaved changes. */
 const STAY = Symbol("stay");
@@ -240,8 +241,8 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // Unpushable URL (sandboxed iframe): the screen still switches.
       }
-      const main = document.querySelector<HTMLElement>("[data-admin-ready]");
-      if (main) main.scrollTop = 0;
+      // The frame scrolls the new page to the top once it is on screen
+      // (admin-shell.tsx), whatever opened it: this, a link or Back/Forward.
       return true;
     },
     [go]
@@ -251,11 +252,18 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   // A refused Back/Forward is walked back by wp-nav itself.
   useEffect(
     () =>
-      installWpMenuNavigation((route, params) => {
-        const result = go(route, params);
-        return result === STAY ? "stay" : result !== null;
-      }),
-    [go]
+      installWpMenuNavigation(
+        (route, params) => {
+          const result = go(route, params);
+          return result === STAY ? "stay" : result !== null;
+        },
+        // Hovering a WordPress submenu entry fetches that page's chunk.
+        (route, params) => {
+          const resolved = resolveRoute(route, access, params);
+          if (resolved) prefetchLeaf(`${resolved.section}/${resolved.view}`);
+        }
+      ),
+    [go, access]
   );
 
   const leaf = getLeaf(state.route)!;
@@ -446,12 +454,31 @@ type AnchorProps = Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href">;
 export const NavLink = React.forwardRef<
   HTMLAnchorElement,
   AnchorProps & { to: NavTarget; params?: Record<string, string>; intent?: string }
->(function NavLink({ to, params, intent, onClick, ...props }, ref) {
-  const { navigate, hrefFor } = useNav();
+>(function NavLink({ to, params, intent, onClick, onPointerEnter, onFocus, onTouchStart, ...props }, ref) {
+  const { navigate, hrefFor, access } = useNav();
+  // Hover, focus or touch come a few hundred ms before the click: enough to
+  // fetch the page chunk, so the page opens without its skeleton.
+  const warm = () => {
+    const parsed = parseTarget(to);
+    const route = resolveRoute(parsed.route, access, { ...parsed.params, ...(params ?? {}) });
+    if (route) prefetchLeaf(`${route.section}/${route.view}`);
+  };
   return (
     <a
       ref={ref}
       href={hrefFor(to, params)}
+      onPointerEnter={(event) => {
+        onPointerEnter?.(event);
+        warm();
+      }}
+      onFocus={(event) => {
+        onFocus?.(event);
+        warm();
+      }}
+      onTouchStart={(event) => {
+        onTouchStart?.(event);
+        warm();
+      }}
       onClick={(event) => {
         onClick?.(event);
         if (event.defaultPrevented || event.button !== 0) return;

@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -49,7 +49,7 @@ const CIRCLE_VARIANTS: Variants = {
   },
 };
 
-const MapPinIcon = forwardRef<MapPinIconHandle, MapPinIconProps>(
+const MapPinIcon = /* @__PURE__ */ forwardRef<MapPinIconHandle, MapPinIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -86,41 +86,41 @@ const MapPinIcon = forwardRef<MapPinIconHandle, MapPinIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <motion.svg
-          animate={controls}
-          fill="none"
-          height={size}
-          initial="normal"
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          variants={SVG_VARIANTS}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
-          <motion.circle
+          <m.svg
             animate={controls}
-            cx="12"
-            cy="10"
+            fill="none"
+            height={size}
             initial="normal"
-            r="3"
-            variants={CIRCLE_VARIANTS}
-          />
-        </motion.svg>
-      </div>
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            variants={SVG_VARIANTS}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+            <m.circle
+              animate={controls}
+              cx="12"
+              cy="10"
+              initial="normal"
+              r="3"
+              variants={CIRCLE_VARIANTS}
+            />
+          </m.svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-MapPinIcon.displayName = "MapPinIcon";
 
 export { MapPinIcon };

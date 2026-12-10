@@ -178,7 +178,9 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       tour: "conversations",
       anchor: "conversations-tabs",
       keywords: "conversazioni chat messaggi risposte inbox thread conversations replies",
-      frame: { fill: true },
+      // What the page asks for itself (useFrameLayout), declared here so the
+      // frame has it while the page chunk loads: no restructure on arrival.
+      frame: { panels: true },
     },
     {
       key: "contatti",
@@ -248,7 +250,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       tab: "helpdesk",
       tour: "helpdesk",
       keywords: "domande frequenti faq helpdesk risposte categorie genera importa questions answers",
-      frame: { fill: true },
+      // One scrolling column.
     },
     {
       key: "prova",
@@ -256,6 +258,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       tab: "settings",
       gapBefore: true,
       keywords: "prova test chatta anteprima simula try preview",
+      frame: { fill: true },
     },
   ]),
   section("widget", "alpharecall-widget", Palette, [
@@ -264,6 +267,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       icon: Palette,
       tab: "settings",
       keywords: "personalizzazione widget aspetto colori logo pulsante posizione benvenuto tema anteprima appearance colors launcher customization",
+      frame: { fill: true, flush: true },
     },
   ]),
   section("impostazioni", "alpharecall-settings", Settings, [

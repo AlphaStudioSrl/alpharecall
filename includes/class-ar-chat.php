@@ -8,6 +8,11 @@ class AlphaRecall_Chat
 {
     private static ?AlphaRecall_Chat $instance = null;
     public const PUBLIC_SIGNATURE_TTL = 3600;
+    /**
+     * The session cookie's lifetime, renewed by every POST /chat-session: a
+     * tab left open keeps one session while the widget renews its signature.
+     */
+    public const PUBLIC_SESSION_COOKIE_TTL = 12 * 3600;
     public const PUBLIC_SESSION_COOKIE = "alpharecall_chat_session";
     /** The same cookie before 0.1.86 (two-letter prefix): still accepted until it expires. */
     private const LEGACY_PUBLIC_SESSION_COOKIE = "ar_chat_session";
@@ -26,6 +31,17 @@ class AlphaRecall_Chat
     public const PLAN_RETRY_SECONDS = 60;
     /** How long an empty helpdesk list stands in after a failed fetch. */
     private const HELPDESK_RETRY_SECONDS = 60;
+    private const HELPDESK_TTL = 300;
+    /**
+     * The last FAQ list fetched, kept a day after its five-minute cache: served
+     * while a background request refreshes it, so no visitor waits for the API.
+     */
+    private const HELPDESK_LAST_PREFIX = "alpharecall_helpdesk_chat_last_";
+    private const HELPDESK_LAST_TTL = 86400;
+    /** wp-cron event that refreshes the plan and the FAQ list a page served stale. */
+    public const REFRESH_HOOK = "alpharecall_refresh_widget_data";
+    /** The longest a page render waits for the API when it has nothing stored to serve. */
+    public const PAGE_FETCH_TIMEOUT = 3;
 
     public static function get_instance(): AlphaRecall_Chat
     {
@@ -43,6 +59,8 @@ class AlphaRecall_Chat
         add_shortcode("alpharecall_chat", [$this, "shortcode"]);
         add_action("wp_ajax_nopriv_alpharecall_chat_stream", [$this, "chat_stream"]);
         add_action("wp_ajax_alpharecall_chat_stream", [$this, "chat_stream"]);
+        add_action(self::REFRESH_HOOK, [self::class, "refresh_widget_data"]);
+        add_action("deleted_transient", [self::class, "forget_stored_copy"]);
     }
 
     /** Check the authenticated WP user, never client-supplied role or user data. */
@@ -80,10 +98,11 @@ class AlphaRecall_Chat
     }
 
     /**
-     * Issue the widget session cookie before the template starts output.
-     * wp_enqueue_scripts fires from wp_head, and block themes have already
-     * echoed the document head by then, so a setcookie() there is silently
-     * dropped once headers are sent.
+     * Before the template starts output. A page view sets no cookie and
+     * prints nothing per visitor, so page caches can store it (0.2.7): the
+     * widget asks POST /chat-session for its session when the chat is wanted.
+     * Only Test mode keeps its pages out of shared caches, since what it
+     * renders depends on the visitor's role.
      */
     public function start_public_session(): void
     {
@@ -94,10 +113,6 @@ class AlphaRecall_Chat
             if (!defined("DONOTCACHEPAGE")) { define("DONOTCACHEPAGE", true); } // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the shared constant page caches read.
             nocache_headers();
         }
-        if (empty($config["enabled"]) || !self::demo_access_allowed($config)) {
-            return;
-        }
-        self::ensure_public_session_cookie();
     }
 
     public function enqueue_assets(): void
@@ -179,7 +194,7 @@ class AlphaRecall_Chat
         $config["mapsRuntimeUrl"] = add_query_arg("ver", $maps_version, ALPHARECALL_PLUGIN_URL . "assets/js/chat-maps.js");
         // Plan feature flags for the widget (features[], chat availability). Cached
         // in a transient to avoid an uncached backend call on every page load.
-        $plan_features = self::plan_features();
+        $plan_features = self::widget_plan_features();
         if (!self::plan_allows_chat($plan_features)) {
             // Trial expired / quota used up: no widget at all, rather than a
             // launcher that answers every message with an error.
@@ -207,26 +222,9 @@ class AlphaRecall_Chat
         }
 
         $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if ($tenant_id) {
-            $cache_key = "alpharecall_helpdesk_chat_" . $tenant_id;
-            $cached = get_transient($cache_key);
-            if (is_array($cached)) {
-                $config["helpdeskEntries"] = $cached;
-            } else {
-                $client = AlphaRecall_Client::get_instance();
-                $result = $client->list_helpdesk($tenant_id);
-                if (!is_wp_error($result)) {
-                    $entries = array_values(array_filter((array) $result, function ($item) {
-                        return !empty($item["enabled"]);
-                    }));
-                    $config["helpdeskEntries"] = $entries;
-                    set_transient($cache_key, $entries, 300);
-                } else {
-                    // The API is down or slow: no entries for a minute rather
-                    // than one more timeout on every page view.
-                    set_transient($cache_key, [], self::HELPDESK_RETRY_SECONDS);
-                }
-            }
+        // The FAQ switched off (Addestramento) means no list and no API call, as in /chat-config.
+        if ($tenant_id && self::helpdesk_enabled($tenant_settings)) {
+            $config["helpdeskEntries"] = self::faq_entries_for_page(self::helpdesk_entries($tenant_id));
         }
         // The page loads only the launcher (assets/js/chat.js, a few KB, deferred). It
         // loads the stylesheet without blocking the page and the chat itself
@@ -240,18 +238,12 @@ class AlphaRecall_Chat
         $config["appUrl"] = add_query_arg("ver", $asset_version("assets/js/chat-app.js"), ALPHARECALL_PLUGIN_URL . "assets/js/chat-app.js");
         $config["appCssUrl"] = add_query_arg("ver", $asset_version("assets/css/chat.css"), ALPHARECALL_PLUGIN_URL . "assets/css/chat.css");
         $js_version = $asset_version("assets/js/chat.js");
-        // Bind the capability to a site cookie so a copied signature cannot be
-        // replayed from a different browser session.
-        self::ensure_public_session_cookie();
-        // Anonymous clients receive this short-lived anti-abuse capability.
-        // It limits blind API calls but does not authenticate a visitor or
-        // authorize access to visitor-owned resources.
-        $public_signature = self::build_public_signature(
-            (string) ($options["chat_public_token"] ?? "")
-        );
         // Deferred, so it never blocks rendering. Nothing may be attached to this
         // handle with wp_add_inline_script(..., "after"): WordPress would load it
         // blocking again. wp_localize_script below prints before it, which keeps defer.
+        // Everything printed here is the same for every visitor, so a page cache can
+        // serve it to anyone: the nonce, the signature and the logged-in user come
+        // from POST /chat-session (AlphaRecall_Rest::chat_session), never the page.
         wp_enqueue_script(
             "alpharecall-chat",
             ALPHARECALL_PLUGIN_URL . "assets/js/chat.js",
@@ -259,22 +251,21 @@ class AlphaRecall_Chat
             $js_version,
             ["in_footer" => true, "strategy" => "defer"]
         );
-        wp_localize_script(
-            "alpharecall-chat",
-            "AlphaRecallChat",
-            [
-                "restUrl" => esc_url_raw(rest_url("alpharecall/v1")),
-                "streamUrl" => admin_url("admin-ajax.php?action=alpharecall_chat_stream"),
-                "nonce" => wp_create_nonce("wp_rest"),
-                "config" => $config,
-                "user" => $this->get_current_user_data(),
-                "chatSig" => $public_signature["chatSig"],
-                "chatTs" => $public_signature["chatTs"],
-                "chatSigTtl" => self::PUBLIC_SIGNATURE_TTL,
-                "strings" => $this->get_chat_strings($tenant_settings),
-                "language" => (string) ($tenant_settings["response_language"] ?? "it"),
-            ]
-        );
+        // Static settings only (pages with the chat are cacheable): the session, signature, nonce and
+        // user come from POST /chat-session when the chat starts loading.
+        $boot = [
+            "restUrl" => esc_url_raw(rest_url("alpharecall/v1")),
+            "streamUrl" => admin_url("admin-ajax.php?action=alpharecall_chat_stream"),
+            "config" => $config,
+            "chatSigTtl" => self::PUBLIC_SIGNATURE_TTL,
+            "language" => (string) ($tenant_settings["response_language"] ?? "it"),
+        ];
+        // Only the strings that differ from the bundle's Italian defaults; none for an Italian site.
+        $strings = self::strings_for_page($this->get_chat_strings($tenant_settings));
+        if ($strings) {
+            $boot["strings"] = $strings;
+        }
+        wp_localize_script("alpharecall-chat", "AlphaRecallChat", $boot);
     }
 
     /**
@@ -328,181 +319,127 @@ class AlphaRecall_Chat
         return preg_match('/^[a-f0-9]{64}$/', $value) === 1 ? $value : "";
     }
 
+    /**
+     * A session cookie this site issued: 32 random hex characters, then their
+     * tag (an HMAC with the site's salt). Lets the session routes tell a
+     * renewal from a new session without storing sessions; a made-up value,
+     * or a cookie from before 0.2.7, is not one. Signatures do not depend on it.
+     */
+    public static function public_session_cookie_is_issued(string $value): bool
+    {
+        if (preg_match('/^[a-f0-9]{64}$/', $value) !== 1) {
+            return false;
+        }
+        return hash_equals(self::public_session_tag(substr($value, 0, 32)), substr($value, 32));
+    }
+
+    private static function public_session_tag(string $id): string
+    {
+        return substr(hash_hmac("sha256", "alpharecall-session|" . $id, wp_salt("auth")), 0, 32);
+    }
+
     public static function ensure_public_session_cookie(): string
     {
         $existing = self::public_session_cookie();
         if ($existing !== "") {
             return $existing;
         }
-        try {
-            $value = bin2hex(random_bytes(32));
-        } catch (Throwable $e) {
-            return "";
+        return self::issue_public_session_cookie();
+    }
+
+    /**
+     * Mint the session cookie, or renew the one the browser has (same value,
+     * new expiry), so signatures other tabs hold stay valid. Only the session
+     * routes call this (POST /chat-session, GET /chat-signature): a page view
+     * never sets a cookie. Returns "" when no cookie can be sent.
+     */
+    public static function issue_public_session_cookie(): string
+    {
+        $value = self::public_session_cookie();
+        if (!self::public_session_cookie_is_issued($value)) {
+            // None yet, or one from before 0.2.7 (no tag): a new, issued session.
+            try {
+                $id = bin2hex(random_bytes(16));
+            } catch (Throwable $e) {
+                return "";
+            }
+            $value = $id . self::public_session_tag($id);
         }
-        if (!headers_sent()) {
-            setcookie(self::PUBLIC_SESSION_COOKIE, $value, [
-                "expires" => time() + self::PUBLIC_SIGNATURE_TTL,
-                "path" => "/",
-                "secure" => is_ssl(),
-                "httponly" => true,
-                "samesite" => "Lax",
-            ]);
-            $_COOKIE[self::PUBLIC_SESSION_COOKIE] = $value;
+        if (headers_sent()) {
+            // Too late for Set-Cookie: only a session the browser already has can be signed.
+            return self::public_session_cookie();
         }
+        setcookie(self::PUBLIC_SESSION_COOKIE, $value, [
+            "expires" => time() + self::PUBLIC_SESSION_COOKIE_TTL,
+            "path" => "/",
+            "secure" => is_ssl(),
+            "httponly" => true,
+            "samesite" => "Lax",
+        ]);
+        $_COOKIE[self::PUBLIC_SESSION_COOKIE] = $value;
         return $value;
+    }
+
+    /**
+     * The widget's Italian strings. The same file is the bundle's built-in
+     * default (chat-ui/src/strings.ts imports it), so the two cannot drift.
+     */
+    public static function italian_strings(): array
+    {
+        static $strings = null;
+        if ($strings === null) {
+            $file = __DIR__ . "/chat-strings-it.json";
+            $raw = is_readable($file) ? file_get_contents($file) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a file shipped with the plugin.
+            $decoded = is_string($raw) ? json_decode($raw, true) : null;
+            $strings = is_array($decoded) ? $decoded : [];
+        }
+        return $strings;
+    }
+
+    /**
+     * The strings the page must carry: only those that differ from the
+     * bundle's Italian defaults, which the widget merges back in
+     * (getChatStrings() and the launcher's own fallback). An Italian site
+     * sends none, saving about 6.6 KB of inline script on every page.
+     */
+    public static function strings_for_page(array $strings): array
+    {
+        $defaults = self::italian_strings();
+        return array_filter($strings, static function ($value, $key) use ($defaults): bool {
+            return !array_key_exists($key, $defaults) || $defaults[$key] !== $value;
+        }, ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * The FAQ entries as the widget reads them (FAQ tab and starter
+     * questions): id, question, answer and category. The API's bookkeeping
+     * (tenant, source, dates, position) stays out of the page.
+     */
+    public static function faq_entries_for_page(array $entries): array
+    {
+        $out = [];
+        foreach ($entries as $entry) {
+            if (!is_array($entry) || (array_key_exists("enabled", $entry) && empty($entry["enabled"]))) {
+                continue;
+            }
+            $item = [
+                "id" => $entry["id"] ?? null,
+                "question" => (string) ($entry["question"] ?? ""),
+                "answer" => (string) ($entry["answer"] ?? ""),
+            ];
+            if (isset($entry["category"]) && is_string($entry["category"]) && $entry["category"] !== "") {
+                $item["category"] = $entry["category"];
+            }
+            $out[] = $item;
+        }
+        return $out;
     }
 
     private function get_chat_strings(array $tenant_settings): array
     {
         $lang = $tenant_settings["response_language"] ?? "it";
         if ($lang === "it") {
-            return [
-                "greeting" => "Ciao!",
-                "welcomeSubtitle" => "Come posso aiutarti oggi?",
-                "inputPlaceholder" => "Scrivi un messaggio...",
-                "latestMessages" => "Ultimi messaggi",
-                "onlineStatus" => "Online ora, rispondiamo subito",
-                "sendMessage" => "Invia messaggio",
-                "stopGenerating" => "Interrompi",
-                "clearConversation" => "Cancella conversazione",
-                "closeChat" => "Chiudi chat",
-                "muteSounds" => "Disattiva suoni",
-                "unmuteSounds" => "Attiva suoni",
-                "copyMessage" => "Copia",
-                "retryMessage" => "Riprova",
-                "messageInput" => "Scrivi il tuo messaggio",
-                "errorPrefix" => "Errore:",
-                "thinking" => "Sto analizzando le informazioni...",
-                "securityCheck" => "Un attimo, controllo di sicurezza...",
-                "securityCheckFailed" => "Il controllo di sicurezza non è andato a buon fine. Riprova tra poco.",
-                "thinkingLabel" => "Sto analizzando le informazioni",
-                "doneThinking" => "Analisi completata",
-                "thoughtForSeconds" => "Analisi completata in {n} secondi",
-                "thoughtForMinutes" => "Analisi completata in {n} minuti",
-                "thoughtForHours" => "Analisi completata in {n} ore",
-                "thoughtForSecondsOne" => "Analisi completata in 1 secondo",
-                "thoughtForMinutesOne" => "Analisi completata in 1 minuto",
-                "thoughtForHoursOne" => "Analisi completata in 1 ora",
-                "toolStatuses" => [
-                    "appointment" => "Sto controllando l'appuntamento...",
-                    "appointment_get" => "Sto cercando l'appuntamento...",
-                    "appointment_update" => "Sto aggiornando l'appuntamento...",
-                    "appointment_delete" => "Sto annullando l'appuntamento...",
-                    "email_lead" => "Sto salvando i tuoi contatti...",
-                    "email_lead_get" => "Sto cercando i tuoi contatti...",
-                    "email_lead_update" => "Sto aggiornando i tuoi contatti...",
-                    "email_lead_delete" => "Sto rimuovendo i tuoi contatti...",
-                    "contact_form" => "Sto preparando il messaggio...",
-                    "callback_request" => "Sto chiedendo al team di richiamarti...",
-                    "quote_request" => "Sto preparando la tua richiesta di preventivo...",
-                    "newsletter_subscribe" => "Ti sto iscrivendo alla newsletter...",
-                    "product_search" => "Cerco i prodotti più adatti a te...",
-                    "knowledge_search" => "Cerco le informazioni giuste...",
-                    "faq_search" => "Cerco la risposta tra le FAQ...",
-                    "business_info" => "Controllo le informazioni sull'attività...",
-                    "event_list" => "Cerco gli eventi in programma...",
-                    "event_register" => "Sto confermando la tua iscrizione all'evento...",
-                    "coupon_check" => "Sto controllando il codice sconto...",
-                    "feedback" => "Sto salvando il tuo feedback...",
-                    "escalate" => "Sto avvisando il team...",
-                    "clarify" => "Preparo una domanda per te...",
-                    "display" => "Metto in ordine i risultati...",
-                    "default" => "Ci sto lavorando...",
-                ],
-                "preChatTitle" => "Ci siamo quasi",
-                "preChatSubtitle" => "Lasciaci i tuoi dati e inviamo il messaggio.",
-                "nameLabel" => "Nome",
-                "namePlaceholder" => "Come ti chiami?",
-                "emailLabel" => "Email",
-                "emailPlaceholder" => "nome@azienda.it",
-                "notifyOptIn" => "Avvisami via email quando arriva una risposta",
-                "marketingOptIn" => "Ogni tanto mandami novità e offerte via email",
-                "startChat" => "Invia il messaggio",
-                "privacyConsentText" => "Ho letto e accetto l'",
-                "privacyNoticeLinkLabel" => "informativa sulla privacy",
-                "privacyNoticeFooter" => "Usando la chat accetti l'",
-                "chatConsentLabel" => "Acconsento al trattamento dei dati necessari per usare questa chat.",
-                "nameRequired" => "Inserisci il tuo nome.",
-                "emailRequired" => "Inserisci la tua email.",
-                "emailInvalid" => "Inserisci un indirizzo email valido.",
-                "consentRequired" => "Ci serve il tuo consenso per inviare il messaggio.",
-                "registrationError" => "Non siamo riusciti a salvare i tuoi dati. Riprova.",
-                "savingConsent" => "Un attimo...",
-                "consentDismissLabel" => "Torna alla chat",
-                "consentCardTitle" => "Ci serve il tuo consenso",
-                "consentCardBody" => "Per continuare devo {purpose}.",
-                "consentCardSummaryTitle" => "Cosa salveremo",
-                "consentCardPrivacy" => "Leggi l'informativa sulla privacy",
-                "consentCardAccept" => "Acconsento",
-                "consentCardDecline" => "Non ora",
-                "consentCardAccepted" => "Grazie, consenso registrato.",
-                "consentCardDeclined" => "Va bene, non salverò i tuoi dati.",
-                "consentCardExpired" => "Questa richiesta è scaduta. Chiedimelo di nuovo in chat.",
-                "consentCardError" => "Non siamo riusciti a registrare la tua scelta. Riprova.",
-                "consentCardRetry" => "Riprova",
-                "consentAcceptedMessage" => "Va bene, procedi pure.",
-                "consentDeclinedMessage" => "No grazie, preferisco non lasciare i miei dati.",
-                "consentFieldName" => "Nome",
-                "consentFieldEmail" => "Email",
-                "consentFieldPhone" => "Telefono",
-                "from" => "Da",
-                "to" => "A",
-                "sortBy" => "Ordina per",
-                "noDataAvailable" => "Ancora nessun dato",
-                "next" => "Avanti",
-                "complete" => "Concludi",
-                "step" => "Passo",
-                "chatTab" => "Chat",
-                "launcherPeek" => "Domande? Scrivici",
-                "launcherAskName" => "Chiedi a {name}",
-                "launcherAskUs" => "Chiedi a noi",
-                "launcherReplyTime" => "Risponde in pochi secondi",
-                "launcherAskPlaceholder" => "Fai una domanda...",
-                "faqTab" => "Domande",
-                "faqSearchPlaceholder" => "Cerca una risposta...",
-                "faqClearSearch" => "Cancella ricerca",
-                "faqEmptyTitle" => "Ancora nessuna FAQ",
-                "faqEmptyDesc" => "Le risposte alle domande più comuni arriveranno presto.",
-                "faqNoResults" => "Nessuna domanda corrisponde alla ricerca.",
-                "faqAskAbout" => "Chiedi in chat",
-                "faqGeneralCategory" => "Generale",
-                "faqHomeTitle" => "Come possiamo aiutarti?",
-                "faqTopQuestions" => "Le più cercate",
-                "faqBrowseTopics" => "Sfoglia per argomento",
-                "faqBack" => "Indietro",
-                "faqAnswerCount" => "{n} risposte",
-                "faqAnswerCountOne" => "1 risposta",
-                "faqResultsCount" => "{n} risultati",
-                "faqResultsCountOne" => "1 risultato",
-                "humanReplyLabel" => "Risposta dal team",
-                "humanHandlingLabel" => "Ti risponde il team · IA in pausa",
-                "copiedLabel" => "Copiato",
-                "dismissLabel" => "Chiudi",
-                "moreOptions" => "Altre opzioni",
-                "welcomeIntro" => "Ciao, sono {name}.",
-                "welcomeHelp" => "Come posso aiutarti?",
-                "aiDisclosure" => "Stai parlando con un assistente virtuale basato su intelligenza artificiale",
-                "aiDisclosureHuman" => "Le risposte dell'assistente virtuale sono generate con intelligenza artificiale",
-                "privacyShort" => "Privacy",
-                "faqAskAssistant" => "Non trovi? Chiedi a {name}",
-                "faqViewLabel" => "Domande frequenti",
-                "connectionError" => "Connessione persa, il messaggio non è partito.",
-                "replyError" => "Al momento non riesco a rispondere. Riprova tra poco.",
-                "noReplyError" => "{name} non ha risposto. Riprova.",
-                "rateLimitError" => "Stai scrivendo un po' troppo in fretta. Aspetta qualche secondo e riprova.",
-                "sourcesLabel" => "Fonti",
-                "workingLabel" => "{name} sta rispondendo",
-                "rateChat" => "Valuta la conversazione",
-                "personaStatus" => "{business} · risponde subito",
-                "hoursOpenUntil" => "Aperto · chiude alle {time}",
-                "hoursOpensToday" => "Chiuso · apre alle {time}",
-                "hoursOpensTomorrow" => "Chiuso · apre domani alle {time}",
-                "hoursOpensDay" => "Chiuso · apre {day} alle {time}",
-                "hoursClosed" => "Chiuso",
-                "callBusiness" => "Chiama",
-                "emailBusiness" => "Scrivi un'email",
-                "directionsBusiness" => "Indicazioni",
-            ];
+            return self::italian_strings();
         }
         return [
             "greeting" => "Hi there!",
@@ -653,7 +590,8 @@ class AlphaRecall_Chat
         ];
     }
 
-    private function get_current_user_data()
+    /** The logged-in user the widget pre-fills (POST /chat-session only, never the page). */
+    public static function current_user_data(): ?array
     {
         if (!is_user_logged_in()) {
             return null;
@@ -702,7 +640,115 @@ class AlphaRecall_Chat
         if (class_exists("AlphaRecall_Connect") && !AlphaRecall_Connect::has_consent()) {
             return false;
         }
-        return self::plan_allows_chat(self::plan_features());
+        return self::plan_allows_chat(self::widget_plan_features());
+    }
+
+    /**
+     * plan_features() for the visitor's side (page render, shortcode, chat
+     * stream). When the hourly cache has expired, the last plan the API gave
+     * (up to a day old) is served and a background request refreshes it, so
+     * no visitor waits for the API. With nothing stored, the fetch waits at
+     * most PAGE_FETCH_TIMEOUT seconds instead of the client's 20.
+     */
+    public static function widget_plan_features(): array
+    {
+        if (!is_array(get_transient("alpharecall_plan_features"))) {
+            $last = AlphaRecall_Client::last_plan_features();
+            if ($last !== null) {
+                self::schedule_widget_refresh();
+                return $last;
+            }
+        }
+        $client = AlphaRecall_Client::get_instance();
+        return $client->with_timeout_cap(self::PAGE_FETCH_TIMEOUT, static fn(): array => self::plan_features());
+    }
+
+    /** Whether the FAQ is on (Addestramento); a site saved before the setting existed has it on. */
+    private static function helpdesk_enabled(array $tenant_settings): bool
+    {
+        return !array_key_exists("helpdesk_enabled", $tenant_settings) || !empty($tenant_settings["helpdesk_enabled"]);
+    }
+
+    /**
+     * The enabled FAQ entries for the widget: from the five-minute cache, else
+     * the last list fetched (refreshed in the background), else from the API
+     * with the page-render wait.
+     */
+    public static function helpdesk_entries(int $tenant_id): array
+    {
+        $cached = get_transient("alpharecall_helpdesk_chat_" . $tenant_id);
+        if (is_array($cached)) {
+            return $cached;
+        }
+        $last = get_transient(self::HELPDESK_LAST_PREFIX . $tenant_id);
+        if (is_array($last)) {
+            self::schedule_widget_refresh();
+            return $last;
+        }
+        $client = AlphaRecall_Client::get_instance();
+        return $client->with_timeout_cap(self::PAGE_FETCH_TIMEOUT, static fn(): array => self::fetch_helpdesk_entries($tenant_id));
+    }
+
+    private static function fetch_helpdesk_entries(int $tenant_id): array
+    {
+        $cache_key = "alpharecall_helpdesk_chat_" . $tenant_id;
+        $result = AlphaRecall_Client::get_instance()->list_helpdesk($tenant_id);
+        if (is_wp_error($result)) {
+            // The API is down or slow: the last list (or none) for a minute
+            // rather than one more timeout on every page view.
+            $last = get_transient(self::HELPDESK_LAST_PREFIX . $tenant_id);
+            $fallback = is_array($last) ? $last : [];
+            set_transient($cache_key, $fallback, self::HELPDESK_RETRY_SECONDS);
+            return $fallback;
+        }
+        $entries = array_values(array_filter((array) $result, function ($item) {
+            return !empty($item["enabled"]);
+        }));
+        set_transient($cache_key, $entries, self::HELPDESK_TTL);
+        set_transient(self::HELPDESK_LAST_PREFIX . $tenant_id, $entries, self::HELPDESK_LAST_TTL);
+        return $entries;
+    }
+
+    /**
+     * deleted_transient: the plan cache is dropped on purpose after a checkout
+     * or a plan change, the FAQ cache after an FAQ edit (AlphaRecall_Rest).
+     * Their stored copies go too, so the next page asks the API instead of
+     * serving what was just replaced. Expiry does not fire this action.
+     */
+    public static function forget_stored_copy(string $transient): void
+    {
+        if ($transient === "alpharecall_plan_features") {
+            delete_transient(AlphaRecall_Client::PLAN_LAST_TRANSIENT);
+        } elseif (preg_match('/^alpharecall_helpdesk_chat_(\d+)$/', $transient, $match) === 1) {
+            delete_transient(self::HELPDESK_LAST_PREFIX . $match[1]);
+        }
+    }
+
+    private static function schedule_widget_refresh(): void
+    {
+        // One pending event at a time; WordPress runs it from a non-blocking loopback request.
+        if (!wp_next_scheduled(self::REFRESH_HOOK)) {
+            wp_schedule_single_event(time(), self::REFRESH_HOOK);
+        }
+    }
+
+    /**
+     * REFRESH_HOOK: fetch what a page served stale. Nobody waits on this
+     * request, so the client's own timeouts apply. A failed plan fetch sets
+     * PLAN_RETRY_TRANSIENT (plan_features()), a failed FAQ fetch its own
+     * one-minute stand-in, so an API outage costs one try a minute.
+     */
+    public static function refresh_widget_data(): void
+    {
+        if (!is_array(get_transient("alpharecall_plan_features")) && !get_transient(self::PLAN_RETRY_TRANSIENT)) {
+            self::plan_features();
+        }
+        $options = AlphaRecall_Settings::get_options();
+        $tenant_id = (int) ($options["tenant_id"] ?? 0);
+        if ($tenant_id && self::helpdesk_enabled((array) ($options["tenant_settings"] ?? []))
+            && !is_array(get_transient("alpharecall_helpdesk_chat_" . $tenant_id))) {
+            self::fetch_helpdesk_entries($tenant_id);
+        }
     }
 
     /**
@@ -1146,8 +1192,8 @@ class AlphaRecall_Chat
     /**
      * Prova (the admin's own test chat) shows what the answer used, so it gets
      * the whole reply. Only a logged-in plugin admin whose request says it is
-     * Prova: the REST nonce alone is public (every visitor's widget has one),
-     * and the header alone is something any visitor can send.
+     * Prova: a logged-out REST nonce is public (the same for every guest), and
+     * the header alone is something any visitor can send.
      */
     public static function wants_full_chat_reply($request): bool
     {

@@ -1,4 +1,10 @@
-AlphaRecall changelog: versions before 0.2.5. The current versions are in readme.txt.
+AlphaRecall changelog: versions before 0.2.7. The current versions are in readme.txt.
+
+= 0.2.5 =
+* New chat button shapes: Si apre (the default), Volto, Volto e frase and Barra domanda. Opening hours are set in a week editor instead of free text, and a new setting, Full screen on phones (on by default), when turned off opens the chat as a sheet that leaves the top of the page in view.
+* Chat cards: a card the visitor answered stays answered after a reload, guided questions treat "Altri servizi" as a choice, a full event says so, dates and numbers follow the widget's language, and the visitor can add a missing name, phone or e-mail to a request.
+* Dashboard: a new menu icon (a chat bubble with the AlphaRecall A); deleting a request or booking asks first, Today counts every chat waiting for a person, and the menus work from the keyboard.
+* Reliability: visitor pages no longer wait when the service is unreachable, WooCommerce product updates are retried instead of dropped, and notification e-mails survive a service error.
 
 = 0.2.4 =
 * Personalizzazione: the widget settings are split into five tabs (Aspetto, Assistente, Benvenuto, Pulsante, Altro) instead of one long page. Opening a tab turns the preview to what it changes, and a text you are still editing stays as it is when you switch tab.

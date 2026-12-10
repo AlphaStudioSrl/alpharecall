@@ -1,0 +1,41 @@
+{
+  "files": {
+    "js/chat-card-map.js": {
+      "sources": [
+        "src/components/tool-ui/geo-map/basemap-layer.tsx",
+        "src/components/tool-ui/geo-map/bundle.ts",
+        "src/components/tool-ui/geo-map/geo-map-engine.tsx",
+        "src/components/tool-ui/geo-map/geo-map-icons.ts",
+        "src/components/tool-ui/geo-map/geo-map-overlays.tsx",
+        "src/components/tool-ui/geo-map/leaflet-react.tsx",
+        "src/components/tool-ui/geo-map/leaflet-styles.ts",
+        "src/lib/card-bundle-shared.ts"
+      ],
+      "packages": [
+        "kdbush@4.0.2",
+        "leaflet@1.9.4",
+        "supercluster@8.0.1"
+      ]
+    }
+  },
+  "packages": [
+    {
+      "name": "kdbush",
+      "version": "4.0.2",
+      "license": "ISC",
+      "repository": "https://github.com/mourner/kdbush"
+    },
+    {
+      "name": "leaflet",
+      "version": "1.9.4",
+      "license": "BSD-2-Clause",
+      "repository": "https://github.com/Leaflet/Leaflet"
+    },
+    {
+      "name": "supercluster",
+      "version": "8.0.1",
+      "license": "ISC",
+      "repository": "https://github.com/mapbox/supercluster"
+    }
+  ]
+}

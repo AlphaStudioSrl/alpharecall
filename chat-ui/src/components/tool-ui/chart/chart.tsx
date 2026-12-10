@@ -1,36 +1,58 @@
 "use client";
 
-import { useMemo, useCallback, memo } from "react";
 import {
-  BarChart,
-  LineChart,
-  Bar,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-} from "recharts";
+  lazy,
+  memo,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
-import {
-  cn,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  ChartLegend,
-  ChartLegendContent,
-  type ChartConfig,
-} from "./_adapter";
+import { cn } from "@/lib/utils";
+import { loadChartPlot } from "@/lib/card-bundles";
+import { ChartPlotPlaceholder } from "./chart-plot-box";
 import "../shared/tool-cards.css";
 import type { ChartProps } from "./schema";
 
-// The tenant color first, then lighter mixes of it and two neutrals.
-const DEFAULT_COLORS = [
-  "var(--ar-brand, var(--chart-1))",
-  "color-mix(in srgb, var(--ar-brand, var(--chart-1)) 60%, var(--ar-panel, #fff))",
-  "color-mix(in srgb, var(--ar-brand, var(--chart-1)) 35%, var(--ar-panel, #fff))",
-  "var(--ar-ink-3, var(--chart-4))",
-  "var(--ar-ink-2, var(--chart-5))",
-];
+// Recharts loads with the first chart (in the widget, as its own script, see
+// src/lib/card-bundles-script.ts): meanwhile the card shows its title and a box
+// of the plot's size, so nothing moves when the bars appear.
+const ChartPlot = lazy(loadChartPlot);
+
+// Data arrays already drawn in: a chart re-mounted with the same tool result
+// (thread re-render, tab switch) shows its final state instead of growing the
+// bars from zero again.
+const drawnData = new WeakSet<object>();
+
+/**
+ * Whether recharts should animate this mount: only the first time a data set
+ * is shown, never under reduced motion or inside a widget whose motion style
+ * is "none" (that setting only stops CSS animations; recharts animates in JS).
+ */
+function useChartAnimation(data: object, animate: boolean) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(
+    () =>
+      animate &&
+      !drawnData.has(data) &&
+      !(
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      ),
+  );
+  // Before paint, so a still chart never shows a first animated frame.
+  useLayoutEffect(() => {
+    if (active && sectionRef.current?.closest('[data-motion="none"]')) {
+      setActive(false);
+    }
+  }, [active]);
+  useEffect(() => {
+    drawnData.add(data);
+  }, [data]);
+  return { sectionRef, active };
+}
 
 export const Chart = memo(function Chart({
   id,
@@ -45,125 +67,16 @@ export const Chart = memo(function Chart({
   showGrid = true,
   className,
   onDataPointClick,
+  animate = true,
 }: ChartProps) {
-  const palette = colors?.length ? colors : DEFAULT_COLORS;
-
-  const seriesColors = useMemo(
-    () =>
-      series.map(
-        (seriesItem, index) =>
-          seriesItem.color ?? palette[index % palette.length],
-      ),
-    [series, palette],
-  );
-
-  const chartConfig: ChartConfig = useMemo(
-    () =>
-      Object.fromEntries(
-        series.map((seriesItem, index) => [
-          seriesItem.key,
-          {
-            label: seriesItem.label,
-            color: seriesColors[index],
-          },
-        ]),
-      ),
-    [series, seriesColors],
-  );
-
-  const handleDataPointClick = useCallback(
-    (
-      seriesKey: string,
-      seriesLabel: string,
-      payload: Record<string, unknown>,
-      index: number,
-    ) => {
-      onDataPointClick?.({
-        seriesKey,
-        seriesLabel,
-        xValue: payload[xKey],
-        yValue: payload[seriesKey],
-        index,
-        payload,
-      });
-    },
-    [onDataPointClick, xKey],
-  );
-
-  const ChartComponent = type === "bar" ? BarChart : LineChart;
-
-  const chartContent = (
-    <ChartContainer
-      config={chartConfig}
-      className="ar-chart min-h-[200px] w-full"
-      data-tool-ui-id={id}
-    >
-      <ChartComponent data={data} accessibilityLayer>
-        {showGrid && <CartesianGrid vertical={false} stroke="var(--ar-fill-2)" />}
-        <XAxis
-          dataKey={xKey}
-          tickLine={false}
-          tickMargin={10}
-          axisLine={false}
-          tick={{ fontSize: 11, fill: "var(--ar-ink-3)" }}
-        />
-        <YAxis
-          tickLine={false}
-          axisLine={false}
-          tickMargin={10}
-          width={36}
-          tick={{ fontSize: 11, fill: "var(--ar-ink-3)" }}
-        />
-        <ChartTooltip content={<ChartTooltipContent className="ar-chart-tip" />} />
-        {showLegend && <ChartLegend content={<ChartLegendContent />} />}
-
-        {type === "bar" &&
-          series.map((s, i) => (
-            <Bar
-              key={s.key}
-              dataKey={s.key}
-              fill={seriesColors[i]}
-              radius={6}
-              onClick={(data) =>
-                handleDataPointClick(s.key, s.label, data.payload, data.index)
-              }
-              cursor={onDataPointClick ? "pointer" : undefined}
-            />
-          ))}
-
-        {type === "line" &&
-          series.map((s, i) => (
-            <Line
-              key={s.key}
-              dataKey={s.key}
-              type="monotone"
-              stroke={seriesColors[i]}
-              strokeWidth={2}
-              dot={{ r: 4, cursor: onDataPointClick ? "pointer" : undefined }}
-              activeDot={{
-                r: 6,
-                cursor: onDataPointClick ? "pointer" : undefined,
-                // Recharts types are incorrect - onClick receives (event, dotData) at runtime
-                onClick: ((
-                  _: unknown,
-                  dotData: { payload: Record<string, unknown>; index: number },
-                ) => {
-                  handleDataPointClick(
-                    s.key,
-                    s.label,
-                    dotData.payload,
-                    dotData.index,
-                  );
-                }) as unknown as React.MouseEventHandler,
-              }}
-            />
-          ))}
-      </ChartComponent>
-    </ChartContainer>
+  const { sectionRef, active: animationActive } = useChartAnimation(
+    data,
+    animate,
   );
 
   return (
     <section
+      ref={sectionRef}
       className={cn("ar-card ar-chart-card", className)}
       data-tool-ui-id={id}
       data-slot="chart"
@@ -177,7 +90,22 @@ export const Chart = memo(function Chart({
           </div>
         </div>
       )}
-      <div className="ar-chart-plot">{chartContent}</div>
+      <div className="ar-chart-plot">
+        <Suspense fallback={<ChartPlotPlaceholder />}>
+          <ChartPlot
+            id={id}
+            type={type}
+            data={data}
+            xKey={xKey}
+            series={series}
+            colors={colors}
+            showLegend={showLegend}
+            showGrid={showGrid}
+            onDataPointClick={onDataPointClick}
+            animationActive={animationActive}
+          />
+        </Suspense>
+      </div>
     </section>
   );
 });

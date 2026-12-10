@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -49,7 +49,7 @@ const SVG_VARIANTS: Variants = {
   },
 };
 
-const LanguagesIcon = forwardRef<LanguagesIconHandle, LanguagesIconProps>(
+const LanguagesIcon = /* @__PURE__ */ forwardRef<LanguagesIconHandle, LanguagesIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const svgControls = useAnimation();
     const pathControls = useAnimation();
@@ -96,67 +96,67 @@ const LanguagesIcon = forwardRef<LanguagesIconHandle, LanguagesIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <motion.svg
-          animate={svgControls}
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          variants={SVG_VARIANTS}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <motion.path
-            animate={pathControls}
-            custom={3}
-            d="m5 8 6 6"
-            variants={PATH_VARIANTS}
-          />
-          <motion.path
-            animate={pathControls}
-            custom={2}
-            d="m4 14 6-6 3-3"
-            variants={PATH_VARIANTS}
-          />
-          <motion.path
-            animate={pathControls}
-            custom={1}
-            d="M2 5h12"
-            variants={PATH_VARIANTS}
-          />
-          <motion.path
-            animate={pathControls}
-            custom={0}
-            d="M7 2h1"
-            variants={PATH_VARIANTS}
-          />
-          <motion.path
-            animate={pathControls}
-            custom={3}
-            d="m22 22-5-10-5 10"
-            variants={PATH_VARIANTS}
-          />
-          <motion.path
-            animate={pathControls}
-            custom={3}
-            d="M14 18h6"
-            variants={PATH_VARIANTS}
-          />
-        </motion.svg>
-      </div>
+          <m.svg
+            animate={svgControls}
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            variants={SVG_VARIANTS}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <m.path
+              animate={pathControls}
+              custom={3}
+              d="m5 8 6 6"
+              variants={PATH_VARIANTS}
+            />
+            <m.path
+              animate={pathControls}
+              custom={2}
+              d="m4 14 6-6 3-3"
+              variants={PATH_VARIANTS}
+            />
+            <m.path
+              animate={pathControls}
+              custom={1}
+              d="M2 5h12"
+              variants={PATH_VARIANTS}
+            />
+            <m.path
+              animate={pathControls}
+              custom={0}
+              d="M7 2h1"
+              variants={PATH_VARIANTS}
+            />
+            <m.path
+              animate={pathControls}
+              custom={3}
+              d="m22 22-5-10-5 10"
+              variants={PATH_VARIANTS}
+            />
+            <m.path
+              animate={pathControls}
+              custom={3}
+              d="M14 18h6"
+              variants={PATH_VARIANTS}
+            />
+          </m.svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-LanguagesIcon.displayName = "LanguagesIcon";
 
 export { LanguagesIcon };

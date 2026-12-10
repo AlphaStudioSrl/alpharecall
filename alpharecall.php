@@ -3,7 +3,7 @@
  * Plugin Name:       AlphaRecall – AI Chatbot for Customer Support & WooCommerce
  * Plugin URI:        https://alpharecall.com/
  * Description:       Site assistant that answers from your content, takes requests and bookings, and works with your WooCommerce store (products, order status, coupons). Answers as cards, training in wp-admin. Requires an AlphaRecall account (starts with a free trial).
- * Version:           0.2.5
+ * Version:           0.2.7
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            ALPHA STUDIO SRLS
@@ -18,7 +18,7 @@ if (!defined("ABSPATH")) {
     exit;
 }
 
-define("ALPHARECALL_PLUGIN_VERSION", "0.2.5");
+define("ALPHARECALL_PLUGIN_VERSION", "0.2.7");
 define("ALPHARECALL_PLUGIN_PATH", plugin_dir_path(__FILE__));
 define("ALPHARECALL_PLUGIN_URL", plugin_dir_url(__FILE__));
 
@@ -93,6 +93,20 @@ add_action("plugins_loaded", function () {
     AlphaRecall_Support_Role::maybe_upgrade();
 });
 
+// After an update, empty the site's page caches once: pages cached by an earlier
+// version carry its widget config (up to 0.2.6, a visitor's nonce and signature).
+// admin_init for updates from wp-admin, wp-cron for automatic ones; the upgrader
+// hook covers later updates in the request that installs them. Each only claims
+// the version and schedules one wp-cron event, which does the purge.
+add_action(AlphaRecall_Settings::PAGE_CACHE_PURGE_HOOK, [AlphaRecall_Settings::class, "run_scheduled_page_cache_purge"]);
+add_action("admin_init", [AlphaRecall_Settings::class, "purge_page_caches_after_update"]);
+add_action("init", function () {
+    if (wp_doing_cron()) {
+        AlphaRecall_Settings::purge_page_caches_after_update();
+    }
+}, 99);
+add_action("upgrader_process_complete", [AlphaRecall_Settings::class, "purge_page_caches_on_upgrade"], 10, 2);
+
 register_activation_hook(__FILE__, function () {
     AlphaRecall_Settings::activate();
     AlphaRecall_Report::add_rewrite_rule();
@@ -105,6 +119,7 @@ register_activation_hook(__FILE__, function () {
 register_deactivation_hook(__FILE__, function () {
     AlphaRecall_WooCommerce::deactivate();
     AlphaRecall_Content_Sync::deactivate();
+    wp_clear_scheduled_hook(AlphaRecall_Chat::REFRESH_HOOK);
     $roles = wp_roles();
     foreach (array_keys($roles->roles) as $slug) {
         if ($slug === AlphaRecall_Support_Role::ROLE) {

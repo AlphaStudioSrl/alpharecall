@@ -129,12 +129,29 @@ export function syncWpMenu(section: SectionId, title?: string): void {
 
 /**
  * @param navigate switches the app to a route; see NavigateFn.
+ * @param warm optional: told about a link to one of our pages under the
+ *   pointer or focus, before any click, so its page chunk can be fetched.
  * @returns a teardown function.
  */
-export function installWpMenuNavigation(navigate: NavigateFn): () => void {
+export function installWpMenuNavigation(
+  navigate: NavigateFn,
+  warm?: (route: NavRoute, params: Record<string, string>) => void
+): () => void {
   const menu = document.getElementById("adminmenu");
   const app = document.getElementById("alpharecall-admin-app");
   adoptCurrentEntry();
+
+  // The WordPress sidebar is outside React: NavLink's own warm-up does not
+  // reach it. One check per link entered, not per pixel moved.
+  let warmed: HTMLAnchorElement | null = null;
+  const onHover = (event: Event) => {
+    if (!warm) return;
+    const link = (event.target as Element | null)?.closest?.<HTMLAnchorElement>("a");
+    if (!link || link === warmed) return;
+    warmed = link;
+    const route = routeFromUrl(link.href);
+    if (route) warm(route, pageParamsFromUrl(link.href));
+  };
 
   const onClick = (event: MouseEvent) => {
     // Middle-click, ctrl-click and friends mean "open elsewhere" -- leave them.
@@ -166,9 +183,8 @@ export function installWpMenuNavigation(navigate: NavigateFn): () => void {
     }
     event.preventDefault();
     if (menu?.contains(link)) markCurrent(link);
-    // A real page load started at the top; keep that.
-    const main = document.querySelector<HTMLElement>("[data-admin-ready]");
-    if (main) main.scrollTop = 0;
+    // The frame puts the new page at the top (admin-shell.tsx), as a real
+    // page load would, after React has drawn it.
   };
 
   const onPopState = () => {
@@ -192,9 +208,15 @@ export function installWpMenuNavigation(navigate: NavigateFn): () => void {
   menu?.addEventListener("click", onClick);
   app?.addEventListener("click", onClick);
   window.addEventListener("popstate", onPopState);
+  if (warm) {
+    menu?.addEventListener("pointerover", onHover);
+    menu?.addEventListener("focusin", onHover);
+  }
   return () => {
     menu?.removeEventListener("click", onClick);
     app?.removeEventListener("click", onClick);
     window.removeEventListener("popstate", onPopState);
+    menu?.removeEventListener("pointerover", onHover);
+    menu?.removeEventListener("focusin", onHover);
   };
 }

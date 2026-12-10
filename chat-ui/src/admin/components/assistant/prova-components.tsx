@@ -1,6 +1,5 @@
-import { isValidElement, type CSSProperties, type ComponentProps, type ReactNode } from "react";
+import { isValidElement, type CSSProperties, type ReactNode } from "react";
 import { useApp } from "@/admin/app-context";
-import { markdownComponents } from "@/components/tambo/markdown-components";
 import { ToolSlotBoundary } from "@/components/chat/tool-slot";
 import { TableCard } from "@/components/generative-ui/table-card";
 import { Chart } from "@/components/tool-ui/chart";
@@ -89,7 +88,7 @@ export function ProvaComponentPreview({ component }: { component: Record<string,
 }
 
 /** The plain text inside a table cell. */
-function textOf(node: ReactNode): string {
+export function textOf(node: ReactNode): string {
   if (node == null || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(textOf).join("");
@@ -106,18 +105,3 @@ export function isFigure(text: string): boolean {
   const value = text.trim();
   return value.length > 0 && value.length <= 24 && /\d/.test(value) && /^[\d\s.,:/%+\-–×x€$£()]+$/i.test(value);
 }
-
-/** The answer's markdown as the chat draws it, with figures kept whole in tables. */
-export const provaMarkdownComponents = {
-  ...markdownComponents,
-  th: ({ children, style }: ComponentProps<"th">) => (
-    <th className="border border-border bg-muted px-4 py-2 font-semibold" style={style} data-figure={isFigure(textOf(children)) ? "" : undefined}>
-      {children}
-    </th>
-  ),
-  td: ({ children, style }: ComponentProps<"td">) => (
-    <td className="border border-border px-4 py-2" style={style} data-figure={isFigure(textOf(children)) ? "" : undefined}>
-      {children}
-    </td>
-  ),
-};

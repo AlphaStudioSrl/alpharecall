@@ -69,6 +69,8 @@ export function recordBundleContents(name: string): Plugin {
       const files: Record<string, { sources: string[]; packages: string[] }> = {};
       for (const file of Object.values(bundle)) {
         if (file.type !== "chunk") continue;
+        // An empty chunk (a page module whose code all moved into shared chunks) is never written to disk.
+        if (!file.code.trim()) continue;
         const sources = new Set<string>();
         const used = new Set<string>();
         for (const [rawId, module] of Object.entries(file.modules)) {

@@ -15,6 +15,16 @@ class AlphaRecall_Client
     private string $resolved_tenant_key = "";
     /** Status and Retry-After of the last API answer in this PHP request (see AlphaRecall_Rest::relay_rate_limit). */
     private static ?array $last_upstream = null;
+    /** While set (with_timeout_cap()), the longest a GET waits for the API. */
+    private ?int $timeout_cap = null;
+    /**
+     * The last plan fetched from the API. It outlives the hourly
+     * alpharecall_plan_features so a page render can serve it while a
+     * background request refreshes it (AlphaRecall_Chat::plan_features()),
+     * but only for a day: wp-cron may not run on this site.
+     */
+    public const PLAN_LAST_TRANSIENT = "alpharecall_plan_features_last";
+    public const PLAN_LAST_TTL = 86400;
 
     public static function get_instance(): AlphaRecall_Client
     {
@@ -205,7 +215,39 @@ class AlphaRecall_Client
             $ttl = 10 * MINUTE_IN_SECONDS;
         }
         set_transient("alpharecall_plan_features", $plan, $ttl);
+        set_transient(self::PLAN_LAST_TRANSIENT, $plan, self::PLAN_LAST_TTL);
         return $plan;
+    }
+
+    /**
+     * The last plan the API gave for this connection, up to a day old; null
+     * when there is none or it belongs to another connection (api base,
+     * tenant, domain).
+     */
+    public static function last_plan_features(): ?array
+    {
+        $last = get_transient(self::PLAN_LAST_TRANSIENT);
+        if (!is_array($last) || !array_key_exists("features", $last) || ($last["_scope"] ?? "") !== self::plan_feature_scope()) {
+            return null;
+        }
+        return $last;
+    }
+
+    /**
+     * Run $call with every GET it makes cut to $seconds: a page render must not
+     * hold the visitor's HTML for the default 20 s while the API is slow. POSTs
+     * (enrolment, which the API answers only after calling the site back) keep
+     * their own wait.
+     */
+    public function with_timeout_cap(int $seconds, callable $call): mixed
+    {
+        $previous = $this->timeout_cap;
+        $this->timeout_cap = $seconds;
+        try {
+            return $call();
+        } finally {
+            $this->timeout_cap = $previous;
+        }
     }
 
     /**
@@ -1497,6 +1539,9 @@ class AlphaRecall_Client
             return new WP_Error("alpharecall_no_base", "API base URL is not configured.");
         }
         $url = $base . $path;
+        if ($this->timeout_cap !== null && $method === "GET") {
+            $timeout = min($timeout, $this->timeout_cap);
+        }
         $args = [
             "method" => $method,
             "timeout" => $timeout,

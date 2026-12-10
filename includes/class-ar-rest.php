@@ -10,6 +10,15 @@ class AlphaRecall_Rest
     private const CHAT_RATE_LIMIT_WINDOW = 60;
     private const CHAT_RATE_LIMIT_PER_IP = 60;
     private const CHAT_RATE_LIMIT_PER_SIG = 120;
+    /**
+     * Sessions minted per address a minute (POST /chat-session, GET /chat-signature).
+     * The widget asks once per browser tab and then about once an hour.
+     */
+    // New sessions per address (IPv6: per /64) a minute. Renewals of a session this
+    // site issued are counted per session instead: behind a reverse proxy with no
+    // trusted proxy set, every visitor shares one REMOTE_ADDR.
+    private const SESSION_RATE_LIMIT_PER_IP = 120;
+    private const SESSION_RENEWALS_PER_SESSION = 30;
     private const PUBLIC_MAX_BODY_BYTES = 262144;
     private const ANALYTICS_KINDS = ["conversation", "tool_use", "workflow_invocation"];
     private const ANALYTICS_MAX_DEPTH = 4;
@@ -169,10 +178,19 @@ class AlphaRecall_Rest
             "callback" => [$this, "chat_config"],
         ]);
 
+        // The widget's session (0.2.7): pages carry no per-visitor value, so the
+        // widget asks here when the chat is wanted. The callback enforces the
+        // audience, same-origin access and a per-address rate limit; the
+        // returned capability is still not visitor authentication.
+        register_rest_route("alpharecall/v1", "/chat-session", [
+            "methods" => "POST",
+            "permission_callback" => "__return_true",
+            "callback" => [$this, "chat_session"],
+        ]);
+
+        // Assistente > Prova, and widget code from before 0.2.7 still cached in a browser.
         register_rest_route("alpharecall/v1", "/chat-signature", [
             "methods" => "GET",
-            // The callback enforces same-origin access and a scoped rate limit;
-            // the returned capability is still not visitor authentication.
             "permission_callback" => "__return_true",
             "callback" => [$this, "refresh_chat_signature"],
         ]);
@@ -449,6 +467,13 @@ class AlphaRecall_Rest
             "methods" => "GET",
             "permission_callback" => [$this, "require_support"],
             "callback" => [$this, "chat_thread_counts"],
+        ]);
+        // The bell and the Inbox count in one request (notifications_summary).
+        // Same permission as each route it stands for; those routes stay.
+        register_rest_route("alpharecall/v1", "/notifications/summary", [
+            "methods" => "GET",
+            "permission_callback" => [$this, "require_support"],
+            "callback" => [$this, "notifications_summary"],
         ]);
         register_rest_route("alpharecall/v1", "/chat-threads/read", [
             "methods" => "POST",
@@ -1502,6 +1527,7 @@ class AlphaRecall_Rest
         ["GET", "/conversations", "list_conversations", "require_support"],
         ["GET", "/chat-threads", "list_chat_threads", "require_support"],
         ["GET", "/chat-threads/counts", "chat_thread_counts", "require_support"],
+        ["GET", "/notifications/summary", "notifications_summary", "require_support"],
         ["POST", "/chat-threads/read", "read_chat_threads", "require_support"],
         ["GET", "/chat-threads/(?P<id>\\d+)", "get_chat_thread", "require_support"],
         ["PUT", "/chat-threads/(?P<id>\\d+)/favorite", "favorite_chat_thread", "require_support"],
@@ -1884,20 +1910,8 @@ class AlphaRecall_Rest
         if (!empty($tenant_settings["helpdesk_enabled"])) {
             $tenant_id = (int) ($options["tenant_id"] ?? 0);
             if ($tenant_id) {
-                $cache_key = "alpharecall_helpdesk_chat_" . $tenant_id;
-                $cached = get_transient($cache_key);
-                if (is_array($cached)) {
-                    $helpdesk_entries = $cached;
-                } else {
-                    $client = AlphaRecall_Client::get_instance();
-                    $result = $client->list_helpdesk($tenant_id);
-                    if (!is_wp_error($result)) {
-                        $helpdesk_entries = array_values(array_filter((array) $result, function ($item) {
-                            return !empty($item["enabled"]);
-                        }));
-                        set_transient($cache_key, $helpdesk_entries, 300);
-                    }
-                }
+                // The same cache, stored copy and short wait as the page render.
+                $helpdesk_entries = AlphaRecall_Chat::helpdesk_entries($tenant_id);
             }
         }
         $overrides = [
@@ -2977,6 +2991,75 @@ class AlphaRecall_Rest
             return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
         }
         return new WP_REST_Response($result);
+    }
+
+    /** What GET /notifications/summary can read, in the order it reads them. */
+    private const NOTIFICATION_SECTIONS = ["escalations", "appointments", "submissions", "feedback", "leads", "unread", "counts"];
+
+    /**
+     * The admin bell and the Inbox count polled six routes every 30 s, each a
+     * full WordPress boot. This answers the same upstream reads in one
+     * request: the newest escalations (50), appointments, contact
+     * submissions, feedback and leads (20 each), the first page of unread
+     * chats (200) and the inbox counts. `sections` (comma separated) picks
+     * some; the default is all. The client has no parallel transport, so they
+     * run one after another, server to API.
+     *
+     * Each section answers {ok: true, data} or {ok: false, status, error}, so
+     * one failing read does not hide the others. A 429 ends the round at once
+     * and the whole answer is that 429 (relay_rate_limit adds the API's
+     * Retry-After). Every section refused with 403 (a plan without the Team
+     * di supporto) answers 403, and relay_forbidden keeps the API's code for
+     * the dashboard's notice. Any other failure stays inside its section: a
+     * 404 or 422 of the whole answer would read as this route missing.
+     */
+    public function notifications_summary(WP_REST_Request $request): WP_REST_Response
+    {
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        if (!$tenant_id) {
+            return new WP_REST_Response(["error" => "Website not configured."], 400);
+        }
+        $raw = $request->get_param("sections");
+        $wanted = self::NOTIFICATION_SECTIONS;
+        if (is_string($raw) && trim($raw) !== "") {
+            $asked = array_map("trim", explode(",", $raw));
+            $wanted = array_values(array_intersect(self::NOTIFICATION_SECTIONS, $asked));
+        }
+        if (!$wanted) {
+            return new WP_REST_Response(["error" => "No known section requested."], 400);
+        }
+        $client = AlphaRecall_Client::get_instance();
+        $reads = [
+            "escalations" => fn() => $client->list_escalations($tenant_id, 50, 0),
+            "appointments" => fn() => $client->list_appointments($tenant_id, 20, 0),
+            "submissions" => fn() => $client->list_contact_submissions($tenant_id, ["limit" => 20]),
+            "feedback" => fn() => $client->list_feedback($tenant_id, ["limit" => 20]),
+            "leads" => fn() => $client->list_leads($tenant_id, 20, 0),
+            "unread" => fn() => $client->list_chat_threads($tenant_id, 200, 0, false, true),
+            "counts" => fn() => $client->chat_thread_counts($tenant_id),
+        ];
+        $sections = [];
+        $forbidden = 0;
+        $last_error = null;
+        foreach ($wanted as $name) {
+            $result = $reads[$name]();
+            if (!is_wp_error($result)) {
+                $sections[$name] = ["ok" => true, "data" => $result];
+                continue;
+            }
+            $status = $this->upstream_status($result);
+            if ($status === 429) {
+                // The rest would be refused too; the browser waits out the Retry-After.
+                return new WP_REST_Response(["error" => $result->get_error_message()], 429);
+            }
+            $sections[$name] = ["ok" => false, "status" => $status, "error" => $result->get_error_message()];
+            $forbidden += $status === 403 ? 1 : 0;
+            $last_error = $result;
+        }
+        if ($last_error !== null && $forbidden === count($wanted)) {
+            return new WP_REST_Response(["error" => $last_error->get_error_message()], 403);
+        }
+        return new WP_REST_Response(["sections" => $sections]);
     }
 
     public function chat_thread_counts(WP_REST_Request $request): WP_REST_Response
@@ -5091,48 +5174,115 @@ class AlphaRecall_Rest
         return $headers;
     }
 
+    /**
+     * POST /chat-session: the widget's session, asked for when the chat is
+     * wanted (src/lib/chat-session.ts), never by a page view. Mints or renews
+     * the HttpOnly session cookie and returns the signature bound to it, plus
+     * a wp_rest nonce and the user's details for a logged-in user.
+     *
+     * WordPress drops a cookie-authenticated user from a REST request that
+     * carries no wp_rest nonce, and the widget has none yet: it is what this
+     * route hands out. So the logged_in cookie is read again here, but only
+     * for a request its browser marks as same-origin (Origin header, and
+     * Sec-Fetch-Site when sent). That is the check the nonce stands in for:
+     * WordPress answers cross-origin REST requests with credentials allowed,
+     * so a nonce returned to another site's page would be readable there.
+     */
+    public function chat_session(WP_REST_Request $request): WP_REST_Response
+    {
+        $strict = $this->session_request_strictly_same_origin();
+        if ($strict && !is_user_logged_in()) {
+            $user_id = (int) wp_validate_auth_cookie("", "logged_in");
+            if ($user_id > 0) {
+                wp_set_current_user($user_id);
+            }
+        }
+        return $this->issue_chat_session($request, "chat_session", $strict && is_user_logged_in());
+    }
+
+    /**
+     * GET /chat-signature: Assistente > Prova (with the admin's own nonce), and
+     * widget code from before 0.2.7 still cached in a browser. Same rules as
+     * POST /chat-session; never a nonce.
+     */
     public function refresh_chat_signature(WP_REST_Request $request): WP_REST_Response
     {
+        return $this->issue_chat_session($request, "chat_signature", null);
+    }
+
+    /**
+     * @param bool|null $for_user null: the signature only (/chat-signature);
+     *                            false: a guest session; true: also the nonce and user.
+     */
+    private function issue_chat_session(WP_REST_Request $request, string $scope, ?bool $for_user): WP_REST_Response
+    {
+        // Never stored by a page cache, a proxy or the browser.
+        if (!defined("DONOTCACHEPAGE")) { define("DONOTCACHEPAGE", true); } // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the shared constant page caches read.
+        nocache_headers();
+        $reply = static function (array $body, int $status = 200): WP_REST_Response {
+            $response = new WP_REST_Response($body, $status);
+            $response->header("Cache-Control", "no-store, private");
+            return $response;
+        };
         // The admin test chat must work whatever the widget's audience is:
         // Test mode with no roles selected hides the widget from everyone,
         // the owner included, but the owner still has to try the assistant.
         $admin_test = AlphaRecall_Chat::admin_test_allowed();
-        if (!AlphaRecall_Chat::demo_access_allowed() && !$admin_test) {
-            $response = new WP_REST_Response(["error" => "This chat is available only to selected WordPress roles."], 403);
-            $response->header("Cache-Control", "no-store, private");
-            return $response;
+        $config = (array) (AlphaRecall_Settings::get_options()["chat_config"] ?? []);
+        if (!$admin_test && (empty($config["enabled"]) || !AlphaRecall_Chat::demo_access_allowed($config))) {
+            return $reply(["error" => "This chat is available only to selected WordPress roles."], 403);
         }
-        $origin = esc_url_raw(wp_unslash((string) ($_SERVER["HTTP_ORIGIN"] ?? "")));
-        $referer = esc_url_raw(wp_unslash((string) ($_SERVER["HTTP_REFERER"] ?? "")));
-        $fetch_site = strtolower(sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_SEC_FETCH_SITE"] ?? ""))));
-        if (!$this->is_same_origin($origin)
-            && !$this->is_same_origin($referer)
-            && $fetch_site !== "same-origin") {
-            return new WP_REST_Response(["error" => "Origin not allowed."], 403);
+        if (!$this->session_request_same_origin()) {
+            return $reply(["error" => "Origin not allowed."], 403);
         }
-        if (!$this->enforce_public_rate_limit($request, "chat_signature")) {
-            return new WP_REST_Response(["error" => "Rate limit exceeded."], 429);
+        $held = AlphaRecall_Chat::public_session_cookie();
+        $renewal = AlphaRecall_Chat::public_session_cookie_is_issued($held) ? $held : null;
+        if (!$this->enforce_public_rate_limit($request, $scope, self::SESSION_RATE_LIMIT_PER_IP, $renewal)) {
+            return $reply(["error" => "Rate limit exceeded."], 429);
         }
-        // The page render establishes the session cookie. Do not mint a new
-        // session from this public endpoint, otherwise it remains a capability
-        // oracle for unauthenticated callers.
-        $session = AlphaRecall_Chat::public_session_cookie();
-        if ($session === "" && $admin_test) {
-            // A hidden widget means the site's pages set no session cookie.
-            // An authenticated admin is not the anonymous oracle above.
-            $session = AlphaRecall_Chat::ensure_public_session_cookie();
-        }
-        if ($session === "") {
-            return new WP_REST_Response(["error" => "Unable to establish chat session."], 503);
-        }
-        $options = AlphaRecall_Settings::get_options();
-        $secret = (string) ($options["chat_public_token"] ?? "");
+        $secret = (string) (AlphaRecall_Settings::get_options()["chat_public_token"] ?? "");
         if ($secret === "") {
-            return new WP_REST_Response(["error" => "Website not configured."], 503);
+            return $reply(["error" => "Website not configured."], 503);
         }
-        $response = new WP_REST_Response(AlphaRecall_Chat::build_public_signature($secret, null, $session));
-        $response->header("Cache-Control", "no-store, private");
-        return $response;
+        $session = AlphaRecall_Chat::issue_public_session_cookie();
+        if ($session === "") {
+            return $reply(["error" => "Unable to establish chat session."], 503);
+        }
+        $body = AlphaRecall_Chat::build_public_signature($secret, null, $session);
+        if ($for_user === true) {
+            $body["nonce"] = wp_create_nonce("wp_rest");
+            $body["user"] = AlphaRecall_Chat::current_user_data();
+        } elseif ($for_user === false) {
+            $body["user"] = null;
+        }
+        return $reply($body);
+    }
+
+    /**
+     * A session request from this site's own pages. A browser's fetch() sends
+     * Origin on a POST and Sec-Fetch-Site on every request: either one naming
+     * another site refuses it, whatever the Referer says. A browser that sends
+     * neither (old, or a privacy extension) is judged by its Referer.
+     */
+    private function session_request_same_origin(): bool
+    {
+        $fetch_site = strtolower(sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_SEC_FETCH_SITE"] ?? ""))));
+        if ($fetch_site !== "" && $fetch_site !== "same-origin") {
+            return false;
+        }
+        $origin = trim(wp_unslash((string) ($_SERVER["HTTP_ORIGIN"] ?? "")));
+        if ($origin !== "") {
+            return $this->is_same_origin(esc_url_raw($origin));
+        }
+        $referer = esc_url_raw(wp_unslash((string) ($_SERVER["HTTP_REFERER"] ?? "")));
+        return $this->is_same_origin($referer) || $fetch_site === "same-origin";
+    }
+
+    /** Same-origin by the Origin header itself: the bar for handing out a nonce. */
+    private function session_request_strictly_same_origin(): bool
+    {
+        $origin = trim(wp_unslash((string) ($_SERVER["HTTP_ORIGIN"] ?? "")));
+        return $origin !== "" && $this->session_request_same_origin() && $this->is_same_origin(esc_url_raw($origin));
     }
 
     private function is_same_origin(?string $value): bool
@@ -5169,20 +5319,35 @@ class AlphaRecall_Rest
         );
     }
 
-    private function enforce_public_rate_limit(WP_REST_Request $request, string $scope): bool
+    /**
+     * @param string|null $session a session this site issued, renewed: counted on its
+     *                             own bucket, never on the address or the device.
+     */
+    private function enforce_public_rate_limit(WP_REST_Request $request, string $scope, ?int $per_ip = null, ?string $session = null): bool
     {
-        $ip = $this->get_client_ip();
-        $signature = $request->get_header("x-alpharecall-signature") ?: "missing";
+        $per_ip = $per_ip ?? self::CHAT_RATE_LIMIT_PER_IP;
+        $signature = (string) ($request->get_header("x-alpharecall-signature") ?? "");
         $salt = wp_salt("nonce");
-        $buckets = [
-            ["alpharecall_rl_ip_" . hash_hmac("sha256", $scope . "|" . $ip, $salt), self::CHAT_RATE_LIMIT_PER_IP],
-            ["alpharecall_rl_sig_" . hash_hmac("sha256", $scope . "|" . (string) $signature, $salt), self::CHAT_RATE_LIMIT_PER_SIG],
-        ];
-        $device_id = $this->device_id_header($request);
+        if ($session !== null) {
+            $buckets = [
+                ["alpharecall_rl_sess_" . hash_hmac("sha256", $scope . "|" . $session, $salt), self::SESSION_RENEWALS_PER_SESSION],
+            ];
+        } else {
+            $buckets = [
+                ["alpharecall_rl_ip_" . hash_hmac("sha256", $scope . "|" . self::rate_limit_address($this->get_client_ip()), $salt), $per_ip],
+            ];
+        }
+        // A request without a signature (the session routes) has no signature
+        // bucket: one key shared by every such visitor would be a site-wide
+        // cap that a single client could use up for everyone.
+        if ($signature !== "") {
+            $buckets[] = ["alpharecall_rl_sig_" . hash_hmac("sha256", $scope . "|" . $signature, $salt), self::CHAT_RATE_LIMIT_PER_SIG];
+        }
+        $device_id = $session === null ? $this->device_id_header($request) : "";
         if ($device_id !== "") {
             $buckets[] = [
                 "alpharecall_rl_dev_" . hash_hmac("sha256", $scope . "|" . $device_id, $salt),
-                self::CHAT_RATE_LIMIT_PER_IP,
+                $per_ip,
             ];
         }
         // Look at every bucket before counting in any, so a request refused
@@ -5198,6 +5363,22 @@ class AlphaRecall_Rest
             }
         }
         return true;
+    }
+
+    /**
+     * The address a rate limit counts: an IPv6 address by its /64, which one
+     * subscriber usually holds whole and can rotate through freely.
+     */
+    private static function rate_limit_address(string $ip): string
+    {
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            return $ip;
+        }
+        $packed = inet_pton($ip);
+        if ($packed === false || strlen($packed) !== 16) {
+            return $ip;
+        }
+        return (string) inet_ntop(substr($packed, 0, 8) . str_repeat("\0", 8)) . "/64";
     }
 
     private function device_id_header(WP_REST_Request $request): string

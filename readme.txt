@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.5
+Stable tag: 0.2.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,7 +56,7 @@ The assistant runs on the AlphaRecall cloud service. After you activate the plug
 The AlphaRecall service applies the plan. The plugin's own settings (colors, avatar, texts and the credit link) are the same on every plan.
 
 * **Trial**: answers from your content, with tables and charts.
-* **Base**: contact, callback and booking forms, product cards, your address on a map, newsletter sign-ups and WooCommerce product answers.
+* **Base**: contact, callback and booking forms, product cards, your address on a map, newsletter sign-ups, WooCommerce product answers, and suggested follow-up questions under each answer.
 * **Performance**: quote requests, WooCommerce order status, coupon checks and cart links, events, and FAQs, including the one-click FAQ from an unanswered question.
 * **Business**: the support team role, for people who are not administrators.
 
@@ -137,6 +137,7 @@ The JavaScript and CSS files in `assets/js/` and `assets/css/` are compiled and 
 
 * `assets/js/chat.js` (the chat launcher, the only widget script a page loads) is built from `chat-ui/src/launcher/`.
 * `assets/js/chat-app.js` and `assets/css/chat.css` (the chat widget, loaded by the launcher when a visitor reaches for the chat) are built from `chat-ui/src/main.tsx` and the files it imports.
+* `assets/js/chat-card-chart.js` and `assets/js/chat-card-map.js` (the chart and map cards, loaded from the plugin's own folder the first time an answer shows one) are built from `chat-ui/src/components/tool-ui/chart/bundle.ts` and `chat-ui/src/components/tool-ui/geo-map/bundle.ts`, by `chat-ui/build-tools/card-bundles.ts`.
 * `assets/js/chat-maps.js` (the map shown in the chat) is built from `chat-ui/src/maps-runtime/`.
 * `assets/js/admin.js`, every file in `assets/js/admin-chunks/` and `assets/css/admin.css` (the dashboard) are built from `chat-ui/src/admin/main.tsx` and the files it imports.
 
@@ -357,7 +358,7 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Screenshots ==
 
-1. The chat on your site: an answer written from your own pages, with its sources and suggested next questions.
+1. The chat on your site: an answer written from your own pages, with its sources and (on paid plans) suggested next questions.
 2. Today: who is waiting for a person, appointments to confirm, new requests and the questions the assistant could not answer.
 3. Messages: every conversation, with the option to take over and reply yourself.
 4. Requests: appointments, quotes, callbacks and contacts collected in the chat, on a board you update by dragging.
@@ -366,10 +367,11 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.2.5 =
-* New chat button shapes: Si apre (the default), Volto, Volto e frase and Barra domanda. Opening hours are set in a week editor instead of free text, and a new setting, Full screen on phones (on by default), when turned off opens the chat as a sheet that leaves the top of the page in view.
-* Chat cards: a card the visitor answered stays answered after a reload, guided questions treat "Altri servizi" as a choice, a full event says so, dates and numbers follow the widget's language, and the visitor can add a missing name, phone or e-mail to a request.
-* Dashboard: a new menu icon (a chat bubble with the AlphaRecall A); deleting a request or booking asks first, Today counts every chat waiting for a person, and the menus work from the keyboard.
-* Reliability: visitor pages no longer wait when the service is unreachable, WooCommerce product updates are retried instead of dropped, and notification e-mails survive a service error.
+= 0.2.7 =
+* Chat cards redesigned: guided questions as steps, request drafts as an e-mail preview, a hand-off line naming who is coming, Sì / No feedback, discount tickets, orders with photos, charts with a cursor, stats month by month, a larger map, room cards with the stay's price, event tickets with seats left, and hours as day pills that open on the day asked. FAQ answers show as a compact list.
+* Follow-up questions come from questions written from each page when it is indexed, so the assistant can answer them. Zero, one or two are shown, only when they fit. Every paid plan has them, Base included, not the free trial.
+* Pages with the chat can be cached (page caches, Cloudflare): the page carries only the widget's settings and sets no cookie; the chat starts its session when it opens. Page caches are cleared once after an update.
+* A phone held sideways gets the phone layout.
+* Reliability: the assistant no longer shows its own working notes, and short table values stay on one line.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

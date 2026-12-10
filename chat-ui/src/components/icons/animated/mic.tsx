@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -31,7 +31,7 @@ const CAPSULE_VARIANTS: Variants = {
   },
 };
 
-const MicIcon = forwardRef<MicIconHandle, MicIconProps>(
+const MicIcon = /* @__PURE__ */ forwardRef<MicIconHandle, MicIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -68,41 +68,41 @@ const MicIcon = forwardRef<MicIconHandle, MicIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <svg
-          fill="none"
-          height={size}
-          overflow="visible"
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <path d="M12 19v3" />
-          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-          <motion.rect
-            animate={controls}
-            height="13"
-            rx="3"
-            variants={CAPSULE_VARIANTS}
-            width="6"
-            x="9"
-            y="2"
-          />
-        </svg>
-      </div>
+          <svg
+            fill="none"
+            height={size}
+            overflow="visible"
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path d="M12 19v3" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <m.rect
+              animate={controls}
+              height="13"
+              rx="3"
+              variants={CAPSULE_VARIANTS}
+              width="6"
+              x="9"
+              y="2"
+            />
+          </svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-MicIcon.displayName = "MicIcon";
 
 export { MicIcon };

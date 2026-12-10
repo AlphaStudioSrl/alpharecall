@@ -22,19 +22,43 @@ interface FaqTabProps {
   onOpenChat?: () => void;
   /** The assistant's name for the bottom call to action. */
   assistantName?: string;
+  /** False while the tab is kept mounted but hidden: its scroll is given back when it returns. */
+  active?: boolean;
   className?: string;
 }
+
+/** Longer than any --ar-duration the widget offers: the entrance is over by then even without animationend. */
+const INTRO_MS = 1200;
 
 /**
  * The FAQ as the chat's quiet second tab: search first, then every topic as a
  * group of questions that open in place. Every answer can continue in the chat
  * so nobody hits a dead end.
  */
-export function FaqTab({ entries, onAskAbout, onOpenChat, assistantName, className }: FaqTabProps) {
+export function FaqTab({ entries, onAskAbout, onOpenChat, assistantName, active = true, className }: FaqTabProps) {
   const strings = getChatStrings();
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<FaqEntry["id"] | null>(null);
   const baseId = React.useId();
+  // The fade-in is the tab's entrance only. Groups that come back when a search widens, or the
+  // whole list shown again after a trip to the chat, appear in place instead of replaying it.
+  const [intro, setIntro] = useState(true);
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setIntro(false), INTRO_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const fadeIn = intro ? " ar-faq-fade-in" : "";
+  // Hidden with display:none the list may lose its scroll offset: keep it, give it back on return.
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const scrollTop = React.useRef(0);
+  const wasActive = React.useRef(active);
+  React.useLayoutEffect(() => {
+    const returning = active && !wasActive.current;
+    wasActive.current = active;
+    if (!returning) return;
+    setIntro(false);
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollTop.current;
+  }, [active]);
 
   const visible = useMemo(() => entries.filter((e) => e.enabled !== false), [entries]);
   const categoryOf = React.useCallback(
@@ -67,7 +91,7 @@ export function FaqTab({ entries, onAskAbout, onOpenChat, assistantName, classNa
 
   if (visible.length === 0) {
     return (
-      <div className={`ar-faq ar-faq--empty ar-faq-fade-in ${className || ""}`}>
+      <div className={`ar-faq ar-faq--empty${fadeIn} ${className || ""}`}>
         <BookOpen aria-hidden="true" className="ar-faq-empty-icon" />
         <p className="ar-faq-empty-title">{strings.faqEmptyTitle}</p>
         <p className="ar-faq-empty-text">{strings.faqEmptyDesc}</p>
@@ -77,7 +101,8 @@ export function FaqTab({ entries, onAskAbout, onOpenChat, assistantName, classNa
 
   return (
     <div className={`ar-faq ${className || ""}`}>
-      <div className="ar-faq-scroll">
+      <div className="ar-faq-scroll" ref={scrollRef}
+        onScroll={(event) => { scrollTop.current = event.currentTarget.scrollTop; }}>
         <div className="ar-faq-search">
           <Search aria-hidden="true" />
           <input
@@ -108,7 +133,7 @@ export function FaqTab({ entries, onAskAbout, onOpenChat, assistantName, classNa
           const headingId = `${baseId}-g${groupIndex}`;
           const titled = groups.length > 1 || group.name !== strings.faqGeneralCategory;
           return (
-            <section key={group.name} className="ar-faq-group ar-faq-fade-in"
+            <section key={group.name} className={`ar-faq-group${fadeIn}`}
               aria-labelledby={titled ? headingId : undefined} aria-label={titled ? undefined : group.name}>
               {titled ? (
                 <h3 id={headingId} className="ar-faq-group-title">{group.name}</h3>

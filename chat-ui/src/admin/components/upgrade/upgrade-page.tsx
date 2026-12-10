@@ -458,7 +458,7 @@ export function UpgradePage() {
       tagline: t("plans.proTagline"),
       price: "€59",
       period: t("billing.perMonth"),
-      features: [quotaCopy.pro.messages, quotaCopy.pro.pages, t("plans.baseFeat6"), quotaCopy.pro.pdf, t("plans.baseFeat2")],
+      features: [quotaCopy.pro.messages, quotaCopy.pro.pages, t("plans.baseFeat6"), t("plans.baseFeat7"), quotaCopy.pro.pdf, t("plans.baseFeat2")],
       recommended: false,
     },
     {

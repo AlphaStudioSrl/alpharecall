@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -50,7 +50,7 @@ const VARIANTS: Variants = {
   },
 };
 
-const GripVerticalIcon = forwardRef<
+const GripVerticalIcon = /* @__PURE__ */ forwardRef<
   GripVerticalIconHandle,
   GripVerticalIconProps
 >(({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
@@ -94,40 +94,40 @@ const GripVerticalIcon = forwardRef<
   );
 
   return (
-    <div
-      className={cn("ar-aicon", "inline-flex items-center justify-center", className)}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      {...props}
-    >
-      <svg
-        fill="none"
-        height={size}
-        stroke={color ?? "currentColor"}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={strokeWidth ?? 2}
-        viewBox="0 0 24 24"
-        width={size}
-        xmlns="http://www.w3.org/2000/svg"
+    <LazyMotion features={domAnimation}>
+      <div
+        className={cn("ar-aicon", "inline-flex items-center justify-center", className)}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        {...props}
       >
-        {CIRCLES.map((circle, index) => (
-          <motion.circle
-            animate={controls}
-            custom={{ index }}
-            cx={circle.cx}
-            cy={circle.cy}
-            initial="normal"
-            key={`${circle.cx}-${circle.cy}`}
-            r="1"
-            variants={VARIANTS}
-          />
-        ))}
-      </svg>
-    </div>
+        <svg
+          fill="none"
+          height={size}
+          stroke={color ?? "currentColor"}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={strokeWidth ?? 2}
+          viewBox="0 0 24 24"
+          width={size}
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          {CIRCLES.map((circle, index) => (
+            <m.circle
+              animate={controls}
+              custom={{ index }}
+              cx={circle.cx}
+              cy={circle.cy}
+              initial="normal"
+              key={`${circle.cx}-${circle.cy}`}
+              r="1"
+              variants={VARIANTS}
+            />
+          ))}
+        </svg>
+      </div>
+    </LazyMotion>
   );
 });
-
-GripVerticalIcon.displayName = "GripVerticalIcon";
 
 export { GripVerticalIcon };

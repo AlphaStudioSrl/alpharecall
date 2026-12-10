@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -19,7 +19,7 @@ interface SearchIconProps extends HTMLAttributes<HTMLDivElement> {
   strokeWidth?: number | string;
 }
 
-const SearchIcon = forwardRef<SearchIconHandle, SearchIconProps>(
+const SearchIcon = /* @__PURE__ */ forwardRef<SearchIconHandle, SearchIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -56,43 +56,43 @@ const SearchIcon = forwardRef<SearchIconHandle, SearchIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <motion.svg
-          animate={controls}
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          transition={{
-            duration: 1,
-            bounce: 0.3,
-          }}
-          variants={{
-            normal: { x: 0, y: 0 },
-            animate: {
-              x: [0, 0, -3, 0],
-              y: [0, -4, 0, 0],
-            },
-          }}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.3-4.3" />
-        </motion.svg>
-      </div>
+          <m.svg
+            animate={controls}
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            transition={{
+              duration: 1,
+              bounce: 0.3,
+            }}
+            variants={{
+              normal: { x: 0, y: 0 },
+              animate: {
+                x: [0, 0, -3, 0],
+                y: [0, -4, 0, 0],
+              },
+            }}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </m.svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-SearchIcon.displayName = "SearchIcon";
 
 export { SearchIcon };

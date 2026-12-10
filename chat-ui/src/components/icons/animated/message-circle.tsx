@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -42,7 +42,7 @@ const ICON_VARIANTS: Variants = {
   },
 };
 
-const MessageCircleIcon = forwardRef<
+const MessageCircleIcon = /* @__PURE__ */ forwardRef<
   MessageCircleIconHandle,
   MessageCircleIconProps
 >(({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
@@ -81,31 +81,31 @@ const MessageCircleIcon = forwardRef<
   );
 
   return (
-    <div
-      className={cn("ar-aicon", className)}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      {...props}
-    >
-      <motion.svg
-        animate={controls}
-        fill="none"
-        height={size}
-        stroke={color ?? "currentColor"}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={strokeWidth ?? 2}
-        variants={ICON_VARIANTS}
-        viewBox="0 0 24 24"
-        width={size}
-        xmlns="http://www.w3.org/2000/svg"
+    <LazyMotion features={domAnimation}>
+      <div
+        className={cn("ar-aicon", className)}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        {...props}
       >
-        <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-      </motion.svg>
-    </div>
+        <m.svg
+          animate={controls}
+          fill="none"
+          height={size}
+          stroke={color ?? "currentColor"}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={strokeWidth ?? 2}
+          variants={ICON_VARIANTS}
+          viewBox="0 0 24 24"
+          width={size}
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+        </m.svg>
+      </div>
+    </LazyMotion>
   );
 });
-
-MessageCircleIcon.displayName = "MessageCircleIcon";
 
 export { MessageCircleIcon };

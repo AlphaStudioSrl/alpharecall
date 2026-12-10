@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -42,7 +42,7 @@ const PATH_VARIANTS: Variants = {
   }),
 };
 
-const CheckCheckIcon = forwardRef<CheckCheckIconHandle, CheckCheckIconProps>(
+const CheckCheckIcon = /* @__PURE__ */ forwardRef<CheckCheckIconHandle, CheckCheckIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -79,43 +79,43 @@ const CheckCheckIcon = forwardRef<CheckCheckIconHandle, CheckCheckIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <svg
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <motion.path
-            animate={controls}
-            custom={0}
-            d="M2 12 7 17L18 6"
-            initial="normal"
-            variants={PATH_VARIANTS}
-          />
-          <motion.path
-            animate={controls}
-            custom={1}
-            d="M13 16L14.5 17.5L22 10"
-            initial="normal"
-            variants={PATH_VARIANTS}
-          />
-        </svg>
-      </div>
+          <svg
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <m.path
+              animate={controls}
+              custom={0}
+              d="M2 12 7 17L18 6"
+              initial="normal"
+              variants={PATH_VARIANTS}
+            />
+            <m.path
+              animate={controls}
+              custom={1}
+              d="M13 16L14.5 17.5L22 10"
+              initial="normal"
+              variants={PATH_VARIANTS}
+            />
+          </svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-CheckCheckIcon.displayName = "CheckCheckIcon";
 
 export { CheckCheckIcon };

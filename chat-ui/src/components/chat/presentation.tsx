@@ -118,16 +118,20 @@ export function ChatSuggestions({ questions, onPick, disabled }: {
 }
 
 /**
- * Follow-up questions from the answer's <<FOLLOWUPS>> trailer. They sit above
- * the composer, not in the thread, and wrap onto new lines (a chip is never cut
- * at the panel's edge). The caller hides them while the visitor is typing.
+ * Follow-up questions from the answer's <<FOLLOWUPS>> trailer. They sit at the
+ * end of the thread, right after the last answer, and scroll with it (never
+ * pinned on the composer); they wrap onto new lines (a chip is never cut at
+ * the panel's edge). The caller hides them while the visitor is typing.
  */
-export function ChatFollowups({ items, onPick, disabled, label }: {
+export function ChatFollowups({ items, onPick, disabled, label, hidden = false }: {
   items: string[]; onPick: (question: string) => void; disabled?: boolean; label?: string;
+  /** Out of sight and out of reach, but still holding its height (the visitor is typing). */
+  hidden?: boolean;
 }) {
   if (!items.length) return null;
   return (
-    <div className="ar-followups" role="group" aria-label={label}>
+    <div className="ar-followups" role="group" aria-label={label}
+      {...(hidden ? { "aria-hidden": true, inert: true, "data-hidden": "", style: { visibility: "hidden" as const } } : {})}>
       {items.map((item) => (
         <button key={item} type="button" className="ar-followup" disabled={disabled} onClick={() => onPick(item)}>
           {item}
@@ -244,6 +248,19 @@ export function ChatComposer({ value, onChange, onSubmit, busy, disabled = false
     context.addEventListener("toolactivated", sync);
     return () => context.removeEventListener?.("toolactivated", sync);
   }, [agentTool]);
+  // The field grows with its text up to 160px. Measured only when the text changes (not on every
+  // render of the thread), and with the pill held at its height meanwhile: collapsing the field to
+  // measure it would let the thread above grow for a moment and lose its place at the bottom.
+  React.useLayoutEffect(() => {
+    const field = fieldRef.current;
+    if (!field) return;
+    const holder = field.parentElement;
+    const held = holder?.style.height ?? "";
+    if (holder) holder.style.height = getComputedStyle(holder).height;
+    field.style.height = "auto";
+    field.style.height = `${Math.min(field.scrollHeight, 160)}px`;
+    if (holder) holder.style.height = held;
+  }, [value]);
   const toolAttrs = agentTool ? { toolname: COMPOSER_AGENT_TOOL.name, tooldescription: COMPOSER_AGENT_TOOL.description } : {};
   const canSend = !busy && !disabled && !attachments?.blocked && (!!value.trim() || !!attachments?.ready.length);
   return (
@@ -266,7 +283,7 @@ export function ChatComposer({ value, onChange, onSubmit, busy, disabled = false
         {/* The field and its send button share one pill; attach sits outside it, as in a phone messenger. */}
         <div className="ar-composer-field">
         <textarea
-          ref={(el) => { fieldRef.current = el; if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 160)}px`; } }}
+          ref={fieldRef}
           name="message" {...(agentTool ? { toolparamdescription: COMPOSER_AGENT_TOOL.param, required: true } : {})}
           placeholder={placeholder} aria-label={inputLabel} rows={1} value={value} disabled={disabled}
           maxLength={limit?.max} onPaste={limit ? length.onPaste : undefined}

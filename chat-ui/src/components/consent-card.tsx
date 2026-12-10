@@ -88,7 +88,8 @@ export function ConsentCard({ component, onSendMessage }: ConsentCardProps) {
   React.useEffect(() => {
     if (state === mountedState.current) return;
     if (state === "accepted" || state === "declined" || state === "expired") {
-      statusRef.current?.focus();
+      // preventScroll: in a page slot the panel is part of the page, which must not move.
+      statusRef.current?.focus({ preventScroll: true });
     }
   }, [state]);
 

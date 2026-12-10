@@ -99,8 +99,10 @@ export const safeParseSerializableQuestionFlow: (
   SerializableQuestionFlowSchemaContract.safeParse;
 interface BaseRuntimeProps {
   className?: string;
-  /** Open the step sheet straight away (a fresh result, not one reloaded from history). */
+  /** A fresh result, not one reloaded from history (kept for callers; the card is always inline). */
   autoOpen?: boolean;
+  /** Number a one-per-turn question ("Domanda 1") even when it is the first of its run. */
+  showProgress?: boolean;
   /** The visitor's answer as plain text, ready to send in the chat ("Altro" free text included). */
   onAnswer?: (text: string) => void;
   /** A newer answer follows (or the card came back from history): show the question, offer no answer. */

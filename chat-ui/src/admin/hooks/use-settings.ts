@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, startTransition } from "react";
 import { toast } from "sonner";
 import { useApp } from "../app-context";
 import { apiFetch, saveSettings } from "../lib/api";
@@ -52,6 +52,30 @@ export function useSettings(options: UseSettingsOptions = {}) {
   });
 
   const settingsRef = useRef(settings);
+  // The widget editor's own copy of chat_config while an edit is on its way
+  // to the app context. Typing reads this (urgent, so a field never lags or
+  // loses its caret); the context push is a transition, so the rest of the
+  // admin (every useApp() reader) renders after the keystroke, interruptibly.
+  // Dropped once the context holds the same object.
+  const [chatDraft, setChatDraftState] = useState<ChatConfig | null>(null);
+  const chatDraftRef = useRef<ChatConfig | null>(null);
+  const setChatDraft = useCallback((value: ChatConfig | null) => {
+    chatDraftRef.current = value;
+    setChatDraftState(value);
+  }, []);
+  /**
+   * chat_config to the app context: as a transition for an edit (the draft
+   * shows it at once), urgently for what the server answered.
+   */
+  const pushChatConfig = useCallback((chatConfig: ChatConfig, edit: boolean) => {
+    if (edit) {
+      setChatDraft(chatConfig);
+      startTransition(() => updateSettings({ chat_config: chatConfig }));
+      return;
+    }
+    setChatDraft(null);
+    updateSettings({ chat_config: chatConfig });
+  }, [updateSettings, setChatDraft]);
   const chatRevision = useRef(0);
   const chatSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const tenantDraft = useRef<Partial<TenantSettings>>({});
@@ -64,15 +88,19 @@ export function useSettings(options: UseSettingsOptions = {}) {
   const confirmedTenant = useRef<Record<string, unknown>>({});
   const tenantFieldEdits = useRef<Record<string, number>>({});
   useEffect(() => {
-    settingsRef.current = settings;
-  }, [settings]);
+    const draft = chatDraftRef.current;
+    if (draft && settings.chat_config === draft) setChatDraft(null);
+    // A render of other settings while the editor's push is still pending
+    // must not take the newest chat_config back.
+    settingsRef.current = draft && settings.chat_config !== draft ? { ...settings, chat_config: draft } : settings;
+  }, [settings, setChatDraft]);
 
   const saveChatConfig = useCallback(
     (patch: Partial<ChatConfig>) => {
       const merged = { ...settingsRef.current.chat_config, ...patch };
       const revision = ++chatRevision.current;
       settingsRef.current = { ...settingsRef.current, chat_config: merged };
-      updateSettings({ chat_config: merged });
+      pushChatConfig(merged, false);
       setSaving(true);
       setSaveStatus("chat", "pending");
       const save = async () => {
@@ -82,7 +110,7 @@ export function useSettings(options: UseSettingsOptions = {}) {
           // A server response must never replace edits made while it was pending.
           if (result && revision === chatRevision.current) {
             settingsRef.current = { ...settingsRef.current, chat_config: result.chat_config };
-            updateSettings({ chat_config: result.chat_config });
+            pushChatConfig(result.chat_config, false);
           }
           setLastSaved("chat");
           if (revision === chatRevision.current) setSaveStatus("chat", "idle");
@@ -99,7 +127,7 @@ export function useSettings(options: UseSettingsOptions = {}) {
       chatSaveQueue.current = chatSaveQueue.current.then(save, save);
       return chatSaveQueue.current;
     },
-    [updateSettings, t, setSaveStatus]
+    [pushChatConfig, t, setSaveStatus]
   );
 
   const debouncedSaveChatConfig = useDebouncedCallback(
@@ -287,14 +315,14 @@ export function useSettings(options: UseSettingsOptions = {}) {
       settingsRef.current = { ...settingsRef.current, chat_config: merged };
       setSaving(true);
       setSaveStatus("chat", "pending");
-      updateSettings({ chat_config: merged });
+      pushChatConfig(merged, true);
       if (chatHold.current !== "off") {
         chatHold.current = "dirty";
         return;
       }
       debouncedSaveChatConfig(patch);
     },
-    [updateSettings, debouncedSaveChatConfig, setSaveStatus]
+    [pushChatConfig, debouncedSaveChatConfig, setSaveStatus]
   );
 
   const updateTenantDraft = useCallback(
@@ -353,6 +381,8 @@ export function useSettings(options: UseSettingsOptions = {}) {
   }, [saveChatConfig, saveTenantSettings]);
 
   return {
+    /** chat_config as the editor shows it: the newest edit, before the app context has it. */
+    chatConfig: (chatDraft ?? settings.chat_config) as ChatConfig | undefined,
     saving,
     lastSaved,
     error,

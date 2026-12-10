@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect, useId } from "react";
+import { createContext, memo, useContext, useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect, useId } from "react";
 import { PEEK_HOLD_MS, composerPlaceholder, launcherFaceUrl, launcherHeight, launcherShowsFace, launcherStyleOf, launcherTexts } from "@/lib/launcher-style";
 import { LauncherContent } from "@/components/launcher-content";
 import { BookOpen, Check, Copy, Monitor, RotateCcw, Smartphone, Volume2, VolumeX, X } from "lucide-react";
@@ -204,11 +204,35 @@ const DESKTOP_MIN_WIDTH = 760;
 const DESKTOP_MIN_HEIGHT = 760;
 const PHONE = { width: 390, height: 800 };
 
+// The widget's stylesheet scoped under the admin root, once: rewriting the
+// 80 KB sheet on every render cost each keystroke and colour frame.
+const SCOPED_WIDGET_CSS = widgetDesignCss.split(".lp-root").join("#alpharecall-admin-app .lp-root");
+
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
-export function LiveWidgetPreview(props: LivePreviewProps) {
+// The overlay (the editor's save bar) reaches the stage through context, so
+// a change in it renders the slot and not the whole memoised stage.
+const PreviewOverlay = createContext<React.ReactNode>(null);
+function OverlaySlot() {
+  return <>{useContext(PreviewOverlay)}</>;
+}
+
+/**
+ * The live preview. The stage is memoised on its props: the editor hands it a
+ * deferred copy of the settings, so a keystroke or a colour-drag frame
+ * renders the form at once and the preview after, at a lower priority.
+ */
+export function LiveWidgetPreview({ overlay, ...props }: LivePreviewProps) {
+  return (
+    <PreviewOverlay.Provider value={overlay}>
+      <PreviewStage {...props} />
+    </PreviewOverlay.Provider>
+  );
+}
+
+const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "overlay">) {
   const app = useApp();
   const { t } = app;
   // The visitor-facing copy follows the agent language, not the admin's UI.
@@ -335,6 +359,7 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
   // Show the part of the widget an edit is about. Silent: no open sound on edits.
   const focusId = props.focus?.id ?? 0;
   const focusTarget = props.focus?.target;
+  const focusKeep = !!props.focus?.keep;
   useEffect(() => {
     if (!focusId || !focusTarget) return;
     // A replay still waiting to reopen the panel must not undo this edit.
@@ -348,10 +373,12 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
     if (focusTarget === "phone") setDevice("mobile");
     setIsOpen(true);
     if (focusTarget === "welcome") {
-      handleClear();
+      // The first welcome edit (or the Benvenuto tab) shows the welcome; the
+      // next letters typed in Titolo leave a test chat where it is.
+      if (!focusKeep) handleClear();
       setView("chat");
     }
-  }, [focusId, focusTarget, handleClear]);
+  }, [focusId, focusTarget, focusKeep, handleClear]);
 
   /* ── Theme ── */
   // "Automatico" follows the site: show what it resolves to there (what the
@@ -571,7 +598,7 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
       onPointerDownCapture={() => { void unlockAudio(); }}
       onKeyDownCapture={() => { void unlockAudio(); }}
     >
-      <style>{widgetDesignCss.split(".lp-root").join("#alpharecall-admin-app .lp-root")}</style>
+      <style>{SCOPED_WIDGET_CSS}</style>
       <div className="we-stage-tools">
         <Segmented
           aria-label={t("widget.editor.previewDevice")}
@@ -729,12 +756,13 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
                             </div>
                           ) : null}
                           {showWelcome ? <ChatSuggestions questions={chips} onPick={fakeSend} disabled={isRunning} /> : null}
+                          {/* As in the widget: right after the last answer, scrolling with the thread. */}
+                          {!isRunning && !draft.trim() && lastAssistantId && messages[messages.length - 1]?.id === lastAssistantId ? (
+                            <ChatFollowups items={followups} onPick={fakeSend} />
+                          ) : null}
                         </div>
                       </div>
                       <div className="ar-composer-area">
-                        {!isRunning && !draft.trim() && lastAssistantId && messages[messages.length - 1]?.id === lastAssistantId ? (
-                          <ChatFollowups items={followups} onPick={fakeSend} />
-                        ) : null}
                         <ChatComposer
                           value={draft}
                           onChange={setDraft}
@@ -825,7 +853,7 @@ export function LiveWidgetPreview(props: LivePreviewProps) {
             : t("widget.previewSystemNote")}</>}
         </>}
       </p>
-      {props.overlay}
+      <OverlaySlot />
     </div>
   );
-}
+});

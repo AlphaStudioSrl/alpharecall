@@ -33,6 +33,11 @@ export type RuntimeConfig = {
   deviceId?: string | null;
   onFeedback?: (event: "send" | "reply") => void;
   beforeSend?: (text: string) => Promise<SendPermission> | SendPermission;
+  /**
+   * The chat session (lib/chat-session): awaited before a request when the
+   * render has none yet, and asked again with `force` after a 403.
+   */
+  getSession?: (options?: { force?: boolean }) => Promise<{ chatSig: string; chatTs: string; nonce: string }>;
 };
 
 export type SendPermission = {
@@ -40,6 +45,8 @@ export type SendPermission = {
   visitorToken?: string | null;
   chatSig?: string;
   chatTs?: string;
+  /** The session's wp_rest nonce: "" for a guest, who sends no X-WP-Nonce. */
+  nonce?: string;
 };
 
 type ContentPart = TamboAI.Beta.Threads.ChatCompletionContentPart;
@@ -130,6 +137,16 @@ const toolStatusMessage = (toolNames: string[]) => {
 };
 
 const nowISO = () => new Date().toISOString();
+
+/** The next frame, or about one where there are no frames (tests, a worker). */
+const requestFrame = (callback: () => void): number =>
+  typeof window !== "undefined" && typeof window.requestAnimationFrame === "function"
+    ? window.requestAnimationFrame(() => callback())
+    : (setTimeout(callback, 16) as unknown as number);
+const cancelFrame = (id: number) => {
+  if (typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(id);
+  else clearTimeout(id);
+};
 
 const randomId = (prefix: string) => {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -426,7 +443,7 @@ const filterStringArray = (value: unknown): string[] => {
   return value.map((item) => String(item)).filter((item) => item.trim().length > 0);
 };
 
-const parseToolResultFromContent = (content: TamboThreadMessage["content"]) => {
+const parseToolResultUncached = (content: TamboThreadMessage["content"]) => {
   if (!Array.isArray(content) || content.length === 0) return null;
 
   const text = content
@@ -453,6 +470,20 @@ const parseToolResultFromContent = (content: TamboThreadMessage["content"]) => {
   }
 
   return content;
+};
+
+// Parsed tool results by the content array they came from. The runtime builds a new RuntimeMessage
+// for the assistant turn on every streamed token; reading the same tool message again must hand
+// back the same object, so cards memoized on toolResult (maps, tables, charts) are not rebuilt.
+const toolResultCache = new WeakMap<object, unknown>();
+
+/** The tool message's result (JSON when its text parses): the same object for the same content. */
+export const parseToolResultFromContent = (content: TamboThreadMessage["content"]) => {
+  if (!Array.isArray(content)) return parseToolResultUncached(content);
+  if (toolResultCache.has(content)) return toolResultCache.get(content);
+  const parsed = parseToolResultUncached(content);
+  toolResultCache.set(content, parsed);
+  return parsed;
 };
 
 export const useChatRuntime = () => {
@@ -512,12 +543,31 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
 
   const authHeaders = React.useCallback((cfg: RuntimeConfig) => {
     return {
-      "X-WP-Nonce": cfg.nonce || "",
+      // A guest sends no X-WP-Nonce at all: WordPress answers any nonce that is not valid,
+      // an empty one included, with a 403.
+      ...(cfg.nonce ? { "X-WP-Nonce": cfg.nonce } : {}),
       ...(cfg.chatSig ? { "X-AlphaRecall-Signature": cfg.chatSig } : {}),
       ...(cfg.chatTs ? { "X-AlphaRecall-Timestamp": cfg.chatTs } : {}),
       ...(cfg.visitorToken ? { "X-Visitor-Token": cfg.visitorToken } : {}),
       ...(cfg.deviceId ? { "X-AlphaRecall-Device-Id": cfg.deviceId } : {}),
     };
+  }, []);
+
+  /**
+   * The session on configRef before a request: the render's copy is "" until
+   * POST /chat-session answers, and stale after a renewal it has not seen yet.
+   * `force` asks for a new one (after a 403). False when none can be had.
+   */
+  const withSession = React.useCallback(async (force = false): Promise<boolean> => {
+    const getSession = configRef.current.getSession;
+    if (!getSession) return !force;
+    try {
+      const session = await getSession(force ? { force: true } : undefined);
+      configRef.current = { ...configRef.current, chatSig: session.chatSig, chatTs: session.chatTs, nonce: session.nonce };
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   const attachmentClient = React.useMemo(() => createAttachmentClient(async (suffix, init) => {
@@ -528,14 +578,17 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
         ...(permission.visitorToken ? { visitorToken: permission.visitorToken } : {}),
         ...(permission.chatSig ? { chatSig: permission.chatSig } : {}),
         ...(permission.chatTs ? { chatTs: permission.chatTs } : {}),
+        ...(typeof permission.nonce === "string" ? { nonce: permission.nonce } : {}),
       };
+    } else {
+      await withSession();
     }
     const cfg = configRef.current;
     if (!cfg.visitorToken) throw new Error("Visitor identification required");
     return fetchWithProofOfWork(restEndpoint(cfg.restBase, `/chat-attachments${suffix}`), {
       ...init, headers: authHeaders(cfg), credentials: "same-origin",
     });
-  }), [authHeaders]);
+  }), [authHeaders, withSession]);
 
   const updateThread = React.useCallback(
     (threadId: string, updater: (thread: TamboThread) => TamboThread) => {
@@ -688,10 +741,14 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
   const loadConversationHistory = React.useCallback(
     async (threadId: string, conversationId: number) => {
       try {
-        const response = await fetch(
+        // A conversation restored at load is read before the session has arrived.
+        await withSession();
+        const read = () => fetch(
           restEndpoint(configRef.current.restBase, `/chat-threads/${conversationId}/messages`),
           { headers: authHeaders(configRef.current) }
         );
+        let response = await read();
+        if (response.status === 403 && await withSession(true)) response = await read();
         if (response.status === 404) {
           forgetConversation(conversationId);
           return;
@@ -714,7 +771,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
         // ignore history fetch errors
       }
     },
-    [authHeaders, forgetConversation, updateThread]
+    [authHeaders, forgetConversation, updateThread, withSession]
   );
 
   const switchCurrentThread = React.useCallback(
@@ -952,7 +1009,31 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       let replyText = "";
       let replyFailed = false;
       let hasToolReply = false;
+      // Streamed text goes to the thread at most once per frame: each update re-renders the
+      // thread, and tokens can arrive many times a frame. Anything else that sets the text
+      // (an error, the end of the stream) replaces what is waiting and applies at once.
+      let pendingText: string | null = null;
+      let pendingFrame: number | null = null;
+      const cancelPendingText = () => {
+        if (pendingFrame !== null) cancelFrame(pendingFrame);
+        pendingFrame = null;
+        pendingText = null;
+      };
+      const flushAssistantText = () => {
+        if (pendingFrame !== null) cancelFrame(pendingFrame);
+        pendingFrame = null;
+        const text = pendingText;
+        pendingText = null;
+        // A stopped turn keeps only what was on screen when it stopped (shownChars).
+        if (text === null || controller.signal.aborted) return;
+        setAssistantText(text);
+      };
+      const streamAssistantText = (text: string) => {
+        pendingText = text;
+        if (pendingFrame === null) pendingFrame = requestFrame(flushAssistantText);
+      };
       const setAssistantText = (text: string) => {
+        cancelPendingText();
         if (inflight.stoppedByHandoff) return;
         replyText = text;
         upsertMessageById(targetThreadId, assistantMessageId, (existing) => {
@@ -1088,6 +1169,16 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
           typeof window !== "undefined" &&
           typeof window.ReadableStream !== "undefined";
 
+        // One new session per send after a 403 (stream or /chat): a page cached before
+        // 0.2.7, a cookie the browser dropped, a signature that expired while the tab slept.
+        let sessionRenewed = false;
+        const renewSessionAfter403 = async (status: number): Promise<boolean> => {
+          if (status !== 403 || sessionRenewed || controller.signal.aborted) return false;
+          sessionRenewed = true;
+          return withSession(true);
+        };
+        if (!configRef.current.chatSig) await withSession();
+
         if (canStream) {
           try {
             let solvedPowHeader = "";
@@ -1104,6 +1195,12 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
                 body: JSON.stringify(payload),
                 signal: controller.signal,
               });
+
+              if (await renewSessionAfter403(streamRes.status)) {
+                // The same attempt again, with the new session.
+                attempt -= 1;
+                continue;
+              }
 
               if (streamRes.ok && streamRes.body) {
                 streamHandled = true;
@@ -1132,6 +1229,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
 
                     if (parsed?.event === "chat_status") {
                       streamSettled = true;
+                      cancelPendingText();
                       fullText = "";
                       replyText = "";
                       hasToolReply = false;
@@ -1247,10 +1345,10 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
                       const toolJsonIdx = fullText.indexOf('{"tool"');
                       if (toolJsonIdx >= 0) {
                         const cleanText = fullText.substring(0, toolJsonIdx).trim();
-                        if (cleanText) setAssistantText(cleanText);
+                        if (cleanText) streamAssistantText(cleanText);
                         return false;
                       }
-                      setAssistantText(fullText);
+                      streamAssistantText(fullText);
                       return false;
                     }
                   } catch {
@@ -1260,6 +1358,8 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
 
                   return false;
                 });
+                // The stream is over: what is still waiting for a frame applies now.
+                flushAssistantText();
 
                 if (capturedChallenge) {
                   if (attempt === 0) {
@@ -1349,7 +1449,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
 
         if (!streamHandled) {
           if (inflight.stoppedByHandoff) return finalizeAndReadAssistant(GenerationStage.IDLE);
-          const fallbackRes = await fetchWithProofOfWork(`${configRef.current.restBase}/chat`, {
+          const sendFallback = () => fetchWithProofOfWork(`${configRef.current.restBase}/chat`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -1364,6 +1464,8 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
               getChatStrings().securityCheck
             ),
           });
+          let fallbackRes = await sendFallback();
+          if (await renewSessionAfter403(fallbackRes.status)) fallbackRes = await sendFallback();
 
           if (!fallbackRes.ok) {
             if (fallbackRes.status === 428) {
@@ -1426,6 +1528,9 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
 
         return finalizeAndReadAssistant(GenerationStage.IDLE);
       } catch (error) {
+        // A stop keeps only the text already on screen; a failure shows what arrived before it.
+        if (controller.signal.aborted) cancelPendingText();
+        else flushAssistantText();
         if (inflight.stoppedByHandoff) return finalizeAndReadAssistant(GenerationStage.IDLE);
         if (isAbortError(error) || controller.signal.aborted) {
           upsertMessageById(targetThreadId, assistantMessageId, (existing) => ({
@@ -1466,6 +1571,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       setCurrentThreadId,
       setThreadStage,
       upsertMessageById,
+      withSession,
     ]
   );
 
@@ -1501,13 +1607,38 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     threadMap[currentThreadId] ||
     createThread(currentThreadId, conversationByThreadRef.current[currentThreadId] ?? null);
 
+  // One RuntimeMessage per stored message (and the tool message its card reads): while one answer
+  // streams, the others keep the same object, so the thread can skip re-rendering them.
+  const runtimeMessageCache = React.useRef(
+    new WeakMap<TamboThreadMessage, { tool: TamboThreadMessage | null; value: RuntimeMessage }>()
+  );
   const runtimeMessages = React.useMemo<RuntimeMessage[]>(() => {
     const items: RuntimeMessage[] = [];
     const messages = currentThread.messages || [];
+    const cache = runtimeMessageCache.current;
 
     for (let i = 0; i < messages.length; i += 1) {
       const message = messages[i];
       if (message.role !== "user" && message.role !== "assistant") {
+        continue;
+      }
+
+      let toolSource: TamboThreadMessage | null = null;
+      if (message.role === "assistant" && message.toolCallRequest) {
+        for (let j = i + 1; j < messages.length; j += 1) {
+          const next = messages[j];
+          if (next.role === "tool") {
+            toolSource = next;
+            break;
+          }
+          if (next.role === "assistant" && next.toolCallRequest) {
+            break;
+          }
+        }
+      }
+      const cached = cache.get(message);
+      if (cached && cached.tool === toolSource) {
+        items.push(cached.value);
         continue;
       }
 
@@ -1526,18 +1657,10 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
 
       if (message.role === "assistant" && message.toolCallRequest) {
         runtimeMessage.toolName = message.toolCallRequest.toolName || DEFAULT_TOOL_NAME;
-        for (let j = i + 1; j < messages.length; j += 1) {
-          const next = messages[j];
-          if (next.role === "tool") {
-            runtimeMessage.toolResult = parseToolResultFromContent(next.content);
-            break;
-          }
-          if (next.role === "assistant" && next.toolCallRequest) {
-            break;
-          }
-        }
+        if (toolSource) runtimeMessage.toolResult = parseToolResultFromContent(toolSource.content);
       }
 
+      cache.set(message, { tool: toolSource, value: runtimeMessage });
       items.push(runtimeMessage);
     }
 
@@ -1583,6 +1706,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
           ...(permission.visitorToken ? { visitorToken: permission.visitorToken } : {}),
           ...(permission.chatSig ? { chatSig: permission.chatSig } : {}),
           ...(permission.chatTs ? { chatTs: permission.chatTs } : {}),
+          ...(typeof permission.nonce === "string" ? { nonce: permission.nonce } : {}),
         };
       }
       const request = sendThreadMessage(trimmed, {

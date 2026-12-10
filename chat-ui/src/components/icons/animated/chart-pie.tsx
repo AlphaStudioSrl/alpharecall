@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -25,7 +25,7 @@ const PATH_VARIANTS: Variants = {
   animate: { translateX: 1.1, translateY: -1.1 },
 };
 
-const ChartPieIcon = forwardRef<ChartPieIconHandle, ChartPieIconProps>(
+const ChartPieIcon = /* @__PURE__ */ forwardRef<ChartPieIconHandle, ChartPieIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -62,41 +62,41 @@ const ChartPieIcon = forwardRef<ChartPieIconHandle, ChartPieIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <svg
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <motion.path
-            animate={controls}
-            d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"
-            transition={{
-              type: "spring",
-              stiffness: 250,
-              damping: 15,
-              bounce: 0.6,
-            }}
-            variants={PATH_VARIANTS}
-          />
-          <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
-        </svg>
-      </div>
+          <svg
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <m.path
+              animate={controls}
+              d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"
+              transition={{
+                type: "spring",
+                stiffness: 250,
+                damping: 15,
+                bounce: 0.6,
+              }}
+              variants={PATH_VARIANTS}
+            />
+            <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+          </svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-ChartPieIcon.displayName = "ChartPieIcon";
 
 export { ChartPieIcon };

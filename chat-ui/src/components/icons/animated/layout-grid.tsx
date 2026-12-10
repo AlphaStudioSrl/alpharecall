@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -56,7 +56,7 @@ const RECT_4_VARIANTS: Variants = {
   },
 };
 
-const LayoutGridIcon = forwardRef<LayoutGridIconHandle, LayoutGridIconProps>(
+const LayoutGridIcon = /* @__PURE__ */ forwardRef<LayoutGridIconHandle, LayoutGridIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -93,69 +93,69 @@ const LayoutGridIcon = forwardRef<LayoutGridIconHandle, LayoutGridIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <svg
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <motion.rect
-            animate={controls}
-            height="7"
-            initial="normal"
-            rx="1"
-            variants={RECT_1_VARIANTS}
-            width="7"
-            x="3"
-            y="3"
-          />
-          <motion.rect
-            animate={controls}
-            height="7"
-            initial="normal"
-            rx="1"
-            variants={RECT_2_VARIANTS}
-            width="7"
-            x="14"
-            y="3"
-          />
-          <motion.rect
-            animate={controls}
-            height="7"
-            initial="normal"
-            rx="1"
-            variants={RECT_3_VARIANTS}
-            width="7"
-            x="14"
-            y="14"
-          />
-          <motion.rect
-            animate={controls}
-            height="7"
-            initial="normal"
-            rx="1"
-            variants={RECT_4_VARIANTS}
-            width="7"
-            x="3"
-            y="14"
-          />
-        </svg>
-      </div>
+          <svg
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <m.rect
+              animate={controls}
+              height="7"
+              initial="normal"
+              rx="1"
+              variants={RECT_1_VARIANTS}
+              width="7"
+              x="3"
+              y="3"
+            />
+            <m.rect
+              animate={controls}
+              height="7"
+              initial="normal"
+              rx="1"
+              variants={RECT_2_VARIANTS}
+              width="7"
+              x="14"
+              y="3"
+            />
+            <m.rect
+              animate={controls}
+              height="7"
+              initial="normal"
+              rx="1"
+              variants={RECT_3_VARIANTS}
+              width="7"
+              x="14"
+              y="14"
+            />
+            <m.rect
+              animate={controls}
+              height="7"
+              initial="normal"
+              rx="1"
+              variants={RECT_4_VARIANTS}
+              width="7"
+              x="3"
+              y="14"
+            />
+          </svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-LayoutGridIcon.displayName = "LayoutGridIcon";
 
 export { LayoutGridIcon };

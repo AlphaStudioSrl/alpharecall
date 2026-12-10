@@ -265,6 +265,16 @@
   font-variant-numeric: tabular-nums;
 }
 #alpharecall-admin-app .ar-msg-rating { width: 12px; height: 12px; }
+/* A reply on its way: the operator's own words at once, a touch lighter until the server has them. */
+#alpharecall-admin-app .ar-msg-pending .ar-msg-col { opacity: 0.6; }
+#alpharecall-admin-app .ar-msg-sending { width: 12px; height: 12px; }
+/* The chat open before, while the next one loads: kept in place, faded, so the pane never goes blank. */
+#alpharecall-admin-app .ar-thread-stale {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  opacity: 0.35;
+}
 /* 24 x 24 (WCAG 2.2 2.5.8, card n78ganetk9op); the -1px margin keeps the
    22px slot it had, so the meta row and the icon do not move. */
 #alpharecall-admin-app .ar-msg-copy {

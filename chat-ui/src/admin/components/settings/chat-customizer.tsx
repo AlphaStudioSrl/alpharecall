@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useDeferredValue, useMemo, useState, useEffect, useRef } from "react";
 import { DEFAULT_LAUNCHER_STYLE, launcherFaceUrl, launcherShowsFace, launcherStyleOf, launcherTexts, launcherUsesLabel } from "@/lib/launcher-style";
 import { toast } from "sonner";
 import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
@@ -9,7 +9,6 @@ import { apiFetch } from "@/admin/lib/api";
 import { interpolate } from "@/admin/lib/i18n";
 import { cn } from "@/admin/lib/utils";
 import { useNavIntent } from "@/admin/lib/nav-context";
-import { useFrameLayout } from "@/admin/components/layout/frame-context";
 import { Group, IconButton, PageHead, Segmented, SelectPill, Toggle } from "@/admin/components/shared/kit";
 import { ColorPicker } from "@/admin/components/shared/color-picker";
 import { Input } from "@/components/ui/input";
@@ -24,7 +23,7 @@ import { headerIdentity } from "@/lib/header-identity";
 import { WidgetExperienceControls, type PreviewDemo } from "./widget-experience-controls";
 import { ImageField } from "./image-field";
 import { WidgetVisibilityControls } from "./widget-visibility-controls";
-import { previewTargetFor, type PreviewFocus } from "./preview-focus";
+import { nextEditFocus, previewTargetFor, type PreviewFocus } from "./preview-focus";
 import { SettingRow, StackRow } from "./widget-editor-rows";
 import { BRAND_FOLLOWER_KEYS, brandColorPatch, brandFollowerValue } from "./widget-colors";
 import { BrandColorChoices, useBrandChoices } from "./brand-color-choices";
@@ -113,9 +112,10 @@ type Baseline = { chat: Record<string, unknown>; tenant: Record<string, unknown>
 export function ChatCustomizer() {
   const { t, settings } = useApp();
   // The save bar reports every autosave; a toast on top of it would say it twice.
-  const { updateChatDraft, holdChatSaves, updateTenantDraft, saving, error, saveStatus, retryFailedSaves } = useSettings({ silent: true });
-  useFrameLayout({ fill: true, flush: true });
-  const chat = (settings.chat_config || {}) as Record<string, unknown>;
+  const { chatConfig, updateChatDraft, holdChatSaves, updateTenantDraft, saving, error, saveStatus, retryFailedSaves } = useSettings({ silent: true });
+  // The fields read the hook's copy, which has each keystroke at once; the
+  // app context (and every other reader of it) follows as a transition.
+  const chat = (chatConfig ?? settings.chat_config ?? {}) as Record<string, unknown>;
   const tenantSettings = (settings.tenant_settings || {}) as Record<string, unknown>;
 
   const str = (key: string, fallback = "") => String(chat[key] ?? fallback);
@@ -166,7 +166,7 @@ export function ChatCustomizer() {
     updateChatDraft(patch);
     // Show the part of the widget the edit belongs to.
     const target = previewTargetFor(patch);
-    if (target) setPreviewFocus((previous) => ({ id: (previous?.id ?? 0) + 1, target }));
+    if (target) setPreviewFocus((previous) => nextEditFocus(previous, target));
   }
   function updateTenant(patch: Record<string, unknown>) {
     track(Object.keys(patch), "tenant");
@@ -365,6 +365,12 @@ export function ChatCustomizer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [chat, tenantSettings, starterQuestions, customStarters, helpdeskEntries, attribution],
   );
+  // The preview follows at a lower priority: a keystroke or a colour-drag
+  // frame renders the form first, and the (memoised) preview after it.
+  const preview = useDeferredValue(useMemo(
+    () => ({ ...previewProps, demo: previewDemo, focus: previewFocus ?? undefined }),
+    [previewProps, previewDemo, previewFocus],
+  ));
 
   const primary = str("primaryColor", "#10a37f");
   // The picker, then the colors this widget was saved with (or the defaults).
@@ -725,7 +731,7 @@ export function ChatCustomizer() {
           head={<PageHead title={t("nav.leaves.widget.widget")} subtitle={t("nav.leaves.widget.widgetDescription")} />} />
       </div>
 
-      <LiveWidgetPreview {...previewProps} demo={previewDemo} focus={previewFocus ?? undefined} overlay={saveBar} className="we-preview" />
+      <LiveWidgetPreview {...preview} overlay={saveBar} className="we-preview" />
 
       <StarterQuestionsDialog
         open={startersOpen}

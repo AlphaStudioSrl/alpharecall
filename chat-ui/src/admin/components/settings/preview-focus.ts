@@ -5,7 +5,21 @@
  * the rest, so the changed element is on screen (card mjz3uzsl34i0). A phone-only setting
  * also turns the stage to the phone (card 9khuv3tqzh3f).
  */
-export type PreviewFocus = { id: number; target: "launcher" | "invite" | "welcome" | "panel" | "phone" };
+export type PreviewFocus = {
+  id: number;
+  target: "launcher" | "invite" | "welcome" | "panel" | "phone";
+  /**
+   * Another edit of the part already on show (typing in Titolo, letter by
+   * letter): the preview stays as it is, a test chat in it included. Without
+   * it, a welcome focus starts the preview's chat over.
+   */
+  keep?: boolean;
+};
+
+/** The next focus for an edit: `keep` while the edits stay on one part. */
+export function nextEditFocus(previous: PreviewFocus | null, target: PreviewFocus["target"]): PreviewFocus {
+  return { id: (previous?.id ?? 0) + 1, target, keep: previous?.target === target };
+}
 
 const LAUNCHER_KEYS = new Set([
   "launcherStyle",

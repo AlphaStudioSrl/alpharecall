@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { getConfig, localizedId, type AdminSettings, type LicenseTier } from "./lib/config";
 import { apiFetch } from "./lib/api";
 import { useTheme, type Theme } from "./hooks/use-theme";
@@ -47,7 +47,20 @@ interface AppContextValue {
   can: (permission: string) => boolean;
 }
 
-const AppContext = createContext<AppContextValue | null>(null);
+/** Everything but the settings object, which changes on every keystroke of an editor. */
+export type AppStaticValue = Omit<AppContextValue, "settings">;
+
+/*
+ * Two contexts. The settings object is replaced on every keystroke or slider
+ * move of Personalizzazione and Impostazioni (use-settings updates it before
+ * the debounced save); in one context with the rest, that re-rendered the
+ * app's root and with it every page and card. The static part (language,
+ * theme, role, onboarding, tours, plan) changes rarely; the shell's root
+ * components read only that (useAppStatic), so a settings change re-renders
+ * just the components that call useApp().
+ */
+const AppStaticContext = createContext<AppStaticValue | null>(null);
+const AppSettingsContext = createContext<AdminSettings | null>(null);
 
 const LICENSE_CHECK_KEY = "ar-license-checked";
 const LICENSE_CHECK_MS = 10 * 60_000;
@@ -72,9 +85,18 @@ function noteLicenseChecked(): void {
   }
 }
 
+/** The whole app context, settings included. Re-renders when the settings change. */
 export function useApp(): AppContextValue {
-  const ctx = useContext(AppContext);
-  if (!ctx) throw new Error("useApp must be used within AppProvider");
+  const ctx = useContext(AppStaticContext);
+  const settings = useContext(AppSettingsContext);
+  if (!ctx || !settings) throw new Error("useApp must be used within AppProvider");
+  return useMemo(() => ({ ...ctx, settings }), [ctx, settings]);
+}
+
+/** The app context without the settings: does not re-render on a settings edit. */
+export function useAppStatic(): AppStaticValue {
+  const ctx = useContext(AppStaticContext);
+  if (!ctx) throw new Error("useAppStatic must be used within AppProvider");
   return ctx;
 }
 
@@ -85,7 +107,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const userRole = (adminConfig.userRole || "admin") as "admin" | "support";
   const isAdmin = userRole === "admin";
   const isWpAdmin = adminConfig.isWpAdmin === true;
-  const currentUser = adminConfig.currentUser || { id: 0, name: "", email: "", avatar_url: "" };
+  // The localized config is one object for the page's life: these are stable.
+  const currentUser = useMemo(
+    () => adminConfig.currentUser || { id: 0, name: "", email: "", avatar_url: "" },
+    [adminConfig.currentUser]
+  );
   const [linkedProfileId, setLinkedProfileIdState] = useState<number>(() => localizedId(adminConfig.linkedProfileId));
   const setLinkedProfileId = useCallback((id: number) => setLinkedProfileIdState(localizedId(id)), []);
 
@@ -93,8 +119,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Fall back to deriving from userRole so existing sessions remain fully functional.
   const role = (adminConfig.role ||
     (isAdmin ? "admin" : "viewer")) as "owner" | "admin" | "agent" | "viewer";
-  const permissions: string[] = adminConfig.permissions || [];
-  const can = (permission: string) => permissions.includes(permission);
+  const configPermissions: string[] | undefined = adminConfig.permissions;
+  const permissions = useMemo<string[]>(() => configPermissions || [], [configPermissions]);
+  const can = useCallback((permission: string) => permissions.includes(permission), [permissions]);
 
   const [settings, setSettings] = useState<AdminSettings>(
     config.settings || ({} as AdminSettings)
@@ -192,41 +219,51 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
   }, [isAdmin]);
 
+  const upgradeUrl = config.upgradeUrl || "https://alpharecall.com/pricing/";
+  const pluginVersion = config.pluginVersion;
+  const value = useMemo<AppStaticValue>(
+    () => ({
+      updateSettings,
+      theme,
+      setTheme,
+      toggleTheme,
+      lang,
+      setLang,
+      toggleLang,
+      t,
+      onboardingStep,
+      setOnboardingStep,
+      onboardingCompleted,
+      setOnboardingCompleted,
+      tutorialSections,
+      markTutorialSectionSeen,
+      resetTutorialSections,
+      licenseTier,
+      refreshLicenseTier,
+      upgradeUrl,
+      pluginVersion,
+      userRole,
+      isAdmin,
+      isWpAdmin,
+      currentUser,
+      linkedProfileId,
+      setLinkedProfileId,
+      role,
+      permissions,
+      can,
+    }),
+    [
+      updateSettings, theme, setTheme, toggleTheme, lang, setLang, toggleLang, t,
+      onboardingStep, onboardingCompleted, tutorialSections, markTutorialSectionSeen,
+      resetTutorialSections, licenseTier, refreshLicenseTier, upgradeUrl, pluginVersion,
+      userRole, isAdmin, isWpAdmin, currentUser, linkedProfileId, setLinkedProfileId,
+      role, permissions, can,
+    ]
+  );
+
   return (
-    <AppContext.Provider
-      value={{
-        settings,
-        updateSettings,
-        theme,
-        setTheme,
-        toggleTheme,
-        lang,
-        setLang,
-        toggleLang,
-        t,
-        onboardingStep,
-        setOnboardingStep,
-        onboardingCompleted,
-        setOnboardingCompleted,
-        tutorialSections,
-        markTutorialSectionSeen,
-        resetTutorialSections,
-        licenseTier,
-        refreshLicenseTier,
-        upgradeUrl: config.upgradeUrl || "https://alpharecall.com/pricing/",
-        pluginVersion: config.pluginVersion,
-        userRole,
-        isAdmin,
-        isWpAdmin,
-        currentUser,
-        linkedProfileId,
-        setLinkedProfileId,
-        role,
-        permissions,
-        can,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+    <AppStaticContext.Provider value={value}>
+      <AppSettingsContext.Provider value={settings}>{children}</AppSettingsContext.Provider>
+    </AppStaticContext.Provider>
   );
 }

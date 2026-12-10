@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -39,7 +39,7 @@ const CARD_VARIANTS: Variants = {
   },
 };
 
-const CreditCardIcon = forwardRef<CreditCardIconHandle, CreditCardIconProps>(
+const CreditCardIcon = /* @__PURE__ */ forwardRef<CreditCardIconHandle, CreditCardIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -75,38 +75,38 @@ const CreditCardIcon = forwardRef<CreditCardIconHandle, CreditCardIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <svg
-          className="overflow-visible"
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <motion.g
-            animate={controls}
-            initial="normal"
-            variants={CARD_VARIANTS}
+          <svg
+            className="overflow-visible"
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
           >
-            <rect height="14" rx="2" width="20" x="2" y="5" />
-            <line x1="2" x2="22" y1="10" y2="10" />
-          </motion.g>
-        </svg>
-      </div>
+            <m.g
+              animate={controls}
+              initial="normal"
+              variants={CARD_VARIANTS}
+            >
+              <rect height="14" rx="2" width="20" x="2" y="5" />
+              <line x1="2" x2="22" y1="10" y2="10" />
+            </m.g>
+          </svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-CreditCardIcon.displayName = "CreditCardIcon";
 
 export { CreditCardIcon };

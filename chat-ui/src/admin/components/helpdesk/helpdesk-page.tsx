@@ -28,7 +28,6 @@ import { useApp } from "@/admin/app-context";
 import { useNav, useNavIntent, useNavigate, useNavBadge, useView } from "@/admin/lib/nav-context";
 import { filteredOnly, gapKey as questionKey, useKnowledgeGaps, type KnowledgeGap } from "@/admin/components/assistant/use-knowledge-gaps";
 import { gapMeta } from "@/admin/components/assistant/unanswered-questions";
-import { useFrameLayout } from "@/admin/components/layout/frame-context";
 import { faqErrorText } from "./faq-errors";
 import { faqCategoryPatch, withFaqCategory } from "./faq-category";
 import { useHelpdesk, type HelpdeskItem } from "@/admin/hooks/use-helpdesk";
@@ -428,9 +427,6 @@ type Filter = number | "all" | "uncategorized";
 export function HelpdeskPage() {
   const { t, licenseTier, refreshLicenseTier, settings } = useApp();
   const navigate = useNavigate();
-  // The leaf defaults to a filled frame for the old two-pane editor; this
-  // page is one scrolling column.
-  useFrameLayout({ fill: false });
   const hasHelpdeskAccess = licenseTier === "business" || licenseTier === "enterprise";
   const [refreshing, setRefreshing] = useState(false);
   const name = assistantName(settings, t("assistant.common.fallbackName"));

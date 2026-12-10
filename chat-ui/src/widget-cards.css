@@ -31,7 +31,6 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-live-dot {
   width: 8px; height: 8px; flex: none; margin: 0 6px; border-radius: 50%;
   background: var(--ar-live);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ar-live) 20%, transparent) !important;
 }
 
 /* Quiet text button ("Leggi tutto", "Salta e scrivi a Sofia", "Ricontattatemi"). */
@@ -52,7 +51,6 @@
   cursor: pointer;
 }
 :is(#alpharecall-chat-root, .lp-root) button.ar-text-btn:hover:not(:disabled) { color: var(--ar-ink); }
-:is(#alpharecall-chat-root, .lp-root) button.ar-text-btn--center { align-self: center; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-text-btn--brand { color: var(--ar-brand); font-weight: 500; text-decoration: none; }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-text-btn--brand { color: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
 :is(#alpharecall-chat-root, .lp-root) button.ar-text-btn:disabled { background: transparent; color: var(--ar-ink-3); }
@@ -77,29 +75,20 @@
 :is(#alpharecall-chat-root, .lp-root) button.ar-icon-btn:disabled { background: transparent; color: var(--ar-ink-3); opacity: 0.35; }
 
 /* Round header button inside a full sheet (back), same as the sheet close. */
-:is(#alpharecall-chat-root, .lp-root) button.ar-round-btn {
-  display: grid; place-items: center; width: 34px; height: 34px; flex: none; margin: 0; padding: 0;
-  border: 0; border-radius: 50%; background: var(--ar-fill); color: var(--ar-ink-2); cursor: pointer;
-}
-:is(#alpharecall-chat-root, .lp-root) button.ar-round-btn svg { width: 18px; height: 18px; }
-:is(#alpharecall-chat-root, .lp-root) button.ar-round-btn:hover { color: var(--ar-ink); }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-round-btn { background: var(--ar-fill-2); }
-:is(#alpharecall-chat-root, .lp-root) .ar-round-btn-space { width: 34px; height: 34px; flex: none; }
 
 /* Buttons: sizes the kit does not have. */
-:is(#alpharecall-chat-root, .lp-root) .ar-btn.ar-btn--xl { min-height: 50px; border-radius: 16px; font-size: calc(15px * var(--ar-font-scale, 1)); }
 :is(#alpharecall-chat-root, .lp-root) .ar-btn.ar-btn--sm { min-height: 36px; padding: 0 12px; border-radius: 12px; font-size: calc(13px * var(--ar-font-scale, 1)); }
 :is(#alpharecall-chat-root, .lp-root) .ar-btn-row--main > :first-child:not(:last-child) { flex: 0 0 auto; }
 :is(#alpharecall-chat-root, .lp-root) .ar-btn-row--main > :last-child { flex: 1 1 auto; }
 /* A waiting primary explains itself ("Scrivi un commento per inviare"): muted, not the tenant color. */
-:is(#alpharecall-chat-root, .lp-root) :is(.ar-booking-sheet, .ar-flow-sheet, .ar-feedback-sheet) button.ar-btn--primary:disabled {
+:is(#alpharecall-chat-root, .lp-root) :is(.ar-booking-sheet, .ar-feedback-sheet) button.ar-btn--primary:disabled {
   background: var(--ar-fill-2);
   color: var(--ar-ink-3);
   opacity: 1;
   cursor: not-allowed;
   filter: none;
 }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) :is(.ar-booking-sheet, .ar-flow-sheet, .ar-feedback-sheet) button.ar-btn--primary:disabled { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) :is(.ar-booking-sheet, .ar-feedback-sheet) button.ar-btn--primary:disabled { background: var(--ar-fill-2); }
 
 /* Tinted pill action on a card ("Chiedi", "Vedi"). A button, so it keeps its fill. */
 :is(#alpharecall-chat-root, .lp-root) .ar-chip {
@@ -120,11 +109,14 @@
   white-space: nowrap;
   cursor: pointer;
 }
-:is(#alpharecall-chat-root, .lp-root) .ar-chip:hover { background: color-mix(in srgb, var(--ar-brand) 18%, var(--ar-panel)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--ar-brand) 18%, var(--ar-panel)); }
+/* A chip that cannot be used ("Posti esauriti") is a neutral label. */
+:is(#alpharecall-chat-root, .lp-root) .ar-chip:disabled { background: var(--ar-fill-2); color: var(--ar-ink-3); cursor: default; }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-chip {
   background: color-mix(in srgb, var(--ar-brand) 22%, var(--ar-fill-2));
   color: color-mix(in srgb, var(--ar-brand) 45%, #fff);
 }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-chip:disabled { background: var(--ar-fill-2); color: var(--ar-ink-3); }
 
 /* Fields: a taller comment box and a hint line. */
 :is(#alpharecall-chat-root, .lp-root) .ar-field.ar-field--tall { min-height: 92px; }
@@ -197,41 +189,105 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-booking-sheet { gap: 12px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-booking-sheet .ar-btn--lg { margin-top: 2px; }
 
-/* ── Request draft (w-draft B) ─────────────────────────────────────────── */
-:is(#alpharecall-chat-root, .lp-root) .ar-card.ar-draft-card { gap: 4px; padding: 6px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-card > .ar-card-head { padding: 10px 10px 4px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-rows { display: flex; flex-direction: column; gap: 2px; margin: 0; }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 6px 7px 10px; border-radius: 12px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-row[data-editing] { padding: 2px 6px 2px 0; }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-text { display: flex; flex: 1 1 auto; flex-direction: column; gap: 1px; min-width: 0; }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-text dd { display: flex; flex-direction: column; align-items: flex-start; margin: 0; min-width: 0; }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-value { color: var(--ar-ink); font-size: calc(14.5px * var(--ar-font-scale, 1)); line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* ── Request draft (picker A: Email in anteprima) ──────────────────────── */
+/* It reads like the mail that will arrive: A / Da / Tel. lines, then the
+   subject and text on a raised sheet. "Modifica" opens every field at once;
+   once sent it folds into a line with a drawn check and the subject to peek. */
+:is(#alpharecall-chat-root, .lp-root) .ar-card.ar-draft-card { gap: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-inner { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-meta { display: flex; flex-direction: column; gap: 6px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-line { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-size: calc(13.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-key { flex: none; width: 34px; color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-line b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-from { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-from em { min-width: 0; overflow: hidden; color: var(--ar-ink-3); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-ins { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) :is(.ar-draft-in, .ar-draft-subj-in, .ar-draft-body-in) {
+  box-sizing: border-box; width: 100%; min-height: 38px; margin: 0; padding: 8px 12px; border: 0; border-radius: 12px;
+  background: var(--ar-panel); color: var(--ar-ink); font: inherit; font-size: calc(14px * var(--ar-font-scale, 1)); outline: none; box-shadow: none;
+}
+:is(#alpharecall-chat-root, .lp-root) :is(.ar-draft-in, .ar-draft-subj-in, .ar-draft-body-in):focus { background: color-mix(in srgb, var(--ar-ink) 4%, var(--ar-panel)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-mail { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 16px; background: var(--ar-panel); box-shadow: var(--ar-raise), var(--ar-hi); transition: box-shadow 240ms ease; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-mail[data-edit="true"] { box-shadow: var(--ar-lift), var(--ar-hi); }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-mail :is(.ar-draft-subj-in, .ar-draft-body-in) { padding: 8px 10px; background: var(--ar-fill); }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-body-in { resize: vertical; line-height: 1.5; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-subj { margin: 0; color: var(--ar-ink); font-size: calc(15px * var(--ar-font-scale, 1)); font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-body { display: flex; flex-direction: column; align-items: flex-start; margin: 0; color: var(--ar-ink-2); font-size: calc(13.5px * var(--ar-font-scale, 1)); line-height: 1.55; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-body .ar-draft-value { color: inherit; font-size: inherit; line-height: inherit; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-value { overflow-wrap: anywhere; white-space: pre-wrap; }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-value[data-clamped] { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-edit { flex: 1 1 auto; }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-actions { display: flex; flex-direction: column; gap: 8px; padding: 6px 6px 6px; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-text-btn.ar-draft-add { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; text-decoration: none; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-text-btn.ar-draft-add svg { width: 14px; height: 14px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-line[data-add] { align-items: center; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-acts { display: flex; gap: 6px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-acts .ar-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-acts .ar-btn svg { width: 15px; height: 15px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-send { min-width: 92px; justify-content: center; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-consent { margin: -4px 0 0; }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-sending {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 6px 6px 6px 10px; color: var(--ar-ink-2); font-size: calc(13.5px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums;
+  color: var(--ar-ink-2); font-size: calc(13.5px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums;
 }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-card[data-state="sent"] .ar-draft-row { padding-top: 5px; padding-bottom: 5px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-card .ar-draft-error { margin: 0; padding: 4px 10px 0; color: var(--ar-red); }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-card .ar-draft-error { margin: 0; color: var(--ar-red); }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-card[data-state="sent"] .ar-draft-inner { gap: 8px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-done-mark { display: grid; flex: none; place-items: center; width: 24px; height: 24px; color: var(--ar-ok); }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-done-mark svg { width: 22px; height: 22px; stroke-width: 2.6; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-draft-peek {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; margin: 0; padding: 0 12px;
+  border: 0; border-radius: 12px; background: var(--ar-panel); color: var(--ar-ink); font: inherit; font-size: calc(13.5px * var(--ar-font-scale, 1)); text-align: left; cursor: pointer;
+}
+:is(#alpharecall-chat-root, .lp-root) button.ar-draft-peek > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-draft-peek svg { width: 16px; height: 16px; flex: none; color: var(--ar-ink-3); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chev { transition: rotate var(--ar-spring-base-ms) var(--ar-spring-base); }
+:is(#alpharecall-chat-root, .lp-root) [aria-expanded="true"] > .ar-chev { rotate: 180deg; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-body--sent { padding: 0 4px; white-space: pre-wrap; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) :is(.ar-draft-in, .ar-draft-mail, button.ar-draft-peek) { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-draft-mail :is(.ar-draft-subj-in, .ar-draft-body-in) { background: var(--ar-fill); }
 
-/* ── Guided questions (w-flow B) ───────────────────────────────────────── */
-/* The step sheet takes the whole panel body; the chat header stays above it. */
-:is(#alpharecall-chat-root, .lp-root) .ar-sheet.ar-sheet--full { height: 100%; gap: 0; padding: 12px 18px 16px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-sheet.ar-sheet--full > .ar-sheet-handle { display: none; }
-:is(#alpharecall-chat-root, .lp-root) .ar-flow-top { display: flex; align-items: center; gap: 10px; min-height: 34px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-flow-heading { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; min-width: 0; line-height: 1.3; text-align: center; }
-:is(#alpharecall-chat-root, .lp-root) .ar-flow-heading b { font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 600; }
-:is(#alpharecall-chat-root, .lp-root) .ar-flow-heading small { color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums; }
+/* ── Guided questions (picker B: Scheda a passi) ───────────────────────── */
+/* One card in the thread, titled by the question: a back arrow, segments that
+   fill with a spring, the body slides in from the side it comes from, rows
+   raised on the panel with a round check, and the height springs between
+   questions. The chosen row is raised, never tinted. */
+:is(#alpharecall-chat-root, .lp-root) .ar-card.ar-flow-card { gap: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-inner { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-meta { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-step { flex: none; color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); font-weight: 500; font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-prog { display: flex; flex: 1 1 auto; gap: 4px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-prog i { position: relative; flex: 1 1 0; height: 4px; overflow: hidden; border-radius: 4px; background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-prog i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--ar-ink); transform: scaleX(0); transform-origin: left; transition: transform var(--ar-spring-base-ms) var(--ar-spring-base); }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-prog i[data-fill="true"]::after { transform: none; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-flow-prog i { background: var(--ar-panel); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-flow-back {
+  display: grid; place-items: center; width: 28px; height: 28px; flex: none; margin: 0 0 0 -6px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--ar-ink-2); cursor: pointer;
+}
+:is(#alpharecall-chat-root, .lp-root) button.ar-flow-back svg { width: 18px; height: 18px; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-flow-back:hover { background: var(--ar-panel); color: var(--ar-ink); }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; animation: ar-m-step-in var(--ar-spring-base-ms) var(--ar-spring-base) backwards; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-body[data-dir="-1"] { animation-name: ar-m-step-back; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-title { font-size: calc(17px * var(--ar-font-scale, 1)); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; outline: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-card .ar-options { gap: 6px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-card button.ar-option { min-height: 52px; padding: 9px 12px 9px 14px; border-radius: 16px; background: var(--ar-panel); box-shadow: var(--ar-raise), var(--ar-hi) !important; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-card button.ar-option:hover:not(:disabled) { background: var(--ar-panel); box-shadow: var(--ar-lift), var(--ar-hi) !important; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-card button.ar-option[aria-checked="true"] { background: var(--ar-panel); box-shadow: var(--ar-lift), var(--ar-hi) !important; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-card button.ar-option[aria-checked="true"] .ar-option-text b { font-weight: 600; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-card .ar-option-text b { font-size: calc(14.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-option-radio { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ar-fill-2); color: var(--ar-panel); transition: background-color 200ms ease; }
+:is(#alpharecall-chat-root, .lp-root) .ar-option-radio svg { display: block; width: 14px; height: 14px; stroke-width: 3; }
+:is(#alpharecall-chat-root, .lp-root) [aria-checked="true"] > .ar-option-radio { background: var(--ar-ink); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-option-radio { background: var(--ar-panel); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) [aria-checked="true"] > .ar-option-radio { background: var(--ar-ink); color: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-card .ar-field { background: var(--ar-panel); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-flow-card button.ar-option, :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-flow-card button.ar-option:is(:hover, [aria-checked="true"]) { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-flow-back:hover { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-done-mark { display: grid; flex: none; place-items: center; width: 24px; height: 24px; color: var(--ar-ok); }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-done-mark svg { width: 22px; height: 22px; stroke-width: 2.6; }
+:is(#alpharecall-chat-root, .lp-root) .ar-flow-card[data-receipt] .ar-flow-sum { gap: 2px; margin-top: 10px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-progress { display: flex; gap: 4px; margin-top: 12px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-progress i { flex: 1 1 0; height: 4px; border-radius: 4px; background: var(--ar-fill-2); transition: background-color var(--ar-duration, 260ms) ease; }
 :is(#alpharecall-chat-root, .lp-root) .ar-progress i[data-on] { background: var(--ar-brand); }
-:is(#alpharecall-chat-root, .lp-root) .ar-flow-body {
-  display: flex; flex: 1 1 auto; flex-direction: column; gap: 14px; min-height: 0; padding: 26px 0 14px;
-  animation: ar-message-enter var(--ar-duration, 260ms) var(--ar-ease, ease) both;
-}
-:is(#alpharecall-chat-root, .lp-root) .ar-flow-question { margin: 0 0 4px; font-size: calc(24px * var(--ar-font-scale, 1)); font-weight: 600; line-height: 1.15; letter-spacing: -0.035em; }
 :is(#alpharecall-chat-root, .lp-root) .ar-options { display: flex; flex-direction: column; gap: 8px; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-option {
   display: flex;
@@ -260,8 +316,6 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-option-check { width: 18px; height: 18px; flex: none; color: var(--ar-brand); stroke-width: 2.2; }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-option-check { color: color-mix(in srgb, var(--ar-brand) 50%, #fff); }
 :is(#alpharecall-chat-root, .lp-root) .ar-option-icon { display: grid; place-items: center; color: var(--ar-ink-2); }
-:is(#alpharecall-chat-root, .lp-root) .ar-flow-actions { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-flow-sheet .ar-flow-actions .ar-text-btn { text-decoration: none; color: var(--ar-ink-3); }
 
 /* ── Price list and carousels (w-prices B) ─────────────────────────────── */
 :is(#alpharecall-chat-root, .lp-root) .ar-prices { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -297,8 +351,11 @@
   display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0;
   color: inherit; text-decoration: none; border-radius: inherit; cursor: pointer;
 }
-:is(#alpharecall-chat-root, .lp-root) a.ar-carousel-link:hover .ar-carousel-title { text-decoration: underline; text-underline-offset: 2px; }
-:is(#alpharecall-chat-root, .lp-root) a.ar-carousel-link:focus-visible { outline: 2px solid var(--ar-brand); outline-offset: -2px; }
+/* Underline on a mouse hover only: on a phone a tap leaves :hover stuck on that
+   one card, and its title would stay underlined while the others are not. */
+@media (hover: hover) and (pointer: fine) {
+  :is(#alpharecall-chat-root, .lp-root) a.ar-carousel-link:hover .ar-carousel-title { text-decoration: underline; text-underline-offset: 2px; }
+}
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-img { display: block; width: 100%; height: 100px; max-width: none; margin: 0; object-fit: cover; border-radius: 0; background: var(--ar-fill-2); }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; padding: 11px 12px 12px; line-height: 1.3; }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-badge { align-self: flex-start; margin-bottom: 4px; color: var(--ar-ok); font-size: calc(11.5px * var(--ar-font-scale, 1)); font-weight: 500; }
@@ -307,6 +364,8 @@
 /* Wraps: a long chip ("Metti nel carrello") goes under the price instead of cutting it to "1...". */
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 10px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-price { font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-prices { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-total { color: var(--ar-ink-3); font-size: calc(11.5px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 :is(#alpharecall-chat-root, .lp-root) .ar-dots { display: flex; justify-content: center; gap: 0; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-dot {
   display: grid; place-items: center; width: 15px; height: 15px; margin: 0; padding: 0; border: 0; border-radius: 6px;
@@ -318,11 +377,38 @@
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-carousel-card { background: var(--ar-fill); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-dot::before { background: var(--ar-fill-2); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-dot[data-on]::before { background: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
   #alpharecall-chat-root .ar-chat-shell .ar-carousel-track { margin: 0 -16px; padding: 0 16px; scroll-padding-inline: 16px; }
 }
+/* The bar above the row: what it shows, a rolling "n di N" and the two arrows. */
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-meta { min-width: 0; color: var(--ar-ink-2); font-size: calc(12.5px * var(--ar-font-scale, 1)); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-nav { display: flex; flex: none; align-items: center; gap: 4px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-count { margin-right: 4px; color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-carousel-arrow {
+  display: grid; place-items: center; width: 28px; height: 28px; flex: none; margin: 0; padding: 0;
+  border: 0; border-radius: 50%; background: var(--ar-fill); color: var(--ar-ink-2); cursor: pointer;
+}
+:is(#alpharecall-chat-root, .lp-root) button.ar-carousel-arrow svg { width: 16px; height: 16px; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-carousel-arrow:hover:not(:disabled) { background: var(--ar-fill-2); color: var(--ar-ink); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-carousel-arrow:disabled { background: transparent; color: var(--ar-ink-3); opacity: 0.4; cursor: default; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-carousel-arrow:not(:disabled) { background: var(--ar-fill-2); }
+/* A mouse drags the row; while it does, snapping waits and nothing gets selected. */
+@media (pointer: fine) {
+  :is(#alpharecall-chat-root, .lp-root) .ar-carousel-track { cursor: grab; }
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-track[data-dragging] {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-track[data-dragging] :is(a, button) { cursor: grabbing; }
 
-/* Plain tables: two columns, six rows, on the card fill. */
+/* Tables. A key/value table (two columns) is a list of label and value rows;
+   a wider one is a real table: header row, the first column pinned while the
+   rest scrolls sideways, numbers right-aligned in tabular figures, and a soft
+   neutral fade on the side that hides more. Six rows, then "Vedi tutto". */
 :is(#alpharecall-chat-root, .lp-root) .ar-card.ar-table-card { gap: 10px; padding: 12px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-table-card > .ar-card-heading { padding: 2px 4px 0; }
 :is(#alpharecall-chat-root, .lp-root) .ar-rows { display: flex; flex-direction: column; margin: 0; padding: 4px; list-style: none; border-radius: 14px; background: var(--ar-panel); }
@@ -332,81 +418,231 @@
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-row:nth-child(even) { background: color-mix(in srgb, var(--ar-ink) 4%, transparent); }
 :is(#alpharecall-chat-root, .lp-root) .ar-row-label { min-width: 0; overflow-wrap: anywhere; }
 :is(#alpharecall-chat-root, .lp-root) .ar-row-value { flex: none; max-width: 55%; color: var(--ar-ink-2); font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
-:is(#alpharecall-chat-root, .lp-root) .ar-row--stack { flex-direction: column; gap: 3px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-row--stack .ar-row-label { font-weight: 500; }
-:is(#alpharecall-chat-root, .lp-root) .ar-row-details { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; color: var(--ar-ink-2); font-size: calc(12.5px * var(--ar-font-scale, 1)); }
-:is(#alpharecall-chat-root, .lp-root) .ar-row-details > div { display: flex; gap: 4px; min-width: 0; }
-:is(#alpharecall-chat-root, .lp-root) .ar-row-details dt { color: var(--ar-ink-3); }
-:is(#alpharecall-chat-root, .lp-root) .ar-row-details dt::after { content: ":"; }
-:is(#alpharecall-chat-root, .lp-root) .ar-row-details dd { margin: 0; font-variant-numeric: tabular-nums; }
 :is(#alpharecall-chat-root, .lp-root) .ar-table-card > .ar-text-btn { margin-left: 4px; }
 
-/* ── Hand-off (w-handoff B) ────────────────────────────────────────────── */
-:is(#alpharecall-chat-root, .lp-root) .ar-card.ar-handoff-card { gap: 10px; }
-@keyframes ar-wait-slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
-:is(#alpharecall-chat-root, .lp-root) .ar-wait-bar { height: 4px; overflow: hidden; border-radius: 4px; background: var(--ar-panel); }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-wait-bar { background: var(--ar-fill-2); }
-:is(#alpharecall-chat-root, .lp-root) .ar-wait-bar i { display: block; width: 35%; height: 100%; border-radius: 4px; background: var(--ar-brand); animation: ar-wait-slide 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-:is(#alpharecall-chat-root, .lp-root) .ar-handoff-alt { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ar-ink-2); font-size: calc(13px * var(--ar-font-scale, 1)); }
-:is(#alpharecall-chat-root, .lp-root) .ar-handoff-alt .ar-text-btn { align-self: center; }
-:is(#alpharecall-chat-root, .lp-root) .ar-handoff-form { display: grid; gap: 8px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-handoff-form .ar-note { margin: 0; text-align: left; }
-:is(#alpharecall-chat-root, .lp-root) .ar-handoff-form .ar-btn { justify-self: start; }
-:is(#alpharecall-chat-root, .lp-root) .ar-handoff-error { margin: 0; color: var(--ar-danger, #b42318); font-size: calc(12.5px * var(--ar-font-scale, 1)); }
-:is(#alpharecall-chat-root, .lp-root) .ar-handoff-new { justify-self: start; align-self: flex-start; }
-
-/* ── Feedback (w-feedback B) ───────────────────────────────────────────── */
-:is(#alpharecall-chat-root, .lp-root) .ar-stars { display: flex; justify-content: center; gap: 6px; }
-:is(#alpharecall-chat-root, .lp-root) button.ar-star {
-  display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 12px;
-  background: transparent; color: var(--ar-fill-2); cursor: pointer;
+:is(#alpharecall-chat-root, .lp-root) .ar-table-wrap {
+  --ar-table-bg: var(--ar-panel);
+  --ar-table-stripe: color-mix(in srgb, var(--ar-ink) 3.5%, var(--ar-panel));
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--ar-table-bg);
 }
-:is(#alpharecall-chat-root, .lp-root) button.ar-star svg { width: 34px; height: 34px; fill: currentColor; stroke-width: 1; }
-:is(#alpharecall-chat-root, .lp-root) button.ar-star[data-on] { color: var(--ar-brand); }
-:is(#alpharecall-chat-root, .lp-root) button.ar-star:hover:not([data-on]) { color: color-mix(in srgb, var(--ar-brand) 30%, var(--ar-fill-2)); }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-star { color: var(--ar-fill-2); }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-star[data-on] { color: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
-:is(#alpharecall-chat-root, .lp-root) .ar-feedback-sheet .ar-feedback-done-icon { width: 32px; height: 32px; margin: 0 auto 6px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-feedback-sheet .ar-sheet-head .ar-stars--static { justify-content: center; margin-top: 10px; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-table-wrap {
+  --ar-table-bg: var(--ar-fill-2);
+  --ar-table-stripe: color-mix(in srgb, var(--ar-ink) 5%, var(--ar-fill-2));
+}
+/* The fade on the right says the table goes on; it stays off the pointer's way. */
+:is(#alpharecall-chat-root, .lp-root) .ar-table-wrap::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 22px; pointer-events: none;
+  background: linear-gradient(to left, color-mix(in srgb, var(--ar-ink) 12%, transparent), transparent);
+  opacity: 0; transition: opacity 160ms ease;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-table-wrap[data-more-end]::after { opacity: 1; }
+:is(#alpharecall-chat-root, .lp-root) .ar-table-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  border-radius: inherit;
+  -webkit-overflow-scrolling: touch;
+}
+:is(#alpharecall-chat-root, .lp-root) table.ar-table {
+  width: 100%;
+  min-width: 100%;
+  margin: 0;
+  border: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: transparent;
+  color: var(--ar-ink);
+  font-size: calc(13px * var(--ar-font-scale, 1));
+  line-height: 1.35;
+  table-layout: auto;
+}
+:is(#alpharecall-chat-root, .lp-root) table.ar-table :is(th, td) {
+  min-width: 4.5em;
+  max-width: 15em;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  background: var(--ar-table-bg);
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+:is(#alpharecall-chat-root, .lp-root) table.ar-table thead th {
+  padding-top: 9px;
+  padding-bottom: 7px;
+  color: var(--ar-ink-3);
+  font-size: calc(12px * var(--ar-font-scale, 1));
+  font-weight: 500;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+:is(#alpharecall-chat-root, .lp-root) table.ar-table tbody tr:nth-child(odd) > * { background: var(--ar-table-stripe); }
+:is(#alpharecall-chat-root, .lp-root) table.ar-table :is(th, td)[data-numeric] { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+:is(#alpharecall-chat-root, .lp-root) table.ar-table td[data-short] { white-space: nowrap; }
+/* The first column names the row and stays put while the others scroll. */
+:is(#alpharecall-chat-root, .lp-root) table.ar-table tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 6.5em;
+  max-width: 10em;
+  font-weight: 500;
+}
+:is(#alpharecall-chat-root, .lp-root) table.ar-table thead tr > :first-child { font-weight: 500; }
+:is(#alpharecall-chat-root, .lp-root) .ar-table-wrap[data-more-start] table.ar-table tr > :first-child {
+  box-shadow: 6px 0 8px -6px color-mix(in srgb, var(--ar-ink) 22%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#alpharecall-chat-root, .lp-root) .ar-table-wrap::after { transition: none; }
+}
+
+/* ── Hand-off (picker A: Riga di sistema) ──────────────────────────────── */
+/* No card: a centred system line, who is coming with typing dots, and a quiet
+   link that grows into a field shaped like the composer. */
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-line { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; margin: 2px 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-line .ar-handoff-sys { display: inline-flex; align-items: center; gap: 0; margin: 0; font-weight: 500; line-height: 1.35; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-sys .ar-live-dot { margin-left: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-wait { display: flex; align-items: center; justify-content: center; gap: 12px; max-width: 100%; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-av { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ar-panel); color: var(--ar-ink-2); box-shadow: var(--ar-raise), var(--ar-hi); animation: ar-m-pop var(--ar-spring-pop-ms) var(--ar-spring-pop) backwards; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-av svg { width: 16px; height: 16px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-line[data-state="sent"] .ar-handoff-av { color: var(--ar-ok); }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-line[data-state="sent"] .ar-handoff-av svg { width: 18px; height: 18px; stroke-width: 2.6; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-handoff-av { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.3; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-text > b { color: var(--ar-ink); font-size: calc(13.5px * var(--ar-font-scale, 1)); font-weight: 600; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-text > span:not(.ar-typing) { color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); overflow-wrap: anywhere; }
+@keyframes ar-typing-dot { 0%, 60%, 100% { opacity: 0.3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+:is(#alpharecall-chat-root, .lp-root) .ar-typing { display: inline-flex; align-items: center; gap: 4px; height: 18px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ar-ink-3); animation: ar-typing-dot 1.1s ease-in-out infinite; }
+:is(#alpharecall-chat-root, .lp-root) .ar-typing i:nth-child(2) { animation-delay: 0.15s; }
+:is(#alpharecall-chat-root, .lp-root) .ar-typing i:nth-child(3) { animation-delay: 0.3s; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-handoff-link {
+  margin: -4px 0 0; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ar-ink-2); font: inherit;
+  font-size: calc(13px * var(--ar-font-scale, 1)); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; cursor: pointer;
+}
+:is(#alpharecall-chat-root, .lp-root) button.ar-handoff-link:hover { color: var(--ar-ink); }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-mail { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: min(300px, 100%); margin: -4px 0 0; padding: 4px 4px 4px 14px; border-radius: 22px; background: var(--ar-panel); box-shadow: var(--ar-lift), var(--ar-hi); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-handoff-mail { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-mail input { flex: 1 1 auto; min-width: 0; min-height: 36px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--ar-ink); font: inherit; font-size: calc(14px * var(--ar-font-scale, 1)); outline: none; box-shadow: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-mail input::placeholder { color: var(--ar-ink-3); opacity: 1; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-handoff-send { display: grid; flex: none; place-items: center; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--ar-send, var(--ar-brand)); color: var(--ar-send-ink, var(--ar-brand-ink)); cursor: pointer; transition: background-color 150ms ease, color 150ms ease, scale 160ms var(--ar-spring-pop); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-handoff-send[data-ready="false"] { background: transparent; color: var(--ar-ink-3); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-handoff-send svg { width: 18px; height: 18px; stroke-width: 2; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-handoff-send:active:not(:disabled) { scale: 0.92; }
+@keyframes ar-m-shake-a { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+@keyframes ar-m-shake-b { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-mail[data-shake="1"] { animation: ar-m-shake-a 320ms ease; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-mail[data-shake="0"] { animation: ar-m-shake-b 320ms ease; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-note { max-width: 300px; margin: -6px 0 0; color: var(--ar-ink-3); font-size: calc(11.5px * var(--ar-font-scale, 1)); line-height: 1.4; text-align: center; }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-error { color: var(--ar-red); font-size: calc(12.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-handoff-line button.ar-handoff-new { align-self: center; margin-top: -4px; }
+@media (prefers-reduced-motion: reduce) {
+  :is(#alpharecall-chat-root, .lp-root) .ar-typing i, :is(#alpharecall-chat-root, .lp-root) .ar-handoff-mail, :is(#alpharecall-chat-root, .lp-root) .ar-handoff-av { animation: none !important; }
+}
+
+/* ── Feedback (picker B: Utile? Sì o no) ───────────────────────────────── */
+/* Two big answers, then one line for why with an arrow like the composer.
+   The tapped thumb travels into the next step; the height springs. */
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-box { min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-inner { display: flex; flex-direction: column; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-ask, :is(#alpharecall-chat-root, .lp-root) .ar-fb-why { display: flex; flex-direction: column; gap: 12px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-ask .ar-sheet-title { text-align: center; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-votes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-fb-vote {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 72px; margin: 0; padding: 8px;
+  border: 0; border-radius: 16px; background: var(--ar-fill); color: var(--ar-ink); font: inherit; font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 500; cursor: pointer;
+  box-shadow: var(--ar-raise), var(--ar-hi) !important;
+}
+:is(#alpharecall-chat-root, .lp-root) button.ar-fb-vote:hover { background: color-mix(in srgb, var(--ar-ink) 4%, var(--ar-fill)); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-fb-vote { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-thumb { display: inline-grid; flex: none; place-items: center; color: var(--ar-ink); transition: rotate var(--ar-spring-pop-ms) var(--ar-spring-pop), translate var(--ar-spring-pop-ms) var(--ar-spring-pop); }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-thumb svg { width: 22px; height: 22px; }
+@media (hover: hover) {
+  :is(#alpharecall-chat-root, .lp-root) button.ar-fb-vote:hover .ar-fb-thumb[data-vote="up"] { rotate: -12deg; translate: 0 -2px; }
+  :is(#alpharecall-chat-root, .lp-root) button.ar-fb-vote:hover .ar-fb-thumb[data-vote="down"] { rotate: -12deg; translate: 0 2px; }
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-kicker { display: flex; align-items: center; gap: 6px; margin: 0; padding-right: 44px; min-height: 32px; color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-kicker .ar-fb-thumb svg { width: 15px; height: 15px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-kicker .ar-text-btn { margin-left: auto; align-self: center; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-input { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 14px; border-radius: 22px; background: var(--ar-fill); box-shadow: var(--ar-raise), var(--ar-hi); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-fb-input { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-input input { flex: 1 1 auto; min-width: 0; min-height: 36px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--ar-ink); font: inherit; font-size: calc(14px * var(--ar-font-scale, 1)); outline: none; box-shadow: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-input input::placeholder { color: var(--ar-ink-3); opacity: 1; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-fb-send { display: grid; flex: none; place-items: center; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--ar-send, var(--ar-brand)); color: var(--ar-send-ink, var(--ar-brand-ink)); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-fb-send svg { width: 18px; height: 18px; stroke-width: 2; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-fb-send:disabled { background: transparent; color: var(--ar-ink-3); opacity: 1 !important; cursor: default; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-done { display: flex; align-items: flex-start; gap: 12px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-done .ar-sheet-title { text-align: left; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-done .ar-sheet-text { text-align: left; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-done .ar-fb-thumb { margin-top: 2px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-feedback-sheet .ar-note[data-error] { color: var(--ar-red); margin: 0; }
-:is(#alpharecall-chat-root, .lp-root) .ar-stars--static { justify-content: flex-start; gap: 3px; color: var(--ar-fill-2); }
-:is(#alpharecall-chat-root, .lp-root) .ar-stars--static svg { width: 18px; height: 18px; fill: currentColor; stroke-width: 1; }
-:is(#alpharecall-chat-root, .lp-root) .ar-stars--static svg[data-on] { color: var(--ar-brand); }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-stars--static svg[data-on] { color: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
 :is(#alpharecall-chat-root, .lp-root) .ar-card.ar-feedback-card { gap: 8px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-feedback-sheet .ar-sheet-form { gap: 12px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-feedback-card .ar-fb-thumb svg { width: 20px; height: 20px; }
 
 /* ── Business details without a map ────────────────────────────────────── */
-:is(#alpharecall-chat-root, .lp-root) .ar-info-status,
 :is(#alpharecall-chat-root, .lp-root) .ar-info-line {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 2px;
   font-size: calc(13.5px * var(--ar-font-scale, 1)); line-height: 1.4;
 }
-:is(#alpharecall-chat-root, .lp-root) .ar-info-status b { font-weight: 500; }
-:is(#alpharecall-chat-root, .lp-root) .ar-info-status > span:last-child { color: var(--ar-ink-3); }
-:is(#alpharecall-chat-root, .lp-root) .ar-info-status .ar-live-dot { margin: 0 2px; }
-:is(#alpharecall-chat-root, .lp-root) :is(.ar-info-status, .ar-info-line) svg { width: 16px; height: 16px; flex: none; color: var(--ar-ink-3); }
-:is(#alpharecall-chat-root, .lp-root) .ar-info-card .ar-map-hours { padding: 0 2px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-line svg { width: 16px; height: 16px; flex: none; color: var(--ar-ink-3); }
 :is(#alpharecall-chat-root, .lp-root) .ar-info-card .ar-btn--secondary { background: var(--ar-panel); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-info-card .ar-btn--secondary { background: var(--ar-fill-2); }
 
-/* ── Events ────────────────────────────────────────────────────────────── */
+/* ── Events (picker B: Biglietti con posti) ─────────────────────────────
+   Tickets to swipe: a date stub, the seats left on ten notches, a people
+   counter and Iscriviti. Without an image the stub sits in the body. */
 :is(#alpharecall-chat-root, .lp-root) .ar-events { min-width: 0; }
-:is(#alpharecall-chat-root, .lp-root) .ar-event-card { flex-basis: 200px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-event-card .ar-carousel-body { gap: 4px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-event-date { display: flex; align-items: center; gap: 6px; color: var(--ar-ink-2); font-size: calc(12px * var(--ar-font-scale, 1)); }
-:is(#alpharecall-chat-root, .lp-root) :is(.ar-event-date, .ar-event-place) svg { width: 14px; height: 14px; flex: none; color: var(--ar-ink-3); }
-:is(#alpharecall-chat-root, .lp-root) .ar-event-place { display: flex; align-items: center; gap: 5px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-event-seats { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; color: var(--ar-ink-3); font-size: calc(11.5px * var(--ar-font-scale, 1)); }
-:is(#alpharecall-chat-root, .lp-root) .ar-meter { display: block; height: 4px; overflow: hidden; border-radius: 4px; background: var(--ar-fill-2); }
-:is(#alpharecall-chat-root, .lp-root) .ar-meter i { display: block; height: 100%; border-radius: 4px; background: var(--ar-brand); }
-:is(#alpharecall-chat-root, .lp-root) .ar-spacer { flex: 1 1 auto; min-height: 8px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--tickets .ar-carousel-track { gap: 10px; padding-top: 2px; padding-bottom: 8px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-card { flex: 0 0 80%; border-radius: 20px; background: var(--ar-panel); box-shadow: var(--ar-raise); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-ticket-card { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-img { position: relative; display: block; height: 112px; background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-img img { display: block; width: 100%; height: 100%; max-width: none; margin: 0; object-fit: cover; border-radius: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-when {
+  display: inline-flex; flex-direction: column; align-items: center; align-self: flex-start; min-width: 44px; padding: 5px 6px;
+  border-radius: 12px; background: var(--ar-panel); color: var(--ar-ink); line-height: 1.05; font-variant-numeric: tabular-nums;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-img .ar-ticket-when { position: absolute; top: 10px; left: 10px; box-shadow: 0 6px 16px -8px rgb(0 0 0 / 35%); animation: ar-m-pop var(--ar-spring-pop-ms) var(--ar-spring-pop) 200ms backwards; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-body > .ar-ticket-when { margin-bottom: 6px; background: var(--ar-fill); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-ticket-when { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-ticket-body > .ar-ticket-when { background: var(--ar-fill); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-when b { font-size: calc(19px * var(--ar-font-scale, 1)); font-weight: 650; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-when small { color: var(--ar-ink-3); font-size: calc(11px * var(--ar-font-scale, 1)); text-transform: uppercase; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; padding: 12px 12px 12px 14px; line-height: 1.3; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-time { color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-title { color: var(--ar-ink); font-size: calc(14.5px * var(--ar-font-scale, 1)); font-weight: 600; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-place { display: flex; align-items: center; gap: 5px; color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-place svg { width: 13px; height: 13px; flex: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-seats { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; color: var(--ar-ok); font-size: calc(12px * var(--ar-font-scale, 1)); font-weight: 500; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-card[data-full="true"] .ar-ticket-seats { color: var(--ar-ink-3); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-pips { display: inline-flex; gap: 2px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-pips i { display: block; width: 5px; height: 12px; border-radius: 2px; background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-ticket-pips i { background: var(--ar-fill); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-pips i[data-on="true"] { background: var(--ar-ok); animation: ar-m-pop var(--ar-spring-pop-ms) var(--ar-spring-pop) backwards; animation-delay: calc(var(--i, 0) * 40ms + 300ms); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 8px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-full { align-self: flex-start; margin-top: auto; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-step { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 12px; background: var(--ar-fill); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-ticket-step { background: var(--ar-panel); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-step button {
+  display: grid; place-items: center; width: 30px; height: 30px; margin: 0; padding: 0 !important; border: 0 !important; border-radius: 10px;
+  background: transparent !important; color: var(--ar-ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-step button:hover:not(:disabled) { background: var(--ar-fill-2) !important; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-step button:focus-visible { outline: none; background: var(--ar-fill-2) !important; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-step button:disabled { opacity: 0.3; cursor: default; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-step svg { width: 15px; height: 15px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-qty { min-width: 18px; color: var(--ar-ink); font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  :is(#alpharecall-chat-root, .lp-root) :is(.ar-ticket-img .ar-ticket-when, .ar-ticket-pips i[data-on="true"]) { animation: none; }
+}
 
 /* ── Coupon ────────────────────────────────────────────────────────────── */
-:is(#alpharecall-chat-root, .lp-root) .ar-coupon-code { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--ar-panel); }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-coupon-code { background: var(--ar-fill-2); }
-:is(#alpharecall-chat-root, .lp-root) .ar-coupon-code code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 600; letter-spacing: 0.06em; background: transparent; padding: 0; }
-:is(#alpharecall-chat-root, .lp-root) .ar-coupon-code b { color: var(--ar-ok); font-weight: 600; }
 
 /* ── Forms on a card (search refinement, quick checkout) ───────────────── */
 :is(#alpharecall-chat-root, .lp-root) .ar-card.ar-form-card { gap: 8px; }
@@ -427,6 +663,406 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-rate-note { align-self: center; margin-left: 6px; color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); }
 :is(#alpharecall-chat-root, .lp-root) .ar-rate-note[data-error] { color: var(--ar-red); }
 
+
+/* ── Card motion (src/lib/card-motion.tsx) ─────────────────────────────────
+   Springs as CSS linear() easings: a calm default, a lively one with a small
+   overshoot (presses, checks, pills), a critically damped one for heights.
+   Browsers without linear() keep the cubic fallback. Reduced motion and the
+   widget's "none" motion style turn every piece off. */
+:is(#alpharecall-chat-root .ar-chat-panel, .lp-root) {
+  --ar-spring-base: cubic-bezier(0.2, 0.8, 0.2, 1); --ar-spring-base-ms: 408ms;
+  --ar-spring-pop: cubic-bezier(0.34, 1.4, 0.64, 1); --ar-spring-pop-ms: 608ms;
+  --ar-spring-size: cubic-bezier(0.2, 0.8, 0.2, 1); --ar-spring-size-ms: 554ms;
+  --ar-raise: 0 1px 2px rgb(17 19 18 / 6%), 0 2px 6px -2px rgb(17 19 18 / 8%);
+  --ar-lift: 0 1px 2px rgb(17 19 18 / 8%), 0 6px 16px -6px rgb(17 19 18 / 18%);
+  --ar-hi: inset 0 1px 0 rgb(255 255 255 / 70%);
+}
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"] .ar-chat-panel, .lp-root[data-theme="dark"]) {
+  --ar-raise: 0 1px 2px rgb(0 0 0 / 30%), 0 2px 6px -2px rgb(0 0 0 / 35%);
+  --ar-lift: 0 1px 2px rgb(0 0 0 / 35%), 0 8px 18px -8px rgb(0 0 0 / 55%);
+  --ar-hi: inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :is(#alpharecall-chat-root .ar-chat-panel, .lp-root) {
+    --ar-spring-base: linear(0,0.046,0.112,0.193,0.28,0.368,0.453,0.533,0.605,0.67,0.727,0.776,0.819,0.854,0.884,0.909,0.935,0.951,0.963,0.973,0.981,0.987,0.991,0.994,0.997,0.999,1,1.001,1.001,1.002,1.002,1.002,1);
+    --ar-spring-pop: linear(0,0.156,0.345,0.599,0.781,0.958,1.053,1.117,1.133,1.124,1.102,1.069,1.042,1.015,0.999,0.987,0.983,0.983,0.985,0.989,0.993,0.996,0.999,1.001,1.002,1.002,1.002,1.002,1.001,1.001,1,1,1);
+    --ar-spring-size: linear(0,0.078,0.188,0.307,0.447,0.545,0.63,0.701,0.759,0.807,0.846,0.877,0.907,0.926,0.941,0.953,0.963,0.971,0.977,0.982,0.986,0.989,0.991,0.993,0.995,0.996,0.997,0.997,0.998,0.998,0.999,0.999,1);
+  }
+}
+@keyframes ar-m-rise { from { opacity: 0; transform: translateY(6px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes ar-m-fade { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+@keyframes ar-m-pop { from { opacity: 0; scale: 0.5; } to { opacity: 1; scale: 1; } }
+@keyframes ar-m-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes ar-m-grow-x { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes ar-m-grow-y { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes ar-m-step-in { from { opacity: 0; transform: translateX(18px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes ar-m-step-back { from { opacity: 0; transform: translateX(-18px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+/* Entrances: a card's parts rise one after the other (--i set inline or by nth-child). */
+:is(#alpharecall-chat-root, .lp-root) .ar-m-in { animation: ar-m-rise var(--ar-spring-base-ms) var(--ar-spring-base) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+:is(#alpharecall-chat-root, .lp-root) .ar-m-fade { animation: ar-m-fade 260ms ease-out backwards; }
+:is(#alpharecall-chat-root, .lp-root) .ar-m-pop { animation: ar-m-pop var(--ar-spring-pop-ms) var(--ar-spring-pop) backwards; }
+:is(#alpharecall-chat-root, .lp-root) [data-stagger] > * { animation: ar-m-rise var(--ar-spring-base-ms) var(--ar-spring-base) backwards; }
+:is(#alpharecall-chat-root, .lp-root) [data-stagger] > :nth-child(2) { animation-delay: 40ms; }
+:is(#alpharecall-chat-root, .lp-root) [data-stagger] > :nth-child(3) { animation-delay: 80ms; }
+:is(#alpharecall-chat-root, .lp-root) [data-stagger] > :nth-child(4) { animation-delay: 120ms; }
+:is(#alpharecall-chat-root, .lp-root) [data-stagger] > :nth-child(5) { animation-delay: 160ms; }
+:is(#alpharecall-chat-root, .lp-root) [data-stagger] > :nth-child(6) { animation-delay: 200ms; }
+:is(#alpharecall-chat-root, .lp-root) [data-stagger] > :nth-child(n + 7) { animation-delay: 240ms; }
+/* The drawn check. */
+:is(#alpharecall-chat-root, .lp-root) svg.ar-draw path { stroke-dasharray: 1; animation: ar-m-draw 520ms cubic-bezier(0.65, 0, 0.35, 1) 120ms backwards; }
+/* Number ticker: the digit stays as (invisible) text; a 0-9 strip slides over it. */
+:is(#alpharecall-chat-root, .lp-root) .ar-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(#alpharecall-chat-root, .lp-root) .ar-num-dig { position: relative; display: inline-block; -webkit-text-fill-color: transparent; clip-path: inset(0 -0.1em); }
+:is(#alpharecall-chat-root, .lp-root) .ar-num-dig::before {
+  content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; position: absolute; top: 0; left: 0; width: 100%;
+  white-space: pre; text-align: center; -webkit-text-fill-color: currentColor;
+  transform: translateY(calc(var(--d, 0) * -10%));
+  transition: transform var(--ar-spring-base-ms) var(--ar-spring-base);
+  transition-delay: calc(var(--i, 0) * 22ms);
+}
+/* Glide pill: neutral raised fill under the chosen option; the option itself goes clear.
+   The parent carries .ar-glide-host. */
+:is(#alpharecall-chat-root, .lp-root) .ar-glide-host { position: relative; isolation: isolate; }
+:is(#alpharecall-chat-root, .lp-root) .ar-glide {
+  position: absolute; top: 0; left: 0; z-index: -1; border-radius: var(--ar-glide-r, 9px);
+  background: var(--ar-glide-bg, var(--ar-panel)); box-shadow: var(--ar-lift), var(--ar-hi); pointer-events: none;
+  transition: transform var(--ar-spring-base-ms) var(--ar-spring-base), width var(--ar-spring-base-ms) var(--ar-spring-base), height var(--ar-spring-base-ms) var(--ar-spring-base), opacity 160ms ease;
+}
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-glide { background: var(--ar-glide-bg, var(--ar-fill-2)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-glide-host > :is([aria-checked="true"], [aria-selected="true"], [aria-current="true"]) { background: transparent !important; box-shadow: none !important; }
+/* Press: every tappable part of a card gives under the finger. */
+:is(#alpharecall-chat-root, .lp-root) .ar-m-card :is(button, a):not(:disabled) { transition: scale 160ms var(--ar-spring-pop), background-color 160ms ease, color 160ms ease; }
+:is(#alpharecall-chat-root, .lp-root) .ar-m-card :is(button, a):not(:disabled):active { scale: 0.96; transition-duration: 90ms; }
+:is(#alpharecall-chat-root, .lp-root) .ar-m-card .ar-btn:not(:disabled):active { scale: 0.98; }
 @media (prefers-reduced-motion: reduce) {
-  :is(#alpharecall-chat-root, .lp-root) .ar-wait-bar i { animation: none; width: 100%; opacity: 0.35; }
+  :is(#alpharecall-chat-root, .lp-root) :is(.ar-m-in, .ar-m-fade, .ar-m-pop, [data-stagger] > *, svg.ar-draw path) { animation: none !important; }
+  :is(#alpharecall-chat-root, .lp-root) .ar-num-dig::before,
+  :is(#alpharecall-chat-root, .lp-root) .ar-glide { transition: none !important; }
+  :is(#alpharecall-chat-root, .lp-root) .ar-m-card :is(button, a):active { scale: none !important; }
+}
+
+/* ── Discount code (picker A: Biglietto) ──────────────────────────────── */
+/* A real voucher: the discount big on the left half in the visitor colour, the
+   code and "Copia" on the right, notches where the halves meet. A code that
+   cannot be used dims, strikes the code through and offers another try. */
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-wrap { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket {
+  --notch: 9px;
+  display: grid; grid-template-columns: 0.9fr 1fr; min-height: 104px; overflow: hidden; border-radius: 20px; background: var(--ar-fill);
+  -webkit-mask: radial-gradient(circle var(--notch) at 47.4% 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--notch) at 47.4% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle var(--notch) at 47.4% 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--notch) at 47.4% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  animation: ar-m-rise var(--ar-spring-base-ms) var(--ar-spring-base) backwards;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-left { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 14px 16px; background: var(--ar-me, var(--ar-brand)); color: var(--ar-me-ink, var(--ar-brand-ink)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-big { font-size: calc(30px * var(--ar-font-scale, 1)); font-weight: 650; letter-spacing: -0.02em; line-height: 1.05; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-left > span { font-size: calc(12.5px * var(--ar-font-scale, 1)); line-height: 1.35; opacity: 0.85; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-right { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-width: 0; padding: 12px 14px 12px 18px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-label { color: var(--ar-ink-3); font-size: calc(11.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-right code { max-width: 100%; color: var(--ar-ink); font-family: inherit; font-size: calc(16px * var(--ar-font-scale, 1)); font-weight: 650; letter-spacing: 0.06em; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-ticket-copy {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 30px; margin: 2px 0 0; padding: 0 11px 0 9px; border: 0; border-radius: 10px;
+  background: var(--ar-panel); color: var(--ar-ink); font: inherit; font-size: calc(12.5px * var(--ar-font-scale, 1)); font-weight: 500; cursor: pointer;
+  box-shadow: var(--ar-raise), var(--ar-hi) !important;
+}
+:is(#alpharecall-chat-root, .lp-root) button.ar-ticket-copy svg { width: 14px; height: 14px; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-ticket-copy:active { scale: 0.95; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-ticket-copy { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket[data-valid="false"] .ar-ticket-left { background: var(--ar-fill-2); color: var(--ar-ink-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket[data-valid="false"] .ar-ticket-big { font-size: calc(22px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket[data-valid="false"] code { color: var(--ar-ink-3); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-ticket[data-valid="false"] .ar-ticket-left { background: color-mix(in srgb, var(--ar-ink) 10%, var(--ar-fill)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-fine { margin: 0 4px; color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); line-height: 1.4; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-retry { display: flex; gap: 6px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-retry input {
+  flex: 1 1 auto; min-width: 0; min-height: 40px; margin: 0; padding: 0 14px; border: 0; border-radius: 14px; background: var(--ar-fill); color: var(--ar-ink);
+  font: inherit; font-size: calc(14px * var(--ar-font-scale, 1)); letter-spacing: 0.04em; text-transform: uppercase; outline: none; box-shadow: none;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-retry input::placeholder { color: var(--ar-ink-3); letter-spacing: 0; text-transform: none; opacity: 1; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-retry input:focus { background: color-mix(in srgb, var(--ar-ink) 6%, var(--ar-fill)); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-ticket-retry input { background: var(--ar-fill-2); }
+
+/* ── Order (picker B: Miniature e totale) ─────────────────────────────── */
+/* The products' photos stacked and the total big; the photos fan out on hover
+   and when the details are open. No photo: a neutral package tile. */
+:is(#alpharecall-chat-root, .lp-root) .ar-card.ar-order-b { gap: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-inner { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-thumbs { display: flex; align-items: center; min-width: 0; padding-left: 10px; }
+:is(#alpharecall-chat-root, .lp-root) :is(.ar-order-b-thumb, .ar-order-row-thumb) { display: grid; flex: none; place-items: center; overflow: hidden; background: var(--ar-panel); color: var(--ar-ink-3); }
+:is(#alpharecall-chat-root, .lp-root) :is(.ar-order-b-thumb, .ar-order-row-thumb) img { display: block; width: 100%; height: 100%; object-fit: cover; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-thumb {
+  width: 54px; height: 54px; margin-left: -10px; border-radius: 16px; box-shadow: 0 0 0 3px var(--ar-fill), 0 4px 10px -4px rgb(0 0 0 / 22%);
+  transition: margin var(--ar-spring-pop-ms) var(--ar-spring-pop), rotate var(--ar-spring-pop-ms) var(--ar-spring-pop);
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-thumb svg { width: 22px; height: 22px; stroke-width: 1.6; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-thumb:nth-child(1):not(:only-child) { rotate: -4deg; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-thumb:nth-child(3) { rotate: 4deg; }
+@media (hover: hover) {
+  :is(#alpharecall-chat-root, .lp-root) .ar-order-b:hover .ar-order-b-thumb { margin-left: 4px; rotate: 0deg; }
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-thumbs[data-open="true"] .ar-order-b-thumb { margin-left: 4px; rotate: 0deg; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-more { display: grid; flex: none; place-items: center; min-width: 30px; height: 30px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--ar-panel); color: var(--ar-ink-2); font-size: calc(12px * var(--ar-font-scale, 1)); font-weight: 600; font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) :is(.ar-order-b-thumb, .ar-order-row-thumb, .ar-order-b-more) { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-total { display: flex; flex: none; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-total small { color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-total b { color: var(--ar-ink); font-size: calc(26px * var(--ar-font-scale, 1)); font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-title { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-name { margin: 0; color: var(--ar-ink); font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 600; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-sub { margin: 0; color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-details { display: flex; flex-direction: column; gap: 10px; animation: ar-m-fade 260ms ease-out backwards; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-details[hidden] { display: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-row-thumb { width: 42px; height: 42px; border-radius: 12px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-row-thumb svg { width: 18px; height: 18px; stroke-width: 1.7; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-row-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; line-height: 1.3; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-row-text b { color: var(--ar-ink); font-size: calc(13.5px * var(--ar-font-scale, 1)); font-weight: 500; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-row-text small { color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-row-price { flex: none; color: var(--ar-ink); font-size: calc(13.5px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-totals.ar-order-break { gap: 5px; padding: 12px 14px; border-radius: 16px; background: var(--ar-panel); box-shadow: var(--ar-raise), var(--ar-hi); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-order-totals.ar-order-break { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-text-btn.ar-order-b-toggle { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-order-b-toggle .ar-chev { width: 15px; height: 15px; }
+
+/* ── Chart (picker C: Linea con cursore) ──────────────────────────────── */
+/* A soft line, or columns for a bar chart, with a cursor that follows the
+   finger; the value under it is written large at the top. Other series sit
+   behind, dashed. No grid, no y axis. */
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-card .ar-chart-plot { padding: 0; border-radius: 0; background: transparent; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart { display: flex; flex-direction: column; gap: 6px; min-height: 236px; font-size: 11px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart.ar-chart-frame { border-radius: 14px; background: color-mix(in srgb, var(--ar-ink) 4%, transparent); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-read { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 52px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-read-x { flex-basis: 100%; color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-read-v { color: var(--ar-ink); font-size: calc(30px * var(--ar-font-scale, 1)); font-weight: 650; letter-spacing: -0.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-read-u { color: var(--ar-ink-2); font-size: calc(13px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-read-w { margin-left: auto; color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-area { position: relative; height: 140px; border-radius: 12px; outline: none; cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-area:focus-visible { background: color-mix(in srgb, var(--ar-ink) 4%, transparent); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-area svg { display: block; width: 100%; height: 100%; overflow: visible; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-s1 { stop-color: var(--ar-brand); stop-opacity: 0.22; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-s2 { stop-color: var(--ar-brand); stop-opacity: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-line { fill: none; stroke: var(--ar-brand); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-alt { fill: none; stroke: var(--ar-ink-3); stroke-width: 1.6; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-draw="true"] .ar-chart-line { animation: ar-m-draw 1s cubic-bezier(0.65, 0, 0.35, 1) 150ms backwards; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-draw="true"] .ar-chart-fill { animation: ar-m-fade 600ms ease-out 700ms backwards; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-draw="true"] .ar-chart-alt { animation: ar-m-fade 400ms ease-out 400ms backwards; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-cursor { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid color-mix(in srgb, var(--ar-ink-3) 60%, transparent); pointer-events: none; transition: left var(--ar-spring-base-ms) var(--ar-spring-base); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--ar-brand); box-shadow: 0 0 0 2.5px var(--ar-fill), 0 1px 3px rgb(0 0 0 / 25%); pointer-events: none; transition: left var(--ar-spring-base-ms) var(--ar-spring-base), top var(--ar-spring-base-ms) var(--ar-spring-base); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-dot--alt { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; background: var(--ar-ink-3); box-shadow: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-type="bar"] .ar-chart-cursor { display: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-cols { display: flex; align-items: stretch; gap: 6px; height: 100%; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-col { display: flex; flex: 1 1 0; align-items: flex-end; justify-content: center; gap: 2px; min-width: 0; padding: 0 2px; border-radius: 10px; transition: background-color 160ms ease; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-col[data-on="true"] { background: color-mix(in srgb, var(--ar-ink) 5%, transparent); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-col i { display: block; flex: 1 1 0; max-width: 34px; border-radius: 7px 7px 3px 3px; background: var(--ar-brand); opacity: 0.45; transform-origin: bottom; transition: opacity 160ms ease; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-col i[data-s="1"] { background: color-mix(in srgb, var(--ar-brand) 45%, var(--ar-panel)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-col i[data-s="2"], :is(#alpharecall-chat-root, .lp-root) .ar-chart-col i[data-s="3"], :is(#alpharecall-chat-root, .lp-root) .ar-chart-col i[data-s="4"] { background: var(--ar-ink-3); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-col[data-on="true"] i { opacity: 1; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-draw="true"] .ar-chart-col i { animation: ar-m-grow-y var(--ar-spring-base-ms) var(--ar-spring-base) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-axis { display: flex; justify-content: space-between; gap: 4px; color: var(--ar-ink-3); font-size: calc(11px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-axis[data-type="line"] { position: relative; display: block; height: 1.4em; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-axis[data-type="line"] > span { position: absolute; top: 0; translate: -50% 0; white-space: nowrap; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-axis[data-type="line"] > span[data-edge="start"] { translate: 0 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-axis[data-type="line"] > span[data-edge="end"] { translate: -100% 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-axis[data-type="bar"] { gap: 6px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-axis[data-type="bar"] > span { flex: 1 1 0; min-width: 0; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--ar-ink-2); font-size: calc(12px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-key { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid var(--ar-brand); border-radius: 2px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-key:not([data-s="0"]) { border-top: 2px dashed var(--ar-ink-3); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-type="bar"] .ar-chart-key { width: 10px; height: 10px; border: 0; border-radius: 3px; background: var(--ar-brand); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-type="bar"] .ar-chart-key[data-s="1"] { background: color-mix(in srgb, var(--ar-brand) 45%, var(--ar-panel)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-type="bar"] .ar-chart-key:not([data-s="0"]):not([data-s="1"]) { background: var(--ar-ink-3); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-chart-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin: 0; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ar-ink-2); font: inherit; font-size: calc(12px * var(--ar-font-scale, 1)); cursor: pointer; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-chart-toggle[aria-pressed="true"] { background: var(--ar-panel); color: var(--ar-ink); font-weight: 500; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-chart-toggle[aria-pressed="false"] { opacity: 0.6; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-chart-toggle[aria-pressed="true"] { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-chart-col i[data-s="1"] { background: color-mix(in srgb, var(--ar-brand) 45%, var(--ar-fill)); }
+
+/* ── Stats (picker C: Mese per mese) ───────────────────────────────────
+   A strip of the periods (bars of the first series) picks one; the rows
+   below show every figure of that period. Without series, rows alone. */
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-c { display: flex; flex-direction: column; gap: 10px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-top .ar-card-heading { min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-top .ar-card-title > span { display: inline-block; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-top .ar-text-btn { flex: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-strip { display: flex; align-items: flex-end; gap: 3px; height: 84px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-strip > button {
+  display: flex; flex: 1 1 0; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 3px;
+  min-width: 0; height: 100%; margin: 0; padding: 0 !important; border: 0 !important; border-radius: 6px;
+  background: transparent !important; color: var(--ar-ink-3); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-strip > button:focus-visible { outline: none; background: var(--ar-fill-2) !important; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-strip i {
+  display: block; min-height: 4px; border-radius: 5px 5px 3px 3px;
+  background: color-mix(in srgb, var(--ar-brand) 28%, var(--ar-panel));
+  transform-origin: bottom; transition: background-color 160ms ease;
+  animation: ar-m-grow-y var(--ar-spring-pop-ms) var(--ar-spring-pop) backwards; animation-delay: calc(var(--i, 0) * 22ms + 120ms);
+}
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-stats-strip i { background: color-mix(in srgb, var(--ar-brand) 34%, var(--ar-fill-2)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-strip[data-all="true"] i { background: color-mix(in srgb, var(--ar-brand) 60%, var(--ar-panel)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-strip > button:hover i { background: color-mix(in srgb, var(--ar-brand) 70%, var(--ar-panel)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-strip > button[aria-checked="true"] i { background: var(--ar-brand); }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-strip small { font-size: 10px; line-height: 1.2; text-align: center; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-strip > button[aria-checked="true"] small { color: var(--ar-ink); font-weight: 600; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-rows { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-rows > div {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px;
+  padding: 10px 12px; border-radius: 12px; background: var(--ar-panel); box-shadow: var(--ar-raise);
+  font-size: calc(13.5px * var(--ar-font-scale, 1));
+}
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-stats-rows > div { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-rows dt { min-width: 0; color: var(--ar-ink-2); overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-rows dd { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin: 0; text-align: right; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-rows .ar-stat-value { color: var(--ar-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-rows .ar-stat-delta { display: inline-flex; gap: 4px; color: var(--ar-ink-2); font-size: calc(11.5px * var(--ar-font-scale, 1)); font-weight: 500; font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-rows .ar-stat-delta[data-tone="good"] { color: var(--ar-ok); }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-rows .ar-stat-delta[data-tone="bad"] { color: var(--ar-red); }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-rows .ar-stat-delta-label { color: var(--ar-ink-3); font-weight: 400; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-bar { height: 6px; border-radius: 3px; background: var(--ar-fill-2); overflow: hidden; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-stats-bar { background: var(--ar-fill); }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-bar i { display: block; height: 100%; max-width: 100%; border-radius: 3px; background: var(--ar-brand); transition: width var(--ar-spring-base-ms) var(--ar-spring-base); }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-share { color: var(--ar-ink-3); font-size: calc(11.5px * var(--ar-font-scale, 1)); text-align: right; }
+@media (prefers-reduced-motion: reduce) {
+  :is(#alpharecall-chat-root, .lp-root) .ar-stats-strip i, :is(#alpharecall-chat-root, .lp-root) .ar-stats-bar i { animation: none; transition: none; }
+}
+
+/* ── Map (picker A: Mappa protagonista) ─────────────────────────────────
+   The map fills the card and the place floats over it; two actions below;
+   the week opens on demand. Without a map the place card stands alone. */
+:is(#alpharecall-chat-root, .lp-root) .ar-map-a { gap: 8px; padding: 8px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-a .ar-map { height: 236px; }
+/* The attribution moves to the top: the floating card covers the bottom. */
+:is(#alpharecall-chat-root, .lp-root) .ar-map-a .leaflet-bottom.leaflet-right { top: 0; bottom: auto; }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-float {
+  display: flex; flex-direction: column; gap: 1px; min-width: 0;
+  padding: 10px 12px; border-radius: 14px; background: var(--ar-panel); box-shadow: var(--ar-raise);
+  line-height: 1.35;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-map .ar-map-float {
+  position: absolute; z-index: 450; left: 8px; right: 8px; bottom: 8px; box-shadow: var(--ar-lift);
+  animation: ar-m-rise var(--ar-spring-base-ms) var(--ar-spring-base) 300ms backwards;
+}
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-map-float { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-float > b { color: var(--ar-ink); font-size: calc(14.5px * var(--ar-font-scale, 1)); font-weight: 600; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-float > span { color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-float .ar-map-status { margin-top: 3px; padding: 0; font-size: calc(12.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-float .ar-map-status[data-open="true"] b { color: var(--ar-ok); font-weight: 600; }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-float .ar-map-status span:last-child { color: var(--ar-ink-2); font-size: inherit; }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; padding: 0 4px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-acts .ar-btn { min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-acts .ar-btn--secondary { background: var(--ar-panel); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-map-acts .ar-btn--secondary { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-map-more {
+  display: flex; align-items: center; justify-content: space-between; width: auto; min-height: 40px; margin: 0 4px; padding: 0 8px !important;
+  border: 0 !important; border-radius: 10px; background: transparent !important; color: var(--ar-ink-2); font: inherit;
+  font-size: calc(13px * var(--ar-font-scale, 1)); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+:is(#alpharecall-chat-root, .lp-root) button.ar-map-more:hover { color: var(--ar-ink); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-map-more:focus-visible { outline: none; background: var(--ar-fill-2) !important; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-map-more svg { width: 16px; height: 16px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-week { display: flex; flex-direction: column; gap: 2px; margin: 0 4px 4px; font-size: calc(13px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-week > div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 12px; border-radius: 10px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-week dt { color: var(--ar-ink-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-week dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-week [data-today="true"] { background: var(--ar-panel); font-weight: 600; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-map-week [data-today="true"] { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-map-week [data-today="true"] dt { color: var(--ar-ink); }
+@media (prefers-reduced-motion: reduce) {
+  :is(#alpharecall-chat-root, .lp-root) .ar-map .ar-map-float { animation: none; }
+}
+
+/* ── Rooms and booking cards (picker A: Schede larghe) ──────────────────
+   Nearly full-width cards, the next one peeking in, a big photo, the price a
+   night with the stay total under it and a clear "Prenota". */
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide { gap: 8px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-track { gap: 10px; padding-top: 2px; padding-bottom: 8px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-card { flex: 0 0 86%; border-radius: 20px; background: var(--ar-panel); box-shadow: var(--ar-raise); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-carousel--wide .ar-carousel-card { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-img { height: 138px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-body { padding: 12px 14px 14px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-badge { margin-bottom: 2px; font-size: calc(12px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-badge[data-low="true"] { color: var(--ar-red); }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-title { font-size: calc(16px * var(--ar-font-scale, 1)); font-weight: 600; letter-spacing: -0.01em; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-sub { font-size: calc(12.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-foot { flex-wrap: nowrap; align-items: flex-end; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-price { color: var(--ar-ink-2); font-size: calc(12.5px * var(--ar-font-scale, 1)); font-weight: 400; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-price b { color: var(--ar-ink); font-size: calc(17px * var(--ar-font-scale, 1)); font-weight: 650; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-price b { font-weight: inherit; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-cta {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; min-height: 34px; margin: 0; padding: 0 14px !important;
+  border: 0 !important; border-radius: 999px; background: var(--ar-me) !important; color: var(--ar-me-ink) !important;
+  font: inherit; font-size: calc(13px * var(--ar-font-scale, 1)); font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap;
+  cursor: pointer; transition: filter 160ms ease, scale 160ms var(--ar-spring-base);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(#alpharecall-chat-root, .lp-root) :is(a.ar-carousel-link:hover .ar-carousel-cta, .ar-carousel-cta:hover) { filter: brightness(1.06); }
+}
+:is(#alpharecall-chat-root, .lp-root) :is(a.ar-carousel-link:active .ar-carousel-cta, .ar-carousel-cta:active) { scale: 0.96; }
+
+/* ── Business info (picker C: Settimana a pillole) ──────────────────────
+   Seven day pills with today chosen; the chosen day's slots in large type. */
+:is(#alpharecall-chat-root, .lp-root) .ar-info-c { gap: 10px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; --ar-glide-bg: var(--ar-me); --ar-glide-r: 12px; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-info-days { --ar-glide-bg: var(--ar-me); }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-days > button {
+  min-width: 0; min-height: 38px; margin: 0; padding: 0 !important; border: 0 !important; border-radius: 12px;
+  background: var(--ar-panel); color: var(--ar-ink-2); font: inherit; font-size: calc(12.5px * var(--ar-font-scale, 1));
+  cursor: pointer; transition: color 200ms ease; -webkit-tap-highlight-color: transparent;
+}
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-info-days > button { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-days > button[data-today="true"] { color: var(--ar-ink); font-weight: 600; }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-days > button[aria-checked="true"] { color: var(--ar-me-ink); font-weight: 600; }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-days > button:focus-visible { outline: none; color: var(--ar-ink); text-decoration: underline; text-underline-offset: 3px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-days > button[aria-checked="true"]:focus-visible { color: var(--ar-me-ink); }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-slots { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--ar-panel); box-shadow: var(--ar-raise); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-info-slots { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-dayname { margin: 0; color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-dayname > span { display: inline-block; }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-slot { display: flex; align-items: center; gap: 10px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-slot b { color: var(--ar-ink); font-size: calc(20px * var(--ar-font-scale, 1)); font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-slot > span[aria-hidden] { flex: 1 1 auto; height: 2px; border-radius: 1px; background: var(--ar-fill-2); transform-origin: left; animation: ar-m-grow-x 600ms cubic-bezier(0.22, 1, 0.36, 1) 200ms backwards; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-info-slot > span[aria-hidden] { background: var(--ar-fill); }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-slot-text { margin: 0; color: var(--ar-ink); font-size: calc(17px * var(--ar-font-scale, 1)); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  :is(#alpharecall-chat-root, .lp-root) .ar-info-slot > span[aria-hidden] { animation: none; }
+}
+
+/* ── FAQ entries (faq_search) ─────────────────────────────────────────────
+   A compact accordion on the card: the questions as rows, one answer open at a
+   time, the topic in quiet type under its question. The open row lifts to the
+   panel colour; no ring or outline in any state. */
+:is(#alpharecall-chat-root, .lp-root) .ar-card.ar-faqc { gap: 10px; padding: 12px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc > .ar-card-heading { padding: 2px 4px 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-item { margin: 0; padding: 0; border-radius: 14px; transition: background-color 180ms ease; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-item[data-open] { background: var(--ar-panel); box-shadow: var(--ar-raise); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-faqc-item[data-open] { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-faqc-q {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 9px 12px !important;
+  border: 0 !important; border-radius: 14px; background: transparent; color: var(--ar-ink);
+  font: inherit; font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 500; line-height: 1.35; text-align: left;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-qtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-cat { color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); font-weight: 400; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-faqc-q > svg { width: 16px; height: 16px; flex: none; color: var(--ar-ink-3); transition: transform var(--ar-spring-base-ms) var(--ar-spring-base); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-faqc-q[aria-expanded="true"] > svg { transform: rotate(180deg); }
+@media (hover: hover) and (pointer: fine) {
+  :is(#alpharecall-chat-root, .lp-root) .ar-faqc-item:not([data-open]) button.ar-faqc-q:hover { background: var(--ar-fill-2); }
+}
+:is(#alpharecall-chat-root, .lp-root) button.ar-faqc-q:focus-visible { outline: none; background-color: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-item[data-open] button.ar-faqc-q:focus-visible { background-color: transparent; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-a {
+  padding: 0 12px 12px; color: var(--ar-ink-2); font-size: calc(13.5px * var(--ar-font-scale, 1)); line-height: 1.55; overflow-wrap: anywhere;
+  animation: ar-m-rise var(--ar-spring-base-ms) var(--ar-spring-base) backwards;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-a :is(p, ul, ol) { margin: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-a :is(p, ul, ol) + :is(p, ul, ol) { margin-top: 6px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-a :is(ul, ol) { padding-left: 18px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-a a { color: var(--ar-ink); text-decoration: underline; text-underline-offset: 3px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faqc-a :is(strong, [data-streamdown="strong"]) { color: var(--ar-ink); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  :is(#alpharecall-chat-root, .lp-root) .ar-faqc-a { animation: none; }
+  :is(#alpharecall-chat-root, .lp-root) :is(.ar-faqc-item, button.ar-faqc-q > svg) { transition: none; }
 }

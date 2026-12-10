@@ -32,7 +32,7 @@ import {
 } from "@/components/chat/presentation";
 import { MessageAttachments, useAttachmentDraft } from "@/components/chat/attachments";
 import { avatarImageUrl, WidgetThemeContext } from "@/lib/widget-images";
-import type { ChatAttachment } from "@/lib/chat-attachments";
+import type { AttachmentClient, ChatAttachment } from "@/lib/chat-attachments";
 import * as React from "react";
 import { getChatStrings } from "@/strings";
 import { widgetCopy } from "@/lib/widget-copy";
@@ -200,21 +200,329 @@ const NETWORK_ERROR = /^(Chat request failed|Failed to fetch|NetworkError|Load f
 /** The server took the message but sent no answer (5xx, or a body that is not JSON). */
 const REPLY_ERROR = /^Chat reply failed/i;
 
+/** Plain JSON equality: the runtime parses tool results and copies metadata again on every update. */
+const sameValue = (a: unknown, b: unknown): boolean => {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b) || React.isValidElement(a) || React.isValidElement(b)) return false;
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length) return false;
+  return keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && sameValue(left[key], right[key]));
+};
+
+const sameMessage = (a: RuntimeMessage, b: RuntimeMessage) =>
+  a.id === b.id && a.role === b.role && a.text === b.text && a.createdAt === b.createdAt
+  && a.renderedComponent === b.renderedComponent && a.toolName === b.toolName && !!a.cancelled === !!b.cancelled
+  && sameValue(a.metadata, b.metadata) && sameValue(a.toolResult, b.toolResult);
+
+/**
+ * The runtime hands over new message objects on every streamed token. An unchanged message keeps
+ * its previous object here, so its memoized turn (and the cards in it) is not drawn again.
+ */
+function useStableMessages(messages: RuntimeMessage[]) {
+  const cache = React.useRef(new Map<string, RuntimeMessage>());
+  return React.useMemo(() => {
+    const next = new Map<string, RuntimeMessage>();
+    const stable = messages.map((message) => {
+      const previous = cache.current.get(message.id);
+      const kept = previous && sameMessage(previous, message) ? previous : message;
+      next.set(message.id, kept);
+      return kept;
+    });
+    cache.current = next;
+    return stable;
+  }, [messages]);
+}
+
+/** Copy an answer; the tick shows for a moment on this answer only. */
+function CopyAnswerButton({ text }: { text: string }) {
+  const strings = getChatStrings();
+  const [copied, setCopied] = React.useState(false);
+  const timer = React.useRef<number | undefined>(undefined);
+  React.useEffect(() => () => window.clearTimeout(timer.current), []);
+  const label = copied ? strings.copiedLabel : strings.copyMessage;
+  return (
+    <button
+      type="button"
+      className="ar-chat-action-icon"
+      aria-label={label}
+      title={label}
+      onClick={async () => {
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => setCopied(false), 1400);
+        } catch {
+          // ignore clipboard errors
+        }
+      }}
+    >
+      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+    </button>
+  );
+}
+
+type ThreadTurnProps = {
+  message: RuntimeMessage;
+  sameSender: boolean;
+  entering: boolean;
+  /** This is the answer being written now. */
+  streaming: boolean;
+  running: boolean;
+  /** What the assistant is doing; empty for a turn that cannot show it. */
+  statusMessage: string;
+  isLatest: boolean;
+  stale: boolean;
+  name: string;
+  avatarUrl: string | null;
+  locale: string;
+  attachmentClient?: AttachmentClient;
+  onSend: (text: string) => void;
+  onRetry: (messageId: string) => void;
+};
+
+/**
+ * One message of the thread. Memoized with stable props: typing in the composer or a token of the
+ * newest answer does not draw the older turns (and their maps, tables and forms) again.
+ */
+const ThreadTurn = React.memo(function ThreadTurn({
+  message, sameSender, entering, streaming, running, statusMessage, isLatest, stale,
+  name, avatarUrl, locale, attachmentClient, onSend, onRetry,
+}: ThreadTurnProps) {
+  const strings = getChatStrings();
+  const copy = widgetCopy();
+  const isAssistant = message.role === "assistant";
+  const toolName = message.toolName || "tool";
+  const generatedComponent = React.useMemo(
+    () => isAssistant && message.toolResult && !message.renderedComponent
+      ? buildGenerativeToolComponent({
+          toolName,
+          result: message.toolResult,
+          onSendMessage: onSend,
+          // Booking and flow sheets open by themselves only for the newest answer.
+          isLatest,
+          messageId: message.id,
+          stale,
+          // A chart draws its bars in only when its answer arrives now, not from the history.
+          animate: isLatest && entering,
+        })
+      : null,
+    [isAssistant, message.toolResult, message.renderedComponent, message.id, toolName, onSend, isLatest, stale, entering],
+  );
+  const toolNarrative = React.useMemo(
+    () => isAssistant && !message.text?.trim() && message.toolResult
+      ? extractToolNarrative(message.toolResult, toolName)
+      : "",
+    [isAssistant, message.text, message.toolResult, toolName],
+  );
+  // Don't pass generatedComponent to tambo — we render it ourselves inline
+  const tamboMessage = React.useMemo(() => toTamboMessage(message), [message]);
+  const sentAt = clockLabel(message.createdAt, locale);
+
+  if (!isAssistant) {
+    return (
+      <Message
+        role="user"
+        message={tamboMessage}
+        className={cn("ar-turn ar-turn--user", entering && "ar-message-enter")}
+        data-group={sameSender ? "next" : "start"}
+      >
+        <div className="ar-turn-user-body">
+          <MessageAttachments files={message.metadata?.attachments as ChatAttachment[]} client={attachmentClient} />
+          <MessageContent className="ar-bubble-user" markdown title={sentAt} />
+        </div>
+      </Message>
+    );
+  }
+
+  if (message.metadata?.human) {
+    return (
+      <Message
+        role="assistant"
+        message={tamboMessage}
+        className={cn("ar-turn ar-turn--human", entering && "ar-message-enter")}
+      >
+        <ChatIdentity human name={(typeof message.metadata?.operatorName === "string" && message.metadata.operatorName) || strings.humanReplyLabel} />
+        <div className="ar-bubble-human">
+          <MessageAttachments files={message.metadata?.attachments as ChatAttachment[]} client={attachmentClient} />
+          {message.text?.trim() ? <MessageContent className="ar-answer-text" markdown /> : null}
+        </div>
+      </Message>
+    );
+  }
+
+  const sources = messageSources(message);
+  const hasText = !!message.text?.trim();
+  const hasActions = hasText || !!toolNarrative;
+  return (
+    <Message
+      role="assistant"
+      message={tamboMessage}
+      isLoading={streaming}
+      className={cn("ar-turn ar-turn--ai", entering && "ar-message-enter")}
+      data-group={sameSender ? "next" : "start"}
+    >
+      <span className="ar-turn-avatar" aria-hidden="true">
+        {sameSender ? null : <AssistantAvatar name={name} imageUrl={avatarUrl} size="sm" />}
+      </span>
+      <div className="ar-answer">
+        <MessageAttachments files={message.metadata?.attachments as ChatAttachment[]} client={attachmentClient} />
+        {hasText ? (
+          <MessageContent className="ar-answer-text" markdown title={sentAt} />
+        ) : null}
+        {!hasText && toolNarrative ? (
+          <div className="ar-answer-text ar-answer-narrative">{toolNarrative}</div>
+        ) : null}
+        {running && !hasText && !toolNarrative ? (
+          <ChatWorking>
+            <Shimmer as="span" duration={1.6} className="ar-working-text">{statusMessage || strings.thinking}</Shimmer>
+          </ChatWorking>
+        ) : null}
+        {/* Tool results sit in the thread as soft cards (see .ar-tool-slot) */}
+        <ToolSlotBoundary tool={toolName}>
+          {generatedComponent ? (
+            <div className="ar-tool-slot" data-tool={toolName}>{generatedComponent}</div>
+          ) : (
+            <MessageRenderedComponentArea className="ar-tool-slot" />
+          )}
+        </ToolSlotBoundary>
+        {/* A stopped answer with no text (an action ran, its card came
+            back on reload): the mark normally sits after the text. */}
+        {message.cancelled && !hasText ? (
+          <span className="ar-cancelled">{copy.cancelled}</span>
+        ) : null}
+
+        {/* While the answer is written its action row keeps its height, empty: when the stream
+            ends the buttons appear in place instead of pushing the thread down. */}
+        {streaming && hasActions ? (
+          <div className="ar-msg-actions" aria-hidden="true" data-reserved="" style={{ visibility: "hidden" }}>
+            <span className="ar-chat-action-icon" />
+          </div>
+        ) : null}
+        {!streaming && hasActions ? (
+          <div className="ar-msg-actions">
+            <CopyAnswerButton text={message.text?.trim() || toolNarrative.trim()} />
+            <button
+              type="button"
+              className="ar-chat-action-icon"
+              aria-label={strings.retryMessage}
+              title={strings.retryMessage}
+              disabled={running}
+              onClick={() => onRetry(message.id)}
+            >
+              <RotateCcw aria-hidden="true" />
+            </button>
+            <MessageRating
+              messageId={ratedMessageId(message.metadata as Record<string, unknown> | undefined, message.id)}
+              initial={(message.metadata?.rating === "up" || message.metadata?.rating === "down" ? message.metadata.rating : null) as MessageRatingValue}
+            />
+            <ChatSources items={sources} countLabel={copy.sourcesCount(sources.length)} title={copy.sourcesTitle}
+              documentLabel={copy.documentSource} newTabLabel={copy.opensNewTab} closeLabel={cardCopy().close} />
+          </div>
+        ) : null}
+      </div>
+    </Message>
+  );
+});
+
+type SendMessage = ReturnType<typeof useChatRuntime>["sendMessage"];
+
+type ComposerAreaProps = {
+  running: boolean;
+  /** Whether the draft has text, told only when that changes (the follow-ups in the thread fade out). */
+  onTypingChange: (typing: boolean) => void;
+  errorText: string;
+  retryText: string | null;
+  away: boolean;
+  onJump: () => void;
+  onSend: (text: string) => void;
+  send: SendMessage;
+  onCancel: () => void;
+  attachmentClient?: AttachmentClient;
+  conversationKey?: string;
+  placeholder: string;
+};
+
+/**
+ * Everything under the thread: jump button, alert and the composer. The draft lives here, so a
+ * keystroke draws this area only; the thread hears only when the draft goes from empty to not.
+ */
+const ComposerArea = React.memo(function ComposerArea({
+  running, onTypingChange, errorText, retryText, away, onJump, onSend, send, onCancel,
+  attachmentClient, conversationKey, placeholder,
+}: ComposerAreaProps) {
+  const strings = getChatStrings();
+  const copy = widgetCopy();
+  const attachments = useAttachmentDraft(attachmentClient, conversationKey);
+  const [draft, setDraft] = React.useState("");
+  const [preparing, setPreparing] = React.useState(false);
+  const submitting = React.useRef(false);
+
+  const submit = async () => {
+    const text = draft.trim() || (attachments.ready.length ? attachments.labels.defaultMessage : "");
+    if (!text || running || attachments.blocked || submitting.current) return;
+    submitting.current = true; setPreparing(true);
+    try {
+      const sent = attachments.ready.length ? await send(text, attachments.ready) : await send(text);
+      if (sent) { setDraft(""); attachments.clearSent(); }
+    } finally { submitting.current = false; setPreparing(false); }
+  };
+
+  const typing = !!draft.trim();
+  React.useLayoutEffect(() => { onTypingChange(typing); }, [typing, onTypingChange]);
+
+  return (
+    <div className="ar-composer-area">
+      {away && (
+        <button type="button" className="ar-jump-latest" onClick={onJump}><ArrowDown aria-hidden="true" />{strings.latestMessages}</button>
+      )}
+      {errorText ? (
+        <div className="ar-alert" role="alert">
+          <RefreshCw aria-hidden="true" />
+          <span className="ar-alert-text">{errorText}</span>
+          {retryText && !running ? (
+            <button type="button" className="ar-alert-action" onClick={() => onSend(retryText)}>
+              {strings.retryMessage}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <ChatComposer value={draft} onChange={setDraft} onSubmit={() => { void submit(); }}
+        attachments={attachmentClient ? attachments : undefined}
+        disabled={preparing}
+        busy={running} onCancel={onCancel} placeholder={placeholder}
+        inputLabel={strings.messageInput} sendLabel={strings.sendMessage} stopLabel={strings.stopGenerating}
+        limit={{ max: CHAT_MESSAGE_MAX, truncated: copy.messageTruncated(CHAT_MESSAGE_MAX) }}
+        agentTool />
+    </div>
+  );
+});
+
+/** How long a scroll the thread started itself is not mistaken for the visitor scrolling. */
+const AUTO_SCROLL_MS = { smooth: 700, auto: 150 } as const;
+
 export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadFullProps>(
   ({ className, ...props }, ref) => {
-    const { messages, isRunning, statusMessage, humanHandling, error, sendMessage, cancel, attachmentClient, conversationKey } = useChatRuntime();
-    const attachments = useAttachmentDraft(attachmentClient, conversationKey);
-    const { followups } = useFollowups();
+    const runtime = useChatRuntime();
+    const { isRunning, statusMessage, humanHandling, error, sendMessage, cancel, attachmentClient, conversationKey } = runtime;
+    const messages = useStableMessages(runtime.messages);
     const strings = getChatStrings();
     const config = widgetConfig();
     const [awayFromBottom, setAwayFromBottom] = React.useState(false);
+    const [typing, setTyping] = React.useState(false);
+    const { followups } = useFollowups();
     const awayRef = React.useRef(false);
-    const [draft, setDraft] = React.useState("");
-    const [preparing, setPreparing] = React.useState(false);
-    const submitting = React.useRef(false);
-    const [copiedMessageId, setCopiedMessageId] = React.useState<string | null>(null);
+    // A scroll the thread started (to the bottom) is still moving: its scroll events are not the visitor's.
+    const autoScrollRef = React.useRef(false);
+    const autoScrollTimer = React.useRef<number | undefined>(undefined);
+    const wasRunningRef = React.useRef(false);
     const mountedAt = React.useRef(Date.now());
     const viewportRef = React.useRef<HTMLDivElement>(null);
+    const stackRef = React.useRef<HTMLDivElement>(null);
     const prevMessageCountRef = React.useRef(0);
     const hasHydratedRef = React.useRef(false);
     const name = assistantName(config) || config.headerTitle || strings.assistantFallbackName;
@@ -223,6 +531,32 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
     const locale = dateLocale();
     const firstMessage = messages.find((m) => !m.metadata?.syntheticWelcome);
     const startedAt = dayLabel(firstMessage?.createdAt, locale, widgetCopy().today);
+    const onlyWelcome = messages.length === 0 || messages.every((m) => m.metadata?.syntheticWelcome);
+    const onlyWelcomeRef = React.useRef(onlyWelcome);
+    onlyWelcomeRef.current = onlyWelcome;
+
+    // Stable callbacks for the memoized turns and composer: they read the newest values from refs.
+    const sendRef = React.useRef(sendMessage);
+    sendRef.current = sendMessage;
+    const cancelRef = React.useRef(cancel);
+    cancelRef.current = cancel;
+    const messagesRef = React.useRef(messages);
+    messagesRef.current = messages;
+    const runningRef = React.useRef(isRunning);
+    runningRef.current = isRunning;
+    const send = React.useCallback<SendMessage>(
+      (text, files) => (files ? sendRef.current(text, files) : sendRef.current(text)),
+      [],
+    );
+    const sendText = React.useCallback((text: string) => { void sendRef.current(text); }, []);
+    const onCancel = React.useCallback(() => cancelRef.current(), []);
+    const retry = React.useCallback((messageId: string) => {
+      const list = messagesRef.current;
+      const index = list.findIndex((m) => m.id === messageId);
+      const previousUserMessage = index > 0 ? findPreviousUserMessage(list, index) : null;
+      if (!previousUserMessage || runningRef.current) return;
+      void sendRef.current(previousUserMessage);
+    }, []);
 
     const lastAssistantId = React.useMemo(() => {
       for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -236,11 +570,38 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
 
     const lastUserText = React.useMemo(() => findPreviousUserMessage(messages, messages.length), [messages]);
 
-    React.useEffect(() => {
+    const setAway = React.useCallback((away: boolean) => {
+      if (awayRef.current === away) return;
+      awayRef.current = away;
+      setAwayFromBottom(away);
+    }, []);
+
+    const scrollToBottom = React.useCallback((behavior: ScrollBehavior) => {
+      const viewport = viewportRef.current;
+      if (!viewport) return;
+      autoScrollRef.current = true;
+      window.clearTimeout(autoScrollTimer.current);
+      autoScrollTimer.current = window.setTimeout(() => {
+        autoScrollRef.current = false;
+        const el = viewportRef.current;
+        // Content that grew while the scroll ran (an image, a map) is caught up here.
+        if (el && !awayRef.current && !onlyWelcomeRef.current && el.scrollHeight - el.scrollTop - el.clientHeight > 1) {
+          el.scrollTop = el.scrollHeight;
+        }
+      }, behavior === "smooth" ? AUTO_SCROLL_MS.smooth : AUTO_SCROLL_MS.auto);
+      viewport.scrollTo({ top: viewport.scrollHeight, behavior });
+    }, []);
+
+    React.useEffect(() => () => window.clearTimeout(autoScrollTimer.current), []);
+
+    // A layout effect: it runs before the resize observer below, so a scroll it starts is known there.
+    React.useLayoutEffect(() => {
       const viewport = viewportRef.current;
       if (!viewport) return;
       const prevCount = prevMessageCountRef.current;
       prevMessageCountRef.current = messages.length;
+      const wasRunning = wasRunningRef.current;
+      wasRunningRef.current = isRunning;
       // First time messages appear (history load): instant scroll, no animation
       // Subsequent messages (user typing / AI responding): smooth scroll
       const isHistoryLoad = prevCount === 0 && messages.length > 0 && !hasHydratedRef.current;
@@ -252,29 +613,50 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
         return;
       }
       if (awayRef.current && !isHistoryLoad && messages[messages.length - 1]?.role !== "user") return;
-      viewport.scrollTo({
-        top: viewport.scrollHeight,
-        behavior: isRunning || isHistoryLoad || config.motionStyle === "none" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
+      setAway(false);
+      // The end of a streamed answer follows instantly too: a smooth slide there reads as a jump.
+      scrollToBottom(isRunning || wasRunning || isHistoryLoad || config.motionStyle === "none" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
     }, [messages, isRunning]);
 
-    const submit = React.useCallback(async () => {
-      const text = draft.trim() || (attachments.ready.length ? attachments.labels.defaultMessage : "");
-      if (!text || isRunning || attachments.blocked || submitting.current) return;
-      submitting.current = true; setPreparing(true);
-      try {
-        const sent = attachments.ready.length ? await sendMessage(text, attachments.ready) : await sendMessage(text);
-        if (sent) { setDraft(""); attachments.clearSent(); }
-      } finally { submitting.current = false; setPreparing(false); }
-    }, [draft, isRunning, sendMessage, attachments]);
+    // Cards grow after they are drawn (images, maps, charts) and the composer area changes height:
+    // while the visitor is at the bottom, the bottom stays in view.
+    React.useEffect(() => {
+      const viewport = viewportRef.current;
+      const stack = stackRef.current;
+      if (!viewport || !stack || typeof ResizeObserver === "undefined") return;
+      const observer = new ResizeObserver(() => {
+        if (awayRef.current || autoScrollRef.current || onlyWelcomeRef.current) return;
+        if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight > 1) viewport.scrollTop = viewport.scrollHeight;
+      });
+      observer.observe(viewport);
+      observer.observe(stack);
+      return () => observer.disconnect();
+    }, []);
 
-    // Follow-ups belong to the newest answer and step aside once the visitor types.
+    // The visitor took over (wheel, touch, scrollbar, keys): from now on scroll events are theirs.
+    const releaseAutoScroll = React.useCallback(() => {
+      if (!autoScrollRef.current) return;
+      autoScrollRef.current = false;
+      window.clearTimeout(autoScrollTimer.current);
+    }, []);
+
+    const jumpToLatest = React.useCallback(() => {
+      setAway(false);
+      scrollToBottom("auto");
+    }, [scrollToBottom, setAway]);
+
     const lastMessage = messages[messages.length - 1];
-    const showFollowups = !isRunning && !draft.trim() && followups.length > 0
-      && !!lastAssistantId && lastMessage?.id === lastAssistantId;
-    const copy = widgetCopy();
+    const followupsApply = !!lastAssistantId && lastMessage?.id === lastAssistantId;
+    // Follow-ups belong to the newest answer and sit right after it, scrolling with the thread
+    // (pinned on the composer they read as a block floating with the keyboard). They step aside
+    // once the visitor types: chips that were on screen keep their place while hidden, so the
+    // thread does not jump on the first keystroke; chips that arrive while the visitor is already
+    // typing never take any room.
+    const followupsReady = !isRunning && followups.length > 0 && followupsApply;
+    const followupsShownRef = React.useRef(false);
+    const keepFollowups = followupsReady && (!typing || followupsShownRef.current);
+    React.useLayoutEffect(() => { followupsShownRef.current = keepFollowups; });
 
-    const onlyWelcome = messages.length === 0 || messages.every((m) => m.metadata?.syntheticWelcome);
     const errorText = !error ? ""
       : error === NO_REPLY_ERROR ? strings.noReplyError.replace("{name}", name)
       : REPLY_ERROR.test(error) ? strings.replyError
@@ -288,13 +670,20 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
           ref={viewportRef}
           onScroll={(event) => {
             const el = event.currentTarget;
-            awayRef.current = el.scrollHeight - el.scrollTop - el.clientHeight > 100;
-            setAwayFromBottom(awayRef.current);
+            const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+            // Our own scroll on its way down is not the visitor leaving the bottom.
+            if (autoScrollRef.current && distance > 0) return;
+            // Shown past 100px, hidden again under 60px: no flicker around one threshold.
+            setAway(awayRef.current ? distance > 60 : distance > 100);
           }}
+          onWheel={releaseAutoScroll}
+          onTouchStart={releaseAutoScroll}
+          onPointerDown={releaseAutoScroll}
+          onKeyDown={releaseAutoScroll}
           className="ar-thread-viewport relative flex flex-1 flex-col overflow-x-hidden overflow-y-auto no-scrollbar"
           data-empty={onlyWelcome ? "true" : undefined}
         >
-          <div className="ar-thread-stack">
+          <div ref={stackRef} className="ar-thread-stack">
             {onlyWelcome ? <ThreadWelcome /> : null}
             {!onlyWelcome && startedAt ? <div className="ar-thread-day">{startedAt}</div> : null}
 
@@ -306,199 +695,49 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
               const sameSender = !!previous && !previous.metadata?.syntheticWelcome && (isAssistant
                 ? isAiMessage(previous) && isAiMessage(message)
                 : previous.role === "user");
-              const sentAt = clockLabel(message.createdAt, locale);
-              const isStreamingMessage = isRunning && index === messages.length - 1 && isAssistant;
-              const generatedComponent =
-                isAssistant && message.toolResult && !message.renderedComponent
-                  ? buildGenerativeToolComponent({
-                      toolName: message.toolName || "tool",
-                      result: message.toolResult,
-                      onSendMessage: (value) => {
-                        void sendMessage(value);
-                      },
-                      // Booking and flow sheets open by themselves only for the newest answer.
-                      isLatest: message.id === lastAssistantId,
-                      messageId: message.id,
-                      stale: !!lastAssistantId && message.id !== lastAssistantId,
-                    })
-                  : null;
-              const toolNarrative =
-                isAssistant && !message.text?.trim() && message.toolResult
-                  ? extractToolNarrative(message.toolResult, message.toolName || "tool")
-                  : "";
-              // Don't pass generatedComponent to tambo — we render it ourselves inline
-              const tamboMessage = toTamboMessage(message);
-
-              const entering = message.createdAt && Date.parse(message.createdAt) >= mountedAt.current;
-              if (!isAssistant) {
-                return (
-                  <Message
-                    key={message.id}
-                    role="user"
-                    message={tamboMessage}
-                    className={cn("ar-turn ar-turn--user", entering && "ar-message-enter")}
-                    data-group={sameSender ? "next" : "start"}
-                  >
-                    <div className="ar-turn-user-body">
-                      <MessageAttachments files={message.metadata?.attachments as ChatAttachment[]} client={attachmentClient} />
-                      <MessageContent className="ar-bubble-user" markdown title={sentAt} />
-                    </div>
-                  </Message>
-                );
-              }
-
-              if (message.metadata?.human) {
-                return (
-                  <Message
-                    key={message.id}
-                    role="assistant"
-                    message={tamboMessage}
-                    className={cn("ar-turn ar-turn--human", entering && "ar-message-enter")}
-                  >
-                    <ChatIdentity human name={(typeof message.metadata?.operatorName === "string" && message.metadata.operatorName) || strings.humanReplyLabel} />
-                    <div className="ar-bubble-human">
-                      <MessageAttachments files={message.metadata?.attachments as ChatAttachment[]} client={attachmentClient} />
-                      {message.text?.trim() ? <MessageContent className="ar-answer-text" markdown /> : null}
-                    </div>
-                  </Message>
-                );
-              }
-
-              const sources = messageSources(message);
-              const hasText = !!message.text?.trim();
-              const showActions = !isStreamingMessage && (hasText || !!toolNarrative);
+              const running = isAssistant && isRunning;
               return (
-                <Message
+                <ThreadTurn
                   key={message.id}
-                  role="assistant"
-                  message={tamboMessage}
-                  isLoading={isStreamingMessage}
-                  className={cn("ar-turn ar-turn--ai", entering && "ar-message-enter")}
-                  data-group={sameSender ? "next" : "start"}
-                >
-                  <span className="ar-turn-avatar" aria-hidden="true">
-                    {sameSender ? null : <AssistantAvatar name={name} imageUrl={avatarUrl} size="sm" />}
-                  </span>
-                  <div className="ar-answer">
-                    <MessageAttachments files={message.metadata?.attachments as ChatAttachment[]} client={attachmentClient} />
-                    {hasText ? (
-                      <MessageContent className="ar-answer-text" markdown title={sentAt} />
-                    ) : null}
-                    {!hasText && toolNarrative ? (
-                      <div className="ar-answer-text ar-answer-narrative">{toolNarrative}</div>
-                    ) : null}
-                    {isRunning && !hasText && !toolNarrative ? (
-                      <ChatWorking>
-                        <Shimmer as="span" duration={1.6} className="ar-working-text">{statusMessage || strings.thinking}</Shimmer>
-                      </ChatWorking>
-                    ) : null}
-                    {/* Tool results sit in the thread as soft cards (see .ar-tool-slot) */}
-                    <ToolSlotBoundary tool={message.toolName || "tool"}>
-                      {generatedComponent ? (
-                        <div className="ar-tool-slot" data-tool={message.toolName || "tool"}>{generatedComponent}</div>
-                      ) : (
-                        <MessageRenderedComponentArea className="ar-tool-slot" />
-                      )}
-                    </ToolSlotBoundary>
-                    {/* A stopped answer with no text (an action ran, its card came
-                        back on reload): the mark normally sits after the text. */}
-                    {message.cancelled && !hasText ? (
-                      <span className="ar-cancelled">{widgetCopy().cancelled}</span>
-                    ) : null}
-
-                    {showActions ? (
-                      <div className="ar-msg-actions">
-                        <button
-                          type="button"
-                          className="ar-chat-action-icon"
-                          aria-label={copiedMessageId === message.id ? strings.copiedLabel : strings.copyMessage}
-                          title={copiedMessageId === message.id ? strings.copiedLabel : strings.copyMessage}
-                          onClick={async () => {
-                            const value = message.text?.trim() || toolNarrative.trim();
-                            if (!value) return;
-                            try {
-                              await navigator.clipboard.writeText(value);
-                              setCopiedMessageId(message.id);
-                              window.setTimeout(() => {
-                                setCopiedMessageId((prev) => (prev === message.id ? null : prev));
-                              }, 1400);
-                            } catch {
-                              // ignore clipboard errors
-                            }
-                          }}
-                        >
-                          {copiedMessageId === message.id ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                        </button>
-                        <button
-                          type="button"
-                          className="ar-chat-action-icon"
-                          aria-label={strings.retryMessage}
-                          title={strings.retryMessage}
-                          disabled={isRunning}
-                          onClick={() => {
-                            const previousUserMessage = findPreviousUserMessage(messages, index);
-                            if (!previousUserMessage || isRunning) return;
-                            void sendMessage(previousUserMessage);
-                          }}
-                        >
-                          <RotateCcw aria-hidden="true" />
-                        </button>
-                        <MessageRating
-                          messageId={ratedMessageId(message.metadata as Record<string, unknown> | undefined, message.id)}
-                          initial={(message.metadata?.rating === "up" || message.metadata?.rating === "down" ? message.metadata.rating : null) as MessageRatingValue}
-                        />
-                        <ChatSources items={sources} countLabel={copy.sourcesCount(sources.length)} title={copy.sourcesTitle}
-                          documentLabel={copy.documentSource} newTabLabel={copy.opensNewTab} closeLabel={cardCopy().close} />
-                      </div>
-                    ) : null}
-                  </div>
-
-                </Message>
+                  message={message}
+                  sameSender={sameSender}
+                  entering={!!message.createdAt && Date.parse(message.createdAt) >= mountedAt.current}
+                  streaming={running && index === messages.length - 1}
+                  running={running}
+                  statusMessage={running && !message.text?.trim() ? statusMessage : ""}
+                  isLatest={message.id === lastAssistantId}
+                  stale={!!lastAssistantId && message.id !== lastAssistantId}
+                  name={name}
+                  avatarUrl={avatarUrl}
+                  locale={locale}
+                  attachmentClient={attachmentClient}
+                  onSend={sendText}
+                  onRetry={retry}
+                />
               );
             })}
 
-            {onlyWelcome ? (
-              <StarterChips
-                disabled={isRunning}
-                onPick={(question) => {
-                  void sendMessage(question);
-                }}
-              />
+            {onlyWelcome ? <StarterChips disabled={isRunning} onPick={sendText} /> : null}
+            {keepFollowups ? (
+              <ChatFollowups items={followups.slice(0, 2)} label={widgetCopy().suggestions} hidden={typing} onPick={sendText} />
             ) : null}
           </div>
         </div>
 
-        <div className="ar-composer-area">
-          {awayFromBottom && (
-            <button type="button" className="ar-jump-latest" onClick={() => {
-              viewportRef.current?.scrollTo({ top: viewportRef.current.scrollHeight, behavior: "auto" });
-              awayRef.current = false;
-              setAwayFromBottom(false);
-            }}><ArrowDown aria-hidden="true" />{strings.latestMessages}</button>
-          )}
-          {errorText ? (
-            <div className="ar-alert" role="alert">
-              <RefreshCw aria-hidden="true" />
-              <span className="ar-alert-text">{errorText}</span>
-              {lastUserText && !isRunning ? (
-                <button type="button" className="ar-alert-action" onClick={() => { void sendMessage(lastUserText); }}>
-                  {strings.retryMessage}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          {showFollowups ? (
-            <ChatFollowups items={followups.slice(0, 2)} label={copy.suggestions}
-              onPick={(item) => { void sendMessage(item); }} />
-          ) : null}
-          <ChatComposer value={draft} onChange={setDraft} onSubmit={() => { void submit(); }}
-            attachments={attachmentClient ? attachments : undefined}
-            disabled={preparing}
-            busy={isRunning} onCancel={cancel} placeholder={composerPlaceholder(launcherStyleOf(config.launcherStyle), config, strings)}
-            inputLabel={strings.messageInput} sendLabel={strings.sendMessage} stopLabel={strings.stopGenerating}
-            limit={{ max: CHAT_MESSAGE_MAX, truncated: widgetCopy().messageTruncated(CHAT_MESSAGE_MAX) }}
-            agentTool />
-        </div>
+        <ComposerArea
+          running={isRunning}
+          onTypingChange={setTyping}
+          errorText={errorText}
+          retryText={lastUserText}
+          away={awayFromBottom}
+          onJump={jumpToLatest}
+          onSend={sendText}
+          send={send}
+          onCancel={onCancel}
+          attachmentClient={attachmentClient}
+          conversationKey={conversationKey}
+          placeholder={composerPlaceholder(launcherStyleOf(config.launcherStyle), config, strings)}
+        />
       </ThreadContainer>
     );
   },

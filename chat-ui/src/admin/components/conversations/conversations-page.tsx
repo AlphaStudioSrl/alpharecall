@@ -2,9 +2,8 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useLiveParams } from "@/admin/lib/nav-context";
-import { useFrameLayout } from "@/admin/components/layout/frame-context";
 import { Panel } from "@/admin/components/shared/kit";
-import { useConversations } from "@/admin/hooks/use-conversations";
+import { useConversations, type ChatMessage } from "@/admin/hooks/use-conversations";
 import { useBlacklist } from "@/admin/hooks/use-blacklist";
 import { useSupportProfiles } from "@/admin/hooks/use-support-profiles";
 import { fetchVisitor, type Visitor } from "@/admin/hooks/use-visitors";
@@ -34,7 +33,6 @@ function InboxPanes() {
   // A notification or a link clicked while the inbox is open selects the
   // thread in place: remounting would refetch the list and everything around it.
   const { params, visit } = useLiveParams();
-  useFrameLayout({ panels: true });
   const deepThread = Number(params.thread) || null;
   const [visitorFilter, setVisitorFilter] = useState<number | null>(Number(params.visitor) || null);
   // "Altri filtri" > Operatore (card gbztrbczsxzr): a support profile id, kept in the URL as `operator`.
@@ -49,6 +47,7 @@ function InboxPanes() {
     threads,
     allThreads,
     messages,
+    messagesThreadId,
     selectedThreadId,
     selectedThread,
     filter,
@@ -76,6 +75,7 @@ function InboxPanes() {
     deleteThread,
     generateTitle,
     toggleFavorite,
+    prefetchThread,
     updating,
   } = useConversations(true, {
     // A deep link or a visitor filter must show its thread whatever its status.
@@ -170,10 +170,20 @@ function InboxPanes() {
     [blacklist, t]
   );
 
+  // Stable handlers: the thread and details panes are memoised, so a change
+  // in the list (a keystroke, a page of threads) leaves them alone.
+  const closeThread = useCallback(() => open(null), [open]);
+  const toggleDetails = useCallback(() => setDetailsOpen((v) => !v), []);
+  const closeDetails = useCallback(() => setDetailsOpen(false), []);
+
   const filterVisitor = visitorFilter !== null
     ? allThreads.find((th) => th.visitor?.id === visitorFilter)
     : undefined;
   const pane = selectedThread ? (detailsOpen ? "details" : "thread") : "list";
+  // While the chosen chat loads, the one open before stays on screen, dimmed.
+  const previousThread = loadingMessages && messagesThreadId !== null && messagesThreadId !== selectedThreadId
+    ? allThreads.find((th) => th.id === messagesThreadId) ?? null
+    : null;
 
   return (
     <div className="ar-inbox" data-pane={pane} data-details={detailsOpen ? "open" : undefined}>
@@ -195,6 +205,7 @@ function InboxPanes() {
           loading={searching ? false : loading || ((contactPending || autoPaging) && threads.length === 0)}
           searchState={{ status: searchStatus, total: searchTotal, error: searchError }}
           onSelectThread={open}
+          onPrefetchThread={prefetchThread}
           onFilterChange={setFilter}
           onSearchChange={setSearch}
           counts={counts}
@@ -227,6 +238,7 @@ function InboxPanes() {
           thread={selectedThread}
           messages={messages}
           loading={loadingMessages}
+          previousThread={previousThread}
           sending={sending}
           error={error}
           onSendReply={sendReply}
@@ -236,23 +248,26 @@ function InboxPanes() {
           onGenerateTitle={generateTitle}
           onToggleFavorite={toggleFavorite}
           onBlacklistVisitor={handleBlacklistVisitor}
-          onBack={() => open(null)}
-          onShowDetails={() => setDetailsOpen((v) => !v)}
+          onBack={closeThread}
+          onShowDetails={toggleDetails}
         />
       </Panel>
       {selectedThread && (
         <Panel as="aside" width={262} className="ar-inbox-context" aria-label={t("inboxPage.context.label")}>
           <VisitorContext
             thread={selectedThread}
-            messages={loadingMessages ? [] : messages}
+            messages={loadingMessages ? NO_MESSAGES : messages}
             onBlacklistVisitor={handleBlacklistVisitor}
-            onClose={() => setDetailsOpen(false)}
+            onClose={closeDetails}
           />
         </Panel>
       )}
     </div>
   );
 }
+
+/** The details pane's transcript while one loads: one array, so its memo holds. */
+const NO_MESSAGES: ChatMessage[] = [];
 
 /** A positive integer id from a URL parameter, else null. */
 export function positiveId(value: string | null | undefined): number | null {

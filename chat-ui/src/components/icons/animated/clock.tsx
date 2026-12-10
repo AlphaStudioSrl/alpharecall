@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import type { Transition, Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -56,7 +56,7 @@ const MINUTE_HAND_VARIANTS: Variants = {
   },
 };
 
-const ClockIcon = forwardRef<ClockIconHandle, ClockIconProps>(
+const ClockIcon = /* @__PURE__ */ forwardRef<ClockIconHandle, ClockIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -93,50 +93,50 @@ const ClockIcon = forwardRef<ClockIconHandle, ClockIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <svg
-          fill="none"
-          height={size}
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <circle cx="12" cy="12" r="10" />
-          <motion.line
-            animate={controls}
-            initial="normal"
-            transition={HAND_TRANSITION}
-            variants={HAND_VARIANTS}
-            x1="12"
-            x2="12"
-            y1="12"
-            y2="6"
-          />
-          <motion.line
-            animate={controls}
-            initial="normal"
-            transition={MINUTE_HAND_TRANSITION}
-            variants={MINUTE_HAND_VARIANTS}
-            x1="12"
-            x2="16"
-            y1="12"
-            y2="12"
-          />
-        </svg>
-      </div>
+          <svg
+            fill="none"
+            height={size}
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <m.line
+              animate={controls}
+              initial="normal"
+              transition={HAND_TRANSITION}
+              variants={HAND_VARIANTS}
+              x1="12"
+              x2="12"
+              y1="12"
+              y2="6"
+            />
+            <m.line
+              animate={controls}
+              initial="normal"
+              transition={MINUTE_HAND_TRANSITION}
+              variants={MINUTE_HAND_VARIANTS}
+              x1="12"
+              x2="16"
+              y1="12"
+              y2="12"
+            />
+          </svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-ClockIcon.displayName = "ClockIcon";
 
 export { ClockIcon };

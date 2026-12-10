@@ -1,8 +1,8 @@
 import * as React from "react";
-import { CircleCheck, Star } from "lucide-react";
+import { ArrowUp, ThumbsDown, ThumbsUp } from "lucide-react";
 import { ChatSheet } from "@/components/chat/sheet";
 import { cardCopy } from "@/lib/card-copy";
-import { moveRadioFocus, radioTabIndex } from "./radio-keys";
+import { useAutoHeight, useSharedLayout } from "@/lib/card-motion";
 
 const ASKED_KEY = "alpharecall_feedback_sent";
 
@@ -49,34 +49,26 @@ const newKey = () => {
   }
 };
 
-function Stars({ value, onChange, label }: { value: number; onChange?: (n: number) => void; label: string }) {
-  const copy = cardCopy();
-  if (!onChange) {
-    return (
-      <span className="ar-stars ar-stars--static" role="img" aria-label={copy.feedbackRated(value)}>
-        {[1, 2, 3, 4, 5].map((n) => <Star key={n} aria-hidden="true" data-on={n <= value ? "true" : undefined} />)}
-      </span>
-    );
-  }
+type Vote = "up" | "down";
+/** The store keeps a 1-5 rating: a yes is a 5, a no a 1. */
+const RATING: Record<Vote, number> = { up: 5, down: 1 };
+
+/** The thumb that travels from the answer the visitor tapped into the next step. */
+function Thumb({ vote, morph }: { vote: Vote; morph?: string }) {
+  const ref = useSharedLayout<HTMLSpanElement>(morph);
   return (
-    <div className="ar-stars" role="radiogroup" aria-label={label}
-      onKeyDown={(event) => moveRadioFocus(event, (el) => onChange(Number(el.dataset.value)))}>
-      {[1, 2, 3, 4, 5].map((n, i) => (
-        <button key={n} type="button" role="radio" className="ar-star" data-value={n} aria-checked={value === n}
-          tabIndex={radioTabIndex(value === n, i, value > 0)} aria-label={copy.feedbackStar(n)}
-          data-on={n <= value ? "true" : undefined} onClick={() => onChange(n)}>
-          <Star aria-hidden="true" />
-        </button>
-      ))}
-    </div>
+    <span ref={ref} className="ar-fb-thumb" data-vote={vote} aria-hidden="true">
+      {vote === "up" ? <ThumbsUp /> : <ThumbsDown />}
+    </span>
   );
 }
 
 /**
- * End of chat feedback (Messenger): stars plus a sentence. The sentence is
- * required, so the button waits for it and says why. With a registered sender
- * the feedback is stored directly; otherwise it goes out as a chat message
- * for the assistant's feedback tool.
+ * End of chat feedback (picker B, "Utile? Sì o no"): the shortest question,
+ * two big answers, then one line for why with an arrow like the composer. The
+ * sentence is required (the store and the feedback tool both want a comment),
+ * so the arrow waits for it. With a registered sender the feedback is stored
+ * directly; otherwise it goes out as a chat message for the feedback tool.
  */
 export function FeedbackSheet({ open, onClose, onSubmit }: {
   open: boolean;
@@ -85,13 +77,14 @@ export function FeedbackSheet({ open, onClose, onSubmit }: {
   onSubmit: (message: string, rating: number, comment: string) => void | Promise<unknown>;
 }) {
   const copy = cardCopy();
-  const [rating, setRating] = React.useState(0);
+  const [vote, setVote] = React.useState<Vote | null>(null);
   const [comment, setComment] = React.useState("");
   const [state, setState] = React.useState<"idle" | "sending" | "saved" | "error">("idle");
   // One key per feedback: a retry after a lost response cannot store it twice.
   const key = React.useRef(newKey());
   const titleId = React.useId();
-  const commentId = React.useId();
+  const morph = `fb-thumb-${titleId}`;
+  const [outer, inner] = useAutoHeight<HTMLDivElement>();
   const ready = comment.trim().length >= 3;
 
   React.useEffect(() => {
@@ -100,11 +93,12 @@ export function FeedbackSheet({ open, onClose, onSubmit }: {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!ready || state === "sending") return;
+    if (!vote || !ready || state === "sending") return;
     const text = comment.trim();
+    const rating = RATING[vote];
     setState("sending");
     const result: FeedbackSendResult = feedbackSender
-      ? await feedbackSender({ rating: rating || null, comment: text, idempotencyKey: key.current }).catch((): FeedbackSendResult => "error")
+      ? await feedbackSender({ rating, comment: text, idempotencyKey: key.current }).catch((): FeedbackSendResult => "error")
       : "missing";
     if (result === "error") {
       setState("error");
@@ -118,7 +112,7 @@ export function FeedbackSheet({ open, onClose, onSubmit }: {
     try {
       await onSubmit(copy.feedbackMessage(rating, text), rating, text);
       rememberFeedbackSent();
-      setRating(0);
+      setVote(null);
       setComment("");
       onClose();
     } finally {
@@ -126,38 +120,60 @@ export function FeedbackSheet({ open, onClose, onSubmit }: {
     }
   };
 
-  if (state === "saved") {
-    return (
-      <ChatSheet open={open} onClose={onClose} labelledBy={titleId} closeLabel={copy.close} className="ar-feedback-sheet">
-        <div className="ar-sheet-head ar-sheet-head--center" role="status">
-          <CircleCheck aria-hidden="true" className="ar-card-icon ar-card-icon--ok ar-feedback-done-icon" />
+  let body: React.ReactNode;
+  if (state === "saved" && vote) {
+    body = (
+      <div className="ar-fb-done" role="status" key="done">
+        <Thumb vote={vote} morph={`${morph}-${vote}`} />
+        <div className="ar-card-heading">
           <h2 id={titleId} className="ar-sheet-title">{copy.feedbackThanks}</h2>
-          <p className="ar-sheet-text">{copy.feedbackSaved}</p>
-          {rating > 0 ? <Stars value={rating} label={copy.feedbackStars} /> : null}
+          <p className="ar-sheet-text ar-m-in" style={{ "--i": 4 } as React.CSSProperties}>{comment.trim()}</p>
         </div>
-        <button type="button" className="ar-btn ar-btn--secondary ar-btn--lg" onClick={onClose}>{copy.close}</button>
-      </ChatSheet>
+      </div>
+    );
+  } else if (!vote) {
+    body = (
+      <div className="ar-fb-ask" key="ask">
+        <h2 id={titleId} className="ar-sheet-title">{copy.feedbackTitle}</h2>
+        <div className="ar-fb-votes" data-stagger>
+          {(["up", "down"] as Vote[]).map((v) => (
+            <button key={v} type="button" className="ar-fb-vote" onClick={() => setVote(v)}>
+              <Thumb vote={v} morph={`${morph}-${v}`} />
+              {v === "up" ? copy.feedbackYes : copy.feedbackNo}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  } else {
+    body = (
+      <form className="ar-fb-why" onSubmit={submit} key="why">
+        <p className="ar-fb-kicker">
+          <Thumb vote={vote} morph={`${morph}-${vote}`} />
+          <span>{vote === "up" ? copy.feedbackWasUseful : copy.feedbackWasNotUseful}</span>
+          <button type="button" className="ar-text-btn" onClick={() => { setVote(null); setState("idle"); }}>{copy.feedbackChange}</button>
+        </p>
+        <h2 id={titleId} className="ar-sheet-title ar-m-fade" key={vote}>{vote === "up" ? copy.feedbackAskGood : copy.feedbackAskBad}</h2>
+        <div className="ar-fb-input">
+          <input value={comment} placeholder={copy.feedbackPlaceholder} aria-label={copy.feedbackComment} autoFocus
+            maxLength={2000} required aria-required="true"
+            onChange={(e) => { setComment(e.target.value); if (state === "error") setState("idle"); }} />
+          <button type="submit" className="ar-fb-send" data-ready={ready ? "true" : "false"} aria-label={copy.feedbackSend}
+            disabled={!ready || state === "sending"} aria-busy={state === "sending" || undefined}>
+            <ArrowUp aria-hidden="true" />
+          </button>
+        </div>
+        {state === "error" ? <p className="ar-note ar-note--start ar-m-fade" role="alert" data-error="true">{copy.feedbackError}</p> : null}
+      </form>
     );
   }
 
   return (
     <ChatSheet open={open} onClose={onClose} labelledBy={titleId} closeLabel={copy.close} className="ar-feedback-sheet">
-      <div className="ar-sheet-head ar-sheet-head--center">
-        <h2 id={titleId} className="ar-sheet-title">{copy.feedbackTitle}</h2>
-        <p className="ar-sheet-text">{copy.feedbackSub}</p>
+      <div ref={outer} className="ar-fb-box ar-m-card">
+        <div ref={inner} className="ar-fb-inner">{body}</div>
       </div>
-      <form className="ar-sheet-form" onSubmit={submit}>
-        <Stars value={rating} onChange={setRating} label={copy.feedbackStars} />
-        <label className="ar-field ar-field--tall" htmlFor={commentId}>
-          <span className="ar-field-label">{copy.feedbackComment}</span>
-          <textarea id={commentId} rows={3} value={comment} placeholder={copy.feedbackPlaceholder}
-            required aria-required="true" onChange={(e) => { setComment(e.target.value); if (state === "error") setState("idle"); }} />
-        </label>
-        {state === "error" ? <p className="ar-note ar-note--start" role="alert" data-error="true">{copy.feedbackError}</p> : null}
-        <button type="submit" className="ar-btn ar-btn--primary ar-btn--lg" disabled={!ready || state === "sending"} data-waiting={!ready ? "true" : undefined}>
-          {ready ? copy.feedbackSend : copy.feedbackNeedComment}
-        </button>
-      </form>
+      {state === "saved" ? <button type="button" className="ar-btn ar-btn--secondary ar-btn--lg" onClick={onClose}>{copy.close}</button> : null}
     </ChatSheet>
   );
 }
@@ -169,14 +185,18 @@ export function FeedbackReceipt({ component }: {
   const copy = cardCopy();
   const ratingLine = component.lines?.find((l) => /^(rating|valutazione)$/i.test(String(l?.label || "")));
   const rating = Math.max(0, Math.min(5, Math.round(Number(ratingLine?.value) || 0)));
+  // A clear vote shows its thumb; a middle or missing one shows none rather than a guess.
+  const vote: Vote | null = rating >= 4 ? "up" : rating > 0 && rating <= 2 ? "down" : null;
   return (
-    <section className="ar-card ar-feedback-card" role="status">
-      {rating > 0 ? <Stars value={rating} label={copy.feedbackStars} /> : null}
-      <div className="ar-card-heading">
-        <h3 className="ar-card-title">{copy.feedbackThanks}</h3>
-        {component.description && !/grazie|thank/i.test(String(component.description))
-          ? <p className="ar-card-sub">{String(component.description)}</p>
-          : null}
+    <section className="ar-card ar-feedback-card ar-m-card" role="status">
+      <div className="ar-card-head">
+        {vote ? <Thumb vote={vote} /> : null}
+        <div className="ar-card-heading">
+          <h3 className="ar-card-title">{copy.feedbackThanks}</h3>
+          {component.description && !/grazie|thank/i.test(String(component.description))
+            ? <p className="ar-card-sub">{String(component.description)}</p>
+            : null}
+        </div>
       </div>
     </section>
   );

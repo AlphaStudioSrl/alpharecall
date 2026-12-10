@@ -1,5 +1,9 @@
-import { CheckCircle, Package } from "@/components/icons";
+import { Package } from "@/components/icons";
+import * as React from "react";
 import type { ReactElement } from "react";
+import { ChevronDown } from "lucide-react";
+import { cardCopy } from "@/lib/card-copy";
+import { NumberTicker, useAutoHeight } from "@/lib/card-motion";
 import { cn } from "./_adapter";
 import "../shared/tool-cards.css";
 import type {
@@ -10,80 +14,81 @@ import type {
   OrderSummaryVariant,
 } from "./schema";
 import { widgetCopy } from "@/lib/widget-copy";
-import { widgetLocale } from "@/lib/product-format";
+import { formatMoney, moneyDecimals, widgetLocale } from "@/lib/number-format";
 
-function formatCurrency(amount: number, currency: string): string {
-  try {
-    // The site's language, like the product cards: an Italian site shows 74,90 €
-    // whatever the visitor's browser is set to.
-    return new Intl.NumberFormat(widgetLocale(), {
-      style: "currency",
-      currency,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
-  }
+// The site's language, like the product cards: an Italian site shows 74,90 €
+// whatever the visitor's browser is set to (src/lib/number-format.ts).
+// `decimals` is the same for the whole card: "94,90 €" next to "5,00 €".
+function formatCurrency(amount: number, currency: string, decimals: number): string {
+  return formatMoney(amount, currency, { decimals });
 }
 
-function formatQuantity(quantity: number): string {
-  return quantity === 1 ? "" : `× ${quantity}`;
+/** Every amount the card shows, to write them all with the same decimals. */
+function orderDecimals(items: OrderItem[], pricing: Pricing): number {
+  const lines = items.map((item) => item.unitPrice * (item.quantity ?? 1));
+  const extra = [pricing.discount, pricing.shipping, pricing.tax].filter((v): v is number => typeof v === "number" && v > 0);
+  return moneyDecimals([...lines, pricing.subtotal, pricing.total, ...extra]);
 }
 
-function ItemImage({ src, alt }: { src?: string; alt: string }) {
-  if (!src) {
-    return <Package aria-hidden="true" focusable="false" className="ar-order-icon" />;
-  }
-  return <img src={src} alt={alt} width={44} height={44} className="ar-order-thumb" />;
+/** A product photo, or a neutral package tile when there is none or it fails to load. */
+function Thumb({ src, className }: { src?: string; className: string }) {
+  const [broken, setBroken] = React.useState(false);
+  const ok = !!src && /^https?:\/\//i.test(src) && !broken;
+  return (
+    <span className={className} aria-hidden="true">
+      {ok ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} /> : <Package focusable="false" />}
+    </span>
+  );
 }
 
 function OrderItemRow({
   item,
   currency,
+  decimals,
 }: {
   item: OrderItem;
   currency: string;
+  decimals: number;
 }) {
   const quantity = item.quantity ?? 1;
-  const quantityText = formatQuantity(quantity);
-  const hasDescription = item.description || quantityText;
+  const each = quantity > 1 ? `${quantity} × ${formatCurrency(item.unitPrice, currency, decimals)}` : "";
+  const sub = [item.description, each].filter(Boolean).join(" · ");
   const lineTotal = item.unitPrice * quantity;
 
   return (
-    <li className="ar-order-item">
-      <ItemImage src={item.imageUrl} alt={item.name} />
-      <div className="ar-order-item-text">
-        <span className="ar-order-item-name">{item.name}</span>
-        {hasDescription && (
-          <span className="ar-order-item-sub">
-            {[item.description, quantityText].filter(Boolean).join(" · ")}
-          </span>
-        )}
-      </div>
-      <span className="ar-order-item-price">{formatCurrency(lineTotal, currency)}</span>
+    <li className="ar-order-row">
+      <Thumb src={item.imageUrl} className="ar-order-row-thumb" />
+      <span className="ar-order-row-text">
+        <b>{item.name}</b>
+        {sub ? <small>{sub}</small> : null}
+      </span>
+      <span className="ar-order-row-price">{formatCurrency(lineTotal, currency, decimals)}</span>
     </li>
   );
 }
 
 function PricingBreakdown({
   pricing,
+  decimals,
   className,
 }: {
   pricing: Pricing;
+  decimals: number;
   className?: string;
 }) {
-  const currency = pricing.currency ?? "USD";
+  const currency = pricing.currency || "EUR";
 
   return (
     <dl className={cn("ar-order-totals", className)}>
       <div>
         <dt>{widgetCopy().subtotal}</dt>
-        <dd>{formatCurrency(pricing.subtotal, currency)}</dd>
+        <dd>{formatCurrency(pricing.subtotal, currency, decimals)}</dd>
       </div>
 
       {pricing.discount !== undefined && pricing.discount > 0 && (
         <div data-tone="good">
           <dt>{pricing.discountLabel || widgetCopy().discount}</dt>
-          <dd>-{formatCurrency(pricing.discount, currency)}</dd>
+          <dd>-{formatCurrency(pricing.discount, currency, decimals)}</dd>
         </div>
       )}
 
@@ -93,7 +98,7 @@ function PricingBreakdown({
           <dd>
             {pricing.shipping === 0
               ? widgetCopy().free
-              : formatCurrency(pricing.shipping, currency)}
+              : formatCurrency(pricing.shipping, currency, decimals)}
           </dd>
         </div>
       )}
@@ -102,13 +107,13 @@ function PricingBreakdown({
       {pricing.tax !== undefined && pricing.tax > 0 && (
         <div>
           <dt>{pricing.taxLabel || widgetCopy().tax}</dt>
-          <dd>{formatCurrency(pricing.tax, currency)}</dd>
+          <dd>{formatCurrency(pricing.tax, currency, decimals)}</dd>
         </div>
       )}
 
       <div className="ar-order-total">
         <dt>{widgetCopy().total}</dt>
-        <dd>{formatCurrency(pricing.total, currency)}</dd>
+        <dd>{formatCurrency(pricing.total, currency, decimals)}</dd>
       </div>
     </dl>
   );
@@ -128,11 +133,6 @@ function formatDate(isoString: string): string | undefined {
   }
 }
 
-function receiptLine(orderId?: string, confirmedAt?: string): string | null {
-  const formattedDate = confirmedAt ? formatDate(confirmedAt) : undefined;
-  const parts = [orderId && `#${orderId}`, formattedDate].filter(Boolean);
-  return parts.length ? parts.join(" · ") : null;
-}
 
 function OrderSummaryRoot({
   id,
@@ -172,39 +172,56 @@ function OrderSummaryRoot({
     );
   }
 
-  const sub = isReceipt && choice ? receiptLine(choice.orderId, choice.confirmedAt) : null;
+  return <OrderCard id={id} title={title} variant={resolvedVariant} items={items} pricing={pricing} choice={isReceipt ? choice : undefined} className={className} />;
+}
+
+/**
+ * Picker B, "Miniature e totale": the products' photos stacked and the total
+ * big, so the order is recognised without reading; "Vedi dettagli" opens the
+ * list and the sums (kept in the page, hidden, so nothing is fetched twice).
+ */
+function OrderCard({ id, title, variant, items, pricing, choice, className }: OrderSummaryProps & { variant: OrderSummaryVariant }) {
+  const copy = cardCopy();
+  const [open, setOpen] = React.useState(false);
+  const [outer, inner] = useAutoHeight<HTMLElement>();
+  const titleId = `${id}-title`;
+  const detailsId = `${id}-details`;
+  const currency = pricing.currency || "EUR";
+  const decimals = orderDecimals(items, pricing);
+  const sub = [choice?.orderId ? `#${choice.orderId}` : "", title, choice?.confirmedAt ? formatDate(choice.confirmedAt) : ""]
+    .filter(Boolean).join(" · ");
+  const shown = items.slice(0, 3);
+  const name = items.length > 1 ? `${items[0].name} ${copy.orderMore(items.length - 1)}` : items[0].name;
 
   return (
-    <section
-      data-slot="order-summary"
-      data-tool-ui-id={id}
-      data-variant={resolvedVariant}
-      aria-labelledby={titleId}
-      className={cn("ar-card ar-order-card", className)}
-    >
-      <div className="ar-card-head">
-        {isReceipt ? (
-          <CheckCircle aria-hidden="true" focusable="false" className="ar-card-icon ar-order-ok" />
-        ) : (
-          <Package aria-hidden="true" focusable="false" className="ar-card-icon" />
-        )}
-        <div className="ar-card-heading">
-          <h3 id={titleId} className="ar-card-title">{title}</h3>
-          {sub && <p className="ar-card-sub">{sub}</p>}
+    <section ref={outer} data-slot="order-summary" data-tool-ui-id={id} data-variant={variant} aria-labelledby={titleId}
+      className={cn("ar-card ar-order-card ar-order-b ar-m-card", className)}>
+      <div ref={inner} className="ar-order-b-inner">
+        <div className="ar-order-b-top">
+          <div className="ar-order-b-thumbs" data-open={open ? "true" : "false"} data-stagger>
+            {shown.map((item) => <Thumb key={item.id} src={item.imageUrl} className="ar-order-b-thumb" />)}
+            {items.length > 3 ? <span className="ar-order-b-more" aria-hidden="true">+{items.length - 3}</span> : null}
+          </div>
+          <div className="ar-order-b-total">
+            <small>{copy.orderTotal}</small>
+            <b><NumberTicker value={formatCurrency(pricing.total, currency, decimals)} rollIn /></b>
+          </div>
         </div>
+        <div className="ar-order-b-title">
+          <h3 id={titleId} className="ar-order-b-name">{name}</h3>
+          {sub ? <p className="ar-order-b-sub">{sub}</p> : null}
+        </div>
+        <div id={detailsId} className="ar-order-b-details" hidden={!open}>
+          <ul className="ar-order-rows" data-stagger>
+            {items.map((item) => <OrderItemRow key={item.id} item={item} currency={currency} decimals={decimals} />)}
+          </ul>
+          <PricingBreakdown pricing={pricing} decimals={decimals} className="ar-order-break" />
+        </div>
+        <button type="button" className="ar-text-btn ar-order-b-toggle" aria-expanded={open} aria-controls={detailsId}
+          onClick={() => setOpen((v) => !v)}>
+          {open ? copy.orderHide : copy.orderShow}<ChevronDown aria-hidden="true" className="ar-chev" />
+        </button>
       </div>
-
-      <ul className="ar-order-items">
-        {items.map((item) => (
-          <OrderItemRow
-            key={item.id}
-            item={item}
-            currency={pricing.currency ?? "USD"}
-          />
-        ))}
-      </ul>
-
-      <PricingBreakdown pricing={pricing} />
     </section>
   );
 }

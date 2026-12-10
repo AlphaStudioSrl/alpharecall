@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { motion, useAnimation } from "motion/react";
+import { LazyMotion, domAnimation, m, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -19,7 +19,7 @@ interface LockIconProps extends HTMLAttributes<HTMLDivElement> {
   strokeWidth?: number | string;
 }
 
-const LockIcon = forwardRef<LockIconHandle, LockIconProps>(
+const LockIcon = /* @__PURE__ */ forwardRef<LockIconHandle, LockIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, color, strokeWidth, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -56,63 +56,63 @@ const LockIcon = forwardRef<LockIconHandle, LockIconProps>(
     );
 
     return (
-      <div
-        className={cn("ar-aicon", className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        {...props}
-      >
-        <motion.svg
-          animate={controls}
-          fill="none"
-          height={size}
-          initial="normal"
-          stroke={color ?? "currentColor"}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={strokeWidth ?? 2}
-          transition={{
-            duration: 1,
-            ease: [0.4, 0, 0.2, 1],
-          }}
-          variants={{
-            normal: {
-              rotate: 0,
-              scale: 1,
-            },
-            animate: {
-              rotate: [-3, 1, -2, 0],
-              scale: [0.95, 1.05, 0.98, 1],
-            },
-          }}
-          viewBox="0 0 24 24"
-          width={size}
-          xmlns="http://www.w3.org/2000/svg"
+      <LazyMotion features={domAnimation}>
+        <div
+          className={cn("ar-aicon", className)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          {...props}
         >
-          <rect height="11" rx="2" ry="2" width="18" x="3" y="11" />
-          <motion.path
+          <m.svg
             animate={controls}
-            d="M7 11V7a5 5 0 0 1 10 0v4"
+            fill="none"
+            height={size}
             initial="normal"
+            stroke={color ?? "currentColor"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth ?? 2}
             transition={{
-              duration: 0.3,
+              duration: 1,
               ease: [0.4, 0, 0.2, 1],
             }}
             variants={{
               normal: {
-                pathLength: 1,
+                rotate: 0,
+                scale: 1,
               },
               animate: {
-                pathLength: 0.7,
+                rotate: [-3, 1, -2, 0],
+                scale: [0.95, 1.05, 0.98, 1],
               },
             }}
-          />
-        </motion.svg>
-      </div>
+            viewBox="0 0 24 24"
+            width={size}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <rect height="11" rx="2" ry="2" width="18" x="3" y="11" />
+            <m.path
+              animate={controls}
+              d="M7 11V7a5 5 0 0 1 10 0v4"
+              initial="normal"
+              transition={{
+                duration: 0.3,
+                ease: [0.4, 0, 0.2, 1],
+              }}
+              variants={{
+                normal: {
+                  pathLength: 1,
+                },
+                animate: {
+                  pathLength: 0.7,
+                },
+              }}
+            />
+          </m.svg>
+        </div>
+      </LazyMotion>
     );
   }
 );
-
-LockIcon.displayName = "LockIcon";
 
 export { LockIcon };
