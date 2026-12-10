@@ -165,6 +165,13 @@ class AlphaRecall_Chat_Attachments
         $status = wp_remote_retrieve_response_code($result);
         if ($status === 204) { return self::response(null, 204); }
         $data = json_decode(wp_remote_retrieve_body($result), true);
+        if (is_array($data) && $status >= 400 && !isset($data["code"])) {
+            // An HTTPException's machine code rides only in X-AlphaRecall-Code
+            // (visitor_unknown: the visitor was deleted, the widget starts over).
+            $code = wp_remote_retrieve_header($result, "x-alpharecall-code");
+            $code = is_array($code) ? (string) reset($code) : (string) $code;
+            if (preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $code) === 1) { $data["code"] = $code; }
+        }
         return is_array($data) ? self::response($data, $status) : self::refuse(502, "Invalid attachment service response", "attachment_unavailable");
     }
 

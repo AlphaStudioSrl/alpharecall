@@ -127,6 +127,7 @@
         "src/lib/turn-cancel.ts",
         "src/lib/utils.ts",
         "src/lib/visitor-presence.ts",
+        "src/lib/visitor-unknown.ts",
         "src/lib/widget-boot.ts",
         "src/lib/widget-copy.ts",
         "src/lib/widget-image-urls.ts",

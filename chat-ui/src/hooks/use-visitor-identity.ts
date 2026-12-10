@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { getGatedItem, setGatedItem, writeConsent } from "@/lib/consent-storage";
+import { getGatedItem, removeGatedItem, setGatedItem, writeConsent } from "@/lib/consent-storage";
 import { fetchWithProofOfWork } from "@/lib/pow-fetch";
 import { touchWidgetIdentity } from "@/lib/storage-expiry";
 
@@ -50,6 +50,15 @@ interface UseVisitorIdentityReturn {
   isRegistering: boolean;
   registerVisitor: (name: string, email: string, notifyOptIn: boolean, wpUserId?: number, avatarUrl?: string, consent?: ConsentExtra) => Promise<string>;
   ensureVisitorToken: () => Promise<string | null>;
+  /** The server no longer has this visitor (visitor_unknown): drop its token and stored name. */
+  forgetVisitorToken: () => void;
+  /**
+   * forgetVisitorToken, then a new visitor the way the first one was made: a
+   * logged-in WP user registered again (when the site turned that on), else an
+   * anonymous session. Null when the site asks who is writing: the
+   * visitor-info form makes the new one.
+   */
+  renewVisitorToken: () => Promise<string | null>;
 }
 
 const getStorageKey = () => `alpharecall_visitor_token:${window.location.host}`;
@@ -224,6 +233,28 @@ export function useVisitorIdentity({
     return anonymousRegistrationRef.current;
   }, [registerAnonymousVisitor]);
 
+  const forgetVisitorToken = useCallback(() => {
+    removeGatedItem(getStorageKey());
+    removeGatedItem(getNameKey());
+    visitorTokenRef.current = null;
+    setVisitorToken(null);
+    setVisitorName(null);
+    // The next session is prepared as the first one was (effects below).
+    didRegisterAnonymous.current = false;
+    didAutoRegister.current = false;
+  }, []);
+
+  const renewVisitorToken = useCallback(async (): Promise<string | null> => {
+    forgetVisitorToken();
+    if (autoRegisterWpUsers === true && wpUser) {
+      didAutoRegister.current = true;
+      return registerVisitor(wpUser.display_name, wpUser.user_email, false, wpUser.wp_user_id, wpUser.avatar_url);
+    }
+    if (requireVisitorInfo) return null;
+    didRegisterAnonymous.current = true;
+    return ensureVisitorToken();
+  }, [autoRegisterWpUsers, ensureVisitorToken, forgetVisitorToken, registerVisitor, requireVisitorInfo, wpUser]);
+
   // Auto-register for WP users, only when the site owner turned it on
   // (tenant setting auto_register_wp_users): it sends the logged-in user's
   // name and e-mail before they write, so a missing flag means off.
@@ -278,5 +309,5 @@ export function useVisitorIdentity({
 
   const isIdentified = !requireVisitorInfo || !!visitorToken;
 
-  return { visitorToken, visitorName, isIdentified, isRegistering, registerVisitor, ensureVisitorToken };
+  return { visitorToken, visitorName, isIdentified, isRegistering, registerVisitor, ensureVisitorToken, forgetVisitorToken, renewVisitorToken };
 }

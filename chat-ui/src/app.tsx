@@ -54,6 +54,7 @@ import { HeaderMenu, type HeaderMenuItem } from "@/components/chat/header-menu";
 import { HeaderContacts, headerInfoMode, showsContacts, showsHours, useOpeningLine, type BusinessInfo } from "@/components/chat/header-info";
 import { ChatSheetHost } from "@/components/chat/sheet";
 import { useVisitorIdentity } from "@/hooks/use-visitor-identity";
+import { isVisitorUnknown } from "@/lib/visitor-unknown";
 import { PreChatForm } from "@/components/pre-chat-form";
 import { getDeviceId } from "@/lib/device-id";
 import { chatStateKey, stampedChatState } from "@/lib/storage-expiry";
@@ -232,7 +233,7 @@ const useHumanPolling = ({
   /** A 403 may be an expired or dropped session: renewed once per conversation before polling stops. */
   renewSession?: () => Promise<unknown>;
 }) => {
-  const { appendHumanMessage, setConversationStatus, forgetConversation } = useChatRuntime();
+  const { appendHumanMessage, setConversationStatus, forgetConversation, forgetVisitor } = useChatRuntime();
   const renewedForRef = React.useRef<number | null>(null);
   const renewSessionRef = React.useRef(renewSession);
   renewSessionRef.current = renewSession;
@@ -285,6 +286,13 @@ const useHumanPolling = ({
             ...(deviceId ? { "X-AlphaRecall-Device-Id": deviceId } : {}),
           },
         });
+        if (await isVisitorUnknown(res)) {
+          // This browser's visitor was deleted on the server: its token and
+          // threads go (the next send starts a new visitor); no session helps.
+          cancelled = true;
+          forgetVisitor?.();
+          return;
+        }
         if (res.status === 403 && renewSessionRef.current && renewedForRef.current !== conversationId) {
           // A new session changes chatSig, which restarts this effect; if it does not,
           // the next poll (scheduled below) tries once more and then stops.
@@ -361,7 +369,7 @@ const useHumanPolling = ({
         window.clearTimeout(timer);
       }
     };
-  }, [conversationId, enabled, restBase, nonce, chatSig, chatTs, visitorToken, deviceId, appendHumanMessage, setConversationStatus, forgetConversation]);
+  }, [conversationId, enabled, restBase, nonce, chatSig, chatTs, visitorToken, deviceId, appendHumanMessage, setConversationStatus, forgetConversation, forgetVisitor]);
 };
 
 // Runtime widget config injected via wp_localize_script (window.AlphaRecallChat.config).
@@ -1212,7 +1220,9 @@ export function App() {
   // visitor session may be prepared ahead of the first message. A hover that loads the app does not.
   const [chatShown, setChatShown] = React.useState(false);
   const markChatShown = React.useCallback(() => setChatShown(true), []);
-  const { visitorToken, visitorName, isRegistering, registerVisitor, ensureVisitorToken } = useVisitorIdentity({
+  const {
+    visitorToken, visitorName, isRegistering, registerVisitor, ensureVisitorToken, forgetVisitorToken, renewVisitorToken,
+  } = useVisitorIdentity({
     restBase,
     nonce,
     chatSig,
@@ -1354,6 +1364,27 @@ export function App() {
       return { allowed: false };
     }
   }, [consentGranted, ensureFreshPublicSignature, ensureVisitorToken, requireVisitorInfo, visitorToken]);
+
+  // The server no longer has this browser's visitor (visitor_unknown; a ban
+  // never says so): drop the token, make a new visitor and hand it to the
+  // runtime, which sends the question again once. A site that asks who is
+  // writing shows its visitor-info form again.
+  const recoverVisitor = React.useCallback(async (): Promise<SendPermission> => {
+    try {
+      const token = await renewVisitorToken();
+      const permission: SendPermission = token
+        ? { allowed: true, visitorToken: token }
+        : requireVisitorInfo
+          ? await consentSendGateRef.current!.request()
+          : { allowed: false };
+      if (!permission.allowed || !permission.visitorToken) return { allowed: false };
+      const signature = await ensureFreshPublicSignature();
+      return { ...permission, chatSig: signature.chatSig, chatTs: signature.chatTs, nonce: signature.nonce };
+    } catch (error) {
+      if (import.meta.env.DEV) console.warn("New visitor session failed:", error);
+      return { allowed: false };
+    }
+  }, [ensureFreshPublicSignature, renewVisitorToken, requireVisitorInfo]);
 
   React.useEffect(() => () => {
     consentSendGateRef.current?.cancel();
@@ -1563,12 +1594,14 @@ export function App() {
       visitorToken,
       deviceId,
       beforeSend: requestSendPermission,
+      recoverVisitor,
+      onVisitorUnknown: forgetVisitorToken,
       getSession: ensureFreshPublicSignature,
       onFeedback: playWidgetSound,
       setConversationId: (id: number | null) => setConversationId(id),
       setFollowups: (items: string[]) => setFollowups(items),
     }),
-    [restBase, streamUrl, nonce, chatSig, chatTs, conversationId, visitorToken, deviceId, requestSendPermission, ensureFreshPublicSignature]
+    [restBase, streamUrl, nonce, chatSig, chatTs, conversationId, visitorToken, deviceId, requestSendPermission, recoverVisitor, forgetVisitorToken, ensureFreshPublicSignature]
   );
 
   return (

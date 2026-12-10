@@ -782,11 +782,22 @@ class AlphaRecall_Chat
      * Map an upstream failure to what a visitor should read. The API's own
      * detail ("Free trial expired; please purchase a package.") is addressed to
      * the site owner, not to the person typing in the widget, so it is never
-     * echoed. Returns [code, message].
+     * echoed. Returns [code, message]. $api_code is the API's X-AlphaRecall-Code.
      */
-    private function stream_failure(int $status, string $detail, string $lang, int $retry_after = 0): array
+    private function stream_failure(int $status, string $detail, string $lang, int $retry_after = 0, string $api_code = ""): array
     {
         $it = $lang === "it";
+        if ($status === 403 && $api_code === "visitor_unknown") {
+            // The browser's visitor no longer exists (deleted by the owner, an
+            // erasure request). The widget drops its token and starts a new
+            // session on its own; this text is only for one that cannot.
+            return [
+                "visitor_unknown",
+                $it
+                    ? "La sessione della chat non è più valida. Ricarica la pagina per iniziarne una nuova."
+                    : "This chat session is no longer valid. Reload the page to start a new one.",
+            ];
+        }
         if ($status === 402) {
             return [
                 "plan_inactive",
@@ -843,9 +854,9 @@ class AlphaRecall_Chat
         ];
     }
 
-    private function emit_stream_failure(int $status, string $detail, string $lang, int $retry_after = 0): void
+    private function emit_stream_failure(int $status, string $detail, string $lang, int $retry_after = 0, string $api_code = ""): void
     {
-        [$code, $message] = $this->stream_failure($status, $detail, $lang, $retry_after);
+        [$code, $message] = $this->stream_failure($status, $detail, $lang, $retry_after, $api_code);
         // Only persist the gate when the API itself named the reason. A bare 402
         // from a proxy in between must not switch a paying site's widget off;
         // the visitor still gets the friendly message for this one request.
@@ -1035,7 +1046,7 @@ class AlphaRecall_Chat
             } else {
                 AlphaRecall_Log::error(sprintf("[alpharecall] chat stream upstream %d: %s", $status, $detail));
             }
-            $this->emit_stream_failure($ok ? $status : 0, $detail, $lang, $upstream_retry_after);
+            $this->emit_stream_failure($ok ? $status : 0, $detail, $lang, $upstream_retry_after, (string) ($relayed["code"] ?? ""));
         }
         exit;
     }

@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.7
+Stable tag: 0.2.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -367,11 +367,7 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.2.7 =
-* Chat cards redesigned: guided questions as steps, request drafts as an e-mail preview, a hand-off line naming who is coming, Sì / No feedback, discount tickets, orders with photos, charts with a cursor, stats month by month, a larger map, room cards with the stay's price, event tickets with seats left, and hours as day pills that open on the day asked. FAQ answers show as a compact list.
-* Follow-up questions come from questions written from each page when it is indexed, so the assistant can answer them. Zero, one or two are shown, only when they fit. Every paid plan has them, Base included, not the free trial.
-* Pages with the chat can be cached (page caches, Cloudflare): the page carries only the widget's settings and sets no cookie; the chat starts its session when it opens. Page caches are cleared once after an update.
-* A phone held sideways gets the phone layout.
-* Reliability: the assistant no longer shows its own working notes, and short table values stay on one line.
+= 0.2.8 =
+* A visitor whose record was deleted (by you, or on their request) can chat again: on the next message the chat starts a new session by itself instead of asking to reload the page, which never helped. A blocked visitor stays blocked.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

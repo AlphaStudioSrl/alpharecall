@@ -19,6 +19,7 @@ import { parsePowChallenge, powHeader, solveProofOfWork, type PowChallenge } fro
 import { operatorOf } from "@/lib/operator-name";
 import { restEndpoint } from "@/lib/rest-url";
 import { touchWidgetActivity } from "@/lib/storage-expiry";
+import { isVisitorUnknown, VISITOR_UNKNOWN } from "@/lib/visitor-unknown";
 
 export type RuntimeConfig = {
   restBase: string;
@@ -38,6 +39,15 @@ export type RuntimeConfig = {
    * render has none yet, and asked again with `force` after a 403.
    */
   getSession?: (options?: { force?: boolean }) => Promise<{ chatSig: string; chatTs: string; nonce: string }>;
+  /**
+   * The server says this browser's visitor no longer exists (visitor_unknown:
+   * deleted by the site owner or an erasure request). Forget the stored token
+   * and get a new visitor: anonymous, or the visitor-info form when the site
+   * asks for it. Called at most once per send; a ban never gets here.
+   */
+  recoverVisitor?: () => Promise<SendPermission>;
+  /** The same news outside a send (transcript read, polling): forget the token only. */
+  onVisitorUnknown?: () => void;
 };
 
 export type SendPermission = {
@@ -103,6 +113,8 @@ type ChatRuntimeContextValue = {
   appendHumanMessage: (text: string, source?: { id?: number; created_at?: string; conversationId: number; attachments?: ChatAttachment[]; profile_name?: string }) => void;
   /** The server no longer has this thread (404): stop naming it in new turns. */
   forgetConversation: (conversationId: number) => void;
+  /** The server no longer has this browser's visitor (visitor_unknown): forget it and its threads. */
+  forgetVisitor: () => void;
 };
 
 const ChatRuntimeContext = React.createContext<ChatRuntimeContextValue | null>(null);
@@ -113,6 +125,15 @@ const DEFAULT_TOOL_NAME = "tool";
 /** Statuses the stream proxy uses to refuse one request (body too long, bad
  * attachment, malformed visitor token), with a visitor-facing SSE error frame. */
 const STREAM_REFUSAL_STATUSES = new Set([400, 413, 422]);
+
+/** The config with what a send permission carries (visitor token, session) applied. */
+const withPermission = (cfg: RuntimeConfig, permission: SendPermission): RuntimeConfig => ({
+  ...cfg,
+  ...(permission.visitorToken ? { visitorToken: permission.visitorToken } : {}),
+  ...(permission.chatSig ? { chatSig: permission.chatSig } : {}),
+  ...(permission.chatTs ? { chatTs: permission.chatTs } : {}),
+  ...(typeof permission.nonce === "string" ? { nonce: permission.nonce } : {}),
+});
 
 /** The `error` of the first `data: {...}` frame of a refused stream, or "". */
 export const streamErrorText = (body: string): string => {
@@ -570,26 +591,6 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     }
   }, []);
 
-  const attachmentClient = React.useMemo(() => createAttachmentClient(async (suffix, init) => {
-    if (init.method === "POST") {
-      const permission = configRef.current.beforeSend ? await configRef.current.beforeSend("") : { allowed: true };
-      if (!permission.allowed || init.signal?.aborted) throw new Error("Upload cancelled");
-      configRef.current = { ...configRef.current,
-        ...(permission.visitorToken ? { visitorToken: permission.visitorToken } : {}),
-        ...(permission.chatSig ? { chatSig: permission.chatSig } : {}),
-        ...(permission.chatTs ? { chatTs: permission.chatTs } : {}),
-        ...(typeof permission.nonce === "string" ? { nonce: permission.nonce } : {}),
-      };
-    } else {
-      await withSession();
-    }
-    const cfg = configRef.current;
-    if (!cfg.visitorToken) throw new Error("Visitor identification required");
-    return fetchWithProofOfWork(restEndpoint(cfg.restBase, `/chat-attachments${suffix}`), {
-      ...init, headers: authHeaders(cfg), credentials: "same-origin",
-    });
-  }), [authHeaders, withSession]);
-
   const updateThread = React.useCallback(
     (threadId: string, updater: (thread: TamboThread) => TamboThread) => {
       setThreadMap((prev) => {
@@ -738,6 +739,51 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     [updateThread]
   );
 
+  /** Every thread this browser knows: they all belonged to a visitor the server no longer has. */
+  const forgetAllConversations = React.useCallback(() => {
+    const ids = new Set<number>(Object.values(conversationByThreadRef.current).filter((id): id is number => !!id));
+    const current = normalizeConversationId(configRef.current.conversationId);
+    if (current) ids.add(current);
+    ids.forEach((id) => forgetConversation(id));
+  }, [forgetConversation]);
+
+  /** visitor_unknown outside a send: the token and its threads go; the next send starts a new visitor. */
+  const forgetVisitor = React.useCallback(() => {
+    forgetAllConversations();
+    configRef.current = { ...configRef.current, visitorToken: null };
+    configRef.current.onVisitorUnknown?.();
+  }, [forgetAllConversations]);
+
+  const attachmentClient = React.useMemo(() => createAttachmentClient(async (suffix, init) => {
+    if (init.method === "POST") {
+      const permission = configRef.current.beforeSend ? await configRef.current.beforeSend("") : { allowed: true };
+      if (!permission.allowed || init.signal?.aborted) throw new Error("Upload cancelled");
+      configRef.current = withPermission(configRef.current, permission);
+    } else {
+      await withSession();
+    }
+    if (!configRef.current.visitorToken) throw new Error("Visitor identification required");
+    const send = () => fetchWithProofOfWork(restEndpoint(configRef.current.restBase, `/chat-attachments${suffix}`), {
+      ...init, headers: authHeaders(configRef.current), credentials: "same-origin",
+    });
+    const response = await send();
+    if (!(await isVisitorUnknown(response))) return response;
+    // This browser's visitor was deleted. An upload is the start of a send: a
+    // new visitor, the same file once more. A read or removal of a file the
+    // deleted visitor sent only forgets it.
+    const recover = configRef.current.recoverVisitor;
+    if (init.method !== "POST" || !recover) {
+      forgetVisitor();
+      return response;
+    }
+    forgetAllConversations();
+    configRef.current = { ...configRef.current, visitorToken: null };
+    const permission = await recover().catch((): SendPermission => ({ allowed: false }));
+    if (!permission.allowed || !permission.visitorToken || init.signal?.aborted) return response;
+    configRef.current = withPermission(configRef.current, permission);
+    return send();
+  }), [authHeaders, forgetAllConversations, forgetVisitor, withSession]);
+
   const loadConversationHistory = React.useCallback(
     async (threadId: string, conversationId: number) => {
       try {
@@ -748,6 +794,11 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
           { headers: authHeaders(configRef.current) }
         );
         let response = await read();
+        if (await isVisitorUnknown(response)) {
+          // The visitor was deleted, not the session lost: no renewal can help.
+          forgetVisitor();
+          return;
+        }
         if (response.status === 403 && await withSession(true)) response = await read();
         if (response.status === 404) {
           forgetConversation(conversationId);
@@ -771,7 +822,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
         // ignore history fetch errors
       }
     },
-    [authHeaders, forgetConversation, updateThread, withSession]
+    [authHeaders, forgetConversation, forgetVisitor, updateThread, withSession]
   );
 
   const switchCurrentThread = React.useCallback(
@@ -1177,6 +1228,29 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
           sessionRenewed = true;
           return withSession(true);
         };
+        // visitor_unknown: this browser's visitor was deleted on the server. Its
+        // threads go, a new visitor is made (or the visitor-info form asks), and
+        // the same question is sent again, once per send.
+        let visitorRecovered = false;
+        const visitorUnknown: { text: string | null } = { text: null };
+        const recoverVisitor = async (): Promise<boolean> => {
+          const recover = configRef.current.recoverVisitor;
+          if (visitorRecovered || !recover || controller.signal.aborted) return false;
+          visitorRecovered = true;
+          forgetAllConversations();
+          configRef.current = { ...configRef.current, visitorToken: null };
+          let permission: SendPermission;
+          try {
+            permission = await recover();
+          } catch {
+            return false;
+          }
+          if (!permission.allowed || !permission.visitorToken || controller.signal.aborted) return false;
+          configRef.current = withPermission(configRef.current, permission);
+          payload.visitor_token = permission.visitorToken;
+          delete payload.conversation_id;
+          return true;
+        };
         if (!configRef.current.chatSig) await withSession();
 
         if (canStream) {
@@ -1315,6 +1389,12 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
                       }
                     }
 
+                    if (parsed?.code === VISITOR_UNKNOWN && !visitorRecovered) {
+                      // Shown only if no new visitor can be had (below).
+                      visitorUnknown.text = typeof parsed.error === "string" ? parsed.error : "";
+                      return true;
+                    }
+
                     if (typeof parsed?.error === "string") {
                       replyFailed = true;
                       // The PHP proxy sends a `code` with a message already
@@ -1360,6 +1440,20 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
                 });
                 // The stream is over: what is still waiting for a frame applies now.
                 flushAssistantText();
+
+                if (visitorUnknown.text !== null) {
+                  const refusal = visitorUnknown.text;
+                  visitorUnknown.text = null;
+                  if (await recoverVisitor()) {
+                    // The same attempt again, as the new visitor.
+                    streamHandled = false;
+                    attempt -= 1;
+                    continue;
+                  }
+                  replyFailed = true;
+                  setAssistantText(refusal);
+                  break;
+                }
 
                 if (capturedChallenge) {
                   if (attempt === 0) {
@@ -1465,7 +1559,12 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
             ),
           });
           let fallbackRes = await sendFallback();
-          if (await renewSessionAfter403(fallbackRes.status)) fallbackRes = await sendFallback();
+          if (await isVisitorUnknown(fallbackRes)) {
+            // The visitor was deleted, not the session lost: a new visitor, once.
+            if (await recoverVisitor()) fallbackRes = await sendFallback();
+          } else if (await renewSessionAfter403(fallbackRes.status)) {
+            fallbackRes = await sendFallback();
+          }
 
           if (!fallbackRes.ok) {
             if (fallbackRes.status === 428) {
@@ -1567,6 +1666,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       appendMessage,
       authHeaders,
       ensureThread,
+      forgetAllConversations,
       setConversationForThread,
       setCurrentThreadId,
       setThreadStage,
@@ -1701,13 +1801,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
         // Registration and the first send happen within the same awaited user
         // action. Make fresh ownership and anti-abuse capabilities available
         // immediately instead of waiting for the next provider config render.
-        configRef.current = {
-          ...configRef.current,
-          ...(permission.visitorToken ? { visitorToken: permission.visitorToken } : {}),
-          ...(permission.chatSig ? { chatSig: permission.chatSig } : {}),
-          ...(permission.chatTs ? { chatTs: permission.chatTs } : {}),
-          ...(typeof permission.nonce === "string" ? { nonce: permission.nonce } : {}),
-        };
+        configRef.current = withPermission(configRef.current, permission);
       }
       const request = sendThreadMessage(trimmed, {
         threadId: currentThreadIdRef.current,
@@ -1800,8 +1894,9 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       clearConversation,
       appendHumanMessage,
       forgetConversation,
+      forgetVisitor,
     }),
-    [appendHumanMessage, attachmentClient, cancelCurrent, forgetConversation, clearConversation, currentThread.id, currentThread.statusMessage, currentThread.metadata?.chat_status, currentThread.metadata?.handoff_contact, currentThread.messages, isRunning, runtimeError, runtimeMessages, sendMessage, setConversationStatus]
+    [appendHumanMessage, attachmentClient, cancelCurrent, forgetConversation, forgetVisitor, clearConversation, currentThread.id, currentThread.statusMessage, currentThread.metadata?.chat_status, currentThread.metadata?.handoff_contact, currentThread.messages, isRunning, runtimeError, runtimeMessages, sendMessage, setConversationStatus]
   );
 
   const threads = React.useMemo(() => {

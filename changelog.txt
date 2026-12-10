@@ -1,4 +1,11 @@
-AlphaRecall changelog: versions before 0.2.7. The current versions are in readme.txt.
+AlphaRecall changelog: versions before 0.2.8. The current versions are in readme.txt.
+
+= 0.2.7 =
+* Chat cards redesigned: guided questions as steps, request drafts as an e-mail preview, a hand-off line naming who is coming, Sì / No feedback, discount tickets, orders with photos, charts with a cursor, stats month by month, a larger map, room cards with the stay's price, event tickets with seats left, and hours as day pills that open on the day asked. FAQ answers show as a compact list.
+* Follow-up questions come from questions written from each page when it is indexed, so the assistant can answer them. Zero, one or two are shown, only when they fit. Every paid plan has them, Base included, not the free trial.
+* Pages with the chat can be cached (page caches, Cloudflare): the page carries only the widget's settings and sets no cookie; the chat starts its session when it opens. Page caches are cleared once after an update.
+* A phone held sideways gets the phone layout.
+* Reliability: the assistant no longer shows its own working notes, and short table values stay on one line.
 
 = 0.2.5 =
 * New chat button shapes: Si apre (the default), Volto, Volto e frase and Barra domanda. Opening hours are set in a week editor instead of free text, and a new setting, Full screen on phones (on by default), when turned off opens the chat as a sheet that leaves the top of the page in view.
