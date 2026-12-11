@@ -13,7 +13,8 @@ import type { PreviewFocus } from "./preview-focus";
 import widgetDesignCss from "@/widget-design.css?raw";
 import { LegalFooter } from "@/components/chat/ai-disclosure";
 import { createT, interpolate } from "@/admin/lib/i18n";
-import { useSiteTheme } from "@/admin/lib/site-theme";
+import { SITE_PREVIEW_ATTR, SITE_PREVIEW_TIMEOUT_MS, readSitePreview, sameOrigin, useRememberedSiteTheme } from "@/admin/lib/site-theme";
+import type { ResolvedTheme } from "@/lib/host-theme";
 // Colors, images, primitives and copy come from the modules the real widget
 // uses, so the preview cannot drift from what visitors see (card 1d1k60cjaawb).
 import { brandHeaderColors, contrastColor, solidColors } from "@/lib/brand-color";
@@ -381,12 +382,29 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
   }, [focusId, focusTarget, focusKeep, handleClear]);
 
   /* ── Theme ── */
-  // "Automatico" follows the site: show what it resolves to there (what the
-  // widget last saw on the site in this browser, or the site read in a hidden
-  // frame, admin/lib/site-theme). Until that is known, the stage is a sketch
-  // of the site in the dashboard's own theme, so the preview follows that.
+  // The stage shows the tenant's own home page (admin/lib/site-theme), framed
+  // like /tryalpharecall/ frames a visitor's site; a sketch of a page stands in
+  // while it loads and when the site cannot be framed. "Automatico" follows the
+  // site: what the framed page reads as, else what the widget last saw on the
+  // site in this browser, else the dashboard's own theme.
   const autoTheme = theme !== "light" && theme !== "dark";
-  const siteTheme = useSiteTheme(window.AlphaRecallAdmin?.siteUrl, autoTheme);
+  const siteUrl = window.AlphaRecallAdmin?.siteUrl || "";
+  const [siteFrame, setSiteFrame] = useState<"loading" | "ready" | "failed">(() => (siteUrl && sameOrigin(siteUrl) ? "loading" : "failed"));
+  const [framedTheme, setFramedTheme] = useState<ResolvedTheme | null>(null);
+  const rememberedTheme = useRememberedSiteTheme();
+  useEffect(() => {
+    if (siteFrame !== "loading") return;
+    const timer = window.setTimeout(() => setSiteFrame("failed"), SITE_PREVIEW_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [siteFrame]);
+  // Fires again for every page the owner opens inside the frame.
+  const onSiteFrameLoad = useCallback((event: React.SyntheticEvent<HTMLIFrameElement>) => {
+    const read = readSitePreview(event.currentTarget);
+    if (!read) return setSiteFrame("failed");
+    setFramedTheme(read.theme);
+    setSiteFrame("ready");
+  }, []);
+  const siteTheme = framedTheme ?? rememberedTheme;
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -615,14 +633,28 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
 
       <div ref={areaRef} className="we-stage-area">
         <div className="we-viewport" data-measured={measured || undefined} style={viewport}>
-          <div className="we-site" aria-hidden="true" style={pagePush ? { [isLeft ? "paddingLeft" : "paddingRight"]: pagePush + 32 } : undefined}>
-            <div className="we-site-nav"><span className="we-site-logo" /><span className="we-site-sp" /><span /><span /><span /></div>
-            <span className="we-site-title" />
-            <span className="we-site-sub" />
-            <span className="we-site-hero" />
-            <span className="we-site-line" />
-            <span className="we-site-line we-site-line-short" />
-          </div>
+          {siteFrame !== "ready" ? (
+            <div className="we-site" aria-hidden="true" style={pagePush ? { [isLeft ? "paddingLeft" : "paddingRight"]: pagePush + 32 } : undefined}>
+              <div className="we-site-nav"><span className="we-site-logo" /><span className="we-site-sp" /><span /><span /><span /></div>
+              <span className="we-site-title" />
+              <span className="we-site-sub" />
+              <span className="we-site-hero" />
+              <span className="we-site-line" />
+              <span className="we-site-line we-site-line-short" />
+            </div>
+          ) : null}
+          {siteFrame !== "failed" ? (
+            <iframe
+              className="we-site-frame"
+              src={siteUrl}
+              title={t("widget.previewSiteFrame")}
+              tabIndex={-1}
+              {...{ [SITE_PREVIEW_ATTR]: "" }}
+              data-ready={siteFrame === "ready" ? "true" : undefined}
+              onLoad={onSiteFrameLoad}
+              style={{ left: isLeft ? pagePush : 0, width: pagePush ? `calc(100% - ${pagePush}px)` : "100%" }}
+            />
+          ) : null}
 
           <div
             ref={rootRef}

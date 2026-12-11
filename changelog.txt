@@ -1,4 +1,10 @@
-AlphaRecall changelog: versions before 0.3.0. The current versions are in readme.txt.
+AlphaRecall changelog: versions before 0.3.1. The current versions are in readme.txt.
+
+= 0.3.0 =
+* On a phone, when the chat is not full screen, the keyboard no longer covers it: while you type, the chat uses the space above the keyboard.
+* On a phone, tapping a web link in a chat answer minimizes the chat, so the page you open is visible; the next page starts with the chat closed.
+* Plan page: prices are written like the website, with a thousands separator (€2.988).
+* A disabled dark button now looks disabled.
 
 = 0.2.9 =
 * Bulk actions: tick several rows, or every row that matches the current filter and search, and act on all of them at once. Requests: change status, delete. Logbook (appointments, leads): delete. Conversations: resolve or reopen, mark as read, delete. Contacts: block with one reason, unblock, erase data (WordPress administrators only). Sources: remove from the knowledge base, exclude from or include in the sync. FAQ: turn on, turn off, delete; prepared answers: approve, discard. Unanswered questions: ignore, with undo.

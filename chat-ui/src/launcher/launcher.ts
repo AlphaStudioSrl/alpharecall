@@ -403,11 +403,27 @@ function onIdle(callback: () => void) {
   else window.addEventListener("load", run, { once: true });
 }
 
+/**
+ * True inside the widget editor's frame of the site (admin/lib/site-theme,
+ * SITE_PREVIEW_ATTR): the editor draws its own preview widget over the page.
+ * The attribute is literal here so the launcher does not import admin code.
+ */
+export function inSitePreviewFrame(): boolean {
+  try {
+    return !!window.frameElement?.hasAttribute("data-alpharecall-site-preview");
+  } catch {
+    // A cross-origin parent: never the editor, which shares the site's origin.
+    return false;
+  }
+}
+
 export function startLauncher(options: LauncherOptions = {}): LauncherHandle | null {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const chat = (window as any).AlphaRecallChat;
   const root = document.getElementById(ROOT_ID);
   if (!chat || !root || root.hasAttribute("data-ar-launcher") || root.hasAttribute("data-ar-app")) return null;
+  // The widget editor shows this page in a frame behind its own preview widget.
+  if (inSitePreviewFrame()) return null;
   root.setAttribute("data-ar-launcher", "");
   const config: Config = chat.config && typeof chat.config === "object" ? chat.config : {};
   const boot: WidgetBoot = widgetBoot();

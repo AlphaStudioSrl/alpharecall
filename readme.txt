@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -367,10 +367,8 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.3.0 =
-* On a phone, when the chat is not full screen, the keyboard no longer covers it: while you type, the chat uses the space above the keyboard.
-* On a phone, tapping a web link in a chat answer minimizes the chat, so the page you open is visible; the next page starts with the chat closed.
-* Plan page: prices are written like the website, with a thousands separator (€2.988).
-* A disabled dark button now looks disabled.
+= 0.3.1 =
+* Personalizzazione: the preview now shows the chat on your own site's home page, as visitors will see it, on desktop and on a phone, instead of a sketch of a page. Your site's own chat stays off inside the preview, and while it loads, or if the site cannot be shown, the sketch is used.
+* Automatico reads light or dark from your home page as it is shown in the preview.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

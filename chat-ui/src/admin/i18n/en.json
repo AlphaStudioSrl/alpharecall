@@ -2033,6 +2033,7 @@
     "previewDesktop": "Desktop",
     "previewMobile": "Phone",
     "previewNote": "Interactive preview: replies are just examples.",
+    "previewSiteFrame": "Your site's home page, behind the widget preview",
     "previewReply": "This is a sample reply. On your site, the assistant will answer using your content.",
     "previewGreeting": "Hi there!",
     "previewWelcome": "How can I help?",

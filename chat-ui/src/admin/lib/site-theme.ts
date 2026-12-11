@@ -1,23 +1,31 @@
 /**
- * What the widget's "Automatico" theme resolves to on the site, for the
- * widget editor's preview (card 1rvmurp2m29a).
+ * The tenant's own site behind the widget editor's preview, and what the
+ * widget's "Automatico" theme resolves to there (card 1rvmurp2m29a).
  *
- * First choice: what the widget itself last saw on the site in this browser
- * (lib/host-theme rememberHostTheme; wp-admin shares the site's origin, so its
- * storage too). It reflects themes switched by script (alpharecall.com's toggle).
- * Otherwise the site's home is fetched once, its scripts, inline handlers and
- * nested frames are removed, and the rest is laid out in a hidden sandboxed
- * frame (no widget, no analytics, nothing runs) and read with the same
- * detection. The scripts are taken out rather than only blocked by the sandbox:
- * a blocked script logs a console error for every <script> on the page.
- * null when neither works: the caller keeps its previous behaviour.
+ * The editor frames the site's home page at the stage's real size (desktop or
+ * phone), as /tryalpharecall/ frames a visitor's site. wp-admin shares the
+ * site's origin, so the frame can be read: the admin bar a signed-in owner
+ * gets on it is hidden, and its theme is read with the widget's own detection.
+ * The real widget on that page stays off (launcher: SITE_PREVIEW_ATTR).
+ *
+ * Until the frame has loaded, or when the site cannot be framed or read, the
+ * theme is what the widget last saw on the site in this browser
+ * (lib/host-theme rememberHostTheme), else unknown: the caller keeps its
+ * previous behaviour and the stage keeps its sketch of a page.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { detectHostTheme, readRememberedHostTheme, type ResolvedTheme } from "@/lib/host-theme";
 
-/** A remembered theme older than this is checked against the site again. */
+/** Marks the editor's site frame; the launcher does not start inside it. */
+export const SITE_PREVIEW_ATTR = "data-alpharecall-site-preview";
+
+/** A remembered theme older than this is not trusted. */
 const REMEMBERED_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-const PROBE_TIMEOUT_MS = 10_000;
+
+/** How long the stage waits for the site before it gives up and keeps the sketch. */
+export const SITE_PREVIEW_TIMEOUT_MS = 15_000;
+
+const HIDE_ADMIN_BAR = "#wpadminbar{display:none!important}html{margin-top:0!important}";
 
 export function sameOrigin(url: string, base: string = typeof location !== "undefined" ? location.href : ""): boolean {
   try {
@@ -28,96 +36,32 @@ export function sameOrigin(url: string, base: string = typeof location !== "unde
 }
 
 /**
- * The site's page as inert HTML: no <script>, no module/script preload (a
- * blocked modulepreload logs too), no on* handler, no nested frame, no meta
- * refresh, and a <base> so its stylesheets and images still load.
+ * Once the site's frame has loaded: hide the WordPress admin bar in it and
+ * read its theme. null when the page cannot be read (the site refused the
+ * frame and the browser shows its error page, another origin) or is empty.
  */
-export function inertSiteHtml(html: string, siteUrl: string): string {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  doc.querySelectorAll('script, iframe, frame, object, embed, meta[http-equiv], link[rel~="modulepreload"], link[as="script"]').forEach((el) => el.remove());
-  doc.querySelectorAll("*").forEach((el) => {
-    for (const attr of Array.from(el.attributes)) {
-      if (/^on/i.test(attr.name)) el.removeAttribute(attr.name);
+export function readSitePreview(frame: HTMLIFrameElement): { theme: ResolvedTheme } | null {
+  try {
+    const doc = frame.contentDocument;
+    const win = frame.contentWindow;
+    if (!doc || !win || !doc.body || doc.URL === "about:blank") return null;
+    if (!doc.querySelector(`style[${SITE_PREVIEW_ATTR}]`)) {
+      const style = doc.createElement("style");
+      style.setAttribute(SITE_PREVIEW_ATTR, "");
+      style.textContent = HIDE_ADMIN_BAR;
+      (doc.head || doc.body).appendChild(style);
     }
-  });
-  const base = doc.createElement("base");
-  base.href = new URL(siteUrl, typeof location !== "undefined" ? location.href : undefined).href;
-  doc.head.prepend(base);
-  return `<!doctype html>${doc.documentElement.outerHTML}`;
+    return { theme: detectHostTheme(doc, win) };
+  } catch {
+    return null;
+  }
 }
 
-/** Load `siteUrl` in a hidden frame (no scripts) and read its theme; null on failure or timeout. */
-export function probeSiteTheme(siteUrl: string, timeoutMs = PROBE_TIMEOUT_MS): Promise<ResolvedTheme | null> {
-  if (typeof document === "undefined" || !siteUrl || !sameOrigin(siteUrl)) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const frame = document.createElement("iframe");
-    let done = false;
-    const finish = (theme: ResolvedTheme | null) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      frame.remove();
-      resolve(theme);
-    };
-    const timer = setTimeout(() => finish(null), timeoutMs);
-    // Same origin so it can be read, no allow-scripts so nothing on it runs
-    // (and nothing is left to run: inertSiteHtml).
-    frame.setAttribute("sandbox", "allow-same-origin");
-    frame.setAttribute("aria-hidden", "true");
-    frame.setAttribute("tabindex", "-1");
-    frame.title = "";
-    frame.style.cssText = "position:fixed;left:-20000px;top:0;width:1280px;height:800px;border:0;opacity:0;pointer-events:none;";
-    frame.addEventListener("load", () => {
-      try {
-        const doc = frame.contentDocument;
-        const win = frame.contentWindow;
-        // An empty frame has no body to read.
-        if (!doc || !win || !doc.body || doc.URL === "about:blank") return finish(null);
-        finish(detectHostTheme(doc, win));
-      } catch {
-        finish(null);
-      }
-    });
-    frame.addEventListener("error", () => finish(null));
-    fetch(siteUrl, { credentials: "same-origin", headers: { Accept: "text/html" } })
-      .then((res) => (res.ok ? res.text() : null))
-      .then((html) => {
-        if (done) return;
-        if (!html) return finish(null);
-        frame.srcdoc = inertSiteHtml(html, siteUrl);
-        document.body.appendChild(frame);
-      })
-      .catch(() => finish(null));
-  });
-}
-
-const probeCache = new Map<string, Promise<ResolvedTheme | null>>();
-
-/** The site's theme for the preview, or null while unknown. Probes at most once per page load. */
-export function useSiteTheme(siteUrl: string | undefined, enabled: boolean): ResolvedTheme | null {
-  const [theme, setTheme] = useState<ResolvedTheme | null>(() => {
+/** What the widget last saw on the site in this browser, or null. */
+export function useRememberedSiteTheme(): ResolvedTheme | null {
+  const [theme] = useState<ResolvedTheme | null>(() => {
     const remembered = readRememberedHostTheme();
     return remembered && Date.now() - remembered.at < REMEMBERED_MAX_AGE_MS ? remembered.theme : null;
   });
-  useEffect(() => {
-    if (!enabled || theme || !siteUrl) return;
-    let alive = true;
-    let pending = probeCache.get(siteUrl);
-    if (!pending) {
-      pending = probeSiteTheme(siteUrl);
-      probeCache.set(siteUrl, pending);
-    }
-    void pending.then((found) => {
-      if (alive && found) setTheme(found);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [enabled, siteUrl, theme]);
   return theme;
-}
-
-/** Tests only. */
-export function resetSiteThemeProbe(): void {
-  probeCache.clear();
 }
