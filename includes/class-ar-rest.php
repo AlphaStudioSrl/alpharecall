@@ -4699,7 +4699,9 @@ class AlphaRecall_Rest
         }
         $body = self::json_body($request);
         $data = [
-            "email" => sanitize_email($body["email"] ?? ""),
+            // sanitize_email() calls strlen() first: an array ({"email": ["a"]})
+            // was a TypeError and a 500 on this public route.
+            "email" => sanitize_email(is_string($body["email"] ?? null) ? $body["email"] : ""),
             "display_name" => sanitize_text_field($body["display_name"] ?? ""),
             "notification_consent" => !empty($body["notification_consent"]),
             "anonymous" => !empty($body["anonymous"]),
@@ -6583,7 +6585,11 @@ class AlphaRecall_Rest
             if ($max_pending > 0 && $this->count_pending_analytics_events() >= $max_pending) {
                 return;
             }
-            wp_schedule_single_event(time(), "alpharecall_log_analytics", [$tenant_id, $payload]);
+            // WordPress refuses an event whose hook and args equal one already due
+            // within 10 minutes, and every turn queues the same envelope: with cron
+            // every 5-15 minutes a burst of turns was logged as one. The id makes
+            // each event distinct; handle_log_analytics takes only the first two args.
+            wp_schedule_single_event(time(), "alpharecall_log_analytics", [$tenant_id, $payload, wp_generate_uuid4()]);
             return;
         }
         $client = AlphaRecall_Client::get_instance();

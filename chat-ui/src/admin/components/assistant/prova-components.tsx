@@ -3,6 +3,7 @@ import { useApp } from "@/admin/app-context";
 import { ToolSlotBoundary } from "@/components/chat/tool-slot";
 import { TableCard } from "@/components/generative-ui/table-card";
 import { Chart } from "@/components/tool-ui/chart";
+import { chartFromModel } from "@/components/tool-ui/chart/from-model";
 import { StatsDisplay } from "@/components/tool-ui/stats-display";
 import { contrastColor } from "@/lib/brand-color";
 import widgetCardsCss from "@/widget-cards.css?raw";
@@ -74,7 +75,9 @@ export function ProvaComponentPreview({ component }: { component: Record<string,
     card = <TableCard component={component as any} />;
   } else if (CHARTS.has(id)) {
     const chartType = (component.chart_type || (id === "line_chart" ? "line" : "bar")) as "bar" | "line";
-    card = <Chart {...(component as any)} type={chartType} />;
+    // The model's arguments as written, as in the widget (tool-generative-renderer).
+    const plot = chartFromModel(component);
+    card = plot ? <Chart {...(component as any)} {...plot} type={chartType} /> : null;
   } else if (STATS.has(id)) {
     card = <StatsDisplay locale="it-IT" {...(component as any)} />;
   }

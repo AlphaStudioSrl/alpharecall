@@ -7,7 +7,12 @@
  */
 import { ApiRequestError } from "@/admin/lib/api";
 
-/** Wall-clock date ("2026-10-16") + time ("14:00") in `zone`, as a UTC instant. */
+/**
+ * Wall-clock date ("2026-10-16") + time ("14:00") in `zone`, as a UTC instant.
+ * Null for a time the zone skips (29 March 2026 02:30 in Rome, clocks jump
+ * from 02:00 to 03:00): it used to land on 03:30 and the booking moved an
+ * hour later than typed, with no warning.
+ */
 export function zonedToUtc(date: string, time: string, zone: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   const h = /^(\d{2}):(\d{2})$/.exec(time);
@@ -23,7 +28,9 @@ export function zonedToUtc(date: string, time: string, zone: string): Date | nul
   };
   let utc = guess - offset(guess);
   utc = guess - offset(utc);
-  return new Date(utc);
+  const result = new Date(utc);
+  const back = zonedParts(result, zone);
+  return back.date === date && back.time === time ? result : null;
 }
 
 /** The wall-clock date and time of an instant in `zone`, as the move dialog's fields. */

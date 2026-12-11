@@ -73,6 +73,7 @@
         "src/components/tool-ui/chart/chart-box.ts",
         "src/components/tool-ui/chart/chart-plot-box.tsx",
         "src/components/tool-ui/chart/chart.tsx",
+        "src/components/tool-ui/chart/from-model.ts",
         "src/components/tool-ui/geo-map/geo-map-engine-unavailable.tsx",
         "src/components/tool-ui/geo-map/geo-map-hours.ts",
         "src/components/tool-ui/geo-map/geo-map-theme.module.css",

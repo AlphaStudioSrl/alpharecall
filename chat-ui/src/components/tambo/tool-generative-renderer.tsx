@@ -19,6 +19,7 @@ import { RequestDraft, type DraftField, type DraftSendOutcome } from "@/componen
 import { OrderSummary } from "@/components/tool-ui/order-summary";
 import { QuestionFlow } from "@/components/tool-ui/question-flow";
 import { Chart } from "@/components/tool-ui/chart";
+import { chartFromModel } from "@/components/tool-ui/chart/from-model";
 import { StatsDisplay } from "@/components/tool-ui/stats-display";
 import { ConsentCard, type ConsentRequiredComponent } from "@/components/consent-card";
 import { widgetCopy } from "@/lib/widget-copy";
@@ -179,6 +180,8 @@ export const extractToolNarrative = (result: unknown, toolName?: string | null) 
 
 const slug = (value: string, fallback: string) => {
   const normalized = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "")
@@ -248,13 +251,18 @@ const normalizeProductItems = (components: ToolComponent[], toolOutput: Record<s
 };
 
 const normalizeFormFields = (value: unknown): FormField[] => {
+  // Two labels that read the same once accents go ("Città", "Cittá") must not
+  // share one id: the inputs would share one value.
+  const seen = new Set<string>();
   return asArray(value)
     .map((raw, idx): FormField | null => {
       if (!isRecord(raw)) return null;
-      const label = toText(raw.label || raw.name || raw.id || `Field ${idx + 1}`).trim();
+      const label = toText(raw.label || raw.name || raw.id || widgetCopy().formField(idx + 1)).trim();
       if (!label) return null;
       const sourceType = toText(raw.type || "text").toLowerCase();
-      const id = slug(toText(raw.id) || label, `field-${idx + 1}`);
+      let id = slug(toText(raw.id) || label, `field-${idx + 1}`);
+      if (seen.has(id)) id = `${id}-${idx + 1}`;
+      seen.add(id);
 
       const field: FormField = {
         id,
@@ -301,7 +309,7 @@ const resolveTool = (toolName: string | null | undefined, components: ToolCompon
   return "tool";
 };
 
-const composeFastCheckoutMessage = (values: Record<string, string>) => {
+const composeFastCheckoutMessage = (values: Record<string, string>, labels: Record<string, string> = {}) => {
   const entries = Object.entries(values)
     .map(([key, value]) => [key, toText(value).trim()] as const)
     .filter(([, value]) => Boolean(value));
@@ -312,7 +320,8 @@ const composeFastCheckoutMessage = (values: Record<string, string>) => {
     return widgetCopy().searchFor(entries[0][1]);
   }
 
-  const lines = entries.map(([key, value]) => `${key}: ${value}`);
+  // The visitor's labels ("Città: Milano"), not the field ids ("citta").
+  const lines = entries.map(([key, value]) => `${labels[key] || key}: ${value}`);
   return widgetCopy().checkoutWith(lines.join("\n- "));
 };
 
@@ -323,7 +332,8 @@ function CardForm({ title, description, fields, submitText, icon, onSubmit }: {
   fields: FormField[];
   submitText: string;
   icon?: React.ReactNode;
-  onSubmit: (values: Record<string, string>) => void;
+  /** False when nothing was sent (every field empty): the form stays usable. */
+  onSubmit: (values: Record<string, string>) => boolean;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
@@ -333,8 +343,7 @@ function CardForm({ title, description, fields, submitText, icon, onSubmit }: {
       className="ar-card ar-form-card"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit(values);
-        setSent(true);
+        if (onSubmit(values)) setSent(true);
       }}
     >
       {title || description ? (
@@ -491,10 +500,13 @@ function ConfirmableRequest({ tool, data, draft, onSendMessage }: {
   const uid = React.useId();
   const subject = toText(data.subject).trim();
   const body = toText(data.body).trim();
+  // The contact a sent request needs (app/request_drafts.py CONTACT_FIELDS): the assistant may prepare the card
+  // before the visitor gave it, and the card asks for it before Invia.
+  const needs = draft ? (tool === "callback_request" ? ["name", "phone"] : ["name", "email"]) : [];
   const fields: DraftField[] = [
-    { id: "name", label: copy.draftName, value: toText(data.name).trim() },
-    { id: "phone", label: copy.draftPhone, value: toText(data.phone).trim(), inputType: "tel" },
-    { id: "email", label: copy.draftEmail, value: toText(data.email).trim(), inputType: "email" },
+    { id: "name", label: copy.draftName, value: toText(data.name).trim(), required: needs.includes("name") },
+    { id: "phone", label: copy.draftPhone, value: toText(data.phone).trim(), inputType: "tel", required: needs.includes("phone") },
+    { id: "email", label: copy.draftEmail, value: toText(data.email).trim(), inputType: "email", required: needs.includes("email") },
     ...(subject && !GENERATED_SUBJECT.test(subject) ? [{ id: "subject", label: copy.draftSubject, value: subject }] : []),
     { id: "body", label: copy.draftBody, value: body, multiline: true },
   ];
@@ -689,7 +701,10 @@ export function buildGenerativeToolComponent({
     if (type === "chart" || type === "bar_chart" || type === "line_chart" || type === "area_chart") {
       // Chart component's `type` prop is "bar"|"line", different from the routing type
       const chartType = (component as any).chart_type || (type === "bar_chart" ? "bar" : type === "line_chart" ? "line" : "bar");
-      return <Chart {...(component as any)} type={chartType} animate={animate} />;
+      // The model's arguments as written: numbers as strings, series as keys or missing, no data.
+      const plot = chartFromModel(component as Record<string, unknown>);
+      if (!plot) continue;
+      return <Chart {...(component as any)} {...plot} type={chartType} animate={animate} />;
     }
     if (type === "stats" || type === "stats_display") {
       const language = String((typeof window !== "undefined" && (window as any).AlphaRecallChat?.language) || "it");
@@ -867,8 +882,9 @@ export function buildGenerativeToolComponent({
         submitText={widgetCopy().search}
         onSubmit={(values) => {
           const query = toText(values.query).trim();
-          if (!query) return;
+          if (!query) return false;
           onSendMessage(widgetCopy().searchFor(query));
+          return true;
         }}
       />,
     );
@@ -889,9 +905,10 @@ export function buildGenerativeToolComponent({
         fields={fields}
         submitText={toText((component as any).submitText || (component as any).submit_text) || widgetCopy().continue}
         onSubmit={(values) => {
-          const message = composeFastCheckoutMessage(values);
-          if (!message) return;
+          const message = composeFastCheckoutMessage(values, Object.fromEntries(fields.map((field) => [field.id, field.label])));
+          if (!message) return false;
           onSendMessage(message);
+          return true;
         }}
       />,
     );

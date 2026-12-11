@@ -125,8 +125,11 @@ class AlphaRecall_Report
         }
         $client_name = sanitize_text_field((string) ($body["client_name"] ?? ""));
         $prepared_by = sanitize_text_field((string) ($body["prepared_by"] ?? ""));
-        $client_name = wp_html_excerpt($client_name ?: get_bloginfo("name"), 100, "");
-        $prepared_by = wp_html_excerpt($prepared_by, 100, "");
+        // Plain text, escaped where the report prints it. wp_html_excerpt() dropped
+        // a trailing "&xxxx" as a cut entity even when nothing was cut, so a report
+        // for "Rossi&Figli" was titled "Rossi".
+        $client_name = mb_substr($client_name ?: sanitize_text_field(get_bloginfo("name")), 0, 100);
+        $prepared_by = mb_substr($prepared_by, 0, 100);
 
         $metrics = AlphaRecall_Client::get_instance()->performance_report($tenant_id, $days);
         if (is_wp_error($metrics)) {

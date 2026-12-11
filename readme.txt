@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.3.1
+Stable tag: 0.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -367,8 +367,13 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.3.1 =
-* Personalizzazione: the preview now shows the chat on your own site's home page, as visitors will see it, on desktop and on a phone, instead of a sketch of a page. Your site's own chat stays off inside the preview, and while it loads, or if the site cannot be shown, the sketch is used.
-* Automatico reads light or dark from your home page as it is shown in the preview.
+= 0.3.2 =
+* While working, the chat says what it does: the topic searched, the pages read, the day checked, the free times found.
+* Contact, quote and call-back requests open as a card even with details missing: the card asks for them before Invia. A call-back needs no e-mail.
+* An answer cut by a network drop shows an error with Riprova instead of looking finished.
+* Card fixes: charts from text numbers, booking times only in the future, Italian field labels, quick checkout after an empty submit.
+* Agenda: a move into the hour skipped by the clock change is refused, not shifted.
+* E-mails keep line breaks and full subjects. WooCommerce finds orders by their visible number.
+* Busy sites: no false "too many requests", every conversation counted.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

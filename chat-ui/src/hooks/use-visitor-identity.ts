@@ -200,6 +200,17 @@ export function useVisitorIdentity({
   }, [postRegister, privacyNoticeConfigured]);
 
   const registerAnonymousVisitor = useCallback(async (): Promise<string | null> => {
+    // Another tab of the site may have made the visitor since this one loaded
+    // (the token is shared in localStorage): use it. A second registration
+    // would overwrite it, and the other tab's conversation would belong to a
+    // token this browser no longer has.
+    const adopt = (token: string) => {
+      visitorTokenRef.current = token;
+      setVisitorToken(token);
+      return token;
+    };
+    const stored = readStoredToken();
+    if (stored) return adopt(stored);
     setIsRegistering(true);
     try {
       const res = await postRegister({ anonymous: true });
@@ -207,6 +218,9 @@ export function useVisitorIdentity({
       const data = await res.json();
       const token = data.visitor_token || data.data?.visitor_token;
       if (!token) throw new Error("Anonymous registration response did not include a visitor token");
+      // Both tabs registered at once: the first token stored wins, this one goes unused.
+      const storedMeanwhile = readStoredToken();
+      if (storedMeanwhile) return adopt(storedMeanwhile);
       // The ownership token is strictly necessary. Do not grant consent or
       // persist convenience/marketing fields for an anonymous session.
       writeStoredToken(token);

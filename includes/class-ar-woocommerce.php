@@ -539,7 +539,13 @@ class AlphaRecall_WooCommerce
         if ($dropped_product) {
             $this->schedule_resync(self::RESYNC_DELAY);
         }
-        if (!$this->acquire_queue_lock()) {
+        // The batch is already delivered: its stats are written whether or not
+        // the lock comes. They used to be lost with the early return below.
+        $this->write_option(self::STATS_OPTION, $stats);
+        // The worker runs in the background, so it waits up to ~2 s for the
+        // lock: a product import queues under it many times a second, and
+        // without the lock the delivered entries stay queued and go again.
+        if (!$this->acquire_queue_lock(100)) {
             $this->schedule_worker(time() + 5);
             return ["delivered" => $delivered, "failed" => $failed, "remaining" => count($this->get_queue())];
         }
@@ -557,7 +563,6 @@ class AlphaRecall_WooCommerce
         } finally {
             $this->release_queue_lock();
         }
-        $this->write_option(self::STATS_OPTION, $stats);
         if ($queue) {
             $next = min(array_map(static fn(array $entry): int => (int) ($entry["next_attempt"] ?? time()), $queue));
             $this->schedule_worker($next);
@@ -570,12 +575,22 @@ class AlphaRecall_WooCommerce
         if (!$this->is_feature_enabled("order_lookup") || !$this->is_available()) {
             return new WP_Error("alpharecall_woocommerce_order", "Order lookup is unavailable.", ["status" => 404]);
         }
-        $order_id = absint($input["order_id"] ?? 0);
+        // The number the customer sees ("#1042"). A store with a sequential
+        // order-number plugin shows 1042 for order id 58231; those plugins map
+        // it through WooCommerce's own order-tracking filter, as the
+        // [woocommerce_order_tracking] form does. Without one it is the id.
+        $order_number = ltrim(sanitize_text_field(is_scalar($input["order_id"] ?? null) ? (string) $input["order_id"] : ""), "#");
+        $order_id = absint(apply_filters("woocommerce_shortcode_order_tracking_order_id", $order_number)); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook, applied as WooCommerce does.
         $email = strtolower(sanitize_email((string) ($input["email"] ?? "")));
         if (!$order_id || !$email || !is_email($email)) {
             return new WP_Error("alpharecall_woocommerce_order", "Order not found or customer verification failed.", ["status" => 404]);
         }
         $order = wc_get_order($order_id);
+        // A refund id returns a WC_Order_Refund, which has no billing email:
+        // calling it was a fatal Error and a 500 instead of "not found".
+        if (!($order instanceof WC_Order)) {
+            $order = null;
+        }
         $billing_email = $order ? strtolower((string) $order->get_billing_email()) : "";
         if (!$order || !$billing_email || !hash_equals($billing_email, $email)) {
             return new WP_Error("alpharecall_woocommerce_order", "Order not found or customer verification failed.", ["status" => 404]);
@@ -859,9 +874,9 @@ class AlphaRecall_WooCommerce
         return is_object($counts) ? (int) ($counts->publish ?? 0) : 0;
     }
 
-    private function acquire_queue_lock(): bool
+    private function acquire_queue_lock(int $attempts = 10): bool
     {
-        for ($attempt = 0; $attempt < 10; $attempt++) {
+        for ($attempt = 0; $attempt < $attempts; $attempt++) {
             if (add_option(self::QUEUE_LOCK_OPTION, time(), "", false)) {
                 return true;
             }

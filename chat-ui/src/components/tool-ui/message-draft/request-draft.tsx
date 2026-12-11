@@ -13,6 +13,8 @@ export type DraftField = {
   /** Read-only rows (recipient) show no pencil. */
   readOnly?: boolean;
   inputType?: "text" | "email" | "tel";
+  /** The request cannot be sent while it is empty: Invia opens it with a line saying what to add. */
+  required?: boolean;
 };
 
 type DraftState = "review" | "sending" | "submitting" | "sent" | "cancelled";
@@ -120,6 +122,8 @@ export function RequestDraft({
   const [sentAt, setSentAt] = React.useState<Date | null>(() => (outcome === "sent" ? parseTime(sentAtProp) : null));
   const [repeated, setRepeated] = React.useState(false);
   const [error, setError] = React.useState<{ message: string; final: boolean } | null>(null);
+  // The required fields still empty when the visitor tapped Invia (the assistant prepared the card before they gave them).
+  const [needs, setNeeds] = React.useState<string[]>([]);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const ticker = React.useRef<ReturnType<typeof setInterval> | null>(null);
   const undoRef = React.useRef<HTMLButtonElement>(null);
@@ -182,6 +186,14 @@ export function RequestDraft({
   };
 
   const startSend = () => {
+    const empty = fields.filter((f) => f.required && !(values[f.id] ?? "").trim());
+    if (empty.length) {
+      setError(null);
+      setNeeds(empty.map((f) => f.id));
+      setEditing(empty[0].id);
+      return;
+    }
+    setNeeds([]);
     setEditing(null);
     setError(null);
     setState("sending");
@@ -325,6 +337,12 @@ export function RequestDraft({
           </div>
         ) : null}
 
+        {state === "review" && !error && needs.some((fid) => !value(fid).trim()) ? (
+          <p className="ar-note ar-note--start ar-draft-error" role="alert" data-needs="true">
+            {copy.draftNeeds(fields.filter((f) => needs.includes(f.id) && !value(f.id).trim())
+              .map((f) => f.label.toLowerCase()))}
+          </p>
+        ) : null}
         {state === "review" && error ? (
           <p className="ar-note ar-note--start ar-draft-error" role="alert" data-error="true">{error.message}</p>
         ) : null}

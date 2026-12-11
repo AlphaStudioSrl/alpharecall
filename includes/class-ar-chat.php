@@ -1377,7 +1377,15 @@ class AlphaRecall_Chat
             return $read() !== null;
         }
         $lock_key = "_alpharecall_rl_lock_" . md5($key);
-        if (!$this->acquire_rate_limit_lock($lock_key)) {
+        // Held for one read and one write: a parallel request of the same
+        // bucket (two tabs, a shared office IP) waits for it instead of being
+        // refused with a spurious 429, as in the REST limiter.
+        $locked = $this->acquire_rate_limit_lock($lock_key);
+        for ($attempt = 1; !$locked && $attempt < 5; $attempt++) {
+            usleep(20000);
+            $locked = $this->acquire_rate_limit_lock($lock_key);
+        }
+        if (!$locked) {
             $this->retry_after = max($this->retry_after, 1);
             return false;
         }
@@ -1390,10 +1398,15 @@ class AlphaRecall_Chat
             set_transient($key, $data, $window + 5);
             return true;
         } finally {
-            delete_option($lock_key);
+            $this->release_rate_limit_lock($lock_key);
         }
     }
 
+    /**
+     * The same lock row as AlphaRecall_Rest::acquire_lock: an atomic INSERT
+     * IGNORE. add_option() was not atomic (it reads the option first, through
+     * the object cache, which also kept a lock the DELETE below had removed).
+     */
     private function acquire_rate_limit_lock(string $key): bool
     {
         global $wpdb;
@@ -1402,6 +1415,17 @@ class AlphaRecall_Chat
             $key,
             (string) time()
         ));
-        return add_option($key, (string) (time() + 5), "", false);
+        $result = $wpdb->query($wpdb->prepare(
+            "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+            $key,
+            (string) (time() + 5)
+        ));
+        return $result !== false && $result > 0;
+    }
+
+    private function release_rate_limit_lock(string $key): void
+    {
+        global $wpdb;
+        $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", $key));
     }
 }

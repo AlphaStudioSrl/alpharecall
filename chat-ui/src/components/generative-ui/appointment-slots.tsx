@@ -46,6 +46,19 @@ function formatter(timeZone: string | undefined, options: Intl.DateTimeFormatOpt
 const capital = (value: string) => (value ? value[0].toLocaleUpperCase(cardLocale()) + value.slice(1) : value);
 const trimDot = (value: string) => value.replace(/\.$/, "");
 
+/**
+ * The slots in time order: a day is grouped by its neighbour's label, so the
+ * alternatives around a refused time (before and after it) would otherwise
+ * show the same day twice.
+ */
+function inOrder(slots: Slot[] | undefined): Slot[] {
+  return (slots || [])
+    .map((slot) => ({ slot, at: Date.parse(slot?.start) }))
+    .filter(({ at }) => !Number.isNaN(at))
+    .sort((a, b) => a.at - b.at)
+    .map(({ slot }) => slot);
+}
+
 function groupDays(slots: Slot[] | undefined, timeZone: string | undefined): Day[] {
   const dayFormat = formatter(timeZone, { weekday: "long", day: "numeric", month: "long" });
   const weekdayFormat = formatter(timeZone, { weekday: "short" });
@@ -96,7 +109,16 @@ function visitorZoneDiffers(timeZone: string | undefined) {
 export function AppointmentSlots({ component, onSendMessage, autoOpen = false, stale = false }: AppointmentSlotsProps) {
   const copy = cardCopy();
   const timeZone = component.timezone;
-  const days = React.useMemo(() => groupDays(component.slots, timeZone), [component.slots, timeZone]);
+  // A time already past is not offered: the newest answer of a thread reopened
+  // the next day still holds yesterday's slots. When every one is past the card
+  // lists the days like an older answer, with no booking.
+  const { days, past } = React.useMemo(() => {
+    const all = inOrder(component.slots);
+    const now = Date.now();
+    const ahead = stale ? all : all.filter((slot) => Date.parse(slot.start) > now);
+    return { days: groupDays(ahead.length ? ahead : all, timeZone), past: all.length > 0 && !ahead.length };
+  }, [component.slots, timeZone, stale]);
+  const closed = stale || past;
   const signature = React.useMemo(() => (component.slots || []).map((s) => s.start).join("|"), [component.slots]);
   const [open, setOpen] = React.useState(false);
   const [dayIndex, setDayIndex] = React.useState(0);
@@ -105,10 +127,10 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
   const titleId = React.useId();
 
   React.useEffect(() => {
-    if (!autoOpen || stale || !signature || autoOpened.has(signature)) return;
+    if (!autoOpen || closed || !signature || autoOpened.has(signature)) return;
     autoOpened.add(signature);
     setOpen(true);
-  }, [autoOpen, stale, signature]);
+  }, [autoOpen, closed, signature]);
 
   if (!days.length) return null;
 
@@ -123,7 +145,7 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
   const shortLabel = (d: Day) => `${d.short.toLocaleLowerCase(cardLocale())} ${d.number}`;
 
   const openAt = (index: number) => {
-    if (confirmed || stale) return;
+    if (confirmed || closed) return;
     setDayIndex(index);
     setPicked(null);
     setOpen(true);
@@ -172,19 +194,19 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
         <div className="ar-days" role="group" aria-label={copy.bookingDays}>
           {days.slice(0, DAYS_PER_PAGE).map((d, index) => (
             <button key={d.key} type="button" className="ar-day" aria-label={`${d.label}, ${copy.bookingFreeSlots(d.slots.length)}`}
-              disabled={stale} onClick={() => openAt(index)}>
+              disabled={closed} onClick={() => openAt(index)}>
               <span>{d.short}</span><b>{d.number}</b>
             </button>
           ))}
         </div>
-        {stale ? null : (
+        {closed ? null : (
           <button type="button" className="ar-btn ar-btn--primary" onClick={() => openAt(0)}>
             {copy.bookingOpen}
           </button>
         )}
       </section>
 
-      <ChatSheet open={open && !stale} onClose={() => setOpen(false)} labelledBy={titleId} closeLabel={copy.close} className="ar-booking-sheet">
+      <ChatSheet open={open && !closed} onClose={() => setOpen(false)} labelledBy={titleId} closeLabel={copy.close} className="ar-booking-sheet">
         <div className="ar-sheet-head">
           <h2 id={titleId} className="ar-sheet-title ar-sheet-title--sm">{copy.bookingTitle}</h2>
           <p className="ar-sheet-text">{summary}</p>

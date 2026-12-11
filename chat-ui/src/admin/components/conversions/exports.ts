@@ -64,7 +64,10 @@ const SEPARATOR = ";";
 function csvCell(value: Value): string {
   let text = value === null ? "" : String(value);
   // Visitors write these cells: "=HYPERLINK(...)" must not run as a formula
-  // in Excel, and "+39 340..." must stay a phone number. A number stays one.
+  // in Excel, and "+39 340..." must stay a phone number: unprefixed, Excel
+  // reads it as a formula (an error cell; "+39-340-1234567" would show
+  // -1234868), so the apostrophe stays even though Excel shows it on a CSV.
+  // A number stays one.
   if (typeof value === "string" && /^[=+\-@\t\r]/.test(text) && !/^[+-]?\d+([.,]\d+)?$/.test(text)) text = `'${text}`;
   return /[";\r\n]/.test(text) || text !== text.trim() ? `"${text.replace(/"/g, '""')}"` : text;
 }

@@ -356,7 +356,8 @@ class AlphaRecall_Email_Notifications
                 self::t($lang, "phone") => esc_html($item["phone"] ?? ""),
                 self::t($lang, "type") => esc_html(ucfirst($type)),
                 self::t($lang, "subject") => esc_html($item["subject"] ?? ""),
-                self::t($lang, "message") => esc_html($message),
+                // A message on several lines (an address, a list of questions) keeps them.
+                self::t($lang, "message") => nl2br(esc_html($message)),
             ],
         );
 
@@ -379,7 +380,7 @@ class AlphaRecall_Email_Notifications
             [
                 self::t($lang, "from") => esc_html($name),
                 self::t($lang, "rating") => $stars . " (" . $rating . "/5)",
-                self::t($lang, "comment") => esc_html($comment),
+                self::t($lang, "comment") => nl2br(esc_html($comment)),
                 self::t($lang, "category") => esc_html($item["category"] ?? ""),
             ],
         );
@@ -394,11 +395,15 @@ class AlphaRecall_Email_Notifications
         return (bool) wp_mail($to, $subject, $html_body, $headers);
     }
 
-    /** Remove markup and header delimiters before passing untrusted text to wp_mail(). */
+    /**
+     * Remove header delimiters and other control characters before passing
+     * untrusted text to wp_mail(). A subject is plain text, never HTML, so no
+     * tags are stripped: wp_strip_all_tags() cut a visitor named "<3 Marco" or
+     * "Mario <mario@x.it>" at the "<", and the owner could not tell who wrote.
+     */
     private function safe_subject(string $subject): string
     {
-        $subject = wp_strip_all_tags($subject);
-        $subject = preg_replace('/[\r\n]+/', ' ', $subject) ?? '';
+        $subject = preg_replace('/[\x00-\x1F\x7F]+/', ' ', $subject) ?? '';
         return trim($subject);
     }
 

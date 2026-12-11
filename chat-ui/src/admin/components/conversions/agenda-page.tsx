@@ -750,7 +750,11 @@ function RescheduleDialog({ appointment, onClose, onSave, t }: {
     if (!appointment) return;
     // The fields were filled in the tenant zone (zonedParts), so they are read back in it.
     const window = moveWindow(date, time, minutes, getTimezone());
-    if (!window) return;
+    if (!window) {
+      // An incomplete field or a time the clock change skips.
+      toast.error(t("conversions.agenda.moveErrors.invalid"));
+      return;
+    }
     setSaving(true);
     try {
       await onSave(appointment.id, window);

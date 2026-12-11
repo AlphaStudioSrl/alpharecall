@@ -11,7 +11,7 @@ import {
 } from "@tambo-ai/react";
 import type TamboAI from "@tambo-ai/typescript-sdk";
 import { fetchWithProofOfWork } from "@/lib/pow-fetch";
-import { NO_REPLY_ERROR } from "@/lib/reply-errors";
+import { NO_REPLY_ERROR, STREAM_CUT_ERROR } from "@/lib/reply-errors";
 import { cancelTurn, newTurnId } from "@/lib/turn-cancel";
 import { awaitsPerson, sendVisitorPresence } from "@/lib/visitor-presence";
 import { createAttachmentClient, type AttachmentClient, type ChatAttachment } from "@/lib/chat-attachments";
@@ -147,6 +147,17 @@ export const streamErrorText = (body: string): string => {
     }
   }
   return "";
+};
+
+/**
+ * The status line the API wrote for this step (app/status_lines.py: the topic searched, the pages read, the day
+ * checked), when there is one: plain text, one line, capped. Older APIs send none and the widget's own string stands.
+ */
+export const streamStatusLabel = (raw: unknown): string => {
+  if (typeof raw !== "string") return "";
+  const line = raw.replace(/\s+/g, " ").trim();
+  if (!line) return "";
+  return line.length > 140 ? `${line.slice(0, 139).trimEnd()}…` : line;
 };
 
 const toolStatusMessage = (toolNames: string[]) => {
@@ -1213,6 +1224,9 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
         let streamReachedBackend = false;
         // The stream ended the turn on purpose (team took the chat over).
         let streamSettled = false;
+        // The backend's [DONE]: every stream it sends ends with it (or with an
+        // error frame or a chat_status). A body that stops before it was cut.
+        let streamDone = false;
 
         const canStream =
           !streamDisabled &&
@@ -1279,11 +1293,13 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
               if (streamRes.ok && streamRes.body) {
                 streamHandled = true;
                 streamReachedBackend = false;
+                streamDone = false;
                 await consumeSSE(streamRes.body, (rawData) => {
                   if (controller.signal.aborted) return true;
                   if (!rawData) return false;
                   if (rawData === "[DONE]") {
                     streamReachedBackend = true;
+                    streamDone = true;
                     return true;
                   }
 
@@ -1339,7 +1355,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
                       setThreadStage(
                         targetThreadId,
                         GenerationStage.STREAMING_RESPONSE,
-                        toolStatusMessage(toolNames)
+                        streamStatusLabel(parsed?.label) || toolStatusMessage(toolNames)
                       );
                       setAssistantToolCall(toolName, "loading");
                       return false;
@@ -1349,7 +1365,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
                       setThreadStage(
                         targetThreadId,
                         GenerationStage.STREAMING_RESPONSE,
-                        getChatStrings().thinking
+                        streamStatusLabel(parsed?.label) || getChatStrings().thinking
                       );
                       return false;
                     }
@@ -1499,7 +1515,14 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
                   streamHandled = true;
                   setAssistantText(refusal);
                 } else if (
+                  // A 4xx means this site cannot stream (a missing route, a WAF
+                  // rule): /chat from now on. A 5xx, 408 or 429 is a deploy, a
+                  // PHP-FPM restart or a busy moment: this turn goes through
+                  // /chat, the next one tries the stream again.
                   streamRes.status >= 400 &&
+                  streamRes.status < 500 &&
+                  streamRes.status !== 408 &&
+                  streamRes.status !== 429 &&
                   typeof window !== "undefined" &&
                   window.sessionStorage
                 ) {
@@ -1512,6 +1535,9 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
             if (isAbortError(error)) {
               throw error;
             }
+            // A body that broke mid-answer: what streamed is the reply so far
+            // (the checks below tell a cut answer from no answer by it).
+            flushAssistantText();
             // Continue to non-stream fallback
           }
 
@@ -1538,6 +1564,21 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
             if (typeof window !== "undefined" && window.sessionStorage) {
               window.sessionStorage.setItem(STREAM_DISABLED_KEY, "1");
             }
+          } else if (
+            streamHandled &&
+            streamReachedBackend &&
+            !streamDone &&
+            !streamSettled &&
+            !replyFailed &&
+            !controller.signal.aborted &&
+            !inflight.stoppedByHandoff
+          ) {
+            // The answer had started and the body stopped before [DONE]: the
+            // phone lost signal, a proxy or CDN reset the connection, PHP hit
+            // its time limit. The half sentence stays with the failed-reply
+            // alert and Riprova (a price or opening hours cut mid-sentence must
+            // not read as the answer); no resend, the backend has the question.
+            throw new Error(STREAM_CUT_ERROR);
           }
         }
 
@@ -1632,6 +1673,10 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
         else flushAssistantText();
         if (inflight.stoppedByHandoff) return finalizeAndReadAssistant(GenerationStage.IDLE);
         if (isAbortError(error) || controller.signal.aborted) {
+          // "Ricomincia" dropped this turn with its thread (inflightRef was
+          // emptied): a write here would rebuild the old thread in threadMap,
+          // holding an empty stopped answer. Stop keeps its inflight until finally.
+          if (inflightRef.current[targetThreadId] !== inflight) return finalizeAndReadAssistant(GenerationStage.CANCELLED);
           upsertMessageById(targetThreadId, assistantMessageId, (existing) => ({
             ...(existing ||
               createMessage({
