@@ -1422,8 +1422,11 @@ class AlphaRecall_Settings
         if (!empty($profile["description"])) {
             $lines[] = "Business description: " . sanitize_text_field((string) $profile["description"]) . ".";
         }
-        if (!empty($profile["tone"])) {
-            $lines[] = "Tone of voice: " . sanitize_text_field((string) $profile["tone"]) . ".";
+        // A reply style (Conciso, Amichevole, Professionale, Dettagliato, or an older name for one) is the
+        // assistant's tone, chatbot_tone: the API writes its own line for it, so it is not repeated here.
+        $tone = sanitize_text_field((string) ($profile["tone"] ?? ""));
+        if ($tone !== "" && !self::is_reply_style($tone)) {
+            $lines[] = "Tone of voice: " . $tone . ".";
         }
         if (!empty($profile["policies"])) {
             $lines[] = "Policies: " . sanitize_text_field((string) $profile["policies"]) . ".";
@@ -1434,7 +1437,17 @@ class AlphaRecall_Settings
         if (!empty($profile["contact"])) {
             $lines[] = "Contact details: " . sanitize_text_field((string) $profile["contact"]) . ".";
         }
-        $lines[] = "Always be helpful, concise, and accurate. Ask clarifying questions when needed.";
+        $lines[] = "Always be helpful and accurate. Ask clarifying questions when needed.";
         return implode("\n", $lines);
+    }
+
+    /** The four reply styles and the older names the API reads as one of them (app/reply_styles.py). */
+    public static function is_reply_style(string $tone): bool
+    {
+        return in_array(strtolower(trim($tone)), [
+            "concise", "friendly", "professional", "detailed",
+            "conciso", "amichevole", "professionale", "dettagliato",
+            "creative", "creativo", "casual", "informale", "formal", "formale",
+        ], true);
     }
 }

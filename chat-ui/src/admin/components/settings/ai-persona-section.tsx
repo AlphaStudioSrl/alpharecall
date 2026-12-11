@@ -13,13 +13,11 @@ import { useNavigate } from "@/admin/lib/nav-context";
 import { Group, Row, SelectPill } from "@/admin/components/shared/kit";
 import { assistantName } from "@/admin/components/assistant/shared";
 import { Wand2, Loader2, MessageSquare, Pencil, Check, ChevronUp } from "@/components/icons";
-import { clampText, WELCOME_MESSAGE_MAX } from "@/lib/widget-limits";
+import { clampText, CUSTOM_TONE_MAX, ROLE_MAX, textLength, WELCOME_MESSAGE_MAX } from "@/lib/widget-limits";
+import { isReplyStyle, normalizeReplyStyle, REPLY_STYLES } from "@/admin/lib/reply-style";
 
-const PERSONALITY_PRESETS = [
-  { key: "friendly", tone: "friendly" },
-  { key: "professional", tone: "professional" },
-  { key: "creative", tone: "creative" },
-] as const;
+/** The four reply styles (tone and answer length), then Personalizzato. */
+const PERSONALITY_PRESETS = REPLY_STYLES.map((tone) => ({ key: tone, tone }));
 
 const LANGUAGES = [
   { value: "it", label: "Italiano" },
@@ -51,7 +49,8 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
 
   const botName = String(tenant.chatbot_name ?? "AlphaRecall");
   const botRole = String(tenant.chatbot_role ?? tenant.bot_role ?? "");
-  const botTone = String(tenant.chatbot_tone ?? "professional");
+  // An older or Italian spelling of a style shows as that style; the next pick saves the new value.
+  const botTone = normalizeReplyStyle(String(tenant.chatbot_tone ?? "professional"));
   const responseLanguage = String(tenant.response_language ?? "it");
   const customPrompt = String(tenant.custom_prompt ?? "");
   // Counted as the Widget editor counts them: blank entries are not shown.
@@ -146,7 +145,7 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
         tenantPatch.chatbot_tone = result.chatbot_tone;
         setCustomOpen(false);
         toneBeforeCustom.current = null;
-        if (PERSONALITY_PRESETS.some((p) => p.tone === result.chatbot_tone)) {
+        if (isReplyStyle(normalizeReplyStyle(result.chatbot_tone))) {
           setCustomTone("");
         } else {
           setCustomTone(result.chatbot_tone);
@@ -185,10 +184,17 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
     updateTenantDraft({ chatbot_tone: tone });
   }
 
+  /**
+   * A description that is only a style's name ("Formale", the start of
+   * "Formale ma caldo") would read back as that style and close the field
+   * while it is typed: Personalizzato stays chosen.
+   */
+  const namesAStyle = (value: string) => isReplyStyle(normalizeReplyStyle(value.trim()));
+
   /** Personalizzato: saved only with a description, otherwise it waits for one. */
   function selectCustomTone() {
     if (customTone.trim()) {
-      setCustomOpen(false);
+      setCustomOpen(namesAStyle(customTone));
       if (toneBeforeCustom.current === null) toneBeforeCustom.current = botTone;
       if (customTone.trim() !== botTone) updateTenantDraft({ chatbot_tone: customTone.trim() });
       return;
@@ -202,7 +208,7 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
     setCustomTone(value);
     if (toneBeforeCustom.current === null) toneBeforeCustom.current = botTone;
     if (value.trim()) {
-      setCustomOpen(false);
+      setCustomOpen(namesAStyle(value));
       updateTenantDraft({ chatbot_tone: value.trim() });
       return;
     }
@@ -294,6 +300,8 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
               rows={5}
               className="min-h-[120px] resize-y leading-relaxed"
               value={botRole}
+              maxLength={ROLE_MAX}
+              aria-describedby={`${identityId}-role-hint ${identityId}-role-count`}
               onChange={(e) =>
                 updateTenantDraft({
                   chatbot_role: e.target.value,
@@ -302,7 +310,10 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
               }
               placeholder={t("persona.roleDescriptionPlaceholder")}
             />
-            <p className="text-[11.5px] text-ink-3">{t("persona.roleDescriptionHint")}</p>
+            <div className="flex items-baseline justify-between gap-3 text-[11.5px] text-ink-3">
+              <p id={`${identityId}-role-hint`}>{t("persona.roleDescriptionHint")}</p>
+              <small id={`${identityId}-role-count`} className="as-num shrink-0">{textLength(botRole)}/{ROLE_MAX}</small>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" size="sm" onClick={handleGeneratePersona} disabled={generating}>
@@ -317,29 +328,32 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
       {/* How it talks: tone chosen by example */}
       <section className="as-section" aria-labelledby="as-tone-title">
         <h2 id="as-tone-title" className="ark-lbl px-1">{t("assistant.carattere.howItTalks")}</h2>
-        <div role="radiogroup" aria-labelledby="as-tone-title" className="as-grid4 as-tone-grid">
-          {PERSONALITY_PRESETS.map((preset, index) => {
-            const on = botTone === preset.tone && !isCustomTone;
-            return (
-              <button
-                key={preset.key}
-                ref={(el) => { toneRefs.current[index] = el; }}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                tabIndex={index === checkedTone || (checkedTone < 0 && index === 0) ? 0 : -1}
-                className="as-tone"
-                onClick={() => handleToneSelect(preset.tone)}
-                onKeyDown={(e) => onToneKey(e, index)}
-              >
-                <span className="as-tone-top">
-                  <b>{t(`persona.${preset.key}`)}</b>
-                  {on && <span className="as-chk"><Check aria-hidden="true" /></span>}
-                </span>
-                <p>"{t(`assistant.carattere.example.${preset.key}`)}"</p>
-              </button>
-            );
-          })}
+        <div role="radiogroup" aria-labelledby="as-tone-title" className="as-tone-group">
+          <div className="as-grid4 as-tone-grid">
+            {PERSONALITY_PRESETS.map((preset, index) => {
+              const on = botTone === preset.tone && !isCustomTone;
+              return (
+                <button
+                  key={preset.key}
+                  ref={(el) => { toneRefs.current[index] = el; }}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  tabIndex={index === checkedTone || (checkedTone < 0 && index === 0) ? 0 : -1}
+                  className="as-tone"
+                  onClick={() => handleToneSelect(preset.tone)}
+                  onKeyDown={(e) => onToneKey(e, index)}
+                >
+                  <span className="as-tone-top">
+                    <b>{t(`persona.${preset.key}`)}</b>
+                    {on && <span className="as-chk"><Check aria-hidden="true" /></span>}
+                  </span>
+                  <p>{t(`persona.${preset.key}Desc`)}</p>
+                  <p className="as-tone-quote">"{t(`assistant.carattere.example.${preset.key}`)}"</p>
+                </button>
+              );
+            })}
+          </div>
           <div className="as-tone as-tone-custom" data-on={isCustomTone || undefined}>
             <button
               ref={(el) => { toneRefs.current[PERSONALITY_PRESETS.length] = el; }}
@@ -360,10 +374,14 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
                 ref={customInputRef}
                 value={customTone}
                 onChange={(e) => handleCustomTone(e.target.value)}
+                maxLength={CUSTOM_TONE_MAX}
                 placeholder={t("assistant.carattere.customTonePlaceholder")}
                 aria-label={t("labels.chatbotToneCustomLabel")}
-                aria-describedby={!customTone.trim() ? `${identityId}-tone-hint` : undefined}
+                aria-describedby={`${!customTone.trim() ? `${identityId}-tone-hint ` : ""}${identityId}-tone-count`}
               />
+            )}
+            {isCustomTone && (
+              <small id={`${identityId}-tone-count`} className="as-num as-tone-count">{textLength(customTone)}/{CUSTOM_TONE_MAX}</small>
             )}
             {isCustomTone && !customTone.trim() && (
               <p id={`${identityId}-tone-hint`} className="as-tone-hint" role="status">

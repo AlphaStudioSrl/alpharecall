@@ -11,6 +11,7 @@ import {
 import { CardCarousel, type CarouselCard } from "@/components/generative-ui/card-carousel";
 import { TableCard } from "@/components/generative-ui/table-card";
 import { HandoffCard } from "@/components/generative-ui/handoff-card";
+import { AppointmentConfirmation, isBookedAppointment } from "@/components/generative-ui/appointment-confirmation";
 import { FeedbackReceipt } from "@/components/generative-ui/feedback-sheet";
 import { InfoCard, type BusinessInfo } from "@/components/generative-ui/info-card";
 import { FaqListCard, faqListItems } from "@/components/generative-ui/faq-list-card";
@@ -793,7 +794,12 @@ export function buildGenerativeToolComponent({
         const info = { ...(isRecord(toolOutput?.info) ? toolOutput.info : {}), ...infoFromLines(cData) };
         return businessInfoCard(info);
       }
-      // Other tool_status types (appointment, email_lead, etc.) → no component, just text
+      // A booked or requested appointment: the confirmation card. A taken slot
+      // ("error") was filtered above; a calendar clash arrives as appointment_slots.
+      if (ctool === "appointment" && isBookedAppointment(cData)) {
+        return <AppointmentConfirmation component={cData} />;
+      }
+      // Other tool_status types (email_lead, etc.) → no component, just text
       return null;
     }
   }

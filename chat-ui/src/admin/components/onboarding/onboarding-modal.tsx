@@ -12,25 +12,24 @@ import { Chips, Segmented, Tag, Toggle, Row } from "@/admin/components/shared/ki
 import { LiveWidgetPreview } from "@/admin/components/settings/live-widget-preview";
 import { brandColorPatch } from "@/admin/components/settings/widget-colors";
 import { HEADER_TITLE_MAX, WELCOME_MESSAGE_MAX } from "@/lib/widget-limits";
+import { normalizeReplyStyle, REPLY_STYLES } from "@/admin/lib/reply-style";
 import "../settings/impostazioni.css";
 
 /**
  * Sentinel for "let the assistant work it out from the site".
  *
- * Saved as an empty business_profile.tone, which build_prompt_from_profile()
- * skips -- so the generated persona's own tone is the only one in the system
- * prompt. Picking a tone here instead pins it and auto-configuration leaves it
- * alone (see _is_untouched in app/autoconfig.py).
+ * Saved as an empty business_profile.tone, and chatbot_tone is left as it is,
+ * so the generated persona's own tone is the only one in the system prompt.
+ * Picking a style here saves it as chatbot_tone too (what Come parla shows), and
+ * auto-configuration leaves it alone (see _is_untouched in app/autoconfig.py).
  */
 const AUTO_TONE = "auto";
 
-const TONE_OPTIONS = [
+/** Automatico, then the four reply styles Come parla offers. */
+const TONE_OPTIONS: ReadonlyArray<{ value: string; labelKey: string }> = [
   { value: AUTO_TONE, labelKey: "onboarding.toneAuto" },
-  { value: "professional", labelKey: "onboarding.toneProfessional" },
-  { value: "friendly", labelKey: "onboarding.toneFriendly" },
-  { value: "casual", labelKey: "onboarding.toneCasual" },
-  { value: "formal", labelKey: "onboarding.toneFormal" },
-] as const;
+  ...REPLY_STYLES.map((style) => ({ value: style, labelKey: `persona.${style}` })),
+];
 
 const THEME_OPTIONS = [
   { value: "light", labelKey: "onboarding.themeLight" },
@@ -155,8 +154,9 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
   const bp = (settings.business_profile || {}) as Record<string, string>;
   const [bizName, setBizName] = useState(bp.name || "");
   const [bizDesc, setBizDesc] = useState(bp.description || "");
-  // Automatic unless this install already recorded a deliberate choice.
-  const [bizTone, setBizTone] = useState(bp.tone || AUTO_TONE);
+  // Automatic unless this install already recorded a deliberate choice; an
+  // older choice ("casual", "formal") shows as the style that replaced it.
+  const [bizTone, setBizTone] = useState(normalizeReplyStyle(bp.tone) || AUTO_TONE);
 
   // Chat config
   const cc = (settings.chat_config || {}) as Record<string, unknown>;
@@ -237,6 +237,11 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
           body: JSON.stringify(profile),
         });
         updateSettings({ business_profile: { ...settings.business_profile, ...profile } });
+        if (bizTone !== AUTO_TONE) {
+          // The same style is the assistant's tone (Come parla): one choice, not two that can disagree.
+          await apiFetch("/tenant-settings", { method: "POST", body: JSON.stringify({ chatbot_tone: bizTone }) });
+          updateSettings({ tenant_settings: { ...settings.tenant_settings, chatbot_tone: bizTone } });
+        }
       } else if (step === 1) {
         const patch = {
           // The whole widget takes the colour, as the editor swatches do:
@@ -505,7 +510,7 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
                       aria-label={t("labels.tone")}
                       value={bizTone}
                       onValueChange={setBizTone}
-                      options={TONE_OPTIONS.map((o) => ({ value: o.value as string, label: t(o.labelKey) }))}
+                      options={TONE_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
                     />
                     {bizTone === AUTO_TONE && <p>{t("onboarding.toneAutoHint")}</p>}
                   </div>

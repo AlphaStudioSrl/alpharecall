@@ -14,7 +14,7 @@ if (root && window.AlphaRecallAdmin) {
   createRoot(root).render(
     <>
       <AdminApp />
-      <AdminToaster className="!bg-card !text-foreground !border-border" />
+      <AdminToaster />
     </>
   );
 

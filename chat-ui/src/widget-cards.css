@@ -189,6 +189,32 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-booking-sheet { gap: 12px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-booking-sheet .ar-btn--lg { margin-top: 2px; }
 
+/* ── Booking confirmation (owner, 2026-12-11) ───────────────────────────
+   After the booking: a drawn check and what happened, the day as the focal
+   line, the time under it, the service and name, a muted note, then
+   "Aggiungi al calendario" (a panel button, the .ics is made in the browser). */
+:is(#alpharecall-chat-root, .lp-root) .ar-card.ar-appt-card { gap: 10px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-card .ar-card-head { gap: 8px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-when { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 2px 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-day {
+  margin: 0; color: var(--ar-ink); font-size: calc(20px * var(--ar-font-scale, 1)); font-weight: 600;
+  letter-spacing: -0.015em; line-height: 1.2; overflow-wrap: anywhere;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-time {
+  margin: 0; color: var(--ar-ink-2); font-size: calc(15px * var(--ar-font-scale, 1)); font-weight: 500;
+  line-height: 1.3; font-variant-numeric: tabular-nums;
+}
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-rows { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-rows > div { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-rows dt { flex: none; min-width: 58px; margin: 0; color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-rows dd { min-width: 0; margin: 0; color: var(--ar-ink); font-size: calc(13.5px * var(--ar-font-scale, 1)); font-weight: 500; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-note { margin: 0; color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); line-height: 1.45; }
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-card .ar-appt-add { width: 100%; margin-top: 2px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-card button.ar-btn--secondary { background: var(--ar-panel); color: var(--ar-ink); }
+:is(#alpharecall-chat-root, .lp-root) .ar-appt-card button.ar-btn--secondary:hover { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-appt-card button.ar-btn--secondary { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-appt-card button.ar-btn--secondary:hover { background: color-mix(in srgb, var(--ar-ink) 10%, var(--ar-fill-2)); }
+
 /* ── Request draft (picker A: Email in anteprima) ──────────────────────── */
 /* It reads like the mail that will arrive: A / Da / Tel. lines, then the
    subject and text on a raised sheet. "Modifica" opens every field at once;

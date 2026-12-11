@@ -637,10 +637,15 @@
 #alpharecall-admin-app .as-chk :is(svg, .ar-aicon) { width: 11px; height: 11px; stroke-width: 2.6; }
 #alpharecall-admin-app .as-tone-custom { cursor: default; }
 #alpharecall-admin-app .as-tone-custom > button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
-#alpharecall-admin-app .as-tone-custom input { margin-top: 4px; }
+#alpharecall-admin-app .as-tone-custom input { margin-top: 4px; max-width: 520px; }
 #alpharecall-admin-app .as-tone .as-tone-hint { color: var(--ar-ink-3); font-size: 12px; }
-/* Every tone card as tall as the tallest, also when they wrap to two rows
-   (Creativo and Personalizzato used to stand taller than the first two). */
+#alpharecall-admin-app .as-tone .as-tone-count { display: block; max-width: 520px; margin-top: 4px; color: var(--ar-ink-3); font-size: 11.5px; text-align: right; }
+/* The example line sits at the foot of each style card, level across the row. */
+#alpharecall-admin-app .as-tone .as-tone-quote { color: var(--ar-ink-3); margin-top: auto; padding-top: 2px; }
+/* The four styles in their grid, Personalizzato full width under them (a
+   fifth card alone on a second row left three empty slots). */
+#alpharecall-admin-app .as-tone-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* Every style card as tall as the tallest, also when they wrap to two rows. */
 #alpharecall-admin-app .as-tone-grid { grid-auto-rows: 1fr; }
 @container ar-page (max-width: 560px) {
   #alpharecall-admin-app .as-tone-grid { grid-auto-rows: auto; }

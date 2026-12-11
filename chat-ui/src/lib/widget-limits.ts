@@ -79,3 +79,10 @@ export function welcomeIntroLine(custom: unknown, name: string, strings: { welco
   }
   return name ? strings.welcomeIntro.replace("{name}", name) : strings.greeting;
 }
+
+/**
+ * Assistente > Ruolo and a Personalizzato tone (owner, 2026-12-11): the fields stop here and show n/max. Keep in step
+ * with PERSONA_ROLE_MAX / PERSONA_TONE_MAX in app/main.py, which cut anything longer (it was 160 and 40, silently).
+ */
+export const ROLE_MAX = 500;
+export const CUSTOM_TONE_MAX = 120;

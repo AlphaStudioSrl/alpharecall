@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.3.2
+Stable tag: 0.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -367,13 +367,10 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.3.2 =
-* While working, the chat says what it does: the topic searched, the pages read, the day checked, the free times found.
-* Contact, quote and call-back requests open as a card even with details missing: the card asks for them before Invia. A call-back needs no e-mail.
-* An answer cut by a network drop shows an error with Riprova instead of looking finished.
-* Card fixes: charts from text numbers, booking times only in the future, Italian field labels, quick checkout after an empty submit.
-* Agenda: a move into the hour skipped by the clock change is refused, not shifted.
-* E-mails keep line breaks and full subjects. WooCommerce finds orders by their visible number.
-* Busy sites: no false "too many requests", every conversation counted.
+= 0.3.3 =
+* Four reply styles in Come parla, onboarding and the setup: Conciso, Amichevole, Professionale, Dettagliato, each a tone and an answer length. Personalizzato keeps your own description. Older tone values read as the nearest style.
+* A booked appointment shows a confirmation card in the chat: the day, the time in your business's time zone, the service and the name, with Aggiungi al calendario (an .ics file for any calendar app).
+* Assistente > Ruolo holds 500 characters and a custom tone 120, with a counter. They were cut at 160 and 40 when saved, with nothing on screen.
+* Dashboard notifications follow the light or dark theme.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

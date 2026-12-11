@@ -11,6 +11,7 @@ import { RotateCcw, Sparkles, ShieldCheck, Wrench, LayoutGrid, Pencil, Loader2, 
 import { assistantName, hostOf, pathOf, sourceKind } from "./shared";
 import { askAssistant, ProvaError, type ProvaErrorKind, type ProvaReply } from "./prova-client";
 import { ProvaComponentPreview, widgetCard } from "./prova-components";
+import { isReplyStyle, normalizeReplyStyle } from "@/admin/lib/reply-style";
 
 // The markdown renderer is ~500 KB: it loads with the first answer (or the
 // first keystroke in the composer), not with the empty page.
@@ -42,8 +43,6 @@ interface Turn {
   pending?: boolean;
 }
 
-const TONE_KEYS = ["friendly", "professional", "creative"];
-
 /**
  * Assistente > Prova: ask what a visitor would ask and see, beside each
  * answer, what the assistant used to write it. Answers come from the live
@@ -58,8 +57,9 @@ export function ProvaPage() {
   const configuredName = assistantName(settings, "");
   const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
   const chat = (settings.chat_config || {}) as Record<string, unknown>;
-  const tone = String(tenant.chatbot_tone || "");
-  const toneLabel = TONE_KEYS.includes(tone) ? t(`persona.${tone}`) : tone && tone !== "custom" ? tone : "";
+  // An older spelling of a style ("creative", "formale") shows as the style that replaced it.
+  const tone = normalizeReplyStyle(String(tenant.chatbot_tone || ""));
+  const toneLabel = isReplyStyle(tone) ? t(`persona.${tone}`) : tone && tone !== "custom" ? tone : "";
   const starters = (Array.isArray(chat.starterQuestions) ? chat.starterQuestions : Array.isArray(chat.starter_questions) ? chat.starter_questions : []) as string[];
   const config = getConfig();
   // The widget switched off in Widget settings: the site sets no chat session,
