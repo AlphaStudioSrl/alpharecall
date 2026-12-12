@@ -3,7 +3,7 @@
  * Plugin Name:       AlphaRecall – AI Chatbot for Customer Support & WooCommerce
  * Plugin URI:        https://alpharecall.com/
  * Description:       Site assistant that answers from your content, takes requests and bookings, and works with your WooCommerce store (products, order status, coupons). Answers as cards, training in wp-admin. Requires an AlphaRecall account (starts with a free trial).
- * Version:           0.5.0
+ * Version:           0.7.0
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            ALPHA STUDIO SRLS
@@ -18,7 +18,7 @@ if (!defined("ABSPATH")) {
     exit;
 }
 
-define("ALPHARECALL_PLUGIN_VERSION", "0.5.0");
+define("ALPHARECALL_PLUGIN_VERSION", "0.7.0");
 define("ALPHARECALL_PLUGIN_PATH", plugin_dir_path(__FILE__));
 define("ALPHARECALL_PLUGIN_URL", plugin_dir_url(__FILE__));
 
@@ -40,12 +40,17 @@ require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-woocommerce.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-woocommerce-help.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-shop-nudge.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-rest.php";
+require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-rest-quality.php";
+require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-rest-inbox-tools.php";
+require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-rest-team.php";
+require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-rest-zapier.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-report.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-admin-ui.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-chat.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-chat-attachments.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-email-notifications.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-content-sync.php";
+require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-languages.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-connect.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-sse-relay.php";
 
@@ -64,6 +69,7 @@ add_action("plugins_loaded", function () {
     AlphaRecall_Chat::get_instance();
     AlphaRecall_Email_Notifications::get_instance();
     AlphaRecall_Content_Sync::get_instance();
+    AlphaRecall_Languages::get_instance();
 
     // Ensure capabilities exist (runs once per version upgrade)
     $cap_version = get_option("alpharecall_cap_version", "");

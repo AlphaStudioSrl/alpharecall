@@ -7,6 +7,9 @@ import { formatRelativeTime } from "@/admin/lib/format";
 import { cn } from "@/admin/lib/utils";
 import { useNav } from "@/admin/lib/nav-context";
 import { SupportReplyRow, useSupportReplyCount } from "@/admin/components/support/support-button";
+import { QualityAlertRow, useQualityAlertCount, useQualityAlertShown } from "@/admin/components/quality/quality-bell";
+import { useTeamPresence } from "@/admin/hooks/use-team";
+import { TeamAlertRows, useMarkTeamAlertsRead, useTeamAlertCount, useTeamAlertsShown } from "@/admin/components/team/team-bell";
 
 const TYPE_CONFIG: Record<string, { icon: typeof Bell; color: string }> = {
   escalation: { icon: AlertTriangle, color: "text-rose-500" },
@@ -108,7 +111,17 @@ export function NotificationBell() {
   const { items, unreadCount: listUnread, truncated, markAsRead, markAllAsRead, clearAll } = useNotifications();
   // A reply from the AlphaRecall support team counts as one unread and leads the list.
   const supportReplies = useSupportReplyCount();
-  const unreadCount = listUnread + supportReplies;
+  // Test questions that stopped finding their page after a sync: one item, for administrators.
+  const qualityAlerts = useQualityAlertCount();
+  const qualityShown = useQualityAlertShown();
+  // The bell is on every page: it carries the heartbeat that says this person is at the dashboard
+  // (what "online" means when a case looks for an owner) and learns whether the plan has the team's targets.
+  useTeamPresence();
+  // Cases close to a target or past it (Business): one row each, gone once the case is answered.
+  const teamAlerts = useTeamAlertCount();
+  const teamShown = useTeamAlertsShown();
+  const markTeamRead = useMarkTeamAlertsRead();
+  const unreadCount = listUnread + supportReplies + qualityAlerts + teamAlerts;
   // Same screen, no reload: the router opens the section and the page reads
   // thread= / item= / tab= from the URL as it mounts.
   const openHref = (href: string) => {
@@ -143,7 +156,7 @@ export function NotificationBell() {
             {unreadCount > 0 && (
               <button
                 type="button"
-                onClick={markAllAsRead}
+                onClick={() => { markAllAsRead(); markTeamRead(); }}
                 className="p-1 rounded hover:bg-muted transition-colors"
                 title={t("notifications.markAllRead") || "Mark all as read"}
                 aria-label={t("notifications.markAllRead") || "Mark all as read"}
@@ -168,7 +181,9 @@ export function NotificationBell() {
         {/* List */}
         <div className="max-h-[320px] overflow-y-auto scrollbar-none">
           <SupportReplyRow onOpen={() => setOpen(false)} />
-          {items.length === 0 && supportReplies === 0 ? (
+          <QualityAlertRow onOpen={() => setOpen(false)} />
+          <TeamAlertRows onOpen={() => setOpen(false)} />
+          {items.length === 0 && supportReplies === 0 && !qualityShown && !teamShown ? (
             <div className="flex flex-col items-center justify-center py-8 gap-2">
               <Bell className="size-6 text-muted-foreground/30" />
               <p className="text-xs text-muted-foreground">

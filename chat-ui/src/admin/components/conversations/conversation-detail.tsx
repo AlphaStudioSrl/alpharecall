@@ -45,6 +45,11 @@ import { MessageBubble } from "./message-bubble";
 import { useCase } from "@/admin/hooks/use-case";
 import { CaseBar, CaseMailState, CaseNoteBlock } from "./case-panel";
 import { caseView, replyTarget, type CaseExtra, type ReplyVia } from "./case-model";
+import { useCopilot } from "@/admin/hooks/use-copilot";
+import { replyIsTranslated, shownMessage, type Suggestion } from "./copilot-model";
+import { useInboxTools, useThreadTools } from "@/admin/hooks/use-inbox-tools";
+import { CsatLine, ThreadTags, useSavedReplyPicker } from "./inbox-tools";
+import { CopilotBar, CopilotMessageNote, CopilotSummaryBlock, CopilotUpsell, SuggestionCard, TranslationPreview, type ReplyPreviewState } from "./copilot";
 import { dayLabel, elapsed, isEscalation, tf, threadStatus, transcript, unansweredMessage, useBotName, visitorEmail, visitorName, waitingSince } from "./inbox-format";
 
 interface ConversationDetailProps {
@@ -63,7 +68,8 @@ interface ConversationDetailProps {
     attachmentIds?: string[],
     attachmentFiles?: ChatAttachment[],
     via?: ReplyVia,
-  ) => Promise<void>;
+    /** The server's message, when the reply was saved: the copilot keeps the staff's wording next to it. */
+  ) => Promise<ChatMessage | void>;
   /** Resolves false when nothing was saved (another change was pending, or it failed). */
   onUpdateThread?: (threadId: number, updates: ThreadUpdate) => Promise<boolean | void>;
   onDeleteThread?: (threadId: number) => Promise<void>;
@@ -220,6 +226,30 @@ function ConversationDetailView({
   const [viaChoice, setViaChoice] = useState<ReplyVia | null>(null);
   const target = replyTarget(supportCase.data, viaChoice, supportCase.preview);
 
+  // The staff copilot: summary, translations, a suggested reply, the preview of a translated one.
+  const copilot = useCopilot(thread?.id ?? null, `${lastSettled}`);
+  const [flipped, setFlipped] = useState<ReadonlySet<number>>(() => new Set());
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
+  const [replyPreview, setReplyPreview] = useState<ReplyPreviewState | null>(null);
+  const [copilotUpsell, setCopilotUpsell] = useState(false);
+  useEffect(() => {
+    setFlipped(new Set());
+    setSuggestion(null);
+    setReplyPreview(null);
+    setCopilotUpsell(false);
+  }, [thread?.id]);
+  const flip = useCallback((id: number) => setFlipped((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  }), []);
+  const shown = useMemo(
+    () => new Map(messages.map((msg) => [msg.id, shownMessage(msg, copilot.state, flipped)])),
+    [messages, copilot.state, flipped],
+  );
+  const visitorLanguage = copilot.state?.visitor_language_name || copilot.state?.visitor_language || "";
+  const hasVisitorMessage = useMemo(() => messages.some((msg) => msg.role === "user" && !msg.pending), [messages]);
+
   // The day of each message, worked out once per transcript (not twice per row per render).
   const dayKeys = useMemo(
     () => messages.map((msg) => toZonedDateKey(parseApiDate(msg.created_at) ?? new Date())),
@@ -258,19 +288,25 @@ function ConversationDetailView({
   // pending (useConversations sendReply). A failed send puts the draft back
   // (the files never left it) and the hook shows the error. Local guard
   // against a double submit.
-  const handleSend = useCallback(async () => {
+  // `translated` is the reply as the customer will receive it: it is what goes out, and
+  // the staff's own wording is kept next to the sent message.
+  const deliver = useCallback(async (translated?: string) => {
     if ((!reply.trim() && !attachments.ready.length) || attachments.blocked || sending || isSendingRef.current) return;
     isSendingRef.current = true;
     const draft = reply;
-    const text = reply.trim() || attachments.labels.defaultMessage;
+    const text = translated || reply.trim() || attachments.labels.defaultMessage;
     const files = attachments.ready;
     const targetId = thread?.id;
     // What the composer says is what happens: the channel on screen goes with the reply.
     const via = target?.via;
     setReply("");
+    setReplyPreview(null);
+    setSuggestion(null);
     try {
-      if (files.length || via) await onSendReply(text, replyProfile, files.map(file => file.id), files, via);
-      else await onSendReply(text, replyProfile);
+      const sent = files.length || via
+        ? await onSendReply(text, replyProfile, files.map(file => file.id), files, via)
+        : await onSendReply(text, replyProfile);
+      if (translated && sent && sent.id > 0) void copilot.keepOriginal(sent.id, draft.trim());
       if (prevThreadId.current === targetId) attachments.clearSent();
     } catch {
       // Whatever was typed meanwhile stays; an empty box gets the draft back.
@@ -278,16 +314,66 @@ function ConversationDetailView({
     } finally {
       isSendingRef.current = false;
     }
-  }, [reply, sending, onSendReply, replyProfile, attachments, thread?.id, target?.via]);
+  }, [reply, sending, onSendReply, replyProfile, attachments, thread?.id, target?.via, copilot.keepOriginal]);
+
+  // For a customer who writes in another language the reply is translated first and shown:
+  // it leaves on the second press, from the preview.
+  const translateFirst = replyIsTranslated(copilot.state);
+  const askPreview = copilot.translateReply;
+  const handleSend = useCallback(async () => {
+    const draft = reply.trim();
+    if (!translateFirst || !draft) return deliver();
+    if (replyPreview?.draft === draft) {
+      if (replyPreview.text) await deliver(replyPreview.text);
+      return;
+    }
+    if (attachments.blocked || sending) return;
+    setReplyPreview({ draft });
+    const result = await askPreview(draft);
+    setReplyPreview((current) => current?.draft !== draft ? current
+      : result ? { draft, text: result.text, language: result.language_name } : null);
+  }, [reply, translateFirst, replyPreview, deliver, askPreview, attachments.blocked, sending]);
+  // A preview belongs to the text it was made from: editing the reply drops it.
+  useEffect(() => {
+    if (replyPreview && replyPreview.draft !== reply.trim()) setReplyPreview(null);
+  }, [reply, replyPreview]);
+
+  const askSuggestion = copilot.suggest;
+  const handleSuggest = useCallback(async () => {
+    const result = await askSuggestion();
+    if (result) setSuggestion(result);
+  }, [askSuggestion]);
+  const useSuggestion = useCallback(() => {
+    if (!suggestion?.text) return;
+    setReply(suggestion.text);
+    setSuggestion(null);
+    inputRef.current?.focus();
+  }, [suggestion]);
+
+  // Inbox tools (every paid plan): the conversation's tags and satisfaction answer, and the saved replies of the composer.
+  const inboxTools = useInboxTools();
+  const threadTools = useThreadTools(thread?.id ?? null, `${lastSettled}:${thread?.status ?? ""}`, !!inboxTools.state?.available);
+  const savedReplies = useSavedReplyPicker({
+    reply, setReply, input: inputRef, isAdmin, disabled: sending,
+    values: {
+      nome: threadTools.data?.placeholders.nome || thread?.visitor?.display_name || thread?.visitor_name,
+      azienda: threadTools.data?.placeholders.azienda,
+      riferimento: threadTools.data?.placeholders.riferimento || supportCase.data?.reference,
+      operatore: replyProfile?.profile_name || inboxTools.state?.operator || selfName,
+    },
+  });
+  const savedRepliesKey = savedReplies.onKeyDown;
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      // While the saved replies are open, the arrows, Enter and Esc are the list's.
+      if (savedRepliesKey(e)) return;
       if (isSendShortcut(e)) {
         e.preventDefault();
         void handleSend();
       }
     },
-    [handleSend]
+    [handleSend, savedRepliesKey]
   );
 
   const startEditingTitle = useCallback(() => {
@@ -529,6 +615,9 @@ function ConversationDetailView({
 
       {error && <ErrorBanner message={error} />}
 
+      {inboxTools.state?.available && threadTools.data && !staleFrom && (
+        <ThreadTags tags={threadTools.data.tags} busy={threadTools.busy} onAdd={threadTools.addTag} onRemove={threadTools.removeTag} />
+      )}
       {supportCase.data && !staleFrom && (
         <CaseBar
           data={supportCase.data}
@@ -537,6 +626,18 @@ function ConversationDetailView({
           busy={supportCase.busy}
           onAssign={supportCase.assign}
           onAddNote={supportCase.addNote}
+          conversationId={thread?.id}
+          onTeamChanged={supportCase.refresh}
+        />
+      )}
+      {threadTools.data?.csat && !staleFrom && <CsatLine csat={threadTools.data.csat} />}
+      {copilot.state?.available && copilot.state.summary && !staleFrom && (
+        <CopilotSummaryBlock
+          summary={copilot.state.summary}
+          busy={copilot.busy}
+          capReached={!!copilot.state.cap?.reached}
+          onWrite={copilot.writeSummary}
+          onSave={copilot.saveSummary}
         />
       )}
 
@@ -569,15 +670,23 @@ function ConversationDetailView({
           ) : (
             messages.map((msg, i) => {
               const mail = view.mail.get(msg.id);
+              const display = shown.get(msg.id);
+              const side = msg.role === "user" ? "visitor" : "team";
               return (
                 <Fragment key={msg.id}>
                   {i === 0 && extras(view.leading)}
                   {(i === 0 || dayKeys[i] !== dayKeys[i - 1]) && <p className="ar-thread-day">{dayLabel(msg.created_at, t)}</p>}
-                  <MessageBubble message={msg} visitor={thread.visitor} visitorLabel={name} botName={bot} />
+                  <MessageBubble
+                    message={display && display.kind !== "plain" ? { ...msg, content: display.text } : msg}
+                    visitor={thread.visitor} visitorLabel={name} botName={bot}
+                  />
+                  {display && display.kind !== "plain" && (
+                    <CopilotMessageNote kind={display.kind} side={side} language={visitorLanguage} onFlip={() => flip(msg.id)} />
+                  )}
                   {mail && (
                     <CaseMailState
                       email={mail}
-                      side={msg.role === "user" ? "visitor" : "team"}
+                      side={side}
                       busy={supportCase.busy}
                       onResend={supportCase.resend}
                     />
@@ -649,6 +758,28 @@ function ConversationDetailView({
                 </span>
               </div>
             )}
+            <CopilotBar
+              state={copilot.state}
+              busy={copilot.busy}
+              translating={copilot.translating}
+              canSuggest={hasVisitorMessage}
+              showUpsellAction={isAdmin}
+              onSuggest={() => void handleSuggest()}
+              onSummarise={() => void copilot.writeSummary()}
+              onUpsell={() => setCopilotUpsell((open) => !open)}
+            />
+            {copilotUpsell && copilot.state && !copilot.state.available && <CopilotUpsell />}
+            {suggestion && <SuggestionCard suggestion={suggestion} onUse={useSuggestion} onDiscard={() => setSuggestion(null)} />}
+            {replyPreview && (
+              <TranslationPreview
+                preview={replyPreview}
+                sending={sending}
+                onSend={() => { if (replyPreview.text) void deliver(replyPreview.text); }}
+                onSendAsIs={() => void deliver()}
+                onEdit={() => { setReplyPreview(null); inputRef.current?.focus(); }}
+              />
+            )}
+            {savedReplies.panel}
             {/* While a reply is on its way its files show in the pending bubble. */}
             {!sending && <AttachmentDraftList draft={attachments} />}
             <textarea
@@ -695,6 +826,7 @@ function ConversationDetailView({
               )}
               <span className="ar-composer-spacer" />
               <span className="ar-composer-hint">{tf(t, "inboxPage.composer.hint", { keys: sendKeys })}</span>
+              {savedReplies.button}
               <AttachmentPicker draft={attachments} disabled={sending} />
               <button
                 type="button"

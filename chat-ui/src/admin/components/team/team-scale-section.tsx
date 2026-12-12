@@ -1,0 +1,437 @@
+/**
+ * Impostazioni > Team, the Business part (team scale, 0.7.0): who gets a case when it opens
+ * (the routing switch, the site's topics, what each person speaks and handles), the hours the
+ * team works and its closed days, and the two targets with their warning. One save for the
+ * settings; a person's ticks are saved as they are made.
+ *
+ * On another plan an administrator sees one note with what Business adds; nothing is asked.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { ArrowRight, Loader2, Plus, Trash2, Users, X } from "@/components/icons";
+import { useApp } from "@/admin/app-context";
+import { errorText, saveErrorText } from "@/admin/lib/api";
+import { interpolate } from "@/admin/lib/i18n";
+import { useNavigate } from "@/admin/lib/nav-context";
+import { getLocale } from "@/admin/lib/datetime";
+import { supportTeamAvailable } from "@/admin/lib/support-team";
+import { dayProblem, readDay, writeDay, type DayHours } from "@/admin/lib/week-hours";
+import { HoursEditor, hoursProblemKey } from "@/admin/components/content/hours-editor";
+import { Group, IconButton, Row, SelectPill, Status, Toggle } from "@/admin/components/shared/kit";
+import { useTeamState, type MemberPatch } from "@/admin/hooks/use-team";
+import {
+  EMPTY_SETTINGS, WEEKDAYS, cleanHolidays, joinMinutes, languageName, languageOptions, settingsProblem, splitKeywords,
+  splitMinutes, teamRows, type HoursMode, type SpanUnit, type TeamSettings, type TeamTopic, type TopicTargets, type Weekday,
+} from "./team-model";
+import "@/admin/components/assistant/assistant.css"; // .as-week (the hours editor)
+import "@/admin/components/settings/impostazioni.css"; // .ars-upsell
+import "./team.css";
+
+const DAY_KEYS: Record<Weekday, string> = {
+  mon: "conversions.monday", tue: "conversions.tuesday", wed: "conversions.wednesday", thu: "conversions.thursday",
+  fri: "conversions.friday", sat: "conversions.saturday", sun: "conversions.sunday",
+};
+const WARNINGS = [50, 60, 70, 75, 80, 90];
+
+/** What Business adds, for an administrator of a site on another plan. */
+export function TeamScalePlanNote() {
+  const { t } = useApp();
+  const navigate = useNavigate();
+  return (
+    <div className="ars-upsell" data-testid="team-scale-plan-note">
+      <div>
+        <b className="flex items-center gap-2">
+          <Users className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+          {t("teamScale.upsell.title")}
+        </b>
+        <p>{t("teamScale.upsell.body")}</p>
+      </div>
+      <span>
+        <Button onClick={() => navigate("impostazioni/piano")}>
+          {t("teamScale.upsell.cta")}
+          <ArrowRight className="size-4" />
+        </Button>
+      </span>
+    </div>
+  );
+}
+
+/** A duration typed as a number and a unit. */
+function SpanField({ id, label, minutes, onChange }: {
+  id: string;
+  label: string;
+  minutes: number | null;
+  onChange: (minutes: number | null) => void;
+}) {
+  const { t } = useApp();
+  const start = splitMinutes(minutes);
+  const [value, setValue] = useState(start.value);
+  const [unit, setUnit] = useState<SpanUnit>(start.unit);
+  // The saved value came back different (a reload, a topic removed): show it.
+  useEffect(() => {
+    if (joinMinutes(value, unit) !== (minutes ?? null)) {
+      const next = splitMinutes(minutes);
+      setValue(next.value);
+      setUnit(next.unit);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [minutes]);
+  return (
+    <span className="ar-team-span">
+      <input
+        id={id}
+        className="ar-team-input"
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        maxLength={5}
+        placeholder={t("teamScale.targets.none")}
+        aria-label={label}
+        value={value}
+        onChange={(e) => { setValue(e.target.value); onChange(joinMinutes(e.target.value, unit)); }}
+      />
+      <SelectPill
+        aria-label={interpolate(t("teamScale.targets.unitOf"), { label })}
+        value={unit}
+        onValueChange={(next) => { setUnit(next); onChange(joinMinutes(value, next)); }}
+        options={[{ value: "minutes", label: t("teamScale.targets.minutes") }, { value: "hours", label: t("teamScale.targets.hours") }]}
+      />
+    </span>
+  );
+}
+
+function Ticks({ legend, options, ticked, disabled, onToggle }: {
+  legend: string;
+  options: { value: string; label: string }[];
+  ticked: string[];
+  disabled: boolean;
+  onToggle: (value: string) => void;
+}) {
+  return (
+    <fieldset className="ar-team-ticks">
+      <legend>{legend}</legend>
+      <div>
+        {options.map((option) => (
+          <button key={option.value} type="button" className="ar-team-tick ark-focus" aria-pressed={ticked.includes(option.value)}
+            disabled={disabled} onClick={() => onToggle(option.value)}>
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+const toggled = (list: string[], value: string) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
+
+export function TeamScaleSection() {
+  const { t, licenseTier, isAdmin } = useApp();
+  const planAllows = supportTeamAvailable(licenseTier);
+  if (!isAdmin) return null;
+  if (!planAllows) return <TeamScalePlanNote />;
+  return <TeamScaleSettings t={t} />;
+}
+
+function TeamScaleSettings({ t }: { t: (key: string) => string }) {
+  const { state, loading, failed, reload, saveSettings, saveMember } = useTeamState();
+  const [draft, setDraft] = useState<TeamSettings>(EMPTY_SETTINGS);
+  const [week, setWeek] = useState<Record<Weekday, DayHours>>(() => weekOf(EMPTY_SETTINGS));
+  const [saved, setSaved] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [busyMember, setBusyMember] = useState<number | null>(null);
+  const [holiday, setHoliday] = useState("");
+  const [shownLanguages, setShownLanguages] = useState<number | null>(null);
+  const locale = getLocale();
+
+  const settings = state?.settings;
+  useEffect(() => {
+    if (!settings) return;
+    setDraft(settings);
+    setWeek(weekOf(settings));
+    setSaved(JSON.stringify(settings));
+  }, [settings]);
+
+  const body = useMemo<TeamSettings>(() => ({
+    ...draft,
+    hours: {
+      ...draft.hours,
+      week: Object.fromEntries(WEEKDAYS.map((day) => [day, writeDay(week[day])])) as Record<Weekday, string>,
+      holidays: cleanHolidays(draft.hours.holidays),
+    },
+  }), [draft, week]);
+  const dirty = !!settings && JSON.stringify(body) !== saved;
+  const hoursProblem = draft.hours.mode === "custom"
+    ? WEEKDAYS.map((day) => dayProblem(week[day])).find(Boolean) ?? (WEEKDAYS.every((day) => !week[day].open) ? "empty" : null)
+    : null;
+  const problem = settingsProblem(draft) ?? (hoursProblem ? hoursProblemKey(hoursProblem) : null);
+
+  if (state && state.available === false) return <TeamScalePlanNote />;
+  if (loading && !state) {
+    return <Group label={t("teamScale.routing.title")}><Row label={t("messages.loading")} /></Group>;
+  }
+  if (failed || !state || !settings) {
+    return (
+      <Group label={t("teamScale.routing.title")}>
+        <Row label={t("teamScale.errors.load")}>
+          <Button variant="secondary" onClick={() => void reload()}>{t("common.retry")}</Button>
+        </Row>
+      </Group>
+    );
+  }
+
+  const patch = (next: Partial<TeamSettings>) => setDraft((prev) => ({ ...prev, ...next }));
+  const setTopic = (index: number, next: Partial<TeamTopic>) =>
+    patch({ topics: draft.topics.map((topic, i) => (i === index ? { ...topic, ...next } : topic)) });
+  const setTargets = (next: Partial<TeamSettings["targets"]>) => patch({ targets: { ...draft.targets, ...next } });
+  const setTopicTarget = (id: string, next: Partial<TopicTargets>) => {
+    const before = draft.targets.by_topic[id] ?? { first_reply_minutes: null, resolution_minutes: null };
+    setTargets({ by_topic: { ...draft.targets.by_topic, [id]: { ...before, ...next } } });
+  };
+
+  const save = async () => {
+    if (problem || saving) return;
+    setSaving(true);
+    try {
+      await saveSettings(body);
+      toast.success(t("teamScale.saved"));
+    } catch (err) {
+      toast.error(saveErrorText(err, t("teamScale.errors.save")));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const rows = teamRows(state);
+  const savedTopics = settings.topics.filter((topic) => topic.id);
+  const tick = async (wpUserId: number, next: MemberPatch) => {
+    setBusyMember(wpUserId);
+    try {
+      await saveMember(wpUserId, next);
+    } catch (err) {
+      toast.error(errorText(err, t("teamScale.errors.member")));
+    } finally {
+      setBusyMember(null);
+    }
+  };
+  const addHoliday = () => {
+    if (!holiday) return;
+    patch({ hours: { ...draft.hours, holidays: cleanHolidays([...draft.hours.holidays, holiday]) } });
+    setHoliday("");
+  };
+  const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const modes: { value: HoursMode; label: string; disabled?: boolean }[] = [
+    { value: "always", label: t("teamScale.hours.always") },
+    { value: "business", label: t("teamScale.hours.business"), disabled: !state.business_hours_set && draft.hours.mode !== "business" },
+    { value: "custom", label: t("teamScale.hours.custom") },
+  ];
+
+  return (
+    <div className="flex flex-col gap-6" data-testid="team-scale-settings">
+      {/* ─── Routing ─── */}
+      <Group label={t("teamScale.routing.title")}>
+        <Row label={t("teamScale.routing.switch")} description={t("teamScale.routing.switchDesc")} htmlFor="team-routing-switch">
+          <Toggle id="team-routing-switch" checked={draft.routing_enabled} onCheckedChange={(routing_enabled) => patch({ routing_enabled })} />
+        </Row>
+        <div className="ar-team-block">
+          <h3 className="ar-team-sub">{t("teamScale.topics.title")}</h3>
+          <p className="ar-team-hint">{t("teamScale.topics.hint")}</p>
+          {draft.topics.length > 0 && (
+            <ul className="ar-team-topics" data-testid="team-topics">
+              {draft.topics.map((topic, index) => (
+                <li key={topic.id ?? `new-${index}`}>
+                  <input className="ar-team-input" type="text" maxLength={40} value={topic.name}
+                    aria-label={interpolate(t("teamScale.topics.nameOf"), { n: index + 1 })}
+                    placeholder={t("teamScale.topics.namePlaceholder")}
+                    aria-invalid={!topic.name.trim() || undefined}
+                    onChange={(e) => setTopic(index, { name: e.target.value })} />
+                  <input className="ar-team-input" type="text" defaultValue={topic.keywords.join(", ")}
+                    key={`${topic.id ?? index}-${saved.length}`}
+                    aria-label={interpolate(t("teamScale.topics.wordsOf"), { name: topic.name || index + 1 })}
+                    placeholder={t("teamScale.topics.wordsPlaceholder")}
+                    onChange={(e) => setTopic(index, { keywords: splitKeywords(e.target.value) })} />
+                  <IconButton icon={Trash2} size="sm" label={interpolate(t("teamScale.topics.remove"), { name: topic.name || index + 1 })}
+                    onClick={() => patch({ topics: draft.topics.filter((_, i) => i !== index) })} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <div>
+            <Button variant="secondary" size="sm" disabled={draft.topics.length >= 12}
+              onClick={() => patch({ topics: [...draft.topics, { name: "", keywords: [] }] })}>
+              <Plus className="size-4" />
+              {t("teamScale.topics.add")}
+            </Button>
+          </div>
+        </div>
+        <div>
+          <div className="ar-team-block" style={{ paddingBottom: 0 }}>
+            <h3 className="ar-team-sub">{t("teamScale.people.title")}</h3>
+            <p className="ar-team-hint">{t("teamScale.people.hint")}</p>
+          </div>
+          {rows.length === 0 ? (
+            <div className="ar-team-block"><p>{t("teamScale.people.none")}</p></div>
+          ) : (
+            <ul className="ar-team-people" data-testid="team-people">
+              {rows.map((row) => {
+                const busy = busyMember === row.wp_user_id;
+                const current: MemberPatch = { languages: row.languages, topics: row.topics, auto_assign: row.auto_assign };
+                const all = languageOptions(state.site_language, row.languages);
+                const languages = shownLanguages === row.wp_user_id ? all : all.filter((code, i) => i < 4 || row.languages.includes(code));
+                const switchId = `team-auto-${row.wp_user_id}`;
+                return (
+                  <li key={row.wp_user_id} className="ar-team-person" data-testid={`team-person-${row.wp_user_id}`}>
+                    <div className="ar-team-person-head">
+                      <span className="ar-team-person-name">{row.name || `#${row.wp_user_id}`}</span>
+                      <Status tone={row.online ? "accent" : "mute"}>{t(row.online ? "teamScale.people.online" : "teamScale.people.offline")}</Status>
+                      <span className="ar-team-person-meta">
+                        {row.open_cases === 1 ? t("teamScale.people.openOne") : interpolate(t("teamScale.people.openMany"), { n: row.open_cases })}
+                      </span>
+                      <span className="ar-team-person-switch">
+                        <label htmlFor={switchId}>{t("teamScale.people.takes")}</label>
+                        <Toggle id={switchId} checked={row.auto_assign} disabled={busy}
+                          onCheckedChange={(auto_assign) => void tick(row.wp_user_id, { ...current, auto_assign })} />
+                      </span>
+                    </div>
+                    {row.auto_assign && (
+                      <>
+                        <Ticks legend={row.languages.length ? t("teamScale.people.languages") : t("teamScale.people.languagesAny")}
+                          disabled={busy} ticked={row.languages}
+                          options={[
+                            ...languages.map((code) => ({ value: code, label: languageName(code, locale) })),
+                            ...(languages.length < all.length ? [{ value: "+", label: t("teamScale.people.moreLanguages") }] : []),
+                          ]}
+                          onToggle={(code) => (code === "+" ? setShownLanguages(row.wp_user_id)
+                            : void tick(row.wp_user_id, { ...current, languages: toggled(row.languages, code) }))} />
+                        {savedTopics.length > 0 && (
+                          <Ticks legend={row.topics.length ? t("teamScale.people.topics") : t("teamScale.people.topicsAny")}
+                            disabled={busy} ticked={row.topics}
+                            options={savedTopics.map((topic) => ({ value: topic.id!, label: topic.name }))}
+                            onToggle={(id) => void tick(row.wp_user_id, { ...current, topics: toggled(row.topics, id) })} />
+                        )}
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </Group>
+
+      {/* ─── Hours ─── */}
+      <Group label={t("teamScale.hours.title")}>
+        <Row label={t("teamScale.hours.mode")}
+          description={interpolate(t(`teamScale.hours.${draft.hours.mode}Desc`), { timezone: state.timezone ?? "" })}>
+          <SelectPill aria-label={t("teamScale.hours.mode")} value={draft.hours.mode} options={modes}
+            onValueChange={(mode) => patch({ hours: { ...draft.hours, mode } })} />
+        </Row>
+        {draft.hours.mode === "business" && !state.business_hours_set && (
+          <div className="ar-team-block"><p role="status">{t("teamScale.hours.businessMissing")}</p></div>
+        )}
+        {draft.hours.mode === "custom" && (
+          <div className="ar-team-week">
+            <span id="as-hours-title" className="sr-only">{t("teamScale.hours.weekLabel")}</span>
+            <HoursEditor
+              days={WEEKDAYS.map((day) => ({ key: day, label: t(DAY_KEYS[day]) }))}
+              value={week}
+              onChange={(day, next) => setWeek((prev) => ({ ...prev, [day]: next }))}
+              t={t}
+            />
+          </div>
+        )}
+        {draft.hours.mode !== "always" && (
+          <div className="ar-team-block">
+            <h3 className="ar-team-sub">{t("teamScale.hours.holidays")}</h3>
+            <p className="ar-team-hint">{t("teamScale.hours.holidaysHint")}</p>
+            {draft.hours.holidays.length > 0 && (
+              <ul className="ar-team-days" data-testid="team-holidays">
+                {draft.hours.holidays.map((day) => (
+                  <li key={day}>
+                    {longDay(day)}
+                    <button type="button" className="ark-focus" aria-label={interpolate(t("teamScale.hours.holidayRemove"), { day: longDay(day) })}
+                      onClick={() => patch({ hours: { ...draft.hours, holidays: draft.hours.holidays.filter((item) => item !== day) } })}>
+                      <X aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="ar-team-inline">
+              <input className="ar-team-input" type="date" value={holiday} aria-label={t("teamScale.hours.holidayDay")}
+                onChange={(e) => setHoliday(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addHoliday(); } }} />
+              <Button variant="secondary" size="sm" disabled={!holiday || draft.hours.holidays.length >= 60} onClick={addHoliday}>
+                <Plus className="size-4" />
+                {t("teamScale.hours.holidayAdd")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Group>
+
+      {/* ─── Targets ─── */}
+      <Group label={t("teamScale.targets.title")}>
+        <Row label={t("teamScale.targets.firstReply")} description={t("teamScale.targets.firstReplyDesc")} htmlFor="team-target-first">
+          <SpanField id="team-target-first" label={t("teamScale.targets.firstReply")} minutes={draft.targets.first_reply_minutes}
+            onChange={(first_reply_minutes) => setTargets({ first_reply_minutes })} />
+        </Row>
+        <Row label={t("teamScale.targets.resolution")} description={t("teamScale.targets.resolutionDesc")} htmlFor="team-target-resolution">
+          <SpanField id="team-target-resolution" label={t("teamScale.targets.resolution")} minutes={draft.targets.resolution_minutes}
+            onChange={(resolution_minutes) => setTargets({ resolution_minutes })} />
+        </Row>
+        <Row label={t("teamScale.targets.warning")} description={t("teamScale.targets.warningDesc")}>
+          <SelectPill aria-label={t("teamScale.targets.warning")} value={String(draft.targets.warning_percent)}
+            onValueChange={(value) => setTargets({ warning_percent: Number(value) })}
+            options={[...new Set([...WARNINGS, draft.targets.warning_percent])].sort((a, b) => a - b)
+              .map((n) => ({ value: String(n), label: interpolate(t("teamScale.targets.warningAt"), { n }) }))} />
+        </Row>
+        {savedTopics.length > 0 && (
+          <Row label={t("teamScale.targets.advanced")} description={t("teamScale.targets.advancedDesc")} htmlFor="team-targets-advanced">
+            <Toggle id="team-targets-advanced" checked={draft.targets.advanced} onCheckedChange={(advanced) => setTargets({ advanced })} />
+          </Row>
+        )}
+        {draft.targets.advanced && savedTopics.length > 0 && (
+          <div className="ar-team-block" data-testid="team-targets-by-topic">
+            <p className="ar-team-hint">{t("teamScale.targets.byTopicHint")}</p>
+            <div className="ar-team-bytopic">
+              <span className="ar-team-th">{t("teamScale.targets.topic")}</span>
+              <span className="ar-team-th">{t("teamScale.targets.firstReply")}</span>
+              <span className="ar-team-th">{t("teamScale.targets.resolution")}</span>
+              {savedTopics.map((topic) => {
+                const own = draft.targets.by_topic[topic.id!];
+                return [
+                  <span key={`${topic.id}-n`} className="ar-team-topicname">{topic.name}</span>,
+                  // A phone stacks the two fields: each then carries its column's name (team.css).
+                  <span key={`${topic.id}-f`} className="ar-team-cell" data-label={t("teamScale.targets.firstReply")}>
+                    <SpanField id={`team-target-first-${topic.id}`}
+                      label={interpolate(t("teamScale.targets.firstReplyOf"), { name: topic.name })}
+                      minutes={own?.first_reply_minutes ?? null} onChange={(first_reply_minutes) => setTopicTarget(topic.id!, { first_reply_minutes })} />
+                  </span>,
+                  <span key={`${topic.id}-r`} className="ar-team-cell" data-label={t("teamScale.targets.resolution")}>
+                    <SpanField id={`team-target-resolution-${topic.id}`}
+                      label={interpolate(t("teamScale.targets.resolutionOf"), { name: topic.name })}
+                      minutes={own?.resolution_minutes ?? null} onChange={(resolution_minutes) => setTopicTarget(topic.id!, { resolution_minutes })} />
+                  </span>,
+                ];
+              })}
+            </div>
+          </div>
+        )}
+      </Group>
+
+      <div className="ar-team-save">
+        {problem ? <span role="alert">{t(problem)}</span>
+          : <span>{dirty ? t("teamScale.unsaved") : state.open_now === false ? t("teamScale.hours.closedNow") : ""}</span>}
+        <Button onClick={() => void save()} disabled={!dirty || saving || !!problem} data-testid="team-scale-save">
+          {saving && <Loader2 className="size-4 animate-spin" />}
+          {t("teamScale.save")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function weekOf(settings: TeamSettings): Record<Weekday, DayHours> {
+  return Object.fromEntries(WEEKDAYS.map((day) => [day, readDay(settings.hours.week?.[day])])) as Record<Weekday, DayHours>;
+}

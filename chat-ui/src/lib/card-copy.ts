@@ -152,6 +152,19 @@ const IT = {
   feedbackThanks: "Grazie, l'abbiamo girato al team",
   feedbackError: "Feedback non inviato, riprova",
 
+  // The satisfaction question after a resolved case
+  csatVoteLabel: (score: number) => `Voto ${score} su 5`,
+  csatLow: "Male",
+  csatHigh: "Benissimo",
+  csatNotNow: "Non ora",
+  csatThanks: "Grazie della risposta",
+  csatVoted: (score: number) => `Hai votato ${score} su 5.`,
+  csatChange: "Cambia",
+  csatCommentPlaceholder: "Vuoi aggiungere un commento?",
+  csatCommentLabel: "Commento facoltativo",
+  csatCommentSend: "Invia il commento",
+  csatError: "Risposta non salvata, riprova",
+
   // Answer ratings (thumbs)
   rateUp: "Risposta utile",
   rateDown: "Risposta non utile",
@@ -367,6 +380,18 @@ const EN: CardCopy = {
       : `I'd like to leave feedback on the chat: ${comment}`,
   feedbackThanks: "Thanks, we passed it on to the team",
   feedbackError: "Feedback not sent, try again",
+
+  csatVoteLabel: (score: number) => `${score} out of 5`,
+  csatLow: "Bad",
+  csatHigh: "Great",
+  csatNotNow: "Not now",
+  csatThanks: "Thanks for your answer",
+  csatVoted: (score: number) => `You voted ${score} out of 5.`,
+  csatChange: "Change",
+  csatCommentPlaceholder: "Would you like to add a comment?",
+  csatCommentLabel: "Optional comment",
+  csatCommentSend: "Send the comment",
+  csatError: "Answer not saved, try again",
 
   rateUp: "Helpful answer",
   rateDown: "Not helpful",

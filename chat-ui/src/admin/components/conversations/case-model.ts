@@ -6,6 +6,8 @@
  */
 import { parseApiDate } from "@/admin/lib/datetime";
 
+import type { CaseTeam } from "@/admin/components/team/team-model";
+
 export type CaseState = "new" | "open" | "waiting_customer" | "resolved";
 export type ReplyVia = "chat" | "email";
 
@@ -44,6 +46,8 @@ export interface SupportCase {
   /** Where a reply written now goes when the operator does not choose. */
   reply_channel?: ReplyVia;
   timeline?: CaseTimelineItem[];
+  /** Business: the case's topic, its targets and why the routing left it without an owner. */
+  team?: CaseTeam | null;
 }
 
 export interface CaseNote { id: number; content: string; author: string | null; created_at: string }

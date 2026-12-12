@@ -10,6 +10,7 @@ import { Loader2 } from "@/components/icons";
 import { Row, Status } from "@/admin/components/shared/kit";
 import { ConnectionActions, SELECT_CLASS, reason, usePoll } from "./integration-row-shared";
 import "./impostazioni.css";
+import { IntegrationLogo } from "./integration-logos";
 
 /** The connection as the API gives it (app/integrations/calendly_schemas.py); never the token. */
 export interface CalendlyConnection {
@@ -81,7 +82,7 @@ export function CalendlyRow() {
 
   if (!state.available || (!state.oauth_available && !state.connected)) {
     return (
-      <Row label="Calendly" description={t("calendly.soonBody")}>
+      <Row leading={<IntegrationLogo name="calendly" />} label="Calendly" description={t("calendly.soonBody")}>
         <span className="ars-chip" data-testid="calendly-soon">{t("calendly.soon")}</span>
       </Row>
     );
@@ -99,6 +100,7 @@ export function CalendlyRow() {
   return (
     <>
       <Row
+        leading={<IntegrationLogo name="calendly" />}
         label="Calendly"
         description={
           <>

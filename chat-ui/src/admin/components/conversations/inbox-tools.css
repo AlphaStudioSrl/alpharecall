@@ -1,0 +1,298 @@
+/* Inbox tools in Messaggi: saved replies, tags, the satisfaction answer. Fills, no borders, no coloured rings. */
+
+/* ─── Saved replies: the panel above the composer's box ─── */
+#alpharecall-admin-app .ar-replies {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--ar-fill);
+  min-width: 0;
+}
+#alpharecall-admin-app .ar-replies-head { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 4px; font-size: 12px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-replies-head b { font-size: 12.5px; font-weight: 600; color: var(--ar-ink); flex: none; }
+#alpharecall-admin-app .ar-replies-head > span { min-width: 0; }
+#alpharecall-admin-app .ar-replies-search { margin-left: auto; flex: 0 1 220px; min-width: 0; height: 30px; background: var(--ar-panel); }
+#alpharecall-admin-app .ar-replies-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 208px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+#alpharecall-admin-app .ar-replies-list::-webkit-scrollbar { display: none; }
+#alpharecall-admin-app .ar-replies-list li { margin: 0; }
+#alpharecall-admin-app .ar-replies-list button {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ar-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+#alpharecall-admin-app .ar-replies-list button[data-active] { background: var(--ar-panel); }
+#alpharecall-admin-app .ar-replies-list button b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#alpharecall-admin-app .ar-replies-list button span { font-size: 12px; color: var(--ar-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#alpharecall-admin-app .ar-replies-empty { margin: 0; padding: 6px 4px; font-size: 12.5px; line-height: 1.45; color: var(--ar-ink-2); overflow-wrap: anywhere; }
+#alpharecall-admin-app .ar-replies-foot { display: flex; align-items: center; gap: 8px; min-height: 28px; padding-left: 4px; font-size: 11.5px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-replies-foot > span { flex: 1; min-width: 0; }
+#alpharecall-admin-app .ar-composer .ar-replies-btn { flex: none; width: 30px; height: 30px; border-radius: 9px; }
+#alpharecall-admin-app .ar-composer .ar-replies-btn[aria-expanded="true"] { background: hsl(var(--ar-control)); color: var(--ar-ink); }
+#alpharecall-admin-app .ar-composer .ars-upsell.ar-tools-upsell { background: var(--ar-fill); padding: 14px 16px; border-radius: 12px; }
+
+/* ─── A conversation's tags, under its head ─── */
+#alpharecall-admin-app .ar-tags {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 18px 8px;
+  min-width: 0;
+}
+#alpharecall-admin-app .ar-tags-icon { width: 13px; height: 13px; flex: none; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px 3px 2px 10px;
+  border-radius: 999px;
+  background: var(--ar-fill);
+  color: var(--ar-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#alpharecall-admin-app .ar-tag button {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--ar-ink-3);
+  cursor: pointer;
+}
+#alpharecall-admin-app .ar-tag button:hover:not(:disabled) { color: var(--ar-ink); background: var(--ar-fill-2); }
+#alpharecall-admin-app .ar-tag button :is(svg, .ar-aicon) { width: 12px; height: 12px; }
+#alpharecall-admin-app .ar-tags-add {
+  appearance: none;
+  border: 0;
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ar-ink-3);
+  cursor: pointer;
+}
+#alpharecall-admin-app .ar-tags-add:hover { color: var(--ar-ink); background: var(--ar-fill); }
+#alpharecall-admin-app .ar-tags-add :is(svg, .ar-aicon) { width: 13px; height: 13px; }
+
+/* The popover lives in a portal. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-pop { display: flex; flex-direction: column; gap: 6px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-pop form { margin: 0; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-input,
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-input {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--ar-fill);
+  color: var(--ar-ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) :is(.ar-tags-input, .ar-tools-input):focus { background: var(--ar-fill-2); outline: 0; box-shadow: none; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 176px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-choices::-webkit-scrollbar { display: none; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-choices li { margin: 0; }
+:is(#alpharecall-admin-app, [data-ar-portal]) :is(.ar-tags-choices button, .ar-tags-create, .ar-tags-manage) {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ar-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) :is(.ar-tags-choices button, .ar-tags-create, .ar-tags-manage):hover:not(:disabled) { background: hsl(var(--ar-control)); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-create :is(svg, .ar-aicon) { width: 13px; height: 13px; flex: none; color: var(--ar-ink-3); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-manage { color: var(--ar-ink-2); font-size: 12px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-none { margin: 0; padding: 4px 9px; font-size: 12px; line-height: 1.45; color: var(--ar-ink-3); }
+
+/* ─── The list: a row's tags and why the search found it ─── */
+/* The tags take their own line under the status: the status and the unread count keep theirs. */
+#alpharecall-admin-app .ar-inbox-item-foot:has(.ar-row-tags) { flex-wrap: wrap; row-gap: 5px; }
+#alpharecall-admin-app .ar-row-tags { order: 3; flex: 0 0 100%; display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; }
+#alpharecall-admin-app .ar-row-tag {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 130px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ar-fill-2);
+  color: var(--ar-ink-2);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#alpharecall-admin-app .ar-row-tag-more { flex: none; }
+#alpharecall-admin-app .ar-match mark { background: var(--ar-warn-soft); color: var(--ar-ink); border-radius: 3px; padding: 0 1px; font-weight: 600; }
+#alpharecall-admin-app .ar-match-kind { color: var(--ar-ink-3); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-filter-tags { max-height: 190px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-filter-tags::-webkit-scrollbar { display: none; }
+
+/* ─── The customer's answer, under the case strip ─── */
+#alpharecall-admin-app .ar-csat {
+  flex: none;
+  margin: 0 18px 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--ar-fill);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--ar-ink-2);
+  min-width: 0;
+}
+#alpharecall-admin-app .ar-csat b { font-weight: 600; color: var(--ar-ink); }
+#alpharecall-admin-app .ar-csat-answer { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+#alpharecall-admin-app .ar-csat-answer > span { color: var(--ar-ink); }
+#alpharecall-admin-app .ar-csat-answer > .ar-csat-when { color: var(--ar-ink-3); font-size: 12px; margin-left: auto; }
+#alpharecall-admin-app .ar-csat-stars { display: inline-flex; gap: 1px; }
+#alpharecall-admin-app .ar-csat-stars :is(svg, .ar-aicon) { width: 13px; height: 13px; color: var(--ar-ink-3); opacity: 0.45; }
+#alpharecall-admin-app .ar-csat-stars :is(svg, .ar-aicon)[data-on] { color: var(--ar-ink); fill: currentColor; opacity: 1; }
+#alpharecall-admin-app .ar-csat-comment {
+  margin: 0;
+  color: var(--ar-ink);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 96px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+#alpharecall-admin-app .ar-csat-comment::-webkit-scrollbar { display: none; }
+#alpharecall-admin-app .ar-csat-wait { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; line-height: 1.45; }
+
+/* ─── The administrator's dialog (a portal) ─── */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-dialog { display: flex; flex-direction: column; gap: 14px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-dialog .ark-seg { align-self: flex-start; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(46vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-list::-webkit-scrollbar { display: none; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-list > li {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px;
+  background: var(--ar-fill);
+  min-width: 0;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-item-text b { font-size: 13px; font-weight: 600; color: var(--ar-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-item-text span { font-size: 12px; color: var(--ar-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#alpharecall-admin-app, [data-ar-portal]) :is(.ar-tools-item-actions, .ar-tools-confirm) { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-empty { margin: 0; padding: 14px; border-radius: 12px; background: var(--ar-fill); font-size: 13px; line-height: 1.5; color: var(--ar-ink-2); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-hint { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ar-ink-3); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-actions .ar-tools-hint { margin-right: auto; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-form { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-form label { font-size: 12.5px; font-weight: 600; color: var(--ar-ink); margin-top: 4px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-form textarea { resize: vertical; min-height: 120px; max-height: 40vh; scrollbar-width: none; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-form textarea::-webkit-scrollbar { display: none; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-placeholders { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--ar-ink-2); margin-top: 2px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-placeholders button {
+  appearance: none;
+  border: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ar-fill);
+  color: var(--ar-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-placeholders button:hover { background: var(--ar-fill-2); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-form .ar-tools-actions { margin-top: 8px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-inline { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-list .ar-tools-inline .ar-tools-input { background: var(--ar-panel); }
+
+@media (max-width: 640px) {
+  #alpharecall-admin-app .ar-tags { margin: -2px 12px 6px; }
+  #alpharecall-admin-app .ar-csat { margin: 0 12px 6px; padding: 8px 10px; }
+  #alpharecall-admin-app .ar-csat-answer > .ar-csat-when { margin-left: 0; flex: 0 0 100%; }
+  #alpharecall-admin-app .ar-replies { padding: 8px; }
+  #alpharecall-admin-app .ar-replies-list { max-height: 148px; }
+  #alpharecall-admin-app .ar-replies-head > span { display: none; }
+  #alpharecall-admin-app .ar-replies-foot > span { display: none; }
+  #alpharecall-admin-app .ar-replies-foot { justify-content: flex-end; }
+}
+/* With a line of tags under it the status still shortens before the unread count moves. */
+#alpharecall-admin-app .ar-inbox-item-foot:has(.ar-row-tags) > :is(.ark-status, .ar-inbox-left) { flex: 0 1 auto; max-width: calc(100% - 44px); }

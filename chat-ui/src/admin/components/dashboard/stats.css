@@ -398,3 +398,14 @@
   #alpharecall-admin-app .ar-stats-insight-icon { margin-left: 0; margin-right: 0; }
   #alpharecall-admin-app .ar-stats-box-head h3 { flex-basis: 100%; }
 }
+
+/* ─── Customer satisfaction (inbox tools): the average with its denominator, then the votes ─── */
+#alpharecall-admin-app .ar-stats-csat-body { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 1.4fr); gap: 16px 32px; align-items: start; }
+#alpharecall-admin-app .ar-stats-csat-figure { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#alpharecall-admin-app .ar-stats-csat-average { margin: 0; display: flex; align-items: baseline; gap: 6px; color: var(--ar-ink-2); font-size: 14px; }
+#alpharecall-admin-app .ar-stats-csat-average b { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; color: var(--ar-ink); font-variant-numeric: tabular-nums; }
+#alpharecall-admin-app .ar-stats-csat-count { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-stats-csat .ar-stats-breakdown { gap: 8px; }
+@media (max-width: 640px) {
+  #alpharecall-admin-app .ar-stats-csat-body { grid-template-columns: minmax(0, 1fr); }
+}

@@ -15,7 +15,9 @@ import { PageHead, Group, Row, Status, IconButton } from "@/admin/components/sha
 import { WooCommerceRow } from "./woocommerce-row";
 import { CalendlyRow } from "./calendly-row";
 import { ZendeskRow } from "./zendesk-row";
+import { ZapierRow } from "./zapier-row";
 import "./impostazioni.css";
+import { IntegrationLogo } from "./integration-logos";
 
 /**
  * A row that shows a value and turns into a field when its pencil is pressed.
@@ -156,12 +158,13 @@ export function AdvancedSection({ footer }: { footer?: ReactNode }) {
           </Group>
 
           <Group label={t("advancedPage.integrationsGroup")}>
-            <Row label="Google Calendar" description={t("advancedPage.calendarDesc")}>
+            <Row leading={<IntegrationLogo name="google-calendar" />} label="Google Calendar" description={t("advancedPage.calendarDesc")}>
               <Button variant="secondary" onClick={() => navigate("assistente/carattere")}>{t("privacyPage.open")}</Button>
             </Row>
             <WooCommerceRow />
             <CalendlyRow />
             <ZendeskRow />
+            <ZapierRow />
           </Group>
         </div>
 

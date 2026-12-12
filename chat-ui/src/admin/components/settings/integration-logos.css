@@ -1,0 +1,12 @@
+/* Brand marks beside an integration's name (integration-logos.tsx): one size, no tile, never squeezed. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-int-logo {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: block;
+  overflow: visible;
+}
+/* Zendesk's mark is a single dark green: on the dark theme it takes the brand's white form. */
+:is(#alpharecall-admin-app, [data-ar-portal]):not([data-theme="light"]) .ar-int-logo-zendesk {
+  fill: #ffffff;
+}

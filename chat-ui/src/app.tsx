@@ -48,6 +48,7 @@ import { FeedbackSheet, feedbackAlreadySent, registerFeedbackSender } from "@/co
 import { registerMessageRatingSender } from "@/components/generative-ui/message-rating";
 import { registerRequestDraftSender } from "@/lib/request-draft-sender";
 import { registerHandoffContactSender, registerHandoffNewChat } from "@/lib/handoff-contact";
+import { clearVisitorCsat, readCsat, registerCsatSender, setVisitorCsat } from "@/lib/csat";
 import { sendVisitorPresence, useVisitorPresence } from "@/lib/visitor-presence";
 import { headerIdentity } from "@/lib/header-identity";
 import { AssistantAvatar } from "@/components/chat/presentation";
@@ -321,6 +322,8 @@ const useHumanPolling = ({
         if (!cancelled && !Array.isArray(data) && data?.status) {
           setConversationStatus(conversationId, String(data.status), data.handoff_contact ?? null);
         }
+        // The satisfaction question of a resolved case comes with the conversation's state.
+        if (!Array.isArray(data) && data && "csat" in data) setVisitorCsat(conversationId, data.csat);
         const messages = Array.isArray(data) ? data : data?.messages || [];
         let humanMessages = 0;
         let latestSeen = lastSeenRef.current;
@@ -1423,6 +1426,28 @@ export function App() {
         if (!response.ok) return { ok: false, status: response.status };
         const data = await response.json().catch(() => null);
         return { ok: true, stage: data?.stage === "sent" ? "sent" : "details" };
+      } catch {
+        return { ok: false, status: 0 };
+      }
+    });
+  }, [conversationId, deviceId, ensureFreshPublicSignature, ensureVisitorToken, restBase, visitorHeaders]);
+  // The satisfaction question after a resolved case: the vote, then the optional comment.
+  React.useEffect(() => {
+    clearVisitorCsat(conversationId);
+    if (!conversationId) return undefined;
+    return registerCsatSender(async (answer) => {
+      try {
+        await ensureFreshPublicSignature();
+        const token = await ensureVisitorToken();
+        if (!token) return { ok: false, status: 403 };
+        const response = await fetchWithChatSession(`${restBase}/visitor-csat`, (current) => ({
+          method: "POST",
+          headers: visitorHeaders(current, token),
+          body: JSON.stringify({ thread_id: conversationId, ...answer }),
+        }));
+        if (!response.ok) return { ok: false, status: response.status };
+        const data = await response.json().catch(() => null);
+        return { ok: true, csat: readCsat(data?.csat) };
       } catch {
         return { ok: false, status: 0 };
       }

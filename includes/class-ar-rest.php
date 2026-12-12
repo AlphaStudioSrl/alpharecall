@@ -43,7 +43,7 @@ class AlphaRecall_Rest
     /** Machine codes on every 429 body (app/errors.py): the client classifies by these, never by text. */
     private const RATE_LIMIT_CODES = ["rate_limited", "rate_limited_global", "quota_exceeded"];
     /** API 403 codes whose detail is written for the dashboard user (app/security.py, app/main.py). */
-    private const USER_FACING_403_CODES = ["support_team_plan_required", "support_profile_limit"];
+    private const USER_FACING_403_CODES = ["support_team_plan_required", "support_profile_limit", "copilot_plan_required", "copilot_cap_reached", "inbox_tools_plan_required", "team_scale_plan_required"];
     /** Seconds until the local limiter that refused this request admits it again. */
     private int $local_retry_after = 0;
 
@@ -532,6 +532,22 @@ class AlphaRecall_Rest
             "permission_callback" => [$this, "require_support"],
             "callback" => [$this, "chat_thread_counts"],
         ]);
+        // Team scale (0.7.0, Business): its routes live in class-ar-rest-team.php.
+        if (class_exists("AlphaRecall_Rest_Team")) {
+            AlphaRecall_Rest_Team::register($this);
+        }
+        // Inbox tools (0.7.0, every paid plan): its routes live in class-ar-rest-inbox-tools.php.
+        if (class_exists("AlphaRecall_Rest_Inbox_Tools")) {
+            AlphaRecall_Rest_Inbox_Tools::register($this);
+        }
+        // Addestramento > Qualità (0.6.0): its routes live in class-ar-rest-quality.php.
+        if (class_exists("AlphaRecall_Rest_Quality")) {
+            AlphaRecall_Rest_Quality::register($this);
+        }
+        // Zapier (0.7.0, Impostazioni > Avanzate): its routes live in class-ar-rest-zapier.php.
+        if (class_exists("AlphaRecall_Rest_Zapier")) {
+            AlphaRecall_Rest_Zapier::register($this);
+        }
         // The bell and the Inbox count in one request (notifications_summary).
         // Same permission as each route it stands for; those routes stay.
         register_rest_route("alpharecall/v1", "/notifications/summary", [
@@ -673,6 +689,17 @@ class AlphaRecall_Rest
             "methods" => "GET", "permission_callback" => [$this, "require_support"], "callback" => [$this, "get_conversation_orders"],
         ]);
 
+        // Staff copilot (Messaggi): suggested reply, handoff summary, translation both ways.
+        foreach ([
+            ["GET", "", "get_copilot"], ["POST", "/suggest", "copilot_suggest"],
+            ["POST", "/summary", "copilot_write_summary"], ["PUT", "/summary", "copilot_save_summary"],
+            ["POST", "/translate", "copilot_translate"], ["POST", "/translate-reply", "copilot_translate_reply"],
+            ["POST", "/originals", "copilot_keep_original"],
+        ] as [$copilot_method, $copilot_path, $copilot_callback]) {
+            register_rest_route("alpharecall/v1", "/chat-threads/(?P<id>\\d+)/copilot" . $copilot_path, [
+                "methods" => $copilot_method, "permission_callback" => [$this, "require_support"], "callback" => [$this, $copilot_callback],
+            ]);
+        }
         // Support cases (Messaggi): the case of a conversation, notes, ownership, e-mail resend.
         register_rest_route("alpharecall/v1", "/cases", [
             "methods" => "GET", "permission_callback" => [$this, "require_support"], "callback" => [$this, "list_cases"],
@@ -930,6 +957,12 @@ class AlphaRecall_Rest
             "methods" => "POST",
             "permission_callback" => [$this, "verify_public_request"],
             "callback" => [$this, "visitor_handoff_contact"],
+        ]);
+        // The satisfaction question after a resolved case: the visitor's vote and comment (0.7.0).
+        register_rest_route("alpharecall/v1", "/visitor-csat", [
+            "methods" => "POST",
+            "permission_callback" => [$this, "verify_public_request"],
+            "callback" => [$this, "visitor_csat"],
         ]);
         // Tells the operator a waiting chat was closed or replaced by a new one.
         register_rest_route("alpharecall/v1", "/visitor-presence", [
@@ -1722,6 +1755,13 @@ class AlphaRecall_Rest
         ["PATCH", "/chat-threads/(?P<id>\\d+)", "update_chat_thread", "require_support"],
         ["DELETE", "/chat-threads/(?P<id>\\d+)", "delete_chat_thread", "require_support"],
         ["GET", "/chat-threads/(?P<id>\\d+)/orders", "get_conversation_orders", "require_support"],
+        ["GET", "/chat-threads/(?P<id>\\d+)/copilot", "get_copilot", "require_support"],
+        ["POST", "/chat-threads/(?P<id>\\d+)/copilot/suggest", "copilot_suggest", "require_support"],
+        ["POST", "/chat-threads/(?P<id>\\d+)/copilot/summary", "copilot_write_summary", "require_support"],
+        ["PUT", "/chat-threads/(?P<id>\\d+)/copilot/summary", "copilot_save_summary", "require_support"],
+        ["POST", "/chat-threads/(?P<id>\\d+)/copilot/translate", "copilot_translate", "require_support"],
+        ["POST", "/chat-threads/(?P<id>\\d+)/copilot/translate-reply", "copilot_translate_reply", "require_support"],
+        ["POST", "/chat-threads/(?P<id>\\d+)/copilot/originals", "copilot_keep_original", "require_support"],
         ["GET", "/cases", "list_cases", "require_support"],
         ["GET", "/cases/assignees", "list_case_assignees", "require_support"],
         ["GET", "/cases/by-conversation/(?P<id>\\d+)", "get_conversation_case", "require_support"],
@@ -1806,6 +1846,18 @@ class AlphaRecall_Rest
                 $report = AlphaRecall_Report::get_instance();
                 return [[$report, $share], [$report, "can_manage"]];
             }
+        }
+        if (class_exists("AlphaRecall_Rest_Team") && ($team = AlphaRecall_Rest_Team::ajax_route($this, $method, $route, $request))) {
+            return $team;
+        }
+        if (class_exists("AlphaRecall_Rest_Inbox_Tools") && ($inbox_tools = AlphaRecall_Rest_Inbox_Tools::ajax_route($this, $method, $route, $request))) {
+            return $inbox_tools;
+        }
+        if (class_exists("AlphaRecall_Rest_Quality") && ($quality = AlphaRecall_Rest_Quality::ajax_route($this, $method, $route, $request))) {
+            return $quality;
+        }
+        if (class_exists("AlphaRecall_Rest_Zapier") && ($zapier = AlphaRecall_Rest_Zapier::ajax_route($this, $method, $route, $request))) {
+            return $zapier;
         }
         foreach (self::AJAX_ROUTES as [$route_method, $pattern, $callback, $permission]) {
             if ($route_method !== $method || preg_match("#^" . $pattern . "$#", $route, $matches) !== 1) {
@@ -3381,6 +3433,11 @@ class AlphaRecall_Rest
         if (in_array($case_owner, ["me", "none"], true)) {
             $filters["case_owner"] = $case_owner;
         }
+        // A tag of the site's list (inbox tools): the conversations that carry it.
+        $tag_id = (int) ($request->get_param("tag_id") ?? 0);
+        if ($tag_id > 0 && $tag_id <= 2147483647) {
+            $filters["tag_id"] = $tag_id;
+        }
         $client = AlphaRecall_Client::get_instance();
         $result = $client->list_chat_threads(
             $tenant_id, $limit, max(0, $offset),
@@ -3784,6 +3841,89 @@ class AlphaRecall_Rest
             return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
         }
         return new WP_REST_Response($result);
+    }
+
+    /**
+     * Staff copilot: a thin proxy to the conversation's /copilot endpoints. The language the
+     * staff read and write in is this site's, never the browser's word.
+     */
+    private function copilot_call(WP_REST_Request $request, string $method, string $path = "", ?array $body = null): WP_REST_Response
+    {
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        if (!$tenant_id) return new WP_REST_Response(["error" => "Website not configured."], 400);
+        $language = self::copilot_staff_language();
+        if ($body !== null) {
+            $body["staff_language"] = $language;
+        } else {
+            $path .= "?" . http_build_query(["staff_language" => $language], "", "&", PHP_QUERY_RFC3986);
+        }
+        $result = AlphaRecall_Client::get_instance()->copilot($tenant_id, absint($request["id"] ?? 0), $method, $path, $body);
+        if (is_wp_error($result)) {
+            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
+        }
+        $response = new WP_REST_Response($result);
+        $response->header("Cache-Control", "private, no-store");
+        return $response;
+    }
+
+    /** The site's language as a two-letter code: what staff read the conversation in. */
+    public static function copilot_staff_language(): string
+    {
+        $code = strtolower((string) preg_split("/[-_]/", (string) get_locale())[0]);
+        return preg_match("/^[a-z]{2,3}$/", $code) === 1 ? $code : "it";
+    }
+
+    private static function copilot_text(WP_REST_Request $request, int $max): string
+    {
+        $body = self::json_body($request);
+        $text = sanitize_textarea_field(is_string($body["text"] ?? null) ? $body["text"] : "");
+        return mb_substr(trim($text), 0, $max);
+    }
+
+    public function get_copilot(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->copilot_call($request, "GET");
+    }
+
+    public function copilot_suggest(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->copilot_call($request, "POST", "/suggest", []);
+    }
+
+    public function copilot_write_summary(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->copilot_call($request, "POST", "/summary", []);
+    }
+
+    public function copilot_save_summary(WP_REST_Request $request): WP_REST_Response
+    {
+        $text = self::copilot_text($request, 4000);
+        if ($text === "") return new WP_REST_Response(["error" => "Il riassunto non può essere vuoto."], 422);
+        return $this->copilot_call($request, "PUT", "/summary", [
+            "text" => $text, "author_name" => self::case_person_name(wp_get_current_user()),
+        ]);
+    }
+
+    public function copilot_translate(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->copilot_call($request, "POST", "/translate", []);
+    }
+
+    public function copilot_translate_reply(WP_REST_Request $request): WP_REST_Response
+    {
+        $text = self::copilot_text($request, 20000);
+        if ($text === "") return new WP_REST_Response(["error" => "Scrivi la risposta da tradurre."], 422);
+        return $this->copilot_call($request, "POST", "/translate-reply", ["text" => $text]);
+    }
+
+    public function copilot_keep_original(WP_REST_Request $request): WP_REST_Response
+    {
+        $text = self::copilot_text($request, 20000);
+        $message_id = absint(self::json_body($request)["message_id"] ?? 0);
+        if ($text === "" || $message_id < 1) return new WP_REST_Response(["error" => "Richiesta non valida."], 422);
+        return $this->copilot_call($request, "POST", "/originals", [
+            "text" => $text, "message_id" => $message_id, "author_name" => self::case_person_name(wp_get_current_user()),
+        ]);
     }
 
     /** The name a case shows for a team member: the public one, else the display name. */
@@ -4790,6 +4930,8 @@ class AlphaRecall_Rest
         }
         $headers = array_merge($headers, $this->shield_headers($request), $this->prova_test_headers($request));
         $headers += AlphaRecall_Chat::shopper_headers();
+        // A Polylang site: the language of the page the visitor is on.
+        $headers += class_exists("AlphaRecall_Languages") ? AlphaRecall_Languages::page_headers() : [];
         self::allow_chat_wait();
         $result = $client->raw_request("POST", "/inference/{$tenant_id}/invoke", $payload, $headers, self::CHAT_TIMEOUT);
         if (is_wp_error($result)) {
@@ -5680,6 +5822,54 @@ class AlphaRecall_Rest
                 $error["code"] = "plan_required";
             }
             return new WP_REST_Response($error, $status);
+        }
+        return new WP_REST_Response($result);
+    }
+
+    /**
+     * The visitor's answer to the satisfaction question shown after a resolved case: a vote
+     * from 1 to 5, a comment, or both. The API checks that the conversation is this visitor's.
+     */
+    public function visitor_csat(WP_REST_Request $request): WP_REST_Response
+    {
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        if (!$tenant_id) {
+            return new WP_REST_Response(["error" => "Website not configured."], 400);
+        }
+        $visitor_token = sanitize_text_field((string) ($request->get_header("X-Visitor-Token") ?? ""));
+        if ($visitor_token === "") {
+            return new WP_REST_Response(["error" => "Visitor token is required."], 403);
+        }
+        if (!$this->enforce_public_rate_limit($request, "csat")) {
+            return new WP_REST_Response(["error" => "Rate limit exceeded."], 429);
+        }
+        $body = self::json_body($request);
+        $thread_id = absint($body["thread_id"] ?? 0);
+        if (!$thread_id) {
+            return new WP_REST_Response(["error" => "Invalid chat."], 400);
+        }
+        $payload = [];
+        if (array_key_exists("score", $body)) {
+            $score = is_int($body["score"]) ? $body["score"] : 0;
+            if ($score < 1 || $score > 5) {
+                return new WP_REST_Response(["error" => "Invalid score."], 422);
+            }
+            $payload["score"] = $score;
+        }
+        if (is_string($body["comment"] ?? null)) {
+            if (mb_strlen($body["comment"]) > 2000) {
+                return new WP_REST_Response(["error" => "Comment too long."], 422);
+            }
+            $payload["comment"] = sanitize_textarea_field($body["comment"]);
+        }
+        if (!$payload) {
+            return new WP_REST_Response(["error" => "Nothing to send."], 400);
+        }
+        $result = AlphaRecall_Client::get_instance()->visitor_thread_post(
+            $tenant_id, $visitor_token, $thread_id, "csat", $payload, $this->client_ip()
+        );
+        if (is_wp_error($result)) {
+            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
         }
         return new WP_REST_Response($result);
     }

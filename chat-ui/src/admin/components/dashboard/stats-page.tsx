@@ -31,9 +31,11 @@ import {
   type ChartBucket, type PeriodDays, type PeriodReport,
 } from "./metrics";
 import { usePeriodReport } from "./use-period-report";
+import { TeamReport } from "@/admin/components/team/team-report";
 import { gapFilteredOnly, useKnowledgeGaps, useTopQuestions, type GapList, type TopQuestions } from "./questions";
 import { duration, rich } from "./text";
 import { ShareReportCard } from "./share-report-card";
+import { SatisfactionBox } from "./satisfaction-box";
 import { StatsData } from "./stats-data";
 import "./stats.css";
 
@@ -708,6 +710,10 @@ export function StatsPage() {
           <StatsData data={data} days={days} report={report} />
         )}
       </Bones>
+      {/* Every paid plan: what customers answered after a resolved case. Outside the skeleton, as it is not there on the free trial. */}
+      {view === "report" && <SatisfactionBox days={days} />}
+      {/* Business: the team's times and targets. Outside the skeleton: other plans never have it. */}
+      {view === "report" && <TeamReport days={days} />}
     </div>
   );
 }

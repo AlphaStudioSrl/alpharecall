@@ -1102,3 +1102,32 @@
   :is(#alpharecall-chat-root, .lp-root) .ar-faqc-a { animation: none; }
   :is(#alpharecall-chat-root, .lp-root) :is(.ar-faqc-item, button.ar-faqc-q > svg) { transition: none; }
 }
+
+/* ── The satisfaction question after a resolved case ───────────────────── */
+/* One question, five numbers, then an optional line for why (the feedback sheet's field). */
+:is(#alpharecall-chat-root, .lp-root) .ar-csat-card { gap: 10px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-csat-question { text-wrap: balance; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-csat-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-csat-vote {
+  display: grid; place-items: center; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 14px;
+  background: var(--ar-panel); color: var(--ar-ink); font: inherit; font-size: calc(15px * var(--ar-font-scale, 1)); font-weight: 600;
+  font-variant-numeric: tabular-nums; cursor: pointer; box-shadow: var(--ar-raise), var(--ar-hi);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#alpharecall-chat-root, .lp-root) button.ar-csat-vote { transition: background-color 150ms ease, color 150ms ease, scale 160ms var(--ar-spring-pop); }
+}
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-csat-vote { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-csat-vote:hover:not(:disabled),
+:is(#alpharecall-chat-root, .lp-root) button.ar-csat-vote[aria-pressed="true"] { background: var(--ar-send, var(--ar-brand)); color: var(--ar-send-ink, var(--ar-brand-ink)); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-csat-vote:active:not(:disabled) { scale: 0.94; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-csat-vote:disabled { cursor: default; opacity: 0.6; }
+:is(#alpharecall-chat-root, .lp-root) .ar-csat-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: -4px; color: var(--ar-ink-3); font-size: calc(11.5px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-text-btn.ar-csat-later { align-self: center; }
+:is(#alpharecall-chat-root, .lp-root) .ar-csat-done { display: flex; align-items: center; gap: 11px; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-csat-check { display: grid; flex: none; place-items: center; width: 28px; height: 28px; color: var(--ar-brand); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-csat-check { color: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
+:is(#alpharecall-chat-root, .lp-root) .ar-csat-check svg { width: 20px; height: 20px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-csat-why { background: var(--ar-panel); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-csat-why { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root, .lp-root) .ar-csat-comment { margin: 0; color: var(--ar-ink-2); font-size: calc(13px * var(--ar-font-scale, 1)); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-csat-card .ar-note[data-error] { color: var(--ar-red); margin: 0; }

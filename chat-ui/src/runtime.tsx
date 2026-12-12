@@ -17,7 +17,7 @@ import { awaitsPerson, sendVisitorPresence } from "@/lib/visitor-presence";
 import { createAttachmentClient, type AttachmentClient, type ChatAttachment } from "@/lib/chat-attachments";
 import { parsePowChallenge, powHeader, solveProofOfWork, type PowChallenge } from "@/lib/proof-of-work";
 import { operatorOf } from "@/lib/operator-name";
-import { restEndpoint } from "@/lib/rest-url";
+import { pageLanguagePath, restEndpoint } from "@/lib/rest-url";
 import { touchWidgetActivity } from "@/lib/storage-expiry";
 import { isVisitorUnknown, VISITOR_UNKNOWN } from "@/lib/visitor-unknown";
 
@@ -1588,7 +1588,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
 
         if (!streamHandled) {
           if (inflight.stoppedByHandoff) return finalizeAndReadAssistant(GenerationStage.IDLE);
-          const sendFallback = () => fetchWithProofOfWork(`${configRef.current.restBase}/chat`, {
+          const sendFallback = () => fetchWithProofOfWork(restEndpoint(configRef.current.restBase, pageLanguagePath("/chat", configRef.current.streamUrl)), {
             method: "POST",
             headers: {
               "Content-Type": "application/json",

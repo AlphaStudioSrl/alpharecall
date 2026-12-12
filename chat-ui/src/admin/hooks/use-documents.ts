@@ -15,6 +15,8 @@ export interface IndexedDocument {
   content_hash?: string;
   chunk_count?: number;
   last_uploaded_at?: string;
+  /** `language`: only for a page of a site in more than one language (Polylang). */
+  meta?: { language?: { lang?: string; translations?: Record<string, unknown> } | null } | null;
 }
 
 export function useDocuments() {

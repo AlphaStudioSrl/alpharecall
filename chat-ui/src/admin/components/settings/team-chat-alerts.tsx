@@ -20,6 +20,7 @@ import {
 import { ArrowRight, Loader2 } from "@/components/icons";
 import { Group, Row, Toggle } from "@/admin/components/shared/kit";
 import "./impostazioni.css";
+import { IntegrationLogo } from "./integration-logos";
 
 export type ChannelName = "telegram" | "slack";
 
@@ -277,7 +278,7 @@ export function TeamChatAlerts() {
       <>
         <Group label={t("teamAlerts.group")}>
           {(["telegram", "slack"] as const).map((name) => (
-            <Row key={name} label={t(`teamAlerts.${name}`)}>
+            <Row key={name} leading={<IntegrationLogo name={name} />} label={t(`teamAlerts.${name}`)}>
               <span className="ars-chip" data-testid={`team-alerts-soon-${name}`}>{t("teamAlerts.soon")}</span>
             </Row>
           ))}
@@ -363,6 +364,7 @@ export function TeamChatAlerts() {
           return (
             <Row
               key={state.channel}
+              leading={<IntegrationLogo name={state.channel} />}
               label={t(`teamAlerts.${state.channel}`)}
               description={
                 <>

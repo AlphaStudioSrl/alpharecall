@@ -17,6 +17,7 @@ import type { CaseAction, CaseAssignee } from "@/admin/hooks/use-case";
 import { tf } from "./inbox-format";
 import type { CaseEmail, CaseNote as Note, CaseState, SupportCase } from "./case-model";
 import "../settings/impostazioni.css"; // .ars-upsell
+import { CaseTeamRow } from "@/admin/components/team/case-targets";
 import "./case.css";
 
 const STATE_TONE: Record<CaseState, "warn" | "info" | "mute" | "accent"> = {
@@ -56,9 +57,12 @@ export interface CaseBarProps {
   busy: CaseAction | null;
   onAssign: (wpUserId: number | null, self?: boolean) => Promise<boolean>;
   onAddNote: (body: string) => Promise<boolean>;
+  /** Business: the conversation, and how to read the case again after its topic changed. */
+  conversationId?: number;
+  onTeamChanged?: () => void | Promise<void>;
 }
 
-export function CaseBar({ data, ownership, assignees, busy, onAssign, onAddNote }: CaseBarProps) {
+export function CaseBar({ data, ownership, assignees, busy, onAssign, onAddNote, conversationId, onTeamChanged }: CaseBarProps) {
   const { t, currentUser } = useApp();
   const [noteOpen, setNoteOpen] = useState(false);
   const [upsellOpen, setUpsellOpen] = useState(false);
@@ -135,6 +139,10 @@ export function CaseBar({ data, ownership, assignees, busy, onAssign, onAddNote 
           <span className="ar-case-note-short" aria-hidden="true">{t("inboxPage.case.noteAddShort")}</span>
         </button>
       </div>
+      {data.team && conversationId != null && (
+        <CaseTeamRow team={data.team} caseId={data.id} conversationId={conversationId} resolved={data.state === "resolved"}
+          onChanged={onTeamChanged ?? (() => undefined)} />
+      )}
       {!ownership && upsellOpen && <CaseOwnershipUpsell />}
       {noteOpen && (
         <form

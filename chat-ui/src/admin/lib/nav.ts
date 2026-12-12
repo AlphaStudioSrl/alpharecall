@@ -18,6 +18,7 @@
 import {
   Bell,
   CalendarDays,
+  CheckCheck,
   CreditCard,
   FileText,
   HelpCircle,
@@ -251,6 +252,13 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       tour: "helpdesk",
       keywords: "domande frequenti faq helpdesk risposte categorie genera importa questions answers",
       // One scrolling column.
+    },
+    {
+      // Pages read, sources to check, test questions (components/quality/quality-page.tsx).
+      key: "qualita",
+      icon: CheckCheck,
+      tab: "content",
+      keywords: "qualità risposte domande di prova test pagine lette indice fonti vecchie controllo regressione quality test questions index health stale sources",
     },
     {
       key: "prova",

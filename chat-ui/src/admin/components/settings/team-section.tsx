@@ -62,6 +62,7 @@ import {
 } from "@/admin/components/shared/kit";
 import { SupportTeamSection } from "./support-team-section";
 import { LegacyAccessSection } from "./legacy-access-section";
+import { TeamScaleSection } from "@/admin/components/team/team-scale-section";
 import "./impostazioni.css";
 
 type WpUser = { id: number; name: string; email: string; avatar_url: string; linked_profile_id: number };
@@ -279,6 +280,9 @@ export function TeamSection() {
 
       {/* Rules left by the old team panel: only shown while some exist */}
       <LegacyAccessSection />
+
+      {/* ─── Business: routing, the team's hours, targets ─── */}
+      <TeamScaleSection />
 
       {/* ─── Operator profiles: how the team appears in the chat ─── */}
       <Group label={t("team.page.profilesGroup")}>

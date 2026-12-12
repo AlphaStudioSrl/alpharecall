@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { apiFetch } from "@/admin/lib/api";
+import { IntegrationLogo } from "./integration-logos";
 import {
   GoogleCalendarSetup,
   type GoogleCalendarConnection,
@@ -65,7 +66,10 @@ export function GoogleCalendarAppointmentCard({ locale }: { locale: "it" | "en" 
 
   return (
     <div className="mt-2 space-y-2 border-t border-border/50 pt-3">
-      <p className="text-sm font-medium">Google Calendar</p>
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <IntegrationLogo name="google-calendar" />
+        Google Calendar
+      </p>
       <p className={problem ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{summary}</p>
       <div className="flex flex-wrap gap-2">
         {!connection?.connected || problem?.reconnect ? (

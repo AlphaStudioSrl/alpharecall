@@ -948,10 +948,10 @@ class AlphaRecall_Client
         return $this->request($method, "/tenants/{$tenant_id}/staff-alerts" . $path, $body, $this->tenant_headers($tenant_id));
     }
 
-    /** Calendly or Zendesk of the tenant (Impostazioni > Avanzate): $path is "" or starts with "/". */
+    /** Calendly, Zendesk or Zapier of the tenant (Impostazioni > Avanzate): $path is "" or starts with "/". */
     public function integration(int $tenant_id, string $slug, string $method, string $path = "", ?array $body = null): array|WP_Error
     {
-        if (!in_array($slug, ["calendly", "zendesk"], true)) {
+        if (!in_array($slug, ["calendly", "zendesk", "zapier"], true)) {
             return new WP_Error("alpharecall_unknown_integration", "Unknown integration.", ["status" => 404]);
         }
         return $this->request($method, "/tenants/{$tenant_id}/integrations/{$slug}" . $path, $body, $this->tenant_headers($tenant_id));
@@ -961,6 +961,34 @@ class AlphaRecall_Client
     public function cases(int $tenant_id, string $method, string $path = "", ?array $body = null): array|WP_Error
     {
         return $this->request($method, "/tenants/{$tenant_id}/cases" . $path, $body, $this->tenant_headers($tenant_id));
+    }
+
+    /** Team scale of the tenant (routing, the team's hours, targets, reports; Business): $path starts with "/". */
+    public function team(int $tenant_id, string $method, string $path, ?array $body = null, int $timeout = 20): array|WP_Error
+    {
+        return $this->request($method, "/tenants/{$tenant_id}/team" . $path, $body, $this->tenant_headers($tenant_id), false, $timeout);
+    }
+
+    /** Answer quality of the tenant (Addestramento > Qualità): $path is "" or starts with "/". */
+    public function quality(int $tenant_id, string $method, string $path = "", ?array $body = null, int $timeout = 20): array|WP_Error
+    {
+        return $this->request($method, "/tenants/{$tenant_id}/quality" . $path, $body, $this->tenant_headers($tenant_id), false, $timeout);
+    }
+
+    /** Inbox tools (0.7.0): saved replies, conversation tags, the satisfaction question's settings and number. */
+    public function inbox_tools(int $tenant_id, string $method, string $path = "", ?array $body = null): array|WP_Error
+    {
+        return $this->request($method, "/tenants/{$tenant_id}/inbox-tools" . $path, $body, $this->tenant_headers($tenant_id));
+    }
+
+    /**
+     * Staff copilot of a conversation (suggested reply, summary, translation). The calls
+     * that run a model wait longer than a plain read.
+     */
+    public function copilot(int $tenant_id, int $thread_id, string $method, string $path = "", ?array $body = null): array|WP_Error
+    {
+        $url = "/tenants/{$tenant_id}/chat-threads/{$thread_id}/copilot" . $path;
+        return $this->request($method, $url, $body, $this->tenant_headers($tenant_id), false, $method === "GET" ? 20 : 45);
     }
 
     /** Which orders the conversation's verified shopper looked up or opened a request for. */

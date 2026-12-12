@@ -1,4 +1,14 @@
-AlphaRecall changelog: versions before 0.5.0. The current versions are in readme.txt.
+AlphaRecall changelog: versions before 0.6.0. The current versions are in readme.txt.
+
+= 0.5.0 =
+* WooCommerce orders in the chat: a shopper signed in to your shop sees their own orders; a guest gives the order number and the order's e-mail and types a 6-digit code sent to that address. Nothing is shown before.
+* Shipments are shown as your store saved them with Advanced Shipment Tracking (carrier, number, link). With nothing saved the assistant says so and gives the order status.
+* A return, a missing parcel or a damaged one becomes a case for your team with the order attached. It is a request: the assistant never approves it.
+* Messaggi shows the order beside the conversation, read-only.
+* Product help: the variants of a product with price and stock, a comparison of two or three products, and the shipping cost for a postcode from your own shipping zones and methods, carriers' rates included. A cost is never estimated.
+* Messaggi per il negozio (Personalizzazione > Pulsante): an optional sentence on a product page or when the cart has something in it, off by default.
+* Supporto panel: opens under the top bar; earlier conversations show only when there are some.
+* Calendly and Zendesk are listed in Integrazioni as coming soon.
 
 = 0.4.0 =
 * Support cases in Messaggi: a chat passed to the team becomes a case with a reference and a state. Your reply goes in the chat, or by e-mail when the visitor has left; their e-mail answer comes back into the same conversation. Internal notes stay apart and are never sent. On Business a case has an owner, with the filters I miei and Non assegnati.

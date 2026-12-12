@@ -11,6 +11,7 @@ import { Loader2 } from "@/components/icons";
 import { Row, Status, Toggle } from "@/admin/components/shared/kit";
 import { ConnectionActions, SELECT_CLASS, reason, usePoll } from "./integration-row-shared";
 import "./impostazioni.css";
+import { IntegrationLogo } from "./integration-logos";
 
 type Priority = "low" | "normal" | "high" | "urgent";
 const PRIORITIES: Priority[] = ["low", "normal", "high", "urgent"];
@@ -84,7 +85,7 @@ export function ZendeskRow() {
 
   if (!state.available || (!state.oauth_available && !state.connected)) {
     return (
-      <Row label="Zendesk" description={t("zendesk.soonBody")}>
+      <Row leading={<IntegrationLogo name="zendesk" />} label="Zendesk" description={t("zendesk.soonBody")}>
         <span className="ars-chip" data-testid="zendesk-soon">{t("zendesk.soon")}</span>
       </Row>
     );
@@ -99,6 +100,7 @@ export function ZendeskRow() {
   return (
     <>
       <Row
+        leading={<IntegrationLogo name="zendesk" />}
         label="Zendesk"
         description={
           <>

@@ -16,3 +16,19 @@ export function restEndpoint(base: string, path: string): string {
   if (mark < 0) return `${root}${path}`;
   return `${root}${path.slice(0, mark)}&${path.slice(mark + 1)}`;
 }
+
+/**
+ * A route path carrying the page's language, read from the stream address
+ * WordPress printed for this page ("...&lang=en" on a Polylang site, see
+ * class-ar-languages.php). The path is unchanged on a one-language site.
+ */
+export function pageLanguagePath(path: string, streamUrl: string): string {
+  let lang = "";
+  try {
+    lang = new URL(String(streamUrl || ""), "https://x.invalid").searchParams.get("lang") || "";
+  } catch {
+    return path;
+  }
+  if (!/^[a-z0-9_-]{2,12}$/i.test(lang)) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}lang=${lang.toLowerCase()}`;
+}

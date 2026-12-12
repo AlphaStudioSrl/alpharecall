@@ -43,6 +43,8 @@ import { headerIdentity } from "@/lib/header-identity";
 import { CHAT_MESSAGE_MAX, welcomeIntroLine } from "@/lib/widget-limits";
 import { ToolSlotBoundary } from "@/components/chat/tool-slot";
 import { MessageRating, ratedMessageId, type MessageRatingValue } from "@/components/generative-ui/message-rating";
+import { CsatCard } from "@/components/generative-ui/csat-card";
+import { useVisitorCsat } from "@/lib/csat";
 
 export interface MessageThreadFullProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: VariantProps<typeof messageVariants>["variant"];
@@ -524,6 +526,7 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
     const [awayFromBottom, setAwayFromBottom] = React.useState(false);
     const [typing, setTyping] = React.useState(false);
     const { followups } = useFollowups();
+    const csat = useVisitorCsat();
     const awayRef = React.useRef(false);
     // A scroll the thread started (to the bottom) is still moving: its scroll events are not the visitor's.
     const autoScrollRef = React.useRef(false);
@@ -731,6 +734,8 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
             {keepFollowups ? (
               <ChatFollowups items={followups.slice(0, 2)} label={widgetCopy().suggestions} hidden={typing} onPick={sendText} />
             ) : null}
+            {/* After a resolved case: the one satisfaction question, under the last message. */}
+            {csat && !isRunning ? <CsatCard key={csat.id} csat={csat} /> : null}
           </div>
         </div>
 

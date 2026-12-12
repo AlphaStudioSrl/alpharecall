@@ -40,6 +40,7 @@ import {
 import { Info } from "lucide-react";
 import { PageHead, Group, Row, Toggle, SelectPill, IconButton, type Tone } from "@/admin/components/shared/kit";
 import { saveNotificationPreferences, useNotificationPreferences, type NotificationType } from "@/admin/lib/notification-preferences";
+import { CsatSettings } from "./csat-settings";
 import { TeamChatAlerts } from "./team-chat-alerts";
 import "./impostazioni.css";
 
@@ -348,6 +349,8 @@ export function NotificationsSection() {
           />
         </Row>
       </Group>
+
+      <CsatSettings />
 
       {/* Email recipients (tenant-wide) */}
       <Dialog open={recipientsOpen} onOpenChange={(open) => { if (!recipientsSaving) setRecipientsOpen(open); }}>

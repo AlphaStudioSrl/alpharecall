@@ -14,6 +14,7 @@ import { ConversationList } from "./conversation-list";
 import { ConversationDetail } from "./conversation-detail";
 import { VisitorContext } from "./visitor-context";
 import { VisitorList } from "./visitor-list";
+import { InboxToolsManager } from "./inbox-tools";
 import { anonymousVisitorLabel, syncParam, visitorName } from "./inbox-format";
 import "./inbox.css";
 
@@ -50,6 +51,12 @@ function InboxPanes() {
   const setCaseOwner = useCallback((owner: CaseOwnerFilter | null) => {
     setCaseOwnerState(owner);
     syncParam("owner", owner);
+  }, []);
+  // "Altri filtri" > Etichetta (inbox tools, every paid plan), kept in the URL as `tag`.
+  const [tagFilter, setTagFilterState] = useState<number | null>(positiveId(params.tag));
+  const setTagFilter = useCallback((id: number | null) => {
+    setTagFilterState(id);
+    syncParam("tag", id);
   }, []);
   const { profiles: operators } = useSupportProfiles();
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -91,10 +98,11 @@ function InboxPanes() {
     total,
   } = useConversations(true, {
     // A deep link or a visitor filter must show its thread whatever its status.
-    initialFilter: deepThread || visitorFilter || operatorFilter || caseOwner ? "all" : "attention",
+    initialFilter: deepThread || visitorFilter || operatorFilter || caseOwner || tagFilter ? "all" : "attention",
     visitorId: visitorFilter,
     operatorId: operatorFilter,
     caseOwner,
+    tagId: tagFilter,
   });
 
   const { blacklist } = useBlacklist();
@@ -145,7 +153,7 @@ function InboxPanes() {
    * only when more chats exist than are loaded.
    */
   const term = searchTerm(search);
-  const serverSearch = !!term || operatorFilter !== null || caseOwner !== null;
+  const serverSearch = !!term || operatorFilter !== null || caseOwner !== null || tagFilter !== null;
   const statuses = FILTER_STATUSES[filter];
   const needStatusCounts = !serverSearch && visitorFilter === null && !!statuses && listHasMore;
   const [statusCounts, setStatusCounts] = useState<Record<string, number> | null>(null);
@@ -164,7 +172,7 @@ function InboxPanes() {
     if (searchStatus === "done" && searchTotal !== null && caseOwner === null) {
       bulkScope = {
         total: searchTotal,
-        filter: { ...flags, search: term || undefined, visitor_id: visitorFilter ?? undefined, operator_id: operatorFilter ?? undefined },
+        filter: { ...flags, search: term || undefined, visitor_id: visitorFilter ?? undefined, operator_id: operatorFilter ?? undefined, tag_id: tagFilter ?? undefined },
       };
     }
   } else if (visitorFilter === null) {
@@ -202,8 +210,10 @@ function InboxPanes() {
       setOperatorFilterState(operator);
       const owner = caseOwnerParam(params.owner);
       setCaseOwnerState(owner);
+      const tag = positiveId(params.tag);
+      setTagFilterState(tag);
       // The tab the inbox opens on for a deep link (see initialFilter).
-      if ((deepThread || visitor || operator || owner) && filter !== "all") setFilter("all");
+      if ((deepThread || visitor || operator || owner || tag) && filter !== "all") setFilter("all");
     }
     // selectThread loads messages by ID even if not in the current filter.
     if (deepThread && (first || deepThread !== selectedThreadId)) open(deepThread);
@@ -281,6 +291,8 @@ function InboxPanes() {
           caseOwner={caseOwner}
           onCaseOwnerChange={setCaseOwner}
           caseOwnership={caseOwnership}
+          tagId={tagFilter}
+          onTagChange={setTagFilter}
           onBulk={bulkThreads}
           bulkScope={bulkScope}
         />
@@ -311,6 +323,7 @@ function InboxPanes() {
           onShowDetails={toggleDetails}
         />
       </Panel>
+      <InboxToolsManager />
       {selectedThread && (
         <Panel as="aside" width={262} className="ar-inbox-context" aria-label={t("inboxPage.context.label")}>
           <VisitorContext

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Row, Status } from "@/admin/components/shared/kit";
 import { WooCommerceSetup, type WooCommerceConnection } from "@/admin/components/integrations/woocommerce-setup";
+import { IntegrationLogo } from "./integration-logos";
 
 /**
  * WooCommerce in Avanzate: one row that says whether the store is connected
@@ -42,6 +43,7 @@ export function WooCommerceRow() {
   return (
     <>
       <Row
+        leading={<IntegrationLogo name="woocommerce" />}
         label="WooCommerce"
         description={t("advancedPage.wooDesc")}
       >

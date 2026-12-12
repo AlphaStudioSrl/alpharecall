@@ -17,6 +17,10 @@ import { cn } from "@/admin/lib/utils";
 import { Avatar, Empty, IconButton, ListItem, SearchField, Segmented, Status, Tag } from "@/admin/components/shared/kit";
 import { isClosed, needsPerson, searchTerm, type BulkThreadAction, type CaseOwnerFilter, type ChatThread, type ConversationFilter, type SearchStatus } from "@/admin/hooks/use-conversations";
 import { CaseOwnershipUpsell } from "./case-panel";
+import { openInboxToolsManager, useInboxTools } from "@/admin/hooks/use-inbox-tools";
+import { MatchSnippet, RowTags } from "./inbox-tools";
+import { RowTarget } from "@/admin/components/team/case-targets";
+import { useTeamTargetsPoll } from "@/admin/hooks/use-team";
 import { Check, CheckCheck, MessageSquare, RotateCcw, Search, Star, Trash2, Users, X, Loader2 } from "@/components/icons";
 import {
   BulkBar,
@@ -72,6 +76,9 @@ interface ConversationListProps {
   onCaseOwnerChange?: (owner: CaseOwnerFilter | null) => void;
   /** The site's plan gives cases an owner (Business); otherwise the entry shows the plan note. */
   caseOwnership?: boolean;
+  /** "Altri filtri" > Etichetta: only the chats that carry this tag (inbox tools, every paid plan). */
+  tagId?: number | null;
+  onTagChange?: (id: number | null) => void;
   /**
    * Bulk actions (feat-029): resolve, reopen, read or delete the chats picked
    * in the list, or every chat `bulkScope.filter` matches ("Seleziona tutte
@@ -110,10 +117,14 @@ export function ConversationList({
   caseOwner = null,
   onCaseOwnerChange,
   caseOwnership = false,
+  tagId = null,
+  onTagChange,
   onBulk,
   bulkScope,
 }: ConversationListProps) {
   const { t } = useApp();
+  // Business: the targets of the open cases, for the rows' chips (nothing is asked on another plan).
+  useTeamTargetsPoll();
   const [ownerUpsell, setOwnerUpsell] = useState(false);
   const bot = useBotName();
   const [searchDraft, setSearchDraft] = useSearchDraft(search, onSearchChange);
@@ -124,7 +135,7 @@ export function ConversationList({
   const selection = useBulkSelection(
     threadKeys,
     canSelectAll ? Math.max(bulkScope!.total, threads.length) : threads.length,
-    `${filter}|${searchTerm(search)}|${operatorId}|${visitorFilter?.name ?? ""}`,
+    `${filter}|${searchTerm(search)}|${operatorId}|${tagId}|${visitorFilter?.name ?? ""}`,
     "c",
   );
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
@@ -175,9 +186,13 @@ export function ConversationList({
   const operatorName = operatorId !== null
     ? operators.find((o) => o.id === operatorId)?.name || `#${operatorId}`
     : null;
+  // "Altri filtri" > Etichetta: the site's tags (a tag deleted since still shows as the filter it is).
+  const { state: inboxTools } = useInboxTools();
+  const siteTags = inboxTools?.available ? inboxTools.tags : [];
+  const tagName = tagId !== null ? siteTags.find((tag) => tag.id === tagId)?.name || `#${tagId}` : null;
   const ownerChip = caseOwner ? t(caseOwner === "me" ? "inboxPage.case.filters.chipMe" : "inboxPage.case.filters.chipNone") : null;
   // The operator and case-owner filters are answered by the API, like the search box.
-  const searchStatus = term || operatorName || caseOwner ? searchState?.status ?? "idle" : "idle";
+  const searchStatus = term || operatorName || caseOwner || tagName ? searchState?.status ?? "idle" : "idle";
   // Nothing to show yet but the search is on its way: the skeleton, not "no results".
   const waitingForSearch = searchStatus === "pending" && threads.length === 0;
   // Matches in the other tabs, when this one has none (counts are the search's).
@@ -198,8 +213,8 @@ export function ConversationList({
             <IconButton
               icon={ListFilter}
               label={t("inboxPage.list.moreFilters")}
-              className={cn((extra || operatorName || caseOwner) && "ar-inbox-filter-on")}
-              aria-pressed={extra || operatorName || caseOwner ? true : undefined}
+              className={cn((extra || operatorName || caseOwner || tagName) && "ar-inbox-filter-on")}
+              aria-pressed={extra || operatorName || caseOwner || tagName ? true : undefined}
             />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
@@ -246,6 +261,27 @@ export function ConversationList({
                 )}
               </>
             )}
+            {onTagChange && (siteTags.length > 0 || tagId !== null) && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t("inboxPage.tags.filter")}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  className="ar-filter-tags"
+                  value={tagId === null ? "" : String(tagId)}
+                  onValueChange={(v) => onTagChange(v ? Number(v) : null)}
+                >
+                  <DropdownMenuRadioItem value="">{t("inboxPage.tags.filterAll")}</DropdownMenuRadioItem>
+                  {siteTags.map((tag) => (
+                    <DropdownMenuRadioItem key={tag.id} value={String(tag.id)}>
+                      {tag.name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                {inboxTools?.can_manage && (
+                  <DropdownMenuItem onClick={() => openInboxToolsManager("tags")}>{t("inboxPage.tags.manage")}</DropdownMenuItem>
+                )}
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -269,7 +305,7 @@ export function ConversationList({
           placeholder={t("inboxPage.list.search")}
           className="ar-inbox-search"
         />
-        {(term || operatorName || caseOwner) && searchStatus !== "idle" && (searchStatus !== "done" || term) && (
+        {(term || operatorName || caseOwner || tagName) && searchStatus !== "idle" && (searchStatus !== "done" || term) && (
           <p className={cn("ar-inbox-search-status", searchStatus === "error" && "ark-c-warn")} role="status" aria-live="polite">
             {searchStatus === "pending" && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
             {searchStatus === "pending"
@@ -279,8 +315,14 @@ export function ConversationList({
                 : tf(t, searchState?.total === 1 ? "inboxPage.list.searchFoundOne" : "inboxPage.list.searchFound", { n: searchState?.total ?? threads.length })}
           </p>
         )}
-        {(extra || visitorFilter || operatorName || ownerChip) && (
+        {(extra || visitorFilter || operatorName || ownerChip || tagName) && (
           <div className="ar-inbox-active-filters">
+            {tagName && onTagChange && (
+              <button type="button" className="ar-inbox-chip ark-focus" data-testid="tag-filter-chip" onClick={() => onTagChange(null)} aria-label={`${tf(t, "inboxPage.tags.filterChip", { name: tagName })}: ${t("inboxPage.filters.clear")}`}>
+                {tf(t, "inboxPage.tags.filterChip", { name: tagName })}
+                <X aria-hidden="true" />
+              </button>
+            )}
             {ownerChip && onCaseOwnerChange && (
               <button type="button" className="ar-inbox-chip ark-focus" onClick={() => onCaseOwnerChange(null)} aria-label={`${ownerChip}: ${t("inboxPage.filters.clear")}`}>
                 {ownerChip}
@@ -335,7 +377,7 @@ export function ConversationList({
             ))}
           </div>
         ) : threads.length === 0 ? (
-          error ? null : <EmptyList filter={filter} search={term} operator={operatorName} caseOwner={caseOwner} bot={bot} elsewhere={elsewhere} onShowAll={() => onFilterChange("all")} />
+          error ? null : <EmptyList filter={filter} search={term} operator={operatorName} caseOwner={caseOwner} tag={tagName} bot={bot} elsewhere={elsewhere} onShowAll={() => onFilterChange("all")} />
         ) : (
           <>
             {onBulk && selection.showAll && (
@@ -507,17 +549,19 @@ const ThreadRow = memo(function ThreadRow({ thread, active, onSelect, onPrefetch
           </>
         }
         meta={smartTime(thread.last_message_at || thread.created_at, t)}
-        preview={
+        preview={thread.match ? <MatchSnippet match={thread.match} /> : (
           <>
             {previewTitle(thread.title, name, preview) && <span className="ar-inbox-item-title">{thread.title}: </span>}
             {preview || t("conversations.noMessagesYet")}
           </>
-        }
+        )}
         status={
           <span className="ar-inbox-item-foot">
             {left
               ? <Tag tone="mute" className="ar-inbox-left">{t(`inboxPage.visitorLeft.${left.reason}`)}</Tag>
               : <Status tone={status.tone}>{status.label}</Status>}
+            <RowTarget threadId={thread.id} />
+            <RowTags threadId={thread.id} tags={thread.tags} />
             {unread > 0 && (
               <span className="ar-inbox-unread" aria-label={`${t("conversations.unreadMessages")}: ${unread}`}>
                 {unread > 99 ? "99+" : unread}
@@ -603,13 +647,15 @@ export function avatarName(thread: ChatThread, visitorWord: string): string {
   return personName(thread.visitor?.display_name) || personName(thread.visitor_name) || visitorEmail(thread) || visitorWord.charAt(0);
 }
 
-function EmptyList({ filter, search, operator = null, caseOwner = null, bot, elsewhere = 0, onShowAll }: {
+function EmptyList({ filter, search, operator = null, caseOwner = null, tag = null, bot, elsewhere = 0, onShowAll }: {
   filter: ConversationFilter;
   search: string;
   /** The case-owner filter the list is narrowed to. */
   caseOwner?: CaseOwnerFilter | null;
   /** The team member the list is narrowed to. */
   operator?: string | null;
+  /** The tag the list is narrowed to. */
+  tag?: string | null;
   bot: string;
   /** Search matches in the other tabs. */
   elsewhere?: number;
@@ -627,6 +673,16 @@ function EmptyList({ filter, search, operator = null, caseOwner = null, bot, els
         icon={MessageSquare}
         title={t(caseOwner === "me" ? "inboxPage.case.empty.meTitle" : "inboxPage.case.empty.noneTitle")}
         description={t("inboxPage.case.empty.body")}
+        action={showAll}
+      />
+    );
+  }
+  if (tag && !search && !operator) {
+    return (
+      <Empty
+        icon={MessageSquare}
+        title={tf(t, "inboxPage.tags.emptyTitle", { name: tag })}
+        description={t("inboxPage.tags.emptyBody")}
         action={showAll}
       />
     );

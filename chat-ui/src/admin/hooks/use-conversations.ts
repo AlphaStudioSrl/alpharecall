@@ -47,6 +47,10 @@ export interface ChatThread {
   updated_at?: string;
   /** The visitor closed this waiting chat, or started a new one. Only on chats waiting for a person. */
   visitor_left?: { at: string; reason: "left" | "new_chat"; email?: string | null } | null;
+  /** The conversation's tags (inbox tools, every paid plan). */
+  tags?: { id: number; name: string }[];
+  /** Why the search found this row: a message's words, the case reference or a tag. Only on search answers. */
+  match?: { kind: "message" | "reference" | "tag"; text: string; start: number; length: number; role?: string } | null;
 }
 
 /** Safely extract text from last_message which may be a string or message object */
@@ -159,7 +163,7 @@ function serverQuery(filter: ConversationFilter, offset = 0) {
  * profile, "Altri filtri" > Operatore) keeps the chats that team member replied
  * in, with or without a term (card gbztrbczsxzr).
  */
-export function searchQuery(filter: ConversationFilter, term: string, visitorId: number | null, offset = 0, operatorId: number | null = null, caseOwner: CaseOwnerFilter | null = null): string {
+export function searchQuery(filter: ConversationFilter, term: string, visitorId: number | null, offset = 0, operatorId: number | null = null, caseOwner: CaseOwnerFilter | null = null, tagId: number | null = null): string {
   const params = new URLSearchParams({ limit: String(SEARCH_PAGE) });
   if (term) params.set("search", term);
   if (offset) params.set("offset", String(offset));
@@ -170,6 +174,7 @@ export function searchQuery(filter: ConversationFilter, term: string, visitorId:
   if (visitorId !== null) params.set("visitor_id", String(visitorId));
   if (operatorId !== null) params.set("operator_id", String(operatorId));
   if (caseOwner) params.set("case_owner", caseOwner);
+  if (tagId !== null) params.set("tag_id", String(tagId));
   return `/chat-threads?${params}`;
 }
 
@@ -231,6 +236,8 @@ export interface UseConversationsOptions {
   operatorId?: number | null;
   /** Only the chats whose open case is the acting user's ("me") or nobody's ("none"): filtered by the API. */
   caseOwner?: CaseOwnerFilter | null;
+  /** Only the chats that carry this tag: filtered by the API. */
+  tagId?: number | null;
 }
 
 /**
@@ -277,7 +284,7 @@ class RecentTranscripts {
 
 export function useConversations(isViewing = true, options: UseConversationsOptions = {}) {
   const { t } = useApp();
-  const { visitorId = null, operatorId = null, caseOwner = null } = options;
+  const { visitorId = null, operatorId = null, caseOwner = null, tagId = null } = options;
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const threadsRef = useRef<ChatThread[]>([]);
   threadsRef.current = threads;
@@ -408,7 +415,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   // thread id, title, every message), inside the tab and the person filter.
   const term = searchTerm(search);
   // The operator filter has no field in the loaded threads: the API answers it, like a search.
-  const searchKey = term || operatorId !== null || caseOwner ? JSON.stringify([term, filter, visitorId, operatorId, caseOwner]) : "";
+  const searchKey = term || operatorId !== null || caseOwner || tagId !== null ? JSON.stringify([term, filter, visitorId, operatorId, caseOwner, tagId]) : "";
   const [found, setFound] = useState<SearchResult | null>(null);
   const foundRef = useRef<SearchResult | null>(null);
   foundRef.current = found;
@@ -432,7 +439,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     const timer = window.setTimeout(() => {
       const controller = new AbortController();
       run.controller = controller;
-      apiFetch<unknown>(searchQuery(filter, term, visitorId, 0, operatorId, caseOwner), { cache: "reload", signal: controller.signal })
+      apiFetch<unknown>(searchQuery(filter, term, visitorId, 0, operatorId, caseOwner, tagId), { cache: "reload", signal: controller.signal })
         .then((res) => {
           if (searchRun.current !== run) return;
           const count = Number((res as { total?: unknown } | null)?.total);
@@ -458,7 +465,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
       window.clearTimeout(timer);
       run.controller?.abort();
     };
-    // `searchKey` carries term, filter, visitorId, operatorId and caseOwner.
+    // `searchKey` carries term, filter, visitorId, operatorId, caseOwner and tagId.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchKey, searchNonce]);
 
@@ -468,7 +475,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     if (!found || found.key !== run.key) return false;
     setLoadingMore(true);
     try {
-      const res = await apiFetch<unknown>(searchQuery(filter, term, visitorId, found.items.length, operatorId, caseOwner), { cache: "reload" });
+      const res = await apiFetch<unknown>(searchQuery(filter, term, visitorId, found.items.length, operatorId, caseOwner, tagId), { cache: "reload" });
       if (searchRun.current !== run) return true;
       const raw = normalizeCollection<ChatThread>(res).filter((thread) => thread.thread_type !== "support");
       const count = Number((res as { total?: unknown } | null)?.total);
@@ -484,7 +491,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     } finally {
       setLoadingMore(false);
     }
-  }, [found, filter, term, visitorId, operatorId, caseOwner, t]);
+  }, [found, filter, term, visitorId, operatorId, caseOwner, tagId, t]);
 
   /* ---------- load messages for a thread ---------- */
 
@@ -716,6 +723,8 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
         // and on phones a toast would sit on the send button. Quietly: a
         // background refresh must not mark the list as loading.
         void loadThreads(true);
+        // The saved message, for what is kept next to it (the copilot's original of a translated reply).
+        return res && res.id ? res : undefined;
       } catch (err) {
         dropPending();
         setError(errorText(err, t("inboxPage.errors.reply")));
@@ -969,7 +978,11 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   const searchedThreads = useMemo(() => {
     if (!currentResult) return null;
     const latest = new Map(threads.map((th) => [th.id, th]));
-    return currentResult.items.map((th) => latest.get(th.id) ?? th).filter(inTab);
+    // Why the row matched (and its tags) is the search answer's: the loaded copy does not carry it.
+    return currentResult.items.map((th) => {
+      const held = latest.get(th.id);
+      return held ? { ...held, match: th.match ?? null, tags: held.tags ?? th.tags } : th;
+    }).filter(inTab);
   }, [currentResult, threads, inTab]);
 
   /** Tab counts over everything loaded (not meaningful while the API filters the list). */
@@ -987,7 +1000,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   // While searching, the tabs count the matches (the last answer's, until the next one lands).
   const searchCounts = searchKey && found?.byStatus ? countsByStatus(found.byStatus) : null;
   // Until the API answers an operator filter, none of the loaded chats is known to match.
-  const waitingForOperator = (operatorId !== null || caseOwner !== null) && !currentResult;
+  const waitingForOperator = (operatorId !== null || caseOwner !== null || tagId !== null) && !currentResult;
 
   /* ---------- auto-load on mount ---------- */
 

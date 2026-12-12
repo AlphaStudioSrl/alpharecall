@@ -266,7 +266,10 @@ class AlphaRecall_Chat
         // user come from POST /chat-session when the chat starts loading.
         $boot = [
             "restUrl" => esc_url_raw(rest_url("alpharecall/v1")),
-            "streamUrl" => admin_url("admin-ajax.php?action=alpharecall_chat_stream"),
+            // On a Polylang site the address names the page's language (class-ar-languages.php).
+            "streamUrl" => class_exists("AlphaRecall_Languages")
+                ? AlphaRecall_Languages::stream_url(admin_url("admin-ajax.php?action=alpharecall_chat_stream"))
+                : admin_url("admin-ajax.php?action=alpharecall_chat_stream"),
             "config" => $config,
             "chatSigTtl" => self::PUBLIC_SIGNATURE_TTL,
             "language" => (string) ($tenant_settings["response_language"] ?? "it"),
@@ -1037,6 +1040,8 @@ class AlphaRecall_Chat
             $headers["X-Visitor-Token"] = $visitor_token;
         }
         $headers += self::shopper_headers();
+        // A Polylang site: the language of the page the visitor is on.
+        $headers += class_exists("AlphaRecall_Languages") ? AlphaRecall_Languages::page_headers() : [];
         $device_id = sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_X_ALPHARECALL_DEVICE_ID"] ?? "")));
         if (preg_match('/^[a-f0-9]{32}$/', $device_id) === 1) {
             $headers["X-AlphaRecall-Device-Id"] = $device_id;

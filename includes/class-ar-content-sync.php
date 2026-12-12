@@ -70,6 +70,20 @@ class AlphaRecall_Content_Sync
         }
     }
 
+    /**
+     * Something stored outside the post changed what the index holds of it (its
+     * language or translations, class-ar-languages.php): queue the same sync an
+     * edit queues. True when one was queued.
+     */
+    public static function indexed_post_changed($post): bool
+    {
+        if (!($post instanceof WP_Post) || !self::should_sync($post->post_status, $post->post_status, $post)) {
+            return false;
+        }
+        self::schedule(self::DELAY_SECONDS);
+        return true;
+    }
+
     /** Remember the owner's choice of pages and posts, so an automatic sync reads the same. */
     public static function remember_scope(array $payload): void
     {

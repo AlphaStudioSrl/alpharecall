@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.5.0
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,10 +92,10 @@ Privacy: https://polar.sh/legal/privacy
 
 = Telegram (optional team alerts, Business plan) =
 
-Not switched on yet in this version: the dashboard shows it as coming soon, and nothing is sent to Telegram until it is. Then: off until an administrator connects a chat under Settings > Notifications. Your site never calls Telegram: the AlphaRecall service sends the alerts through its own bot.
+Not switched on yet: shown as coming soon, nothing is sent. Then: off until an administrator connects a chat under Settings > Notifications. The AlphaRecall service, not your site, sends the alerts through its own bot.
 
 * Connecting: the plugin shows a link to the bot (`t.me`) with a single-use code valid 15 minutes. Telegram is reached only when the administrator opens it and presses Start; the service then stores that chat's ID, name and type, and reads nothing else written there.
-* Each alert (a visitor asks for a person, a contact request, a booking, a new lead, a customer's e-mail reply, one reminder for an unanswered handoff): your site's address, the kind of event, the visitor's request or message (shortened), the booking time and a dashboard link. The visitor's name, e-mail address and phone number only if you turn that on.
+* Each alert (a handoff and its one reminder, a contact request, a booking, a new lead, a customer's e-mail reply, a reply target close or missed): your site's address, the kind of event, the visitor's request (shortened), the booking time and a dashboard link. The visitor's name, e-mail and phone only if you turn that on.
 * Disconnecting, or writing /stop to the bot, removes the stored chat.
 
 Terms: https://telegram.org/tos
@@ -103,23 +103,24 @@ Privacy: https://telegram.org/privacy
 
 = Slack (optional team alerts, Business plan) =
 
-Not switched on yet in this version: the dashboard shows it as coming soon, and nothing is sent to Slack until it is. Then: off until an administrator connects Slack under Settings > Notifications. Your site never calls Slack: the AlphaRecall service sends the same alerts as for Telegram, with the same opt-in. Two ways to connect:
+Not switched on yet: shown as coming soon, nothing is sent. Then: off until an administrator connects Slack under Settings > Notifications. The AlphaRecall service, not your site, sends the same alerts as for Telegram, with the same opt-in. Two ways to connect:
 
-* The AlphaRecall Slack app: the plugin links to Slack's consent page (`slack.com`), where the administrator adds the app to a workspace. The service stores, encrypted, the access token Slack issues, the workspace's ID and name and the channel you choose; it reads the list of channels the app was added to and writes to the chosen one only. Disconnecting revokes the token.
+* The AlphaRecall Slack app: the plugin links to Slack's consent page (`slack.com`), where the administrator adds the app to a workspace. The service stores, encrypted, Slack's access token, the workspace's ID and name and the channel you choose; it lists the channels the app was added to and writes to the chosen one only. Disconnecting revokes the token.
 * An incoming webhook: the address you paste (`https://hooks.slack.com/services/...`) is sent once to the service and stored encrypted; the dashboard then shows only its last four characters.
 
 Terms: https://slack.com/terms-of-service/user
 Privacy: https://slack.com/trust/privacy/privacy-policy
 
-= Calendly and Zendesk =
+= Calendly, Zendesk and Zapier =
 
-Not switched on yet: shown as coming soon, nothing is sent. Then: only once an administrator connects one in Settings > Advanced. The AlphaRecall service, not your site, calls them and keeps the granted access token encrypted.
+Not switched on yet: shown as coming soon, nothing is sent. Then: only once an administrator connects one in Settings > Advanced. The AlphaRecall service, not your site, calls them and keeps the access token encrypted.
 
 * Calendly: reads free times; a booking sends its time, the visitor's name, e-mail and request.
 * Zendesk: a handoff opens a ticket with the request, name, e-mail and phone.
+* Zapier: a new lead, booking, contact request, handoff or customer reply is sent to the Zaps you switch on.
 
-Terms: https://calendly.com/terms https://www.zendesk.com/company/agreements-and-terms/
-Privacy: https://calendly.com/privacy https://www.zendesk.com/company/agreements-and-terms/privacy-notice/
+Terms: https://calendly.com/terms https://www.zendesk.com/company/agreements-and-terms/ https://zapier.com/legal
+Privacy: https://calendly.com/privacy https://www.zendesk.com/company/agreements-and-terms/privacy-notice/ https://zapier.com/privacy
 
 = Gravatar (avatars) =
 
@@ -390,14 +391,13 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.5.0 =
-* WooCommerce orders in the chat: a shopper signed in to your shop sees their own orders; a guest gives the order number and the order's e-mail and types a 6-digit code sent to that address. Nothing is shown before.
-* Shipments are shown as your store saved them with Advanced Shipment Tracking (carrier, number, link). With nothing saved the assistant says so and gives the order status.
-* A return, a missing parcel or a damaged one becomes a case for your team with the order attached. It is a request: the assistant never approves it.
-* Messaggi shows the order beside the conversation, read-only.
-* Product help: the variants of a product with price and stock, a comparison of two or three products, and the shipping cost for a postcode from your own shipping zones and methods, carriers' rates included. A cost is never estimated.
-* Messaggi per il negozio (Personalizzazione > Pulsante): an optional sentence on a product page or when the cart has something in it, off by default.
-* Supporto panel: opens under the top bar; earlier conversations show only when there are some.
-* Calendly and Zendesk are listed in Integrazioni as coming soon.
+= 0.7.0 =
+* Staff copilot in Messaggi (Performance and Business): a suggested reply drafted from your site's pages, a summary above the messages, and translation both ways with the original one tap away. You send every reply.
+* Addestramento > Qualità delle risposte: which pages were read; a warning when a page answers come from is gone or a year old; (paid plans) up to 50 test questions, retried after every sync.
+* Polylang sites: answers come from the pages in the visitor's language, or from the main-language page where one is not translated.
+* Paid plans: saved replies (type "/"), tags with a filter, a search that also finds a case code or a tag, and one satisfaction question (1 to 5, optional comment) after a resolved case, in the chat or by e-mail.
+* Business: new cases go to the person online who speaks the customer's language and handles the topic; team hours and closed days; targets for first reply and resolution with a warning before one is missed; team figures in Statistiche.
+* Zapier is listed in Impostazioni > Avanzate as "In arrivo": not connectable yet, nothing is sent. Each integration shows its logo.
+* Fixes: a request announced without its card; a described order problem goes to the team at once.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

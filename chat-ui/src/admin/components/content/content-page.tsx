@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useDocuments, type IndexedDocument } from "@/admin/hooks/use-documents";
+import { LanguageSummary, docLanguage, languageName, type LanguagesSummary } from "./language-summary";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -194,7 +195,10 @@ function SourceLibrary({
   onRefresh,
   onDeleteMany,
   onSetExcluded,
+  languages,
 }: {
+  /** Pages per language, for a site in more than one (Polylang); absent otherwise. */
+  languages?: LanguagesSummary | null;
   documents: IndexedDocument[];
   loading: boolean;
   filter: LibraryFilter;
@@ -208,7 +212,7 @@ function SourceLibrary({
   /** Bulk: exclude these WordPress posts from the sync (true) or include them again; resolves false when nothing was saved. */
   onSetExcluded: (postIds: number[], exclude: boolean) => Promise<boolean>;
 }) {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -326,6 +330,7 @@ function SourceLibrary({
         <span className="as-spacer" />
         {onRefresh && <IconButton icon={RefreshCw} label={t("common.refresh")} onClick={onRefresh} size="sm" />}
       </div>
+      <LanguageSummary summary={languages} />
       <div className="as-toolbar">
         <ScrollRow className="as-chip-scroll">
           <Chips
@@ -377,7 +382,10 @@ function SourceLibrary({
               const excluded = isExcluded(doc);
               const postId = wpPostId(doc);
               const url = doc.source_url || "";
-              const detail = kind === "site" ? pathOf(url) : kind === "file" ? t("assistant.contenuti.typeFile") : t("assistant.contenuti.writtenByYou");
+              const pageLang = docLanguage(doc);
+              const detail = kind === "site"
+                ? `${pathOf(url)}${pageLang ? ` · ${languageName(pageLang, lang)}` : ""}`
+                : kind === "file" ? t("assistant.contenuti.typeFile") : t("assistant.contenuti.writtenByYou");
               const updated = doc.last_uploaded_at || doc.updated_at || "";
               const title = doc.title || (kind === "site" ? pathOf(url) : doc.source_id);
               return (
@@ -498,6 +506,7 @@ interface PdfStats {
   kb_pages_used: number;
   kb_pages_quota: number | null;
   tier: string;
+  languages?: LanguagesSummary | null;
 }
 
 /**
@@ -1026,6 +1035,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
         onRefresh={refresh}
         onDeleteMany={removeMany}
         onSetExcluded={setExcluded}
+        languages={pdfStats?.languages}
       />
 
       <div className="as-split">
