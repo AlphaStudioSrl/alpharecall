@@ -91,8 +91,9 @@ export function CalendlyRow() {
   const connection = state.connected ? state.connection : null;
   const on = Boolean(connection && connection.status === "enabled");
   const account = connection?.account_name || "Calendly";
+  // What it does is the help; the row's line is only the state of a connection.
   const description = !connection
-    ? t("calendly.idle")
+    ? null
     : on && connection.event_type_name
       ? interpolate(t("calendly.connectedTo"), { account, event: connection.event_type_name })
       : interpolate(t("calendly.paused"), { account });
@@ -102,7 +103,8 @@ export function CalendlyRow() {
       <Row
         leading={<IntegrationLogo name="calendly" />}
         label="Calendly"
-        description={
+        help={t("calendly.idle")}
+        description={connection &&
           <>
             {description}
             {connection?.last_error && (

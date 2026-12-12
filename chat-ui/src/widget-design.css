@@ -99,11 +99,16 @@
 :is(.ar-chat-shell, .lp-root)[data-theme] {
   --ring: var(--ar-focus);
   --muted-foreground: 144 3% 37%;
-  font-family: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ar-font-head: "Lexend Variable", "Lexend", "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: calc(16px * var(--ar-font-scale, 1));
   color: var(--ar-ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:is(.ar-chat-shell, .lp-root) :is(h1, h2, h3, h4) {
+  font-family: var(--ar-font-head);
 }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] { --muted-foreground: 144 3% 65%; }
 

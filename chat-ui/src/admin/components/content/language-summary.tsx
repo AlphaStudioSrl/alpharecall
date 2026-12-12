@@ -1,5 +1,6 @@
 import { Languages } from "lucide-react";
 import { useApp } from "@/admin/app-context";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { interpolate, plural } from "@/admin/lib/i18n";
 import type { IndexedDocument } from "@/admin/hooks/use-documents";
 
@@ -39,7 +40,9 @@ export function LanguageSummary({ summary }: { summary?: LanguagesSummary | null
     <div className="as-suggest as-languages" data-testid="content-languages">
       <div className="as-suggest-head">
         <Languages aria-hidden="true" />
-        <h3 className="text-[13px] font-medium">{t("assistant.contenuti.languagesTitle")}</h3>
+        <LabelWithHelp help={interpolate(t("assistant.contenuti.languagesHint"), { main })} label={t("assistant.contenuti.languagesTitle")}>
+          <h3 className="text-[13px] font-medium">{t("assistant.contenuti.languagesTitle")}</h3>
+        </LabelWithHelp>
       </div>
       <ul className="flex flex-col gap-1.5 text-[12.5px]">
         {rows.map((row) => (
@@ -57,7 +60,6 @@ export function LanguageSummary({ summary }: { summary?: LanguagesSummary | null
           </li>
         ))}
       </ul>
-      <p className="text-xs text-ink-2">{interpolate(t("assistant.contenuti.languagesHint"), { main })}</p>
     </div>
   );
 }

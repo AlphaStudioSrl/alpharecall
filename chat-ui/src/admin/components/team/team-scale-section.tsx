@@ -18,6 +18,7 @@ import { getLocale } from "@/admin/lib/datetime";
 import { supportTeamAvailable } from "@/admin/lib/support-team";
 import { dayProblem, readDay, writeDay, type DayHours } from "@/admin/lib/week-hours";
 import { HoursEditor, hoursProblemKey } from "@/admin/components/content/hours-editor";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { Group, IconButton, Row, SelectPill, Status, Toggle } from "@/admin/components/shared/kit";
 import { useTeamState, type MemberPatch } from "@/admin/hooks/use-team";
 import {
@@ -230,12 +231,11 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
     <div className="flex flex-col gap-6" data-testid="team-scale-settings">
       {/* ─── Routing ─── */}
       <Group label={t("teamScale.routing.title")}>
-        <Row label={t("teamScale.routing.switch")} description={t("teamScale.routing.switchDesc")} htmlFor="team-routing-switch">
+        <Row label={t("teamScale.routing.switch")} help={t("teamScale.routing.switchDesc")} htmlFor="team-routing-switch">
           <Toggle id="team-routing-switch" checked={draft.routing_enabled} onCheckedChange={(routing_enabled) => patch({ routing_enabled })} />
         </Row>
         <div className="ar-team-block">
-          <h3 className="ar-team-sub">{t("teamScale.topics.title")}</h3>
-          <p className="ar-team-hint">{t("teamScale.topics.hint")}</p>
+          <LabelWithHelp help={t("teamScale.topics.hint")} label={t("teamScale.topics.title")}><h3 className="ar-team-sub">{t("teamScale.topics.title")}</h3></LabelWithHelp>
           {draft.topics.length > 0 && (
             <ul className="ar-team-topics" data-testid="team-topics">
               {draft.topics.map((topic, index) => (
@@ -266,8 +266,7 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
         </div>
         <div>
           <div className="ar-team-block" style={{ paddingBottom: 0 }}>
-            <h3 className="ar-team-sub">{t("teamScale.people.title")}</h3>
-            <p className="ar-team-hint">{t("teamScale.people.hint")}</p>
+            <LabelWithHelp help={t("teamScale.people.hint")} label={t("teamScale.people.title")}><h3 className="ar-team-sub">{t("teamScale.people.title")}</h3></LabelWithHelp>
           </div>
           {rows.length === 0 ? (
             <div className="ar-team-block"><p>{t("teamScale.people.none")}</p></div>
@@ -322,7 +321,7 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
       {/* ─── Hours ─── */}
       <Group label={t("teamScale.hours.title")}>
         <Row label={t("teamScale.hours.mode")}
-          description={interpolate(t(`teamScale.hours.${draft.hours.mode}Desc`), { timezone: state.timezone ?? "" })}>
+          help={interpolate(t(`teamScale.hours.${draft.hours.mode}Desc`), { timezone: state.timezone ?? "" })}>
           <SelectPill aria-label={t("teamScale.hours.mode")} value={draft.hours.mode} options={modes}
             onValueChange={(mode) => patch({ hours: { ...draft.hours, mode } })} />
         </Row>
@@ -342,8 +341,7 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
         )}
         {draft.hours.mode !== "always" && (
           <div className="ar-team-block">
-            <h3 className="ar-team-sub">{t("teamScale.hours.holidays")}</h3>
-            <p className="ar-team-hint">{t("teamScale.hours.holidaysHint")}</p>
+            <LabelWithHelp help={t("teamScale.hours.holidaysHint")} label={t("teamScale.hours.holidays")}><h3 className="ar-team-sub">{t("teamScale.hours.holidays")}</h3></LabelWithHelp>
             {draft.hours.holidays.length > 0 && (
               <ul className="ar-team-days" data-testid="team-holidays">
                 {draft.hours.holidays.map((day) => (
@@ -372,28 +370,27 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
 
       {/* ─── Targets ─── */}
       <Group label={t("teamScale.targets.title")}>
-        <Row label={t("teamScale.targets.firstReply")} description={t("teamScale.targets.firstReplyDesc")} htmlFor="team-target-first">
+        <Row label={t("teamScale.targets.firstReply")} help={t("teamScale.targets.firstReplyDesc")} htmlFor="team-target-first">
           <SpanField id="team-target-first" label={t("teamScale.targets.firstReply")} minutes={draft.targets.first_reply_minutes}
             onChange={(first_reply_minutes) => setTargets({ first_reply_minutes })} />
         </Row>
-        <Row label={t("teamScale.targets.resolution")} description={t("teamScale.targets.resolutionDesc")} htmlFor="team-target-resolution">
+        <Row label={t("teamScale.targets.resolution")} help={t("teamScale.targets.resolutionDesc")} htmlFor="team-target-resolution">
           <SpanField id="team-target-resolution" label={t("teamScale.targets.resolution")} minutes={draft.targets.resolution_minutes}
             onChange={(resolution_minutes) => setTargets({ resolution_minutes })} />
         </Row>
-        <Row label={t("teamScale.targets.warning")} description={t("teamScale.targets.warningDesc")}>
+        <Row label={t("teamScale.targets.warning")} help={t("teamScale.targets.warningDesc")}>
           <SelectPill aria-label={t("teamScale.targets.warning")} value={String(draft.targets.warning_percent)}
             onValueChange={(value) => setTargets({ warning_percent: Number(value) })}
             options={[...new Set([...WARNINGS, draft.targets.warning_percent])].sort((a, b) => a - b)
               .map((n) => ({ value: String(n), label: interpolate(t("teamScale.targets.warningAt"), { n }) }))} />
         </Row>
         {savedTopics.length > 0 && (
-          <Row label={t("teamScale.targets.advanced")} description={t("teamScale.targets.advancedDesc")} htmlFor="team-targets-advanced">
+          <Row label={t("teamScale.targets.advanced")} help={t("teamScale.targets.advancedDesc")} htmlFor="team-targets-advanced">
             <Toggle id="team-targets-advanced" checked={draft.targets.advanced} onCheckedChange={(advanced) => setTargets({ advanced })} />
           </Row>
         )}
         {draft.targets.advanced && savedTopics.length > 0 && (
           <div className="ar-team-block" data-testid="team-targets-by-topic">
-            <p className="ar-team-hint">{t("teamScale.targets.byTopicHint")}</p>
             <div className="ar-team-bytopic">
               <span className="ar-team-th">{t("teamScale.targets.topic")}</span>
               <span className="ar-team-th">{t("teamScale.targets.firstReply")}</span>

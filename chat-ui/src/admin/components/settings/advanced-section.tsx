@@ -18,6 +18,7 @@ import { ZendeskRow } from "./zendesk-row";
 import { ZapierRow } from "./zapier-row";
 import "./impostazioni.css";
 import { IntegrationLogo } from "./integration-logos";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 
 /**
  * A row that shows a value and turns into a field when its pencil is pressed.
@@ -60,7 +61,7 @@ function EditableRow({
   if (editing) {
     return (
       <div className="ark-row ars-row-stack">
-        <label htmlFor={id} className="ark-row-label">{label}</label>
+        <LabelWithHelp help={help} label={label}><label htmlFor={id} className="ark-row-label">{label}</label></LabelWithHelp>
         <div className="flex w-full items-center gap-2">
           <Input
             id={id}
@@ -76,14 +77,12 @@ function EditableRow({
           />
           <IconButton icon={field.saving ? Loader2 : Check} label={t("notifRules.done")} disabled={field.saving} onClick={() => void done()} />
         </div>
-        {field.visibleError
-          ? <small id={field.errorId} className="ar-field-error" role="alert">{field.visibleError}</small>
-          : <small className="ark-row-desc">{help}</small>}
+        {field.visibleError && <small id={field.errorId} className="ar-field-error" role="alert">{field.visibleError}</small>}
       </div>
     );
   }
   return (
-    <Row label={label} description={value || empty}>
+    <Row label={label} help={help} description={value || empty}>
       <div className="ars-ctl">
         {status}
         <IconButton icon={Pencil} size="sm" label={interpolate(t("advancedPage.edit"), { what: label })} onClick={() => setEditing(true)} />
@@ -124,7 +123,7 @@ export function AdvancedSection({ footer }: { footer?: ReactNode }) {
 
   return (
     <div className="ars-page">
-      <PageHead title={t("nav.leaves.impostazioni.avanzate")} subtitle={t("advancedPage.subtitle")} />
+      <PageHead title={t("nav.leaves.impostazioni.avanzate")} help={t("advancedPage.subtitle")} />
 
       <div className="ars-cols">
         <div className="ars-col">
@@ -158,7 +157,7 @@ export function AdvancedSection({ footer }: { footer?: ReactNode }) {
           </Group>
 
           <Group label={t("advancedPage.integrationsGroup")}>
-            <Row leading={<IntegrationLogo name="google-calendar" />} label="Google Calendar" description={t("advancedPage.calendarDesc")}>
+            <Row leading={<IntegrationLogo name="google-calendar" />} label="Google Calendar" help={t("advancedPage.calendarDesc")}>
               <Button variant="secondary" onClick={() => navigate("assistente/carattere")}>{t("privacyPage.open")}</Button>
             </Row>
             <WooCommerceRow />
@@ -171,7 +170,7 @@ export function AdvancedSection({ footer }: { footer?: ReactNode }) {
         <div className="ars-col">
           <Group label={t("advancedPage.guidesGroup")}>
             <div data-tour="replay-tutorial">
-              <Row label={t("advancedPage.replayTitle")} description={t("tutorial.replayDesc")}>
+              <Row label={t("advancedPage.replayTitle")} help={t("tutorial.replayDesc")}>
                 <Button
                   variant="secondary"
                   onClick={() => {

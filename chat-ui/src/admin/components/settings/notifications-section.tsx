@@ -37,7 +37,7 @@ import {
   Loader2,
   type LucideIcon,
 } from "@/components/icons";
-import { Info } from "lucide-react";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { PageHead, Group, Row, Toggle, SelectPill, IconButton, type Tone } from "@/admin/components/shared/kit";
 import { saveNotificationPreferences, useNotificationPreferences, type NotificationType } from "@/admin/lib/notification-preferences";
 import { CsatSettings } from "./csat-settings";
@@ -234,7 +234,7 @@ export function NotificationsSection() {
     <div className="ars-page">
       <PageHead
         title={t("nav.leaves.impostazioni.notifiche")}
-        subtitle={t("notifRules.subtitle")}
+        help={`${t("notifRules.subtitle")}. ${t("notifRules.scopeNote")}`}
         actions={
           <Button variant="secondary" onClick={openRecipients}>
             <Mail className="size-4" />
@@ -319,7 +319,6 @@ export function NotificationsSection() {
           );
         })}
       </div>
-      <p className="ars-note"><Info aria-hidden="true" />{t("notifRules.scopeNote")}</p>
 
       <TeamChatAlerts />
 
@@ -341,7 +340,7 @@ export function NotificationsSection() {
             />
           </div>
         </Row>
-        <Row label={t("labels.appointmentAlerts")} description={t("labels.appointmentAlertsHint")} htmlFor="ar-appointment-alerts">
+        <Row label={t("labels.appointmentAlerts")} help={t("labels.appointmentAlertsHint")} htmlFor="ar-appointment-alerts">
           <Toggle
             id="ar-appointment-alerts"
             checked={appointmentAlerts}
@@ -424,10 +423,9 @@ export function NotificationsSection() {
                 ? <p id="ar-weekly-recipients-error" className="ar-field-error" role="alert">{weeklyInvalid}</p>
                 : <p className="text-xs text-muted-foreground">{t("settings.weeklyReportRecipientsHelp")}</p>}
             </div>
-            <div className="grid gap-1">
+            <LabelWithHelp help={t("settings.weeklyReportAssumptionsHelp")} label={t("settings.weeklyReportAssumptions")}>
               <p className="text-sm font-medium">{t("settings.weeklyReportAssumptions")}</p>
-              <p className="text-xs text-muted-foreground">{t("settings.weeklyReportAssumptionsHelp")}</p>
-            </div>
+            </LabelWithHelp>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="grid gap-2">
                 <Label htmlFor="ar-weekly-currency">{t("settings.weeklyReportCurrency")}</Label>

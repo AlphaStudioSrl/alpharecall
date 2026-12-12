@@ -155,6 +155,7 @@ export function SupportTeamSection({ addOpen: addOpenProp, onAddOpenChange, onCo
   return (
     <Group
       label={t("supportTeam.title")}
+      help={t("supportTeam.description")}
       action={
         // Inside Team e accessi the page's "Invita" is the add button.
         onAddOpenChange ? undefined : (
@@ -165,7 +166,6 @@ export function SupportTeamSection({ addOpen: addOpenProp, onAddOpenChange, onCo
         )
       }
     >
-      <p className="ars-role-empty" style={{ paddingTop: 10 }}>{t("supportTeam.description")}</p>
       {!tierAllows && <SupportTeamPlanNote />}
       {loading ? (
         <div className="ars-person" aria-busy="true">

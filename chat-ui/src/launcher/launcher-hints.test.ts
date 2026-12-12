@@ -3,7 +3,7 @@ import { fontUrlFor, hint, saveDataConnection, startLauncher } from "@/launcher/
 
 const APP_URL = "https://site.test/wp-content/plugins/alpharecall/assets/js/chat-app.js?ver=11";
 const CSS_URL = "https://site.test/wp-content/plugins/alpharecall/assets/css/chat.css?ver=12";
-const FONT_URL = "https://site.test/wp-content/plugins/alpharecall/assets/assets/geist-latin-wght-normal.woff2";
+const FONT_URL = "https://site.test/wp-content/plugins/alpharecall/assets/assets/manrope-latin-wght-normal.woff2";
 
 const links = (rel: string) => Array.from(document.head.querySelectorAll<HTMLLinkElement>(`link[rel="${rel}"]`));
 const chatLink = () => document.head.querySelector<HTMLLinkElement>('link[data-alpharecall="chat-css"]')!;

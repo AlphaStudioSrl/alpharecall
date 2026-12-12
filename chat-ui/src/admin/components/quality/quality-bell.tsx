@@ -1,7 +1,7 @@
 /**
  * The bell's item for test questions: "N domande di prova non trovano più la loro
  * pagina", when a content sync left questions failing that passed before. It links
- * to Addestramento > Qualità. Administrators only (the route is theirs). Read state
+ * to Prova's Controlli panel (prova-checks.tsx). Administrators only (the route is theirs). Read state
  * lives in this browser, keyed by when the newest regression began: a later sync
  * that breaks something else shows it again.
  */
@@ -111,7 +111,7 @@ export function QualityAlertRow({ onOpen }: { onOpen: () => void }) {
       type="button"
       data-quality-alert
       className={cn("flex items-start gap-2.5 px-3 py-2.5 transition-colors cursor-pointer hover:bg-muted/60 w-full text-left", !read && "bg-muted/40")}
-      onClick={() => { markRead(); onOpen(); navigate("assistente/qualita"); }}
+      onClick={() => { markRead(); onOpen(); navigate("assistente/prova", { params: { panel: "controlli" } }); }}
     >
       <div className="mt-0.5 shrink-0 text-amber-500"><AlertTriangle className="size-4" aria-hidden="true" /></div>
       <div className="flex-1 min-w-0">

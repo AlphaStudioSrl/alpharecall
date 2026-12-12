@@ -1,6 +1,6 @@
 /**
- * Addestramento > Qualità: the screen's data and its writes (`/quality*`,
- * class-ar-rest-quality.php). One read for the whole screen; every write answers
+ * Prova > Controlli: the panel's data and its writes (`/quality*`,
+ * class-ar-rest-quality.php). One read for the whole panel; every write answers
  * the fresh list of test questions, which replaces the one on screen.
  */
 import { useCallback, useEffect, useRef, useState } from "react";

@@ -1,7 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { AdminApp } from "./app";
 import { AdminToaster } from "./components/shared/admin-toaster";
-import "@fontsource-variable/geist";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/lexend";
 import "./admin.css";
 
 // Shared primitives own body-level portal roots and copy their originating

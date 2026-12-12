@@ -11,6 +11,7 @@ import { formatDate } from "@/admin/lib/datetime";
 import { interpolate } from "@/admin/lib/i18n";
 import { useNavigate } from "@/admin/lib/nav-context";
 import { Group, Row, SelectPill } from "@/admin/components/shared/kit";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { assistantName } from "@/admin/components/assistant/shared";
 import { Wand2, Loader2, MessageSquare, Pencil, Check, ChevronUp } from "@/components/icons";
 import { clampText, CUSTOM_TONE_MAX, ROLE_MAX, textLength, WELCOME_MESSAGE_MAX } from "@/lib/widget-limits";
@@ -271,7 +272,9 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
         <div id={identityId} className="as-suggest">
           <div className="as-grid2">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="agent-name" className="text-xs text-ink-3">{t("persona.assistantName")}</Label>
+              <LabelWithHelp help={t("persona.assistantNameHint")} label={t("persona.assistantName")}>
+                <Label htmlFor="agent-name" className="text-xs text-ink-3">{t("persona.assistantName")}</Label>
+              </LabelWithHelp>
               <Input
                 id="agent-name"
                 ref={nameInputRef}
@@ -279,10 +282,11 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
                 onChange={(e) => updateTenantDraft({ chatbot_name: e.target.value })}
                 placeholder={t("persona.assistantNamePlaceholder")}
               />
-              <p className="text-[11.5px] text-ink-3">{t("persona.assistantNameHint")}</p>
             </div>
             <div className="flex flex-col gap-1.5">
-              <span id="agent-language-label" className="text-xs text-ink-3">{t("labels.responseLanguage")}</span>
+              <LabelWithHelp help={interpolate(t("advanced.helpResponseLanguage"), { name: displayName })} label={t("labels.responseLanguage")}>
+                <span id="agent-language-label" className="text-xs text-ink-3">{t("labels.responseLanguage")}</span>
+              </LabelWithHelp>
               <SelectPill
                 value={responseLanguage}
                 onValueChange={(v) => updateTenantDraft({ response_language: v })}
@@ -290,18 +294,19 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
                 aria-label={t("labels.responseLanguage")}
                 className="self-start"
               />
-              <p className="text-[11.5px] text-ink-3">{interpolate(t("advanced.helpResponseLanguage"), { name: displayName })}</p>
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="agent-role" className="text-xs text-ink-3">{t("persona.roleDescription")}</Label>
+            <LabelWithHelp help={t("persona.roleDescriptionHint")} label={t("persona.roleDescription")}>
+              <Label htmlFor="agent-role" className="text-xs text-ink-3">{t("persona.roleDescription")}</Label>
+            </LabelWithHelp>
             <Textarea
               id="agent-role"
               rows={5}
               className="min-h-[120px] resize-y leading-relaxed"
               value={botRole}
               maxLength={ROLE_MAX}
-              aria-describedby={`${identityId}-role-hint ${identityId}-role-count`}
+              aria-describedby={`${identityId}-role-count`}
               onChange={(e) =>
                 updateTenantDraft({
                   chatbot_role: e.target.value,
@@ -310,8 +315,7 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
               }
               placeholder={t("persona.roleDescriptionPlaceholder")}
             />
-            <div className="flex items-baseline justify-between gap-3 text-[11.5px] text-ink-3">
-              <p id={`${identityId}-role-hint`}>{t("persona.roleDescriptionHint")}</p>
+            <div className="flex items-baseline justify-end gap-3 text-[11.5px] text-ink-3">
               <small id={`${identityId}-role-count`} className="as-num shrink-0">{textLength(botRole)}/{ROLE_MAX}</small>
             </div>
           </div>
@@ -398,7 +402,9 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
 
       {/* Special instructions */}
       <section className="as-section">
-        <label htmlFor="agent-instructions" className="ark-section-title px-1">{t("persona.specialInstructions")}</label>
+        <LabelWithHelp help={t("persona.specialInstructionsHint")} label={t("persona.specialInstructions")}>
+          <label htmlFor="agent-instructions" className="ark-section-title px-1">{t("persona.specialInstructions")}</label>
+        </LabelWithHelp>
         <Textarea
           id="agent-instructions"
           value={customPrompt}
@@ -407,7 +413,6 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
           rows={4}
           className="resize-y bg-fill leading-relaxed"
         />
-        <p className="px-1 text-[11.5px] text-ink-3">{t("persona.specialInstructionsHint")}</p>
       </section>
 
       {/* Starter questions: the same list the Widget editor edits (chat_config
@@ -418,9 +423,10 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
       <Group>
         <Row
           label={t("persona.startersTitle")}
-          description={`${starterQuestions.length
+          help={interpolate(t("persona.startersWhere"), { section: t("nav.sections.widget") })}
+          description={starterQuestions.length
             ? interpolate(t(starterQuestions.length === 1 ? "widget.editor.startersOne" : "widget.editor.startersMany"), { n: starterQuestions.length })
-            : t(faqCount ? "widget.editor.startersFromFaq" : "widget.editor.startersDefault")} · ${interpolate(t("persona.startersWhere"), { section: t("nav.sections.widget") })}`}
+            : t(faqCount ? "widget.editor.startersFromFaq" : "widget.editor.startersDefault")}
         >
           <Button variant="secondary" onClick={() => navigate("widget/widget", { intent: "starters" })}>
             {interpolate(t("persona.startersEdit"), { section: t("nav.sections.widget") })}

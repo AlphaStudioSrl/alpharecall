@@ -155,6 +155,9 @@ export const streamErrorText = (body: string): string => {
  * The status line the API wrote for this step (app/status_lines.py: the topic searched, the pages read, the day
  * checked), when there is one: plain text, one line, capped. Older APIs send none and the widget's own string stands.
  */
+/** The conversation states in which a person, not the assistant, answers. */
+const HUMAN_STATUSES = ["handoff", "escalated", "closed"];
+
 export const streamStatusLabel = (raw: unknown): string => {
   if (typeof raw !== "string") return "";
   const line = raw.replace(/\s+/g, " ").trim();
@@ -1062,7 +1065,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       const controller = new AbortController();
       const inflight: InflightRequest = {
         assistantMessageId,
-        aiExpected: !["handoff", "escalated", "closed"].includes(String(threadMapRef.current[targetThreadId]?.metadata?.chat_status || "")),
+        aiExpected: !HUMAN_STATUSES.includes(String(threadMapRef.current[targetThreadId]?.metadata?.chat_status || "")),
         controller,
         toolMessageId: null,
         turnId,
@@ -1765,10 +1768,19 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     const items: RuntimeMessage[] = [];
     const messages = currentThread.messages || [];
     const cache = runtimeMessageCache.current;
+    // The team is handling the conversation: the assistant is paused, so the empty answer a turn
+    // reserves for it (the row that would read "Sto pensando...") is not shown while the message travels.
+    const assistantPaused = HUMAN_STATUSES.includes(String(currentThread.metadata?.chat_status || ""));
 
     for (let i = 0; i < messages.length; i += 1) {
       const message = messages[i];
       if (message.role !== "user" && message.role !== "assistant") {
+        continue;
+      }
+      if (
+        assistantPaused && message.role === "assistant" && !message.toolCallRequest && !message.renderedComponent
+        && !(message.metadata as { human?: boolean } | undefined)?.human && !extractText(message).trim()
+      ) {
         continue;
       }
 
@@ -1814,7 +1826,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     }
 
     return items;
-  }, [currentThread.messages]);
+  }, [currentThread.messages, currentThread.metadata?.chat_status]);
 
   const isRunning = React.useMemo(() => {
     const stage = currentThread.generationStage;
@@ -1928,9 +1940,9 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     () => ({
       messages: runtimeMessages,
       isRunning,
-      statusMessage: currentThread.statusMessage || getChatStrings().thinking,
+      statusMessage: HUMAN_STATUSES.includes(String(currentThread.metadata?.chat_status || "")) ? "" : currentThread.statusMessage || getChatStrings().thinking,
       statusTool: isRunning ? String((currentThread as { statusTool?: string }).statusTool || "") : "",
-      humanHandling: ["handoff", "escalated", "closed"].includes(String(currentThread.metadata?.chat_status || "")),
+      humanHandling: HUMAN_STATUSES.includes(String(currentThread.metadata?.chat_status || "")),
       chatStatus: currentThread.metadata?.chat_status ? String(currentThread.metadata.chat_status) : null,
       handoffContact: currentThread.metadata?.handoff_contact ? String(currentThread.metadata.handoff_contact) : null,
       awaitingPerson: awaitsPerson(currentThread.metadata?.chat_status, lastAssistantTool(currentThread.messages)),

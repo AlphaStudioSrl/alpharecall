@@ -821,7 +821,7 @@ export function UpgradePage() {
       {sub?.polar_configured && (
         <Group label={t("planPage.paymentsGroup")}>
           {hasCustomer && (
-            <Row label={t("planPage.paymentMethod")} description={t("planPage.paymentMethodDesc")}>
+            <Row label={t("planPage.paymentMethod")} help={t("planPage.paymentMethodDesc")}>
               <Button variant="secondary" onClick={() => void handlePortal()} disabled={portalLoading || loadingSub}>
                 {portalLoading && <Loader2 className="size-3.5 animate-spin" />}
                 {t("planPage.change")}

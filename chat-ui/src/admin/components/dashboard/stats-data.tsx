@@ -1,123 +1,288 @@
-import { useCallback } from "react";
+/**
+ * Statistiche > Dati: the period as a data sheet. One chart with a switch
+ * for what it measures, the period's figures as a table, three lists
+ * (conversation states, tools, site content) and the latest conversations.
+ * A part with nothing in it is left out.
+ */
+import { useCallback, useMemo, useState } from "react";
 import { useApp } from "@/admin/app-context";
-import { formatNumber } from "@/admin/lib/format";
+import { formatNumber, toNumber } from "@/admin/lib/format";
+import { formatDateTime, getLocale } from "@/admin/lib/datetime";
+import { interpolate } from "@/admin/lib/i18n";
 import { NavLink } from "@/admin/lib/nav-context";
-import type { DashboardData } from "@/admin/hooks/use-dashboard";
-import { analyticsRows, timeOf, visitorThreads, type PeriodDays, type PeriodReport } from "./metrics";
-import { KpiCards } from "./kpi-cards";
-import { MetricChart } from "./metric-chart";
-import { DailyConversationsChart } from "./daily-conversations-chart";
-import { TrendChart } from "./trend-chart";
-import { ConversationTypesChart } from "./conversation-types-chart";
-import { UsageDonut } from "./usage-donut";
-import { ToolUsageWidget } from "./tool-usage-widget";
-import { IndexedContentChart } from "./indexed-content-chart";
-import { IngestionBarChart } from "./ingestion-bar-chart";
+import { toolLabel } from "@/admin/lib/tool-labels";
+import { Segmented } from "@/admin/components/shared/kit";
+import { cn } from "@/admin/lib/utils";
+import { ingestionFinished, ingestionPages, ingestionStarted, type DashboardData, type IngestionItem } from "@/admin/hooks/use-dashboard";
+import { analyticsRows, timeOf, visitorThreads, type OpeningGrid, type PeriodDays, type PeriodMetrics, type PeriodReport } from "./metrics";
+import { ColumnsChart, chartMetrics, type ChartMetric } from "./stats-chart";
+import { FigHead, Ledger, type LedgerRow } from "./stats-parts";
 import { RecentConversations } from "./recent-conversations";
 
-function Box({ title, hint, action, wide, children }: { title: string; hint?: string; action?: React.ReactNode; wide?: boolean; children: React.ReactNode }) {
+type T = (key: string) => string;
+
+interface NumberRow {
+  key: string;
+  label: string;
+  value: string;
+  /** The third cell: the change on the period before, a share, or what the value is out of. */
+  note?: string;
+  up?: boolean;
+}
+
+/** "+119" / "-12" on the period before; nothing when that period has nothing to compare with. */
+function change(now: number, before: number, comparable: boolean): Pick<NumberRow, "note" | "up"> {
+  if (!comparable) return {};
+  const diff = now - before;
+  if (diff === 0) return { note: "=" };
+  return { note: `${diff > 0 ? "+" : "−"}${formatNumber(Math.abs(diff))}`, up: diff > 0 };
+}
+
+/** The period's figures, one row each. Exported for tests. */
+export function periodNumbers(t: T, report: PeriodReport, assistant: string, bookings: boolean): NumberRow[] {
+  const m = report.current;
+  const p = report.previous;
+  // A period before with no conversation is a site that was not live yet; a cut list has no period before.
+  const comparable = !report.truncated && p.conversations > 0;
+  const team = Math.min(m.handedOff, m.conversations);
+  const share = (count: number) => (m.conversations > 0 ? `${Math.round((count / m.conversations) * 100)}%` : undefined);
+  const result = (key: string, label: string, pick: (metrics: PeriodMetrics) => number): NumberRow => ({
+    key, label, value: formatNumber(pick(m)), ...change(pick(m), pick(p), comparable),
+  });
+  const tools = report.series.length && report.series.every((s) => s.tools !== undefined) ? report.series.reduce((sum, s) => sum + (s.tools ?? 0), 0) : null;
+  return [
+    { key: "conversations", label: t("badges.conversations"), value: `${formatNumber(m.conversations)}${report.truncated ? "+" : ""}`, ...change(m.conversations, p.conversations, comparable) },
+    ...(m.conversations > 0 && !report.truncated
+      ? [
+          { key: "alone", label: interpolate(t("stats.tipAlone"), { name: assistant }), value: formatNumber(m.conversations - team), note: share(m.conversations - team) },
+          { key: "team", label: t("stats.metricTeam"), value: formatNumber(team), note: share(team) },
+        ]
+      : []),
+    ...(bookings || m.visits > 0 || p.visits > 0 ? [result("visits", t("stats.resultsVisits"), (x) => x.visits)] : []),
+    result("leads", t("stats.resultsLeads"), (x) => x.leads),
+    result("requests", t("stats.resultsRequests"), (x) => x.requests),
+    ...(m.feedbackCount > 0
+      ? [{
+          key: "feedback", label: t("stats.resultsFeedback"), value: formatNumber(m.feedbackCount),
+          note: m.feedbackAverage !== null
+            ? `${m.feedbackAverage.toLocaleString(getLocale(), { maximumFractionDigits: 1 })} ${t("stats.csatOutOf")}`
+            : undefined,
+        }]
+      : []),
+    ...(tools !== null ? [{ key: "tools", label: t("stats.toolsTitle"), value: formatNumber(tools) }] : []),
+  ];
+}
+
+/** The newest sync of the list, whatever order the payload has. */
+function lastSync(runs: IngestionItem[]): IngestionItem | null {
+  let latest: IngestionItem | null = null;
+  let at = -Infinity;
+  for (const run of runs) {
+    const started = timeOf(ingestionStarted(run)) ?? -Infinity;
+    if (!latest || started > at) [latest, at] = [run, started];
+  }
+  return latest;
+}
+
+/** "Ultima sincronizzazione 12 dic 2026, 09:12: riuscita, 42 pagine lette." */
+export function syncLine(t: T, runs: IngestionItem[]): string | null {
+  const run = lastSync(runs);
+  if (!run) return null;
+  const when = formatDateTime(ingestionFinished(run) ?? ingestionStarted(run));
+  if (!when) return null;
+  const status = String(run.status || "").toLowerCase();
+  if (status === "completed") {
+    const pages = ingestionPages(run);
+    return interpolate(t(pages === 1 ? "stats.syncOkOne" : pages > 0 ? "stats.syncOk" : "stats.syncOkPlain"), { when, pages: formatNumber(pages) });
+  }
+  if (status === "failed" || status === "error") return interpolate(t("stats.syncFailed"), { when });
+  return interpolate(t("stats.syncRunning"), { when });
+}
+
+function Usage({ t, data }: { t: T; data: DashboardData }) {
+  const quota = data.quota ?? {};
+  const used = toNumber(quota.monthly_used ?? quota.messages_used);
+  const limit = toNumber(quota.monthly_allowance ?? quota.messages_limit);
+  if (limit <= 0) return null;
+  const percent = Math.round((used / limit) * 100);
   return (
-    <section className={wide ? "ar-stats-box is-wide" : "ar-stats-box"}>
-      <div className="ar-stats-box-head">
-        <h3>{title}</h3>
-        {action}
-      </div>
-      {hint && <p className="ar-stats-hint">{hint}</p>}
-      {children}
-    </section>
+    <tr data-testid="stats-usage">
+      <th scope="row">
+        <NavLink to="impostazioni/piano" className="ar-stats-more">{t("stats.usageRow")}</NavLink>
+        <span
+          className={cn("ar-stats-use", percent >= 100 ? "is-over" : percent >= 80 && "is-near")}
+          role="meter"
+          aria-valuemin={0}
+          aria-valuemax={limit}
+          aria-valuenow={Math.min(used, limit)}
+          aria-label={percent > 100 ? t("stats.overLimit") : `${percent}%`}
+        >
+          <i style={{ width: `${Math.min(100, percent)}%` }} />
+        </span>
+      </th>
+      <td>{formatNumber(used)}</td>
+      <td>{interpolate(t("stats.usageOf"), { limit: formatNumber(limit) })}</td>
+    </tr>
   );
 }
 
-/** "Dati": every raw chart of the old dashboard, for the period chosen above. */
-export function StatsData({ data, days, report }: { data: DashboardData; days: PeriodDays; report?: PeriodReport | null }) {
+export function StatsData({
+  data, days, report, assistant, open, bookings,
+}: {
+  data: DashboardData; days: PeriodDays; report: PeriodReport; assistant: string; open: OpeningGrid | null; bookings: boolean;
+}) {
   const { t } = useApp();
+  const metrics = useMemo(() => chartMetrics(report), [report]);
+  const [picked, setPicked] = useState<ChartMetric>("conversations");
+  // A measure the new period's data does not carry falls back to conversations.
+  const metric = metrics.includes(picked) ? picked : "conversations";
+  const metricLabel: Record<ChartMetric, string> = {
+    conversations: t("badges.conversations"),
+    results: t("stats.metricResults"),
+    team: t("stats.metricTeam"),
+    tools: t("stats.toolsTitle"),
+  };
+  const hasSeries = report.series.some((s) => s.conversations > 0 || s.conversions > 0 || (s.tools ?? 0) > 0);
+
   const threads = visitorThreads(data);
   const legacy = Array.isArray(data.conversations) ? data.conversations : [];
-  const conversations = threads.length ? threads : legacy;
-  const analytics = analyticsRows(data);
-  // One source with the Report tab: its server series for the day chart, and
-  // its period for the status donut (which counted every loaded thread ever).
-  const fromApi = report?.source === "api";
-  const periodStart = report ? report.start.getTime() : null;
-  // Active in the period, like the report's count: a thread opened earlier
-  // that talked this week belongs to this week.
-  const periodThreads =
-    periodStart === null ? threads : threads.filter((th) => (timeOf(th.last_message_at ?? th.created_at) ?? 0) >= periodStart);
-  const quota = data.quota ?? {};
   const statusLabel = useCallback((key: string) => {
     const k = `stats.status_${key}`;
     const label = t(k);
     return label === k ? key : label;
   }, [t]);
 
-  // The period's results, the Report's numbers: these were all-time totals
-  // ("Richieste 290" next to a week of 4 conversations).
-  const m = report?.current;
-  const results = (m
-    ? [
-        { key: "leads", label: t("badges.leads"), value: m.leads },
-        { key: "appointments", label: t("conversions.appointments"), value: m.visits },
-        { key: "submissions", label: t("conversions.submissions"), value: m.requests },
-        { key: "feedback", label: t("conversions.feedback"), value: m.feedbackCount },
-      ]
-    : []
-  ).filter((r) => r.value > 0);
-  const maxResult = Math.max(1, ...results.map((r) => r.value));
+  // Active in the period, like the report's count: a thread opened earlier
+  // that talked this week belongs to this week.
+  const periodStart = report.start.getTime();
+  const states = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const th of threads) {
+      if ((timeOf(th.last_message_at ?? th.created_at) ?? 0) < periodStart) continue;
+      const key = String(th.status || "open");
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([key, value]): LedgerRow => ({ key, label: statusLabel(key), value }));
+  }, [threads, periodStart, statusLabel]);
 
+  // By the owner's name for the tool: reading and changing a booking are the booking tool.
+  const analytics = analyticsRows(data);
+  const tools = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of analytics) {
+      if (!entry.tool_name) continue;
+      const name = toolLabel(t, entry.tool_name);
+      counts.set(name, (counts.get(name) ?? 0) + toNumber(entry.count ?? entry.tool_calls ?? 1));
+    }
+    return [...counts]
+      .filter(([, value]) => value > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([key, value]): LedgerRow => ({ key, label: key, value, text: value === 1 ? t("stats.timesCountOne") : interpolate(t("stats.timesCount"), { count: formatNumber(value) }) }));
+  }, [analytics, t]);
+
+  const counts = data.content_counts ?? {};
+  const content: LedgerRow[] = [
+    { key: "pages", label: t("badges.pages"), value: Math.max(0, toNumber(counts.pages)) },
+    { key: "posts", label: t("badges.posts"), value: Math.max(0, toNumber(counts.posts)) },
+  ].filter((row) => row.value > 0);
+  const sync = syncLine(t, Array.isArray(data.ingestions) ? data.ingestions : []);
+
+  const numbers = periodNumbers(t, report, assistant, bookings);
+  const lists = [states.length > 0, tools.length > 0, content.length > 0 || Boolean(sync)].filter(Boolean).length;
+  const total = data.chat_threads?.total ?? threads.length;
+  const hasRecent = threads.length > 0 || legacy.length > 0;
 
   return (
-    <div className="ar-stats-data">
-      <KpiCards data={data} report={report} />
-      <Box title={t("stats.trendTitle")} wide>
-        <MetricChart data={data} days={days} report={report} />
-      </Box>
-      <div className="ar-stats-grid">
-        <Box title={t("dashboard.dailyConversations")}>
-          <DailyConversationsChart conversations={conversations} days={days} />
-        </Box>
-        <Box title={t("stats.conversationsAndTools")}>
-          <TrendChart analytics={analytics} conversations={conversations} days={days} series={fromApi ? report!.series : undefined} />
-        </Box>
-        <Box title={t("stats.statusTitle")}>
-          <ConversationTypesChart
-            conversations={periodThreads.map((th) => ({ workflow: String(th.status || "open") }))}
-            labelOf={statusLabel}
-          />
-        </Box>
-        <Box title={t("dashboard.conversationTypes")} hint={t("dashboard.conversationTypesHint")}>
-          {results.length ? (
-            <ul className="ar-stats-breakdown">
-              {results.map((r) => (
-                <li key={r.key}>
-                  <span>{r.label}</span>
-                  <b>{formatNumber(r.value)}</b>
-                  <i aria-hidden="true"><i style={{ width: `${(r.value / maxResult) * 100}%` }} /></i>
-                </li>
-              ))}
-            </ul>
+    <div className="ar-stats-data" data-testid="stats-data">
+      <div className="ar-stats-dati">
+        <section aria-labelledby="ar-stats-trend" className="ar-stats-trend">
+          <div className="ar-stats-trend-head">
+            <h2 id="ar-stats-trend">{t("stats.trendTitle")}</h2>
+            {metrics.length > 1 && (
+              <Segmented<ChartMetric>
+                size="sm"
+                className="ar-stats-metrics"
+                aria-label={t("stats.metricLabel")}
+                value={metric}
+                onValueChange={setPicked}
+                options={metrics.map((value) => ({ value, label: metricLabel[value] }))}
+              />
+            )}
+          </div>
+          {hasSeries ? (
+            <ColumnsChart
+              t={t}
+              report={report}
+              assistant={assistant}
+              open={open}
+              metric={metric}
+              height={300}
+              label={`${metricLabel[metric]}, ${t(`stats.period${days}`)}`}
+            />
           ) : (
-            <p className="ar-stats-quiet">{t("messages.noData")}</p>
+            <p className="ar-stats-quiet">{t("stats.headNothing")}</p>
           )}
-        </Box>
-        <Box
-          title={t("stats.usageTitle")}
-          action={<NavLink to="impostazioni/piano" className="ar-stats-link">{t("badges.upgrade")}</NavLink>}
-        >
-          <UsageDonut quota={quota} />
-        </Box>
-        <Box title={t("stats.toolsTitle")} hint={t("stats.toolsHint")}>
-          <ToolUsageWidget analytics={analytics} />
-        </Box>
-        <Box title={t("stats.contentTitle")}>
-          <IndexedContentChart contentCounts={data.content_counts ?? {}} />
-        </Box>
-        <Box title={t("stats.ingestionTitle")}>
-          <IngestionBarChart ingestions={Array.isArray(data.ingestions) ? data.ingestions : []} />
-        </Box>
+        </section>
+        <aside className="ar-stats-nums ark-on-fill" aria-labelledby="ar-stats-nums">
+          <h3 id="ar-stats-nums">{t("stats.numbersTitle")}</h3>
+          <table>
+            <thead className="sr-only">
+              <tr>
+                <th scope="col">{t("stats.numbersWhat")}</th>
+                <th scope="col">{t("stats.numbersValue")}</th>
+                <th scope="col">{t("stats.numbersNote")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {numbers.map((row) => (
+                <tr key={row.key} data-testid={`stats-number-${row.key}`}>
+                  <th scope="row">{row.label}</th>
+                  <td>{row.value}</td>
+                  <td className={row.up ? "is-up" : undefined}>{row.note}</td>
+                </tr>
+              ))}
+              <Usage t={t} data={data} />
+            </tbody>
+          </table>
+        </aside>
       </div>
-      <Box title={t("stats.recentTitle")} wide>
-        <RecentConversations conversations={legacy} threads={threads} total={data.chat_threads?.total} />
-      </Box>
+
+      {lists > 0 && (
+        <div className="ar-stats-lists" style={{ ["--lists" as string]: lists }}>
+          {states.length > 0 && (
+            <section aria-labelledby="ar-stats-states" data-testid="stats-states">
+              <FigHead as="h2" id="ar-stats-states" title={t("stats.statusTitle")} link={{ label: t("nav.sections.inbox"), to: "inbox/conversazioni" }} />
+              <Ledger rows={states} />
+            </section>
+          )}
+          {tools.length > 0 && (
+            <section aria-labelledby="ar-stats-tools" data-testid="stats-tools">
+              <FigHead as="h2" id="ar-stats-tools" title={t("stats.toolsTitle")} help={t("stats.toolsHint")} />
+              <Ledger rows={tools} />
+            </section>
+          )}
+          {(content.length > 0 || sync) && (
+            <section aria-labelledby="ar-stats-content" data-testid="stats-content">
+              <FigHead as="h2" id="ar-stats-content" title={t("stats.contentTitle")} link={{ label: t("nav.sections.assistente"), to: "assistente/contenuti" }} />
+              <Ledger rows={content} tone="sand" />
+              {sync && <p className="ar-stats-fine">{sync}</p>}
+            </section>
+          )}
+        </div>
+      )}
+
+      {hasRecent && (
+        <section className="ar-stats-latest" aria-labelledby="ar-stats-latest">
+          <FigHead
+            as="h2"
+            id="ar-stats-latest"
+            title={t("stats.recentTitle")}
+            link={{ label: total > 6 ? interpolate(t("stats.gapsAll"), { count: formatNumber(total) }) : t("stats.recentAll"), to: "inbox/conversazioni" }}
+          />
+          <RecentConversations conversations={legacy} threads={threads} />
+        </section>
+      )}
     </div>
   );
 }

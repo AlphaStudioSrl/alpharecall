@@ -1,3 +1,4 @@
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { useState, useRef, useEffect, useCallback } from "react";
 
 declare global {
@@ -289,7 +290,7 @@ export function TeamSection() {
         <Row
           leading={profiles.length > 0 ? <AvatarStack people={profiles.map((p) => ({ name: p.name, src: p.avatar_url }))} max={4} /> : undefined}
           label={loading && profiles.length === 0 ? t("messages.loading") : profileSummary}
-          description={t("team.page.profilesDesc")}
+          help={t("team.page.profilesDesc")}
         >
           {profiles.length > 0 ? (
             <Button variant="secondary" aria-expanded={profilesOpen} aria-controls="ar-team-profiles" onClick={() => setProfilesOpen((v) => !v)}>
@@ -401,17 +402,20 @@ export function TeamSection() {
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="ar-profile-title">{t("team.titleRoleLabel")}</Label>
+              <LabelWithHelp help={t("team.titleHint")} label={t("team.titleRoleLabel")}>
+                <Label htmlFor="ar-profile-title">{t("team.titleRoleLabel")}</Label>
+              </LabelWithHelp>
               <Input
                 id="ar-profile-title"
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
                 placeholder={t("team.titlePlaceholder")}
               />
-              <p className="text-xs text-muted-foreground">{t("team.titleHint")}</p>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="ar-profile-user">{t("team.assignToUser")}</Label>
+              <LabelWithHelp help={t("team.assignToUserHint")} label={t("team.assignToUser")}>
+                <Label htmlFor="ar-profile-user">{t("team.assignToUser")}</Label>
+              </LabelWithHelp>
               <SelectPill
                 id="ar-profile-user"
                 value={String(formAssignedUserId)}
@@ -422,13 +426,11 @@ export function TeamSection() {
                 ]}
                 className="w-full justify-between"
               />
-              <p className="text-xs text-muted-foreground">{t("team.assignToUserHint")}</p>
             </div>
             <div className="flex items-center justify-between gap-4 rounded-group bg-fill px-3.5 py-3">
-              <div>
+              <LabelWithHelp help={t("team.setAsDefaultHint")} label={t("team.setAsDefault")}>
                 <label htmlFor="ar-profile-default" className="text-sm font-medium">{t("team.setAsDefault")}</label>
-                <p className="text-xs text-muted-foreground">{t("team.setAsDefaultHint")}</p>
-              </div>
+              </LabelWithHelp>
               <Toggle id="ar-profile-default" checked={formDefault} onCheckedChange={setFormDefault} />
             </div>
           </div>

@@ -10,6 +10,7 @@ import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
 import { InlineSelect } from "@/admin/components/shared/inline-select";
 import { PageHead, Status } from "@/admin/components/shared/kit";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { FALLBACK_TIMEZONE, getLocale, resetTimezoneCache } from "@/admin/lib/datetime";
 import { timezoneOptions } from "@/admin/lib/timezones";
 import { getConfig } from "@/admin/lib/config";
@@ -271,7 +272,7 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
       {routed && (
         <PageHead
           title={t("nav.leaves.assistente.dati")}
-          subtitle={interpolate(t("assistant.dati.subtitle"), { name, business: businessName || t("assistant.dati.theBusiness") })}
+          help={`${interpolate(t("assistant.dati.subtitle"), { name, business: businessName || t("assistant.dati.theBusiness") })} ${t("assistant.dati.previewHint")}`}
         />
       )}
       <fieldset disabled={saving} className="as-dati min-w-0">
@@ -300,14 +301,15 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
             <span data-off={phone.trim() ? undefined : ""}><Phone />{t("assistant.dati.call")}</span>
             <span data-off={directions ? undefined : ""}><MapPin />{t("assistant.dati.directions")}</span>
           </div>
-          <p className="as-faint px-1 text-xs leading-relaxed">{t("assistant.dati.previewHint")}</p>
         </aside>
 
         <div className="flex min-w-0 flex-col gap-7">
           {/* Hours as a visual week, each day edited in place */}
           <section className="as-section" aria-labelledby="as-hours-title">
             <div className="as-section-head">
-              <h2 id="as-hours-title" className="as-section-title">{t("conversions.businessHours")}</h2>
+              <LabelWithHelp help={t("assistant.dati.hoursHint")} label={t("conversions.businessHours")}>
+                <h2 id="as-hours-title" className="as-section-title">{t("conversions.businessHours")}</h2>
+              </LabelWithHelp>
               <span className="as-spacer" />
               <Button type="button" variant="ghost" size="sm" onClick={copyMonday} disabled={!week.mon.open || !!dayProblem(week.mon)}>
                 <Copy className="size-3.5" />
@@ -320,13 +322,12 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
               onChange={updateDay}
               t={t}
             />
-            <p id="business-hours-hint" className="as-faint px-1 text-xs">
-              {t("assistant.dati.hoursHint")}
-            </p>
             {/* Sits with the hours because it is what they are stated in, and
                 it is also the clock the assistant resolves "domani" against. */}
             <div className="as-field-card mt-1">
-              <span id="as-tz-label" className="as-field-label">{t("settings.timezone")}</span>
+              <LabelWithHelp help={named(t, "settings.timezoneHint", assistantName(settings, ""))} label={t("settings.timezone")}>
+                <span id="as-tz-label" className="as-field-label">{t("settings.timezone")}</span>
+              </LabelWithHelp>
               <InlineSelect
                 ariaLabel={t("settings.timezone")}
                 value={timezone}
@@ -335,7 +336,7 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
                 className="max-w-sm"
               />
               <p className="as-faint text-[11.5px]">
-                {t("settings.timezoneNow").replace("{time}", nowInTimezone)} · {named(t, "settings.timezoneHint", assistantName(settings, ""))}
+                {t("settings.timezoneNow").replace("{time}", nowInTimezone)}
               </p>
             </div>
           </section>

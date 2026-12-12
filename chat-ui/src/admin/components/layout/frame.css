@@ -102,7 +102,7 @@
      >= 168px  no meter: "Piano Business" over the numbers
      >= 128px  the name without the word "Piano", no numbers
      <  128px  no chip
-   The steps hold the widest real content (Geist, measured on :5183): the
+   The steps hold the widest real content (measured on :5183): the
    line "Piano Performance" 110px, the numbers "52.000/50.000" 79px, plus
    the 28px meter and its 6px gap; around the chip 22px of padding, the 8px
    gap and the 28px workspace mark. Meter line 113px + 58 = 171 -> 172; name
@@ -251,7 +251,7 @@
 #alpharecall-admin-app .ar-find svg,
 #alpharecall-admin-app .ar-find .ar-aicon { width: 14px; height: 14px; flex: none; }
 #alpharecall-admin-app .ar-find kbd {
-  font: 10.5px var(--ar-mono);
+  font: 500 10.5px var(--ar-font);
   color: var(--ar-ink-3);
   margin-left: 6px;
   background: none;

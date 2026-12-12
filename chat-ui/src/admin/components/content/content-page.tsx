@@ -915,7 +915,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
           <KnowledgeIntents onSync={handleSync} onUpload={openUpload} onWrite={() => setTextOpen(true)} />
           <PageHead
             title={t("nav.leaves.assistente.contenuti")}
-            subtitle={interpolate(t("assistant.contenuti.subtitle"), { name })}
+            help={interpolate(t("assistant.contenuti.subtitle"), { name })}
             actions={
               <>
                 <Button variant="secondary" onClick={handleSync} disabled={ingestion.isActive}>
@@ -1040,16 +1040,16 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
 
       <div className="as-split">
         <Group label={t("assistant.contenuti.syncGroup")}>
-          <Row label={t("labels.syncPages")} description={t("labels.syncPagesHint")} htmlFor="ar-sync-pages">
+          <Row label={t("labels.syncPages")} help={t("labels.syncPagesHint")} htmlFor="ar-sync-pages">
             <Toggle id="ar-sync-pages" checked={syncForm.include_pages} onCheckedChange={(v) => setSyncForm((p) => ({ ...p, include_pages: v }))} />
           </Row>
-          <Row label={t("labels.syncPosts")} description={t("labels.syncPostsHint")} htmlFor="ar-sync-posts">
+          <Row label={t("labels.syncPosts")} help={t("labels.syncPostsHint")} htmlFor="ar-sync-posts">
             <Toggle id="ar-sync-posts" checked={syncForm.include_posts} onCheckedChange={(v) => setSyncForm((p) => ({ ...p, include_posts: v }))} />
           </Row>
-          <Row label={t("labels.syncReplace")} description={t("labels.syncReplaceHint")} htmlFor="ar-sync-replace">
+          <Row label={t("labels.syncReplace")} help={t("labels.syncReplaceHint")} htmlFor="ar-sync-replace">
             <Toggle id="ar-sync-replace" checked={syncForm.replace_all} onCheckedChange={(v) => setSyncForm((p) => ({ ...p, replace_all: v }))} />
           </Row>
-          <Row label={t("section.syncTitle")} description={excludedIds.size > 0 ? plural(t, "assistant.contenuti.excludedCountOne", "assistant.contenuti.excludedCount", excludedIds.size) : interpolate(t("section.syncSubtitle"), { name })}>
+          <Row label={t("section.syncTitle")} help={interpolate(t("section.syncSubtitle"), { name })} description={excludedIds.size > 0 ? plural(t, "assistant.contenuti.excludedCountOne", "assistant.contenuti.excludedCount", excludedIds.size) : undefined}>
             <Button variant="secondary" onClick={handleSync} disabled={!!ingestion.isActive}>
               <RefreshCw className={cn("size-4", ingestion.isActive && "animate-spin")} />
               {ingestion.isActive ? t("messages.loading") : t("buttons.syncNow")}

@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { useApp } from "@/admin/app-context";
 import { apiFetch } from "@/admin/lib/api";
 import { cn } from "@/admin/lib/utils";
-import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
+import { HelpTooltip, LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { Toggle } from "@/admin/components/shared/kit";
 
 type WordPressRole = { slug: string; name: string };
@@ -63,8 +63,7 @@ export function WidgetVisibilityControls({ chat, onChange }: {
       </div>
       {mode === "demo" && (
         <fieldset className="ark-row we-row-stack">
-          <legend className="ark-row-label we-legend">{t("widget.demoRoles")}</legend>
-          <small className="ark-row-desc">{t("widget.demoRolesHelp")}</small>
+          <legend className="ark-row-label we-legend ark-help-line">{t("widget.demoRoles")}<HelpTooltip text={t("widget.demoRolesHelp")} label={t("widget.demoRoles")} /></legend>
           {failed ? (
             <div role="alert" className="text-sm text-ink-2">
               {t("widget.rolesFailed")}{" "}

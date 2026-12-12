@@ -135,13 +135,13 @@ export default {
       },
       fontFamily: {
         sans: [
-          "Geist Variable",
-          "Geist",
+          "Manrope Variable",
+          "Manrope",
           "Segoe UI",
           "system-ui",
           "sans-serif",
         ],
-        mono: ["Geist Mono", "JetBrains Mono", "ui-monospace", "monospace"],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
     },
   },

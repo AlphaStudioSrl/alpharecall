@@ -1,4 +1,7 @@
-AlphaRecall changelog: versions before 0.7.1. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.7.2. The current version is in readme.txt.
+
+= 0.7.1 =
+* Statistiche uses the whole width of the page, like the other sections: on a wide screen the report shows its boxes side by side.
 
 = 0.7.0 =
 * Staff copilot in Messaggi (Performance and Business): a suggested reply drafted from your site's pages, a summary above the messages, and translation both ways with the original one tap away. You send every reply.

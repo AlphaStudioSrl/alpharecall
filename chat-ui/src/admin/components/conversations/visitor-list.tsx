@@ -40,6 +40,7 @@ import {
   Status,
   type Tone,
 } from "@/admin/components/shared/kit";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { fetchVisitor, fetchVisitorPage, useVisitors, type Visitor } from "@/admin/hooks/use-visitors";
 import { EXPORT_MAX_ROWS } from "@/admin/hooks/use-conversions-data";
 import { readPages } from "@/admin/lib/paging";
@@ -934,11 +935,10 @@ function VisitorCard({ visitor, status, exporting, onViewChats, onBan, onUnban, 
       <KeyValue items={facts} className="ar-contact-kv" />
 
       <section className="ar-contact-privacy ark-on-fill" aria-labelledby="ar-contact-privacy">
-        <h3 id="ar-contact-privacy">{t("inboxPage.contacts.detail.privacy")}</h3>
-        <p>
-          {visitor.notification_consent ? t("inboxPage.contacts.detail.consentYes") : t("inboxPage.contacts.detail.consentNo")}.{" "}
-          {t("inboxPage.contacts.detail.privacyBody")}
-        </p>
+        <LabelWithHelp help={t("inboxPage.contacts.detail.privacyBody")} label={t("inboxPage.contacts.detail.privacy")}>
+          <h3 id="ar-contact-privacy">{t("inboxPage.contacts.detail.privacy")}</h3>
+        </LabelWithHelp>
+        <p>{visitor.notification_consent ? t("inboxPage.contacts.detail.consentYes") : t("inboxPage.contacts.detail.consentNo")}.</p>
         <div className="ar-contact-privacy-actions">
           <Button variant="secondary" size="sm" onClick={onExport} disabled={exporting}>
             {exporting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

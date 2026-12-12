@@ -61,7 +61,7 @@ export const ACTIVITY_EVENTS = ["pointermove", "pointerdown", "touchstart", "key
 /** The latest the idle prefetch waits for an idle moment. */
 const IDLE_TIMEOUT_MS = 4000;
 /** The widget's Latin font (chat.css's @font-face), the subset an Italian or English page draws in. */
-const FONT_FILE = "../assets/geist-latin-wght-normal.woff2";
+const FONT_FILE = "../assets/manrope-latin-wght-normal.woff2";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Config = Record<string, any>;
@@ -115,7 +115,7 @@ export function appAssetUrls(config: Config, scriptSrc = "", appVersion = ""): {
 }
 
 /**
- * The Latin Geist file, as chat.css's url() names it (next to the stylesheet,
+ * The Latin Manrope file, as chat.css's url() names it (next to the stylesheet,
  * no query string): a preload only helps when it is the very URL the
  * stylesheet asks for.
  */
@@ -206,7 +206,7 @@ export function hint(rel: "preload" | "prefetch", href: string, as: "script" | "
 }
 
 /**
- * The launcher's stylesheet with its url()s (the Geist files) made absolute against chat.css,
+ * The launcher's stylesheet with its url()s (the font files) made absolute against chat.css,
  * where they live: inlined, they would otherwise resolve against the page. Without chat.css's URL
  * the fonts are left out (the button draws in the fallback face, as chat.css could not load either).
  */
@@ -463,7 +463,7 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
     // Not on a page in another encoding: Chrome decodes a preloaded script with the
     // page's encoding, ignoring the script's charset (the bundle is UTF-8).
     if (document.characterSet.toLowerCase() === "utf-8") hint("preload", src);
-    // The panel's text is in Geist: fetch it with the app, not once the panel first draws text.
+    // The panel's text is in Manrope: fetch it with the app, not once the panel first draws text.
     if (fontUrl) hint("preload", fontUrl, "font");
     pending = loadAppCss()
       .then(() => {
@@ -559,7 +559,7 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
     });
     return { boot: loadApp, bootReason: () => reason, get button() { return button; } };
   }
-  // A button with words draws them in Geist: ask for the font at once, so the label does not
+  // A button with words draws them in Manrope: ask for the font at once, so the label does not
   // paint in the fallback face first and then change width.
   if (fontUrl && launcherParts(launcherStyleOf(config.launcherStyle), false).some((part) => part === "label" || part === "lines")) {
     hint("preload", fontUrl, "font");

@@ -93,7 +93,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   const showDefaultHead = !layout.panels && (frame?.ownHeads ?? 0) === 0;
 
   const head = showDefaultHead ? (
-    <PageHeadView title={label(leaf)} subtitle={description(leaf)} className="ar-default-head" />
+    <PageHeadView title={label(leaf)} help={description(leaf)} className="ar-default-head" />
   ) : null;
 
   return (

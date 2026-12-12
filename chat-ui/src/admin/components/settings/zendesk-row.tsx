@@ -1,3 +1,4 @@
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
@@ -93,8 +94,9 @@ export function ZendeskRow() {
 
   const connection = state.connected ? state.connection : null;
   const on = Boolean(connection && connection.status === "enabled");
+  // What it does is the help; the row's line is only the state of a connection.
   const description = !connection
-    ? t("zendesk.idle")
+    ? null
     : interpolate(t(on ? "zendesk.connectedTo" : "zendesk.paused"), { account: host(connection) });
 
   return (
@@ -102,7 +104,8 @@ export function ZendeskRow() {
       <Row
         leading={<IntegrationLogo name="zendesk" />}
         label="Zendesk"
-        description={
+        help={t("zendesk.idle")}
+        description={connection &&
           <>
             {description}
             {connection?.last_error && (
@@ -279,10 +282,9 @@ function Connected({
         <dd className="font-medium">{host(connection)}</dd>
       </dl>
       <div className="flex items-start justify-between gap-4">
-        <div className="grid gap-0.5">
+        <LabelWithHelp help={t("zendesk.contactToggleDesc")} label={t("zendesk.contactToggle")}>
           <span className="text-sm font-medium" id={`${id}-contact`}>{t("zendesk.contactToggle")}</span>
-          <small className="text-xs text-muted-foreground">{t("zendesk.contactToggleDesc")}</small>
-        </div>
+        </LabelWithHelp>
         <Toggle
           checked={contact}
           disabled={busy !== null}

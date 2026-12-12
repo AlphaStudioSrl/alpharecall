@@ -18,7 +18,6 @@
 import {
   Bell,
   CalendarDays,
-  CheckCheck,
   CreditCard,
   FileText,
   HelpCircle,
@@ -254,18 +253,13 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       // One scrolling column.
     },
     {
-      // Pages read, sources to check, test questions (components/quality/quality-page.tsx).
-      key: "qualita",
-      icon: CheckCheck,
-      tab: "content",
-      keywords: "qualità risposte domande di prova test pagine lette indice fonti vecchie controllo regressione quality test questions index health stale sources",
-    },
-    {
       key: "prova",
       icon: MessageCircle,
       tab: "settings",
       gapBefore: true,
-      keywords: "prova test chatta anteprima simula try preview",
+      // The test chat and, in its right panel, the checks that were "Qualità delle risposte"
+      // (components/assistant/prova-checks.tsx): test questions, pages read, sources to check.
+      keywords: "prova test chatta anteprima simula try preview controlli qualità risposte domande di prova pagine lette indice fonti vecchie regressione quality test questions index health stale sources",
       frame: { fill: true },
     },
   ]),
@@ -415,6 +409,27 @@ const LEGACY_SETTINGS_TABS: Record<string, NavRoute> = {
   advanced: { section: "impostazioni", view: "avanzate" },
 };
 
+/**
+ * Views folded into another page: where they live now and the page parameters that open the
+ * same thing there. "Qualità delle risposte" is the Controlli panel of Prova since 0.7.2, so
+ * `page=alpharecall-content&view=qualita` (old bookmarks, e-mails) still lands on it.
+ */
+const MOVED_VIEWS: Record<string, { view: string; params: Record<string, string> }> = {
+  "assistente/qualita": { view: "prova", params: { panel: "controlli" } },
+};
+
+/** The section a URL names, whatever its view. */
+function sectionOfUrl(params: URLSearchParams, mode: NavMode): SectionId | null {
+  const route = routeFromSlug(params.get("page"))
+    ?? (mode === "tabs" && !params.get("page") ? routeFromName(params.get("tab")) ?? routeFromName(params.get("settingsTab")) : null);
+  return route?.section ?? null;
+}
+
+function movedView(params: URLSearchParams, mode: NavMode) {
+  const section = sectionOfUrl(params, mode);
+  return section ? MOVED_VIEWS[`${section}/${params.get("view") || ""}`] : undefined;
+}
+
 /** Old wp-admin slugs that are no longer a section of their own. */
 const LEGACY_SLUGS: Record<string, NavRoute> = {
   alpharecall: { section: "oggi", view: "oggi" },
@@ -430,7 +445,7 @@ const LEGACY_SLUGS: Record<string, NavRoute> = {
  * `page=alpharecall-conversations&thread=42`). Their view comes from them,
  * never from the one used last.
  */
-export const DEEP_LINK_PARAMS = ["thread", "visitor", "item", "tab", "toolsTab", "gap", "q"] as const;
+export const DEEP_LINK_PARAMS = ["thread", "visitor", "item", "tab", "toolsTab", "gap", "q", "panel"] as const;
 
 /** Richieste's old `tab` values whose records now live in the Agenda. */
 const AGENDA_TABS = new Set(["appointments"]);
@@ -455,6 +470,8 @@ export function deepLinkView(sectionId: SectionId, params: Record<string, string
     case "assistente":
       // An "Aggiungi FAQ" link (helpdesk-page FAQ_LINK_PARAMS): the question and its knowledge gap.
       if (params.gap || params.q) return "faq";
+      // Prova's right panel (`panel=controlli`: the bell's item for test questions).
+      if (params.panel) return "prova";
       return null;
     default:
       return null;
@@ -470,6 +487,8 @@ export function routeFromName(name: string | null | undefined): NavRoute | null 
   if (isSectionId(name)) return { section: name, view: "" };
   const leaf = LEAF_BY_ID.get(name);
   if (leaf) return { section: leaf.section, view: leaf.key };
+  const moved = MOVED_VIEWS[name];
+  if (moved) return { section: name.split("/")[0] as SectionId, view: moved.view };
   return LEGACY_TAB_ROUTES[name] ?? LEGACY_SETTINGS_TABS[name] ?? null;
 }
 
@@ -509,6 +528,8 @@ export function routeFromUrl(url: string, mode: NavMode = navMode()): NavRoute |
   if (!route) return null;
   const view = params.get("view");
   if (view && getLeaf({ section: route.section, view })) return { section: route.section, view };
+  const moved = view ? MOVED_VIEWS[`${route.section}/${view}`] : undefined;
+  if (moved) return { section: route.section, view: moved.view };
   // Old Impostazioni deep link: admin.php?page=alpharecall-settings&tab=team
   if (route.section === "impostazioni" && !route.view) {
     const legacy = LEGACY_SETTINGS_TABS[params.get("tab") || ""] ?? LEGACY_SETTINGS_TABS[params.get("settingsTab") || ""];
@@ -562,7 +583,10 @@ export function hrefForRoute(
 export function pageParamsFromUrl(url: string, mode: NavMode = navMode()): Record<string, string> {
   const out: Record<string, string> = {};
   try {
-    new URL(url, window.location.href).searchParams.forEach((value, key) => {
+    const search = new URL(url, window.location.href).searchParams;
+    // A view that moved brings the parameters that open it in its new place.
+    Object.assign(out, movedView(search, mode)?.params);
+    search.forEach((value, key) => {
       if ((ROUTER_PARAMS as readonly string[]).includes(key)) return;
       if (mode === "tabs" && (key === "tab" || DEV_STICKY_PARAMS.includes(key))) return;
       out[key] = value;

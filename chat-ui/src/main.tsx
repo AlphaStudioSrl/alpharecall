@@ -10,7 +10,8 @@ import ReactDOM from "react-dom/client";
 import { App } from "@/app";
 import { expireWidgetStorage } from "@/lib/storage-expiry";
 import { openCaseLink } from "@/lib/case-link";
-import "@fontsource-variable/geist";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/lexend";
 import "@/index.css";
 import "@/widget-design.css";
 // leaflet.css is not here: the map code adds it with the first map

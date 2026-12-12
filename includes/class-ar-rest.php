@@ -4954,9 +4954,9 @@ class AlphaRecall_Rest
                 ],
             ]);
         }
-        // Visitors get what the stream would have shown them; the full reply
-        // (usage, model, raw citations...) only reaches an admin's Prova.
-        $response = new WP_REST_Response($prova ? $result : AlphaRecall_Chat::public_chat_reply($result));
+        // Visitors get what the stream would have shown them; an admin's Prova
+        // also gets the raw citations and tool rounds, never the model or usage.
+        $response = new WP_REST_Response($prova ? AlphaRecall_Chat::prova_chat_reply($result) : AlphaRecall_Chat::public_chat_reply($result));
         $response->header("Cache-Control", "private, no-store");
         return $response;
     }

@@ -8,6 +8,7 @@ import { usePoll } from "@/admin/lib/poll";
 import { formatDate } from "@/admin/lib/format";
 import { interpolate, plural } from "@/admin/lib/i18n";
 import { Group, Row, Toggle } from "@/admin/components/shared/kit";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { Tile } from "@/admin/components/assistant/shared";
 import { GoogleCalendarAppointmentCard } from "./google-calendar-appointment-card";
 import {
@@ -265,8 +266,11 @@ export function ToolSettingsSection({ calendarRequest = 0 }: { calendarRequest?:
                   status={
                     <Toggle id={id} checked={on} onCheckedChange={(v) => handleToggle(tool.key, v)} aria-label={label} />
                   }
-                  title={<label htmlFor={id} className="cursor-pointer">{label}</label>}
-                  sub={t(`assistant.tools.${tool.key}.desc`)}
+                  title={
+                    <LabelWithHelp help={t(`assistant.tools.${tool.key}.desc`)} label={label}>
+                      <label htmlFor={id} className="cursor-pointer">{label}</label>
+                    </LabelWithHelp>
+                  }
                 >
                   {/* Appointment behavior (moved from Advanced: it configures the appointment tool) */}
                   {tool.key === "appointment" && on && (
@@ -297,7 +301,8 @@ export function ToolSettingsSection({ calendarRequest = 0 }: { calendarRequest?:
       <Group>
         <Row
           label={t("settings.followupSuggestions") || "Suggerimenti Follow-up"}
-          description={t("settings.followupDesc")}
+          help={t("settings.followupDesc")}
+          description={t("settings.followupPlan")}
           htmlFor="ar-followups"
         >
           <Toggle

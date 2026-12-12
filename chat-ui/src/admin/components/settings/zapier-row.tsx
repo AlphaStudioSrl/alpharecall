@@ -68,8 +68,9 @@ export function ZapierRow() {
 
   const connection = kind === "idle" ? null : state.connection;
   const active = connection?.active_subscriptions_count ?? 0;
+  // What it does is the help; the row's line is only the state of a connection.
   const description = kind === "idle"
-    ? t("zapier.idle")
+    ? null
     : kind === "paused"
       ? t("zapier.paused")
       : active === 0
@@ -85,7 +86,7 @@ export function ZapierRow() {
 
   return (
     <>
-      <Row leading={<IntegrationLogo name="zapier" />} label="Zapier" description={description}>
+      <Row leading={<IntegrationLogo name="zapier" />} label="Zapier" help={t("zapier.idle")} description={description}>
         <div className="ars-ctl">
           {kind === "on" && <Status tone="accent">{t("advancedPage.active")}</Status>}
           <Button variant="secondary" onClick={() => setOpen(true)}>

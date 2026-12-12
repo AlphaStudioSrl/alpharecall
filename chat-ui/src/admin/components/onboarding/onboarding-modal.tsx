@@ -8,6 +8,7 @@ import { ChevronLeft, Check, Loader2, Sparkles, Wand2 } from "@/components/icons
 import { useApp } from "@/admin/app-context";
 import { apiFetch } from "@/admin/lib/api";
 import { interpolate } from "@/admin/lib/i18n";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { Chips, Segmented, Tag, Toggle, Row } from "@/admin/components/shared/kit";
 import { LiveWidgetPreview } from "@/admin/components/settings/live-widget-preview";
 import { brandColorPatch } from "@/admin/components/settings/widget-colors";
@@ -490,10 +491,12 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
                     />
                   </div>
                   <div className="ars-setup-field">
-                    <label htmlFor="ar-setup-desc">
-                      {t("labels.description")}
-                      <span className="ars-optional">{t("onboarding.optional")}</span>
-                    </label>
+                    <LabelWithHelp help={t("onboarding.businessDescHint")} label={t("labels.description")}>
+                      <label htmlFor="ar-setup-desc">
+                        {t("labels.description")}
+                        <span className="ars-optional">{t("onboarding.optional")}</span>
+                      </label>
+                    </LabelWithHelp>
                     <Textarea
                       id="ar-setup-desc"
                       value={bizDesc}
@@ -502,17 +505,17 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
                       placeholder={t("onboarding.businessDescPlaceholder")}
                       className="resize-none"
                     />
-                    <p>{t("onboarding.businessDescHint")}</p>
                   </div>
                   <div className="ars-setup-field">
-                    <span className="ars-setup-label" id="ar-setup-tone">{t("labels.tone")}</span>
+                    <LabelWithHelp help={t("onboarding.toneAutoHint")} label={t("labels.tone")}>
+                      <span className="ars-setup-label" id="ar-setup-tone">{t("labels.tone")}</span>
+                    </LabelWithHelp>
                     <Chips
                       aria-label={t("labels.tone")}
                       value={bizTone}
                       onValueChange={setBizTone}
                       options={TONE_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
                     />
-                    {bizTone === AUTO_TONE && <p>{t("onboarding.toneAutoHint")}</p>}
                   </div>
                 </div>
               )}
@@ -575,7 +578,9 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
                     </div>
                   </div>
                   <div className="ars-setup-field">
-                    <label htmlFor="ar-setup-welcome">{t("labels.welcomeMessage")}</label>
+                    <LabelWithHelp help={t("onboarding.welcomeHint")} label={t("labels.welcomeMessage")}>
+                      <label htmlFor="ar-setup-welcome">{t("labels.welcomeMessage")}</label>
+                    </LabelWithHelp>
                     <Textarea
                       id="ar-setup-welcome"
                       value={welcomeMessage}
@@ -585,7 +590,6 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
                       placeholder={t("onboarding.welcomePlaceholder")}
                       className="resize-none"
                     />
-                    <p>{t("onboarding.welcomeHint")}</p>
                   </div>
                   <div className="flex flex-wrap gap-6">
                     <div className="ars-setup-field">
@@ -616,10 +620,10 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
               {step === 2 && (
                 <div className="ars-setup-fields">
                   <div className="ark-rows ark-on-fill">
-                    <Row label={t("labels.syncPages")} description={t("labels.syncPagesHint")} htmlFor="ar-setup-pages">
+                    <Row label={t("labels.syncPages")} help={t("labels.syncPagesHint")} htmlFor="ar-setup-pages">
                       <Toggle id="ar-setup-pages" checked={syncPages} onCheckedChange={setSyncPages} />
                     </Row>
-                    <Row label={t("labels.syncPosts")} description={t("labels.syncPostsHint")} htmlFor="ar-setup-posts">
+                    <Row label={t("labels.syncPosts")} help={t("labels.syncPostsHint")} htmlFor="ar-setup-posts">
                       <Toggle id="ar-setup-posts" checked={syncPosts} onCheckedChange={setSyncPosts} />
                     </Row>
                   </div>

@@ -106,7 +106,7 @@ export function ImageField({
   return (
     <div className="ark-row we-image-row" data-avatar-field={id}>
       <span className="ark-row-text">
-        <LabelWithHelp help={help}>
+        <LabelWithHelp help={help} label={label}>
           <Label htmlFor={id} className="ark-row-label">{label}</Label>
         </LabelWithHelp>
         {description && <small className="ark-row-desc">{description}</small>}

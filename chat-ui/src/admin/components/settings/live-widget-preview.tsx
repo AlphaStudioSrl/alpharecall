@@ -186,7 +186,7 @@ const EN_STRINGS = {
   unmuteSounds: "Unmute sounds",
   copyMessage: "Copy",
   retryMessage: "Retry",
-  thinking: "Analyzing the information...",
+  thinking: "Thinking...",
   chatTab: "Chat",
   launcherPeek: "Questions? Ask us",
   launcherAskName: "Ask {name}",

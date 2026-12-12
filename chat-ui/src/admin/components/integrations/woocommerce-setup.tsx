@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { apiFetch } from "@/admin/lib/api";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 
 export type WooCommerceConnection = {
   slug: "woocommerce";
@@ -241,7 +242,7 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
       <div className="space-y-3">
         {switches.map(([key, label, description]) => (
           <div key={key} className="flex min-h-11 items-center justify-between gap-4 rounded-lg border p-3">
-            <div><Label htmlFor={`woo-${key}`}>{label}</Label><p className="text-xs text-muted-foreground">{description}</p></div>
+            <LabelWithHelp help={description} label={label}><Label htmlFor={`woo-${key}`}>{label}</Label></LabelWithHelp>
             <Switch
               id={`woo-${key}`}
               checked={Boolean(draft[key])}

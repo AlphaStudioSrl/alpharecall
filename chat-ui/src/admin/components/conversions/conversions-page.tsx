@@ -610,7 +610,8 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
     <div className="a3-req" data-mode={board ? "board" : "list"}>
       <PageHead
         title={t("conversions.board.title")}
-        subtitle={[summary, !board ? t("conversions.board.listHint") : filter === "lead" ? t("conversions.board.leadsHint") : t("conversions.board.dragHint")].filter(Boolean).join(" ")}
+        subtitle={summary || undefined}
+        help={!board ? t("conversions.board.listHint") : filter === "lead" ? t("conversions.board.leadsHint") : t("conversions.board.dragHint")}
         actions={
           <>
             <IconButton icon={RefreshCw} label={t("common.refresh")} onClick={() => void reload()} disabled={loading} className={loading ? "a3-spin" : undefined} />

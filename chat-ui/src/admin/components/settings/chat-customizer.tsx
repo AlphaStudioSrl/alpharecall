@@ -518,7 +518,6 @@ export function ChatCustomizer() {
         id="widget-logo-url-dark"
         label={t("widget.avatarDarkLabel")}
         help={t("widget.helpAvatarDark")}
-        description={t("widget.avatarDarkHint")}
         actionLabel={t("widget.changeDarkAvatar")}
         clearLabel={t("widget.sameAvatarBothThemes")}
         tone="dark"
@@ -609,7 +608,7 @@ export function ChatCustomizer() {
             held={"launcherLabel" in textDrafts} clampedKey="widget.editor.textCut" />
         </StackRow>
       )}
-      {launcherShowsFace(shape) && <SettingRow label={t("widget.launcherImageMode")} description={t("widget.editor.launcherImageHelp")}>
+      {launcherShowsFace(shape) && <SettingRow label={t("widget.launcherImageMode")} help={t("widget.editor.launcherImageHelp")}>
         {/* The photo shapes always show a face: "no image" reads as the assistant's avatar. */}
         <SelectPill aria-label={t("widget.launcherImageMode")} value={str("launcherImageMode", "custom") === "custom" ? "custom" : "logo"}
           onValueChange={(value) => update({ launcherImageMode: value })}
@@ -678,7 +677,6 @@ export function ChatCustomizer() {
         label={t(`widget.editor.nudge${key}`)}
         help={t(`widget.editor.nudge${key}Help`)}
         htmlFor={`widget-nudge-${kind}`}
-        description={on ? t(`widget.editor.nudge${key}On`) : t("widget.editor.inviteOffShort")}
       >
         <Toggle id={`widget-nudge-${kind}`} checked={on} onCheckedChange={(next) => { setNudgeKind(kind); update({ [`shop_nudge_${kind}`]: next }); }} />
       </SettingRow>
@@ -697,7 +695,7 @@ export function ChatCustomizer() {
       {nudgeRow("cart")}
       {nudgeRow("product")}
       {(chat.shop_nudge_cart === true || chat.shop_nudge_product === true) && (
-        <SettingRow label={t("widget.editor.nudgeDelay")} description={t("widget.editor.nudgeLimits")}>
+        <SettingRow label={t("widget.editor.nudgeDelay")} help={t("widget.editor.nudgeLimits")}>
           <SelectPill aria-label={t("widget.editor.nudgeDelay")} value={String(nudgeDelay)} onValueChange={(v) => update({ shop_nudge_delay: Number(v) })}
             options={(NUDGE_DELAYS.includes(nudgeDelay) ? NUDGE_DELAYS : [...NUDGE_DELAYS, nudgeDelay].sort((a, b) => a - b)).map((v) => ({ value: String(v), label: interpolate(t("widget.delaySeconds"), { n: v }) }))} />
         </SettingRow>
@@ -712,12 +710,12 @@ export function ChatCustomizer() {
           { value: "popup", label: t("widget.stylePopup") },
         ]} />
       </SettingRow>
-      <SettingRow label={t("widget.editor.size")} help={t("widget.helpPanelSize")} description={t(isPopup ? "widget.editor.sizePopupHelp" : "widget.editor.sizePanelHelp")}>
+      <SettingRow label={t("widget.editor.size")} help={t(isPopup ? "widget.editor.sizePopupHelp" : "widget.editor.sizePanelHelp")}>
         <Segmented aria-label={t("labels.panelSize")} size="sm" value={sizeValue}
           onValueChange={(label) => { const p = sizePresets.find((x) => x.label === label); if (p) update({ panelHeight: p.height, panelWidth: p.width }); }}
           options={sizePresets.map((p) => ({ value: p.label, label: t(`labels.${p.label}`) }))} />
       </SettingRow>
-      <SettingRow label={t("widget.editor.phoneFullscreen")} description={t("widget.editor.phoneFullscreenHelp")} htmlFor="widget-phone-fullscreen">
+      <SettingRow label={t("widget.editor.phoneFullscreen")} help={t("widget.editor.phoneFullscreenHelp")} htmlFor="widget-phone-fullscreen">
         <Toggle id="widget-phone-fullscreen" checked={phoneOpensFullscreen(chat)} onCheckedChange={(on) => update({ phoneFullscreen: on })} />
       </SettingRow>
     </Group>
@@ -725,13 +723,13 @@ export function ChatCustomizer() {
   const groupBehaviour = (
     <Group label={t("widget.editor.groupBehaviour")}>
       {updateTenantDraft && (
-        <SettingRow label={t("widget.editor.askContact")} description={t("widget.editor.askContactHelp")} htmlFor="widget-ask-contact">
+        <SettingRow label={t("widget.editor.askContact")} help={t("widget.editor.askContactHelp")} htmlFor="widget-ask-contact">
           <Toggle id="widget-ask-contact" checked={!!tenantSettings.require_visitor_info} onCheckedChange={(on) => updateTenant({ require_visitor_info: on })} />
         </SettingRow>
       )}
       <WidgetVisibilityControls chat={chat} onChange={update} />
       {attribution && (
-        <SettingRow label={t("widget.editor.attribution")} description={t("widget.editor.attributionHelp")} htmlFor="widget-attribution">
+        <SettingRow label={t("widget.editor.attribution")} help={t("widget.editor.attributionHelp")} htmlFor="widget-attribution">
           <Toggle id="widget-attribution" checked={attribution.shown} disabled={savingAttribution}
             onCheckedChange={(on) => { void saveAttribution(on); }} />
         </SettingRow>
@@ -781,7 +779,7 @@ export function ChatCustomizer() {
     <div className="we-page">
       <div className="we-settings">
         <CustomizerTabs active={topic} onSelect={selectTopic} topics={topics}
-          head={<PageHead title={t("nav.leaves.widget.widget")} subtitle={t("nav.leaves.widget.widgetDescription")} />} />
+          head={<PageHead title={t("nav.leaves.widget.widget")} help={t("nav.leaves.widget.widgetDescription")} />} />
       </div>
 
       <LiveWidgetPreview {...preview} overlay={saveBar} className="we-preview" />

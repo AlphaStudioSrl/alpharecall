@@ -38,7 +38,7 @@ export function WidgetExperienceControls({ chat, update, onDemo }: {
   );
 
   return <>
-    <Group label={t("widget.experience.motion")}>
+    <Group label={t("widget.experience.motion")} help={t("widget.experience.motionHint")}>
       <StackRow label={t("widget.experience.presets")} description={profile ? t(`widget.experience.preset.${profile}Desc`) : undefined}>
         <Segmented aria-label={t("widget.experience.presets")} value={profile} onValueChange={(id) => {
           const chosen = PROFILES.find((p) => p.id === id);
@@ -76,9 +76,8 @@ export function WidgetExperienceControls({ chat, update, onDemo }: {
         <Button type="button" variant="secondary" size="sm" onClick={() => onDemo("launcher")}><Play aria-hidden="true" />{t("widget.experience.previewLauncher")}</Button>
       </div>
     </Group>
-    <p className="we-note">{t("widget.experience.motionHint")}</p>
 
-    <Group label={t("widget.experience.sounds")}>
+    <Group label={t("widget.experience.sounds")} help={t("widget.experience.soundHint")}>
       <SettingRow label={t("widget.experience.volume")} help={t("widget.experience.volumeHelp")} htmlFor="ar-sound-volume">
         <span className="we-range">
           <input id="ar-sound-volume" type="range" min="0" max="100" step="5" value={volume} onChange={(e) => update({ soundVolume: Number(e.target.value) })} />
@@ -89,7 +88,6 @@ export function WidgetExperienceControls({ chat, update, onDemo }: {
         <SoundRow key={key} label={t(`widget.experience.${key}`)} help={key === "notificationSound" ? named(t, "widget.experience.notificationSoundHelp", botName) : t(`widget.experience.${key}Help`)} value={value(key, "none")} volume={volume} onChange={(v) => update({ [key]: v })} />
       ))}
     </Group>
-    <p className="we-note">{t("widget.experience.soundHint")}</p>
   </>;
 }
 

@@ -553,7 +553,8 @@ body.wp-admin.folded #alpharecall-admin-app .ars-setup { left: 36px; }
 #alpharecall-admin-app .ars-setup-fields { display: flex; flex-direction: column; gap: 18px; max-width: 480px; }
 #alpharecall-admin-app .ars-setup-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 #alpharecall-admin-app .ars-setup-field > label,
-#alpharecall-admin-app .ars-setup-field > .ars-setup-label { font-size: 12px; color: var(--ar-ink-3); font-weight: 450; }
+#alpharecall-admin-app .ars-setup-field > .ars-setup-label,
+#alpharecall-admin-app .ars-setup-field > .ark-help-line > :is(label, .ars-setup-label) { font-size: 12px; color: var(--ar-ink-3); font-weight: 450; }
 #alpharecall-admin-app .ars-setup-field > p { font-size: 12px; color: var(--ar-ink-3); }
 #alpharecall-admin-app .ars-setup-field .ars-optional { margin-left: 6px; color: var(--ar-ink-3); opacity: 0.8; }
 #alpharecall-admin-app .ars-swatches { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

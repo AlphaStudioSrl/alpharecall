@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.7.1
+Stable tag: 0.7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -182,7 +182,7 @@ The same source is public at https://github.com/AlphaStudioSrl/alpharecall, wher
 
 The compiled scripts include open source libraries, all under GPL-compatible licences: mostly MIT or ISC, Leaflet BSD-2-Clause, Protomaps, PMTiles and highlight.js BSD-3-Clause, DOMPurify MPL-2.0 or Apache-2.0, the Tambo SDK and Streamdown Apache-2.0. Their code is not modified and not copied into the plugin as source: `npm ci` downloads the exact versions listed in `chat-ui/package-lock.json` and the build compiles them into the scripts. For every file in `assets/js/`, `chat-ui/BUNDLE-SOURCES.md` lists the source files of `chat-ui/src/` and the libraries, with their versions, it is compiled from; `chat-ui/THIRD-PARTY-LICENSES.md` carries the licence texts; the FAQ "Which libraries are compiled into the scripts?" links each library's public source repository.
 
-The Geist font files in `assets/assets/` (SIL Open Font License 1.1) come from @fontsource-variable/geist 5.3.0: https://github.com/fontsource/font-files (the typeface itself: https://github.com/vercel/geist-font).
+The Lexend and Manrope font files in `assets/assets/` (SIL Open Font License 1.1) come from @fontsource-variable/lexend 5.3.1 and @fontsource-variable/manrope 5.3.2: https://github.com/fontsource/font-files (the typefaces themselves: https://github.com/googlefonts/lexend and https://github.com/sharanda/manrope).
 
 == Installation ==
 
@@ -391,7 +391,11 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.7.1 =
-* Statistiche uses the whole width of the page, like the other sections: on a wide screen the report shows its boxes side by side.
+= 0.7.2 =
+* Statistiche is a written report beside one panel of figures (conversations per day by who closed them, results, satisfaction, the hours people write), and a Dati view with the period in numbers. Column charts only.
+* Prova: the right panel has two tabs, "Cosa ha usato" and "Controlli". Controlli holds the test questions and the state of the pages read (it was the page "Qualità delle risposte"); any answer of the test chat can be kept as a test question. The details of an answer show the reply time, the sources and whether a tool was used.
+* Explanations of settings are behind a "?" next to each one, across the dashboard.
+* New fonts: Lexend for titles, Manrope for text, in the dashboard and the chat.
+* Chat: the waiting line reads "Sto pensando..." ("Thinking..."); a message sent while your team is handling the conversation no longer shows the assistant at work.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

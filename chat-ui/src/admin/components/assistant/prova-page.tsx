@@ -4,14 +4,18 @@ import { getConfig } from "@/admin/lib/config";
 import { formatNumber } from "@/admin/lib/format";
 import { interpolate, named } from "@/admin/lib/i18n";
 import { useMessageLimit } from "@/lib/message-limit";
-import { useNavigate } from "@/admin/lib/nav-context";
-import { PageHead, Tag, ProgressBar, Empty } from "@/admin/components/shared/kit";
+import { useLiveParams, useNavigate } from "@/admin/lib/nav-context";
+import { PageHead, Tag, ProgressBar, Empty, Segmented } from "@/admin/components/shared/kit";
 import { Button } from "@/components/ui/button";
-import { RotateCcw, Sparkles, ShieldCheck, Wrench, LayoutGrid, Pencil, Loader2, AlertCircle, Lock, Headset, RefreshCw } from "@/components/icons";
+import { RotateCcw, Sparkles, ShieldCheck, Wrench, LayoutGrid, Pencil, Loader2, AlertCircle, Lock, Headset, RefreshCw, Check } from "@/components/icons";
 import { assistantName, hostOf, pathOf, sourceKind } from "./shared";
 import { askAssistant, ProvaError, type ProvaErrorKind, type ProvaReply } from "./prova-client";
 import { ProvaComponentPreview, widgetCard } from "./prova-components";
 import { isReplyStyle, normalizeReplyStyle } from "@/admin/lib/reply-style";
+import { HelpTooltip } from "@/admin/components/shared/help-tooltip";
+import { useQuality } from "@/admin/hooks/use-quality";
+import { expectedFromSources, keptQuestion } from "@/admin/components/quality/quality-model";
+import { ProvaChecks, TestQuestionDialog, useKeepQuestions } from "./prova-checks";
 
 // The markdown renderer is ~500 KB: it loads with the first answer (or the
 // first keystroke in the composer), not with the empty page.
@@ -43,10 +47,16 @@ interface Turn {
   pending?: boolean;
 }
 
+/** The right panel's two tabs: what the chosen answer used, and the checks (prova-checks.tsx). */
+type Panel = "trace" | "controlli";
+
 /**
  * Assistente > Prova: ask what a visitor would ask and see, beside each
  * answer, what the assistant used to write it. Answers come from the live
  * assistant through the visitor's own chat path; nothing here is simulated.
+ * The right panel's second tab, Controlli, holds the test questions and the
+ * state of the pages read ("Qualità delle risposte" until 0.7.2): an answer
+ * is kept as a test question from the chat, `panel=controlli` opens the tab.
  */
 export function ProvaPage() {
   const { t, settings, licenseTier } = useApp();
@@ -76,6 +86,27 @@ export function ProvaPage() {
   const nextId = useRef(1);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // The checks: read once here, for the tab's count, the chat's "Salva come domanda di prova" and the panel.
+  const quality = useQuality();
+  const tests = quality.data?.tests;
+  const keepQuestions = useKeepQuestions(quality);
+  const canKeep = !!tests?.allowed;
+  const failing = tests?.allowed ? tests.summary.failing : 0;
+  // A link to the checks (the bell, an old "Qualità delle risposte" address) opens their tab,
+  // also while the page is open: the chat is never remounted for it.
+  const { params, visit, clearParams } = useLiveParams();
+  const [panel, setPanel] = useState<Panel>(params.panel === "controlli" || unavailable ? "controlli" : "trace");
+  useEffect(() => {
+    if (params.panel === "controlli") setPanel("controlli");
+  }, [params.panel, visit]);
+  const showPanel = (next: Panel) => {
+    setPanel(next);
+    // The address stops naming a tab that is no longer the one on screen.
+    if (params.panel) clearParams(["panel"]);
+  };
+  /** The answer being kept as a test question: its dialog asks before anything is saved. */
+  const [keeping, setKeeping] = useState<Turn | null>(null);
 
   const busy = turns.some((turn) => turn.pending);
   const current = turns.find((turn) => turn.id === selected) ?? null;
@@ -174,7 +205,7 @@ export function ProvaPage() {
     <div className="as-prova">
       <PageHead
         title={interpolate(t("assistant.prova.title"), { name })}
-        subtitle={t("assistant.prova.subtitle")}
+        help={t("assistant.prova.subtitle")}
         actions={
           <Button variant="secondary" onClick={restart} disabled={turns.length === 0}>
             <RotateCcw className="size-4" />
@@ -183,29 +214,28 @@ export function ProvaPage() {
         }
       />
 
-      {unavailable ? (
-        <Empty
-          icon={Lock}
-          title={t(widgetOff ? "assistant.prova.widgetOffTitle" : "assistant.prova.unavailableTitle")}
-          description={widgetOff ? named(t, "assistant.prova.widgetOffBody", configuredName) : config.chatUnavailableReason || named(t, "assistant.prova.unavailableBody", configuredName)}
-          action={
-            widgetOff ? (
-              <Button variant="secondary" onClick={() => navigate("widget/widget")}>
-                {t("assistant.prova.openWidget")}
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <>
           <div className="as-prova-cols">
             {/* What the visitor sees */}
-            <section className="as-prova-col" aria-labelledby="as-prova-chat" ref={listRef}>
+            <section className="as-prova-col scrollbar-none" aria-labelledby="as-prova-chat" ref={listRef}>
               <div className="as-prova-col-head">
-                <b id="as-prova-chat">{t("assistant.prova.visitorView")}</b>
-                {toneLabel && <Tag>{toneLabel}</Tag>}
+                <h2 id="as-prova-chat">{t("assistant.prova.visitorView")}</h2>
+                {toneLabel && !unavailable && <Tag>{toneLabel}</Tag>}
               </div>
-              {turns.length === 0 ? (
+              {unavailable ? (
+                // No chat to test against: the checks beside it still work.
+                <Empty
+                  icon={Lock}
+                  title={t(widgetOff ? "assistant.prova.widgetOffTitle" : "assistant.prova.unavailableTitle")}
+                  description={widgetOff ? named(t, "assistant.prova.widgetOffBody", configuredName) : config.chatUnavailableReason || named(t, "assistant.prova.unavailableBody", configuredName)}
+                  action={
+                    widgetOff ? (
+                      <Button variant="secondary" onClick={() => navigate("widget/widget")}>
+                        {t("assistant.prova.openWidget")}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              ) : turns.length === 0 ? (
                 <div className="flex flex-col gap-3">
                   <p className="text-[13px] text-ink-2">{interpolate(t("assistant.prova.emptyBody"), { name })}</p>
                   {starters.length > 0 && (
@@ -300,16 +330,32 @@ export function ProvaPage() {
                               </div>
                             )}
                             {turn.reply && <AnswerComponents reply={turn.reply} />}
-                            <button
-                              type="button"
-                              className="as-ai-pick"
-                              aria-pressed={selected === turn.id}
-                              aria-controls="as-prova-trace-body"
-                              aria-label={interpolate(t("assistant.prova.selectAnswer"), { name })}
-                              onClick={() => setSelected(turn.id)}
-                            >
-                              {t("assistant.prova.showTrace")}
-                            </button>
+                            <div className="as-ai-actions">
+                              <button
+                                type="button"
+                                className="as-ai-pick"
+                                aria-pressed={selected === turn.id && panel === "trace"}
+                                aria-controls="as-prova-panel-body"
+                                aria-label={interpolate(t("assistant.prova.selectAnswer"), { name })}
+                                onClick={() => {
+                                  setSelected(turn.id);
+                                  showPanel("trace");
+                                }}
+                              >
+                                {t("assistant.prova.showTrace")}
+                              </button>
+                              {/* Kept already: said, not offered again. On the free trial the panel has the plan note. */}
+                              {canKeep && tests && (keptQuestion(turn.question, tests.questions) ? (
+                                <span className="as-ai-kept">
+                                  <Check aria-hidden="true" />
+                                  {t("assistant.prova.testKept")}
+                                </span>
+                              ) : (
+                                <button type="button" className="as-ai-pick" onClick={() => setKeeping(turn)}>
+                                  {t("assistant.prova.saveTest")}
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       )}
@@ -319,25 +365,51 @@ export function ProvaPage() {
               )}
             </section>
 
-            {/* What the assistant used */}
-            <section className="as-prova-col" aria-labelledby="as-prova-trace">
+            {/* What the assistant used, or the checks */}
+            <section className="as-prova-col scrollbar-none" aria-label={t(panel === "trace" ? "assistant.prova.traceTitle" : "assistant.prova.checksTitle")}>
               <div className="as-prova-col-head">
-                <b id="as-prova-trace">{t("assistant.prova.traceTitle")}</b>
-              </div>
-              <div id="as-prova-trace-body" aria-live="polite">
-                <Trace
-                  turn={current}
-                  name={name}
-                  canWriteFaq={canWriteFaq}
-                  onUnlock={() => navigate("impostazioni/piano")}
-                  // Only the question: the FAQ page links it to the open gap
-                  // with the same words, if there is one, and says nothing
-                  // otherwise (card 092b3547byr8).
-                  onFix={(q) => navigate("assistente/faq", { intent: "add-faq", params: { q } })}
+                <Segmented<Panel>
+                  size="sm"
+                  aria-label={t("assistant.prova.panelLabel")}
+                  value={panel}
+                  onValueChange={showPanel}
+                  options={[
+                    { value: "trace", label: t("assistant.prova.traceTitle") },
+                    // The count is the questions that do not find their page: nothing when all do.
+                    { value: "controlli", label: t("assistant.prova.checksTitle"), count: failing > 0 ? failing : undefined },
+                  ]}
                 />
+              </div>
+              <div id="as-prova-panel-body" aria-live="polite">
+                {panel === "trace" ? (
+                  <Trace
+                    turn={current}
+                    name={name}
+                    canWriteFaq={canWriteFaq}
+                    onUnlock={() => navigate("impostazioni/piano")}
+                    // Only the question: the FAQ page links it to the open gap
+                    // with the same words, if there is one, and says nothing
+                    // otherwise (card 092b3547byr8).
+                    onFix={(q) => navigate("assistente/faq", { intent: "add-faq", params: { q } })}
+                  />
+                ) : (
+                  <ProvaChecks quality={quality} />
+                )}
               </div>
             </section>
           </div>
+
+          {keeping && tests && (
+            <TestQuestionDialog
+              tests={tests}
+              initial={{ question: keeping.question, page: expectedFromSources(keeping.reply?.citations ?? []) }}
+              onClose={() => setKeeping(null)}
+              onSave={(question, page) => keepQuestions([{ question, expected_url: page.url, origin: "manual" }])}
+            />
+          )}
+
+      {!unavailable && (
+        <>
 
           <div className="as-composer-wrap">
           <form
@@ -466,8 +538,8 @@ function Trace({
 
   const reply = turn.reply;
   const top = citations.reduce((m, c) => Math.max(m, Number(c.score ?? 0)), 0);
-  const tokens = reply.usage?.total_tokens;
-  // "12,7 s" and "15.950" in Italian, like every other number in the admin.
+  // The owner sees the time, the sources and whether a tool ran: never the model's name or a token count.
+  // "12,7 s" in Italian, like every other number in the admin.
   const seconds = formatNumber(reply.ms / 1000);
 
   return (
@@ -482,13 +554,13 @@ function Trace({
           <small>{t("assistant.prova.statSources")}</small>
         </div>
         <div className="as-trace-stat">
-          <b>{typeof tokens === "number" ? formatNumber(tokens) : t("assistant.prova.na")}</b>
-          <small>{t("assistant.prova.statTokens")}</small>
+          <b>{t(reply.tool ? "assistant.prova.toolsYes" : "assistant.prova.toolsNo")}</b>
+          <small>{t("assistant.prova.statTools")}</small>
         </div>
       </div>
 
       <div className="as-trace-block">
-        <h3 className="ark-lbl">{t("assistant.prova.usedSources")}</h3>
+        <h2 className="ark-lbl">{t("assistant.prova.usedSources")}</h2>
         {citations.length === 0 ? (
           <p className="text-[12.5px] text-ink-3">{t("assistant.prova.noSources")}</p>
         ) : (
@@ -524,7 +596,7 @@ function Trace({
 
       {(reply.tool || reply.components.length > 0) && (
         <div className="as-trace-block">
-          <h3 className="ark-lbl">{t("assistant.prova.actions")}</h3>
+          <h2 className="ark-lbl">{t("assistant.prova.actions")}</h2>
           {reply.tool && (
             <div className="as-trace-tool">
               <Wrench aria-hidden="true" />
@@ -548,25 +620,23 @@ function Trace({
         </div>
       )}
 
-      {reply.model && (
-        <p className="text-[11.5px] text-ink-3">
-          {interpolate(t("assistant.prova.model"), { model: reply.model })}
-        </p>
-      )}
-
-      <div className="flex flex-col gap-2">
-        <p className="text-[12.5px] text-ink-2">{t(canWriteFaq ? "assistant.prova.fixHint" : "assistant.prova.fixLocked")}</p>
-        {canWriteFaq ? (
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => onFix(turn.question)}>
+      {canWriteFaq ? (
+        <div className="flex items-center gap-1.5">
+          <Button variant="secondary" size="sm" onClick={() => onFix(turn.question)}>
             <Pencil className="size-3.5" />
             {t("assistant.prova.fix")}
           </Button>
-        ) : (
+          <HelpTooltip text={t("assistant.prova.fixHint")} label={t("assistant.prova.fix")} />
+        </div>
+      ) : (
+        // A plan note stays in sight.
+        <div className="flex flex-col gap-2">
+          <p className="text-[12.5px] text-ink-2">{t("assistant.prova.fixLocked")}</p>
           <Button variant="secondary" size="sm" className="self-start" onClick={onUnlock}>
             {t("assistant.gaps.unlock")}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

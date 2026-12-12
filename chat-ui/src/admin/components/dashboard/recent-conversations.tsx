@@ -1,27 +1,28 @@
+/**
+ * Dati > Ultime conversazioni: who wrote, the first words, where the
+ * conversation stands and when it last moved. Each row opens its thread in
+ * Messaggi.
+ */
 import { useApp } from "@/admin/app-context";
-import { formatRelativeTime } from "@/admin/lib/format";
-import { Badge } from "@/components/ui/badge";
-import { MessageSquare, ChevronRight } from "@/components/icons";
 import { NavLink } from "@/admin/lib/nav-context";
+import { Status, type Tone } from "@/admin/components/shared/kit";
 import type { ConversationItem, DashboardThread } from "@/admin/hooks/use-dashboard";
 import { anonymousVisitorLabel } from "@/admin/components/conversations/inbox-format";
 import type { TFunction } from "@/admin/lib/i18n";
+import { feedTime } from "./text";
 
-interface RecentConversationsProps {
-  conversations: ConversationItem[];
-  /** Chat threads from the dashboard payload; these ids open in Conversazioni. */
-  threads?: DashboardThread[];
-  total?: number;
-  onViewAll?: () => void;
+const ROWS = 6;
+
+const plain = (text: string) => text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1").replace(/^- /gm, "").trim();
+
+function lastText(thread: DashboardThread): string {
+  const last = thread.last_message;
+  return typeof last === "string" ? last : last?.content || last?.text || "";
 }
 
-/** Exported for tests. The last resort is the visitor's own label (never the thread id), as in Messaggi. */
-export function threadPreview(thread: DashboardThread, t: TFunction): string {
-  const last = thread.last_message;
-  const lastText = typeof last === "string" ? last : last?.content || last?.text || "";
+/** Who a thread belongs to: the name, the e-mail, else the visitor's own label (never the thread id), as in Messaggi. */
+export function threadVisitor(thread: DashboardThread, t: TFunction): string {
   return (
-    thread.title ||
-    lastText ||
     thread.visitor?.display_name ||
     thread.visitor?.name ||
     thread.visitor?.email ||
@@ -29,116 +30,87 @@ export function threadPreview(thread: DashboardThread, t: TFunction): string {
   );
 }
 
-function getPreview(conv: ConversationItem): string {
-  if (conv.query) return conv.query;
-  if (conv.first_message) return conv.first_message;
-  if (conv.input) {
-    if (typeof conv.input === "string") return conv.input;
-    if (typeof conv.input === "object" && (conv.input as Record<string, unknown>).text) {
-      return String((conv.input as Record<string, unknown>).text);
-    }
-  }
-  if (conv.output) {
-    if (typeof conv.output === "string") return conv.output;
-    if (typeof conv.output === "object" && (conv.output as Record<string, unknown>).output) {
-      return String((conv.output as Record<string, unknown>).output);
-    }
-  }
-  return `Chat #${conv.id || conv.session_id || ""}`;
+/** Exported for tests. What a thread is about; the last resort is the visitor's label. */
+export function threadPreview(thread: DashboardThread, t: TFunction): string {
+  return thread.title || lastText(thread) || threadVisitor(thread, t);
 }
 
-export function RecentConversations({ conversations, threads, total, onViewAll }: RecentConversationsProps) {
+function legacyPreview(conv: ConversationItem): string {
+  if (conv.query) return conv.query;
+  if (conv.first_message) return conv.first_message;
+  for (const side of [conv.input, conv.output]) {
+    if (typeof side === "string" && side) return side;
+    if (side && typeof side === "object") {
+      const value = (side as Record<string, unknown>).text ?? (side as Record<string, unknown>).output;
+      if (value) return String(value);
+    }
+  }
+  return "";
+}
+
+const TONE: Record<string, Tone> = { open: "accent", closed: "mute", handoff: "warn", escalated: "warn" };
+
+interface Row { id: string; who: string; text: string; status: string; when?: string | null }
+
+/** The rows shown, newest first: chat threads when the payload has them, else the older inference turns. */
+export function recentRows(conversations: ConversationItem[], threads: DashboardThread[], t: TFunction): Row[] {
+  if (threads.length) {
+    return threads.slice(0, ROWS).map((thread) => ({
+      id: String(thread.id),
+      who: threadVisitor(thread, t),
+      text: plain(thread.title || lastText(thread)),
+      status: String(thread.status || "open"),
+      when: thread.last_message_at || thread.created_at,
+    }));
+  }
+  return conversations.slice(0, ROWS).map((conv, i) => ({
+    id: String(conv.id ?? conv.session_id ?? i),
+    who: t("common.visitor"),
+    text: plain(legacyPreview(conv)),
+    status: String(conv.status || "open"),
+    when: conv.created_at,
+  }));
+}
+
+export function RecentConversations({
+  conversations, threads,
+}: {
+  conversations: ConversationItem[];
+  /** Chat threads from the dashboard payload; these ids open in Messaggi. */
+  threads: DashboardThread[];
+}) {
   const { t } = useApp();
-
-  // The legacy `conversations` rows are inference turns whose ids the
-  // Conversazioni page cannot open; when the payload carries chat threads,
-  // list those so every link lands on a real thread.
-  if (threads && threads.length) {
-    const rows = threads.slice(0, 6);
-    return (
-      <div className="space-y-1">
-        {rows.map((thread) => {
-          const preview = threadPreview(thread, t)
-            .replace(/\*\*(.+?)\*\*/g, "$1")
-            .replace(/\*(.+?)\*/g, "$1")
-            .replace(/^- /gm, "");
-          const when = thread.last_message_at || thread.created_at;
-          const time = when ? formatRelativeTime(when) : "";
-          return (
-            <NavLink
-              key={thread.id}
-              to="inbox/conversazioni"
-              params={{ thread: String(thread.id) }}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-muted/50 transition-colors group cursor-pointer"
-            >
-              <MessageSquare className="size-3.5 text-muted-foreground shrink-0" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-foreground line-clamp-1">{preview}</p>
-                {time && <p className="text-xs text-muted-foreground mt-0.5">{time}</p>}
-              </div>
-              <ChevronRight className="size-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-            </NavLink>
-          );
-        })}
-        {(total ?? threads.length) > 6 && (
-          <NavLink
-            to="inbox/conversazioni"
-            className="block text-center text-xs text-muted-foreground hover:text-foreground py-2 transition-colors"
-          >
-            {t("buttons.view")} ({total ?? threads.length})
-          </NavLink>
-        )}
-      </div>
-    );
-  }
-
-  const items = conversations.slice(0, 6);
-
-  if (!items.length) {
-    return (
-      <div className="flex flex-col items-center justify-center h-32 text-sm text-muted-foreground gap-2">
-        <MessageSquare className="size-8 opacity-30" />
-        <p>{t("messages.noConversations")}</p>
-      </div>
-    );
-  }
-
+  // One conversation's state ("Chiusa"); a state this page does not know is shown as it came.
+  const statusLabel = (status: string) => {
+    const label = t(`stats.state_${status}`);
+    return label === `stats.state_${status}` ? status : label;
+  };
+  const rows = recentRows(conversations, threads, t);
+  if (!rows.length) return null;
   return (
-    <div className="space-y-1">
-      {items.map((conv, i) => {
-        const preview = getPreview(conv)
-          .replace(/\*\*(.+?)\*\*/g, "$1")
-          .replace(/\*(.+?)\*/g, "$1")
-          .replace(/^- /gm, "");
-        const time = conv.created_at ? formatRelativeTime(conv.created_at) : "";
-
-        return (
-          <NavLink
-            key={conv.id ?? conv.session_id ?? i}
-            to="inbox/conversazioni"
-            params={{ thread: String(conv.id || conv.session_id || "") }}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-muted/50 transition-colors group cursor-pointer"
-          >
-            <MessageSquare className="size-3.5 text-muted-foreground shrink-0" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm text-foreground line-clamp-1">{preview}</p>
-              {time && (
-                <p className="text-xs text-muted-foreground mt-0.5">{time}</p>
-              )}
-            </div>
-            <ChevronRight className="size-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-          </NavLink>
-        );
-      })}
-
-      {conversations.length > 6 && (
-        <NavLink
-          to="inbox/conversazioni"
-          className="block text-center text-xs text-muted-foreground hover:text-foreground py-2 transition-colors"
-        >
-          {t("buttons.view")} ({conversations.length})
-        </NavLink>
-      )}
+    <div className="ar-stats-scroll">
+      <table className="ar-stats-recent" data-testid="stats-recent">
+        <thead className="sr-only">
+          <tr>
+            <th scope="col">{t("stats.recentWho")}</th>
+            <th scope="col">{t("stats.recentText")}</th>
+            <th scope="col">{t("stats.recentState")}</th>
+            <th scope="col">{t("stats.recentWhen")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <th scope="row">
+                <NavLink to="inbox/conversazioni" params={{ thread: row.id }}>{row.who}</NavLink>
+              </th>
+              <td>{row.text}</td>
+              <td><Status tone={TONE[row.status] ?? "mute"}>{statusLabel(row.status)}</Status></td>
+              <td>{feedTime(t, row.when)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

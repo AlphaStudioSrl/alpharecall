@@ -154,6 +154,22 @@
   font-size: 13.5px;
   color: var(--ar-ink);
 }
+/* A label or heading with its "?" (HelpTooltip): the button sits right after the words and never stretches the line. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-help-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-text > .ark-help-line { align-self: flex-start; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-with-help {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-with-help > .ark-row { flex: 1; width: auto; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-desc {
   color: var(--ar-ink-3);
   font-size: 12px;
@@ -408,7 +424,7 @@
   white-space: nowrap;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-kbd {
-  font: 11px var(--ar-mono);
+  font: 500 11px var(--ar-font);
   color: var(--ar-ink-3);
   background: var(--ar-fill);
   border-radius: 5px;

@@ -34,7 +34,7 @@ export function CsatSettings() {
   const changed = question.trim() !== saved.trim();
   return (
     <Group label={t("inboxPage.csat.settingsGroup")}>
-      <Row label={t("inboxPage.csat.settingsToggle")} description={t("inboxPage.csat.settingsToggleHint")} htmlFor={toggleId}>
+      <Row label={t("inboxPage.csat.settingsToggle")} help={t("inboxPage.csat.settingsToggleHint")} htmlFor={toggleId}>
         <Toggle
           id={toggleId}
           data-testid="csat-enabled"
@@ -44,7 +44,7 @@ export function CsatSettings() {
         />
       </Row>
       {enabled && (
-        <Row label={t("inboxPage.csat.settingsQuestion")} description={t("inboxPage.csat.settingsQuestionHint")} htmlFor={questionId}>
+        <Row label={t("inboxPage.csat.settingsQuestion")} help={t("inboxPage.csat.settingsQuestionHint")} htmlFor={questionId}>
           <form
             className="ars-ctl"
             onSubmit={(event) => {

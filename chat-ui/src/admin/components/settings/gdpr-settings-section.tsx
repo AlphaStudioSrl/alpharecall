@@ -246,7 +246,7 @@ export function GdprSettingsSection() {
     <div className="ars-page" ref={rootRef}>
       <PageHead
         title={t("nav.leaves.impostazioni.privacy")}
-        subtitle={interpolate(t("privacyPage.subtitle"), { name: chatbotName })}
+        help={interpolate(t("privacyPage.subtitle"), { name: chatbotName })}
       />
 
       <section className="ars-check" aria-labelledby="ar-privacy-check" data-tour="settings-privacy-check">
@@ -285,7 +285,7 @@ export function GdprSettingsSection() {
             options={consentOptions}
           />
         </Row>
-        <Row label={t("settings.gdpr.privacyNoticeUrl")} description={t("settings.gdpr.privacyNoticeUrlHelp")} htmlFor="ar-privacy-url">
+        <Row label={t("settings.gdpr.privacyNoticeUrl")} help={t("settings.gdpr.privacyNoticeUrlHelp")} htmlFor="ar-privacy-url">
           <span className="ars-field ars-checked">
             <Input
               id="ar-privacy-url"
@@ -298,7 +298,7 @@ export function GdprSettingsSection() {
             {privacyUrl.visibleError && <span id={privacyUrl.errorId} className="ar-field-error" role="alert">{privacyUrl.visibleError}</span>}
           </span>
         </Row>
-        <Row label={t("settings.gdpr.privacyPolicyVersion")} description={t("settings.gdpr.privacyPolicyVersionHelp")} htmlFor="ar-privacy-version">
+        <Row label={t("settings.gdpr.privacyPolicyVersion")} help={t("settings.gdpr.privacyPolicyVersionHelp")} htmlFor="ar-privacy-version">
           <span className="ars-checked ars-checked-sm">
             <Input
               id="ar-privacy-version"
@@ -312,7 +312,7 @@ export function GdprSettingsSection() {
             {policyVersion.visibleError && <span id={policyVersion.errorId} className="ar-field-error" role="alert">{policyVersion.visibleError}</span>}
           </span>
         </Row>
-        <Row label={t("settings.gdpr.autoRegisterWpUsers")} description={t("settings.gdpr.autoRegisterWpUsersHelp")} htmlFor="ar-auto-register">
+        <Row label={t("settings.gdpr.autoRegisterWpUsers")} help={t("settings.gdpr.autoRegisterWpUsersHelp")} htmlFor="ar-auto-register">
           <Toggle
             id="ar-auto-register"
             checked={autoRegisterWpUsers}
@@ -412,7 +412,7 @@ export function GdprSettingsSection() {
             ))}
           </div>
         </div>
-        <Row label={t("settings.gdpr.mapTileProvider")} description={t("settings.gdpr.mapTileProviderHelp")}>
+        <Row label={t("settings.gdpr.mapTileProvider")} help={t("settings.gdpr.mapTileProviderHelp")}>
           <SelectPill
             aria-label={t("settings.gdpr.mapTileProvider")}
             value={mapTileProvider}
@@ -428,7 +428,7 @@ export function GdprSettingsSection() {
 
       {dataExportUrl ? (
         <Group label={t("privacyPage.accountDataGroup")}>
-          <Row label={t("privacyPage.exportAllTitle")} description={t("privacyPage.exportAllDesc")}>
+          <Row label={t("privacyPage.exportAllTitle")} help={t("privacyPage.exportAllDesc")}>
             <Button variant="secondary" asChild>
               <a href={dataExportUrl} download>{t("privacyPage.exportAll")}</a>
             </Button>
@@ -437,7 +437,7 @@ export function GdprSettingsSection() {
       ) : null}
 
       <Group label={t("privacyPage.rightsGroup")}>
-        <Row label={t("privacyPage.rightsTitle")} description={t("privacyPage.rightsDesc")}>
+        <Row label={t("privacyPage.rightsTitle")} help={t("privacyPage.rightsDesc")}>
           <Button variant="secondary" onClick={() => navigate("inbox/contatti")}>{t("privacyPage.open")}</Button>
         </Row>
       </Group>

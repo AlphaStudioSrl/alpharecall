@@ -1,13 +1,26 @@
-/* Statistiche (stats-page.tsx, stats-data.tsx). Mockup: stats B "Weekly report". */
+/* Statistiche (stats-page.tsx, stats-parts.tsx, stats-chart.tsx, stats-data.tsx). Picked design: stats C "Lettera, rivista".
 
-/* The page's whole width, like every other section: the report reads in one column on a narrow
-   page and puts its boxes side by side on a wide one (the last block of this file). */
+   Report: the written article on the left, one panel of small figures on the right, both inside one screen at
+   1440x900; the questions and the team table follow underneath. Dati: the same period as a data sheet.
+   Type tiers: title 30, lead 16 ink, h2 15 ink, body 14.5 ink-2, caption 12.5 ink-3.
+   Under 1000px of page everything is one column; under 700px the panel's own grid is one column too. */
 #alpharecall-admin-app .ar-stats {
   width: 100%;
   padding: 6px 0 12px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  --ar-stats-line: var(--ar-fill-2);
+  /* What a chart is drawn on, and one step darker for a closed day. */
+  --ar-stats-plot: var(--ar-panel);
+  --ar-stats-shade: var(--ar-fill);
+  --ar-stats-sand-soft: color-mix(in srgb, var(--ar-sand) 20%, var(--ar-panel));
+  --ar-stats-sand-ink: color-mix(in srgb, var(--ar-sand) 62%, var(--ar-ink));
+  --ar-stats-tip: #171A19;
+  --ar-stats-tip-ink: #F2F3F1;
+}
+#alpharecall-admin-app:not([data-theme="light"]) .ar-stats {
+  --ar-stats-tip: #303533;
+  --ar-stats-sand-ink: var(--ar-sand);
 }
 
 /* ─── Toolbar: Report | Dati ... period ─── */
@@ -16,6 +29,7 @@
   align-items: center;
   gap: 10px 12px;
   flex-wrap: wrap;
+  margin-bottom: 28px;
 }
 #alpharecall-admin-app .ar-stats-sp { flex: 1; }
 #alpharecall-admin-app .ar-stats-range {
@@ -25,404 +39,485 @@
   white-space: nowrap;
 }
 
-/* ─── Report ─── */
-#alpharecall-admin-app .ar-stats-report {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
+/* ─── Report: article | rail ─── */
+#alpharecall-admin-app .ar-stats-let {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px 56px;
+  align-items: start;
 }
-#alpharecall-admin-app .ar-stats-intro {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-#alpharecall-admin-app .ar-stats-headline {
+#alpharecall-admin-app .ar-stats-let.is-single { grid-template-columns: minmax(0, 1fr); }
+#alpharecall-admin-app .ar-stats-article { min-width: 0; }
+#alpharecall-admin-app .ar-stats-article .ar-stats-headline {
+  margin-top: 8px;
   font-size: 30px;
   font-weight: 600;
   letter-spacing: -0.04em;
-  line-height: 1.15;
+  line-height: 1.14;
   color: var(--ar-ink);
   text-wrap: balance;
 }
+/* Only the leading figure takes the accent, and it never breaks. */
 #alpharecall-admin-app .ar-stats-headline b {
   font-weight: inherit;
   color: var(--ar-accent);
-}
-
-#alpharecall-admin-app .ar-stats-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-#alpharecall-admin-app .ar-stats-tiles.is-three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-#alpharecall-admin-app .ar-stats-tile {
-  background: var(--ar-fill);
-  border-radius: 16px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  min-width: 0;
-}
-#alpharecall-admin-app .ar-stats-tile dd {
-  margin: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-  color: var(--ar-ink);
   white-space: nowrap;
 }
-#alpharecall-admin-app .ar-stats-tile dt {
-  font-size: 12px;
-  color: var(--ar-ink-3);
+#alpharecall-admin-app .ar-stats-lead {
+  margin-top: 14px;
+  max-width: 58ch;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--ar-ink);
 }
-#alpharecall-admin-app .ar-stats-delta {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
+#alpharecall-admin-app .ar-stats-article h2:not(.ar-stats-headline) {
+  margin-top: 26px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  color: var(--ar-ink);
 }
-/* Dati tiles read label first, then value and a hint. */
-#alpharecall-admin-app .ar-stats-kpis .ar-stats-tile { flex-direction: column; gap: 6px; padding: 14px; }
-#alpharecall-admin-app .ar-stats-kpis .ar-stats-tile dt { color: var(--ar-ink-2); }
-#alpharecall-admin-app .ar-stats-kpis .ar-stats-tile dd:not(.ar-stats-tile-hint) { font-size: 24px; }
-#alpharecall-admin-app .ar-stats-kpis .ar-stats-tile-hint {
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--ar-ink-3);
-  white-space: normal;
-}
-
-#alpharecall-admin-app .ar-stats-insights {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  font-size: 14px;
+#alpharecall-admin-app .ar-stats-body {
+  margin-top: 4px;
+  max-width: 60ch;
+  font-size: 14.5px;
   line-height: 1.6;
+  color: var(--ar-ink-2);
+  overflow-wrap: anywhere;
 }
-#alpharecall-admin-app .ar-stats-insights li {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
+#alpharecall-admin-app .ar-stats-body b { color: var(--ar-ink); font-weight: 600; }
+
+/* "Da fare": a numbered list on hairlines, each line with the button that fixes it. */
+#alpharecall-admin-app .ar-stats-todo {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+#alpharecall-admin-app .ar-stats-todo li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
   margin: 0;
+  padding: 11px 0;
+  border-top: 1px solid var(--ar-stats-line);
 }
-#alpharecall-admin-app .ar-stats-insight-icon {
-  width: 15px;
-  height: 15px;
-  flex: none;
-  margin: 4px 5px 0;
+#alpharecall-admin-app .ar-stats-todo li:first-child { border-top: 0; }
+#alpharecall-admin-app .ar-stats-todo-n {
+  font-family: var(--ar-mono);
+  font-size: 12px;
+  color: var(--ar-ink-3);
 }
-#alpharecall-admin-app .ar-stats-insight-body {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-}
-#alpharecall-admin-app .ar-stats-insight-body b { font-weight: 600; color: var(--ar-ink); }
-#alpharecall-admin-app .ar-stats-insight-body span { color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-stats-todo-body { min-width: 0; }
+#alpharecall-admin-app .ar-stats-todo-title { font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--ar-ink); overflow-wrap: anywhere; }
+#alpharecall-admin-app .ar-stats-todo-text { font-size: 12.5px; line-height: 1.45; color: var(--ar-ink-3); overflow-wrap: anywhere; }
 #alpharecall-admin-app .ar-stats-act {
   height: 32px;
   padding: 0 13px;
   font-size: 12.5px;
 }
-#alpharecall-admin-app .ar-stats-quiet { font-size: 13px; color: var(--ar-ink-3); }
-#alpharecall-admin-app .ar-stats-note { font-size: 12px; color: var(--ar-ink-3); }
+/* One width for the list's buttons, labels centred. */
+#alpharecall-admin-app .ar-stats-todo .ar-stats-act { min-width: 104px; justify-content: center; }
 
-/* ─── Supporting boxes ─── */
-#alpharecall-admin-app .ar-stats-box {
-  background: var(--ar-fill);
-  border-radius: 16px;
-  padding: 18px;
+#alpharecall-admin-app .ar-stats-note { margin-top: 22px; font-size: 12.5px; line-height: 1.5; color: var(--ar-ink-3); }
+/* The article's last line: the weekly e-mail. */
+#alpharecall-admin-app .ar-stats-signoff {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-#alpharecall-admin-app .ar-stats-box-head {
-  display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px 12px;
   flex-wrap: wrap;
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ar-stats-line);
+  font-size: 12.5px;
+  color: var(--ar-ink-3);
 }
-#alpharecall-admin-app .ar-stats-box-head h3 {
-  flex: 1;
-  min-width: 0;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ar-ink);
-}
-#alpharecall-admin-app .ar-stats-hint { font-size: 12px; color: var(--ar-ink-3); }
-#alpharecall-admin-app .ar-stats-box > .ar-stats-hint { margin-top: -8px; }
-#alpharecall-admin-app .ar-stats-link {
+#alpharecall-admin-app .ar-stats-note + .ar-stats-signoff { margin-top: 12px; }
+#alpharecall-admin-app .ar-stats-signoff label { cursor: pointer; }
+#alpharecall-admin-app .ar-stats-signoff .ar-stats-more { margin-left: auto; }
+
+/* Links to where the rest lives ("Richieste ›"): quiet, never underlined. */
+#alpharecall-admin-app .ar-stats-more {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--ar-ink-2);
   text-decoration: none;
+  white-space: nowrap;
+  border-radius: 6px;
 }
-#alpharecall-admin-app .ar-stats-link svg { width: 14px; height: 14px; }
-#alpharecall-admin-app .ar-stats-link:hover { color: var(--ar-ink); }
+#alpharecall-admin-app .ar-stats-more svg { width: 13px; height: 13px; flex: none; }
+#alpharecall-admin-app .ar-stats-more:hover { color: var(--ar-ink); text-decoration: none; }
 
-#alpharecall-admin-app .ar-stats-legend {
-  display: inline-flex;
-  gap: 14px;
-  font-size: 12px;
-  color: var(--ar-ink-2);
-}
-#alpharecall-admin-app .ar-stats-legend span::before {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin-right: 6px;
-  vertical-align: 1px;
-}
-#alpharecall-admin-app .ar-stats-legend .is-conv::before { background: var(--ar-accent); }
-#alpharecall-admin-app .ar-stats-legend .is-res::before { background: var(--ar-warn); }
-#alpharecall-admin-app .ar-stats-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  height: 96px;
-}
-#alpharecall-admin-app .ar-stats-bar {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-}
-#alpharecall-admin-app .ar-stats-bar i {
-  flex: 1;
-  min-height: 2px;
-  border-radius: 4px 4px 2px 2px;
-}
-#alpharecall-admin-app .ar-stats-bar i.is-conv { background: var(--ar-accent); }
-#alpharecall-admin-app .ar-stats-bar i.is-res { background: var(--ar-warn); opacity: 0.55; }
-#alpharecall-admin-app .ar-stats-axis {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11.5px;
-  color: var(--ar-ink-3);
-  margin-top: -4px;
-}
-
-#alpharecall-admin-app .ar-stats-pair {
+/* ─── The rail: one panel, its figures on a two-column grid ─── */
+#alpharecall-admin-app .ar-stats-rail {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 26px 32px;
   align-items: start;
+  min-width: 0;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: var(--ar-fill);
+  --ar-stats-line: color-mix(in srgb, var(--ar-ink) 9%, transparent);
+  --ar-stats-plot: var(--ar-fill);
+  --ar-stats-shade: var(--ar-fill-2);
+  --ar-stats-sand-soft: color-mix(in srgb, var(--ar-sand) 26%, var(--ar-fill));
 }
-#alpharecall-admin-app .ar-stats-pair > :only-child { grid-column: 1 / -1; }
+#alpharecall-admin-app .ar-stats-fig { min-width: 0; }
+#alpharecall-admin-app .ar-stats-fig.is-wide { grid-column: 1 / -1; }
 
-#alpharecall-admin-app .ar-stats-breakdown {
+/* A figure's heading: title, what it says in grey beside it, its link at the end of the row. */
+#alpharecall-admin-app .ar-stats-fighead {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+}
+#alpharecall-admin-app .ar-stats-fighead :is(h2, h3) {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0;
+  color: var(--ar-ink);
+}
+#alpharecall-admin-app .ar-stats-fighead.is-section { margin-bottom: 12px; }
+#alpharecall-admin-app .ar-stats-fighead.is-section h2 { font-size: 15px; letter-spacing: -0.015em; }
+#alpharecall-admin-app .ar-stats-figcap { min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-stats-fighead .ar-stats-more { margin-left: auto; }
+/* The "?" sits on the title's line without making the line taller or moving its baseline. */
+#alpharecall-admin-app .ar-stats-fighead > button { align-self: center; margin: -6px 0 -6px -4px; }
+
+#alpharecall-admin-app .ar-stats-legend {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12.5px;
+  color: var(--ar-ink-2);
 }
-#alpharecall-admin-app .ar-stats-breakdown li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 12px;
-  font-size: 13px;
-  color: var(--ar-ink);
-  margin: 0;
-}
-#alpharecall-admin-app .ar-stats-breakdown b { font-weight: 500; font-variant-numeric: tabular-nums; }
-#alpharecall-admin-app .ar-stats-breakdown li > i {
-  grid-column: 1 / -1;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--ar-panel);
-  overflow: hidden;
-}
-#alpharecall-admin-app .ar-stats-breakdown li > i > i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
+#alpharecall-admin-app .ar-stats-legend li { margin: 0; }
+#alpharecall-admin-app .ar-stats-legend li::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
   background: var(--ar-accent);
 }
+#alpharecall-admin-app .ar-stats-legend .is-team::before { background: color-mix(in srgb, var(--ar-accent) 30%, var(--ar-stats-plot)); }
+#alpharecall-admin-app .ar-stats-legend .is-sand::before { background: var(--ar-sand); }
+#alpharecall-admin-app .ar-stats-legend .is-plus { color: var(--ar-stats-sand-ink); }
+#alpharecall-admin-app .ar-stats-legend :is(.is-plus, .is-plain li)::before,
+#alpharecall-admin-app .ar-stats-legend.is-plain li::before { display: none; }
+#alpharecall-admin-app .ar-stats-fig > .ar-stats-legend { margin-top: 12px; }
 
-#alpharecall-admin-app .ar-stats-topics {
-  list-style: none;
-  margin: 0 -8px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
+/* A wide figure scrolls inside itself, never the page. */
+#alpharecall-admin-app .ar-stats-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ar-fill-2) transparent;
 }
-#alpharecall-admin-app .ar-stats-topics li { margin: 0; }
-#alpharecall-admin-app .ar-stats-topics a {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  color: var(--ar-ink);
-  font-size: 13px;
-  text-decoration: none;
-}
-#alpharecall-admin-app .ar-stats-topics a:hover { background: var(--ar-fill-2); }
-#alpharecall-admin-app .ar-stats-topics .ar-stats-topic {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 6px 8px;
-  color: var(--ar-ink);
-  font-size: 13px;
-}
-#alpharecall-admin-app .ar-stats-topics .ar-stats-topic span,
-#alpharecall-admin-app .ar-stats-topics a span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#alpharecall-admin-app .ar-stats-topics small {
-  flex: none;
-  color: var(--ar-ink-3);
-  font-size: 12px;
+
+/* ─── The chart: stacked columns (Recharts), ours to the last line ─── */
+#alpharecall-admin-app .ar-stats-cols {
+  width: 100%;
+  aspect-ratio: auto;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+#alpharecall-admin-app .ar-stats-cols .recharts-cartesian-grid line { stroke: var(--ar-stats-line); }
+#alpharecall-admin-app .ar-stats-cols .recharts-cartesian-axis-tick text { fill: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-stats-cols .recharts-wrapper,
+#alpharecall-admin-app .ar-stats-cols .recharts-surface { outline: none; }
+#alpharecall-admin-app .ar-stats-col-closed { fill: var(--ar-stats-shade); }
+#alpharecall-admin-app .ar-stats-col-plus { fill: var(--ar-stats-sand-ink); font-size: 11px; font-weight: 500; }
 
-#alpharecall-admin-app .ar-stats-gaps {
+/* The dark tooltip of the charts and of the heatmap. */
+#alpharecall-admin-app .ar-stats-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: var(--ar-stats-tip);
+  color: var(--ar-stats-tip-ink);
+  box-shadow: var(--ar-sh-float);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#alpharecall-admin-app .ar-stats-tip b { font-weight: 600; }
+#alpharecall-admin-app .ar-stats-tip span { color: color-mix(in srgb, var(--ar-stats-tip-ink) 82%, transparent); }
+#alpharecall-admin-app .ar-stats-tip-at {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+}
+
+/* ─── Ledger: each row sits on a bar as long as its value. No lines, no boxes. ─── */
+#alpharecall-admin-app .ar-stats-ledger {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  --bar: var(--ar-accent-soft);
 }
-#alpharecall-admin-app .ar-stats-gaps li {
+#alpharecall-admin-app .ar-stats-ledger.is-sand { --bar: var(--ar-stats-sand-soft); }
+#alpharecall-admin-app .ar-stats-rail .ar-stats-ledger:not(.is-sand) { --bar: color-mix(in srgb, var(--ar-accent) 16%, var(--ar-fill)); }
+#alpharecall-admin-app .ar-stats-ledger li {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
   margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+#alpharecall-admin-app .ar-stats-ledger li::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: max(var(--w), 6px);
+  border-radius: 8px;
+  background: var(--bar);
+}
+#alpharecall-admin-app .ar-stats-ledger span { min-width: 0; color: var(--ar-ink); overflow-wrap: anywhere; }
+#alpharecall-admin-app .ar-stats-ledger b { font-weight: 500; color: var(--ar-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Plain rows on hairlines: the questions left without an answer, the topics. */
+#alpharecall-admin-app .ar-stats-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+#alpharecall-admin-app .ar-stats-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  margin: 0;
   padding: 8px 0;
+  border-top: 1px solid var(--ar-stats-line);
 }
-#alpharecall-admin-app .ar-stats-gap-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-#alpharecall-admin-app .ar-stats-gap-text span { font-size: 13.5px; color: var(--ar-ink); overflow-wrap: anywhere; }
-#alpharecall-admin-app .ar-stats-gap-text small { font-size: 12px; color: var(--ar-ink-3); }
-#alpharecall-admin-app .ar-stats-gap-text small a { color: var(--ar-ink-2); text-decoration: underline; text-underline-offset: 2px; }
-#alpharecall-admin-app .ar-stats-gaps .ar-stats-act { flex: none; margin-top: 0; }
+#alpharecall-admin-app .ar-stats-rows li:first-child { border-top: 0; padding-top: 0; }
+#alpharecall-admin-app .ar-stats-rows li > :is(span, a) { min-width: 0; color: var(--ar-ink); overflow-wrap: anywhere; }
+#alpharecall-admin-app .ar-stats-rows b { font-weight: 500; color: var(--ar-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#alpharecall-admin-app .ar-stats-rows small { grid-column: 1 / -1; font-size: 12px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-stats-rows a { color: inherit; text-decoration: none; }
+#alpharecall-admin-app .ar-stats-rows small a { color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-stats-rows a:hover { color: var(--ar-ink); text-decoration: underline; text-underline-offset: 3px; }
+#alpharecall-admin-app .ar-stats-rows + .ar-stats-act { margin-top: 12px; }
+#alpharecall-admin-app .ar-stats-fine { margin-top: 12px; font-size: 12.5px; line-height: 1.5; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-stats-quiet { font-size: 13px; color: var(--ar-ink-3); }
 
-#alpharecall-admin-app .ar-stats-email {
-  display: flex;
+/* ─── Quando scrivono: weekday by hour ─── */
+#alpharecall-admin-app .ar-stats-heat {
+  display: grid;
+  grid-template-columns: 34px repeat(var(--cols), minmax(14px, 1fr));
+  gap: 3px;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 12.5px;
-  color: var(--ar-ink-3);
+  min-width: calc(34px + var(--cols) * 17px);
+  font-variant-numeric: tabular-nums;
 }
-#alpharecall-admin-app .ar-stats-email > svg { width: 14px; height: 14px; flex: none; }
-#alpharecall-admin-app .ar-stats-email label { cursor: pointer; }
-#alpharecall-admin-app .ar-stats-email .ar-stats-link { margin-left: 6px; font-size: 12px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-stats-heat span { font-size: 11px; line-height: 1.2; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-stats-heat span.is-hour { text-align: center; }
+#alpharecall-admin-app .ar-stats-heat i {
+  display: block;
+  height: 14px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ar-accent) var(--v), var(--ar-stats-shade));
+}
+#alpharecall-admin-app .ar-stats-heat i.is-closed { background: color-mix(in srgb, var(--ar-sand) var(--v), var(--ar-stats-shade)); }
+#alpharecall-admin-app .ar-stats-heat i:hover { transform: scale(1.22); }
 
-/* ─── Dati ─── */
-#alpharecall-admin-app .ar-stats-data {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+/* ─── Soddisfazione: the average with its denominator, then the votes ─── */
+#alpharecall-admin-app .ar-stats-csat-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 0 0 8px; font-size: 12.5px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-stats-csat-top span:last-child { flex-basis: 100%; }
+#alpharecall-admin-app .ar-stats-csat-top b { font-size: 22px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--ar-ink); font-variant-numeric: tabular-nums; }
+#alpharecall-admin-app .ar-stats-dist { list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--ar-ink-2); font-variant-numeric: tabular-nums; }
+#alpharecall-admin-app .ar-stats-dist li { display: grid; grid-template-columns: 14px minmax(0, 1fr) 28px; gap: 10px; align-items: center; margin: 0; padding: 3px 0; }
+#alpharecall-admin-app .ar-stats-dist li > i { display: block; height: 6px; border-radius: 3px; background: var(--ar-stats-shade); overflow: hidden; }
+#alpharecall-admin-app .ar-stats-dist li > i > i { display: block; height: 100%; border-radius: 3px; background: var(--ar-accent); }
+#alpharecall-admin-app .ar-stats-dist li.is-low > i > i { background: var(--ar-sand); }
+#alpharecall-admin-app .ar-stats-dist b { font-weight: 500; text-align: right; }
+
+/* ─── Under the report: the questions | the team ─── */
+#alpharecall-admin-app .ar-stats-under {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px 56px;
+  align-items: start;
+  margin-top: 36px;
+  padding-top: 28px;
+  border-top: 1px solid var(--ar-stats-line);
 }
-#alpharecall-admin-app .ar-stats-grid {
+#alpharecall-admin-app .ar-stats-under.is-single { grid-template-columns: minmax(0, 1fr); }
+#alpharecall-admin-app .ar-stats-under > section { min-width: 0; }
+#alpharecall-admin-app .ar-stats-cap { margin: 0 0 8px; font-size: 12.5px; font-weight: 400; line-height: 1.35; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-stats-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 24px 32px;
+  align-items: start;
 }
-#alpharecall-admin-app .ar-stats-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-#alpharecall-admin-app .ar-stats-metric-big {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-#alpharecall-admin-app .ar-stats-metric-big span {
-  font-size: 30px;
-  font-weight: 600;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  color: var(--ar-ink);
-}
-#alpharecall-admin-app .ar-stats-metric-big em { font-style: normal; font-size: 13px; font-weight: 500; }
-#alpharecall-admin-app .ar-stats-chart-empty {
-  height: 220px;
+#alpharecall-admin-app .ar-stats-pair.is-single { grid-template-columns: minmax(0, 1fr); }
+#alpharecall-admin-app .ar-stats-pair > div { min-width: 0; }
+
+/* ─── Dati: chart | the period in numbers ─── */
+#alpharecall-admin-app .ar-stats-dati {
   display: grid;
-  place-items: center;
-  font-size: 13px;
-  color: var(--ar-ink-3);
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 32px 56px;
+  align-items: start;
 }
-#alpharecall-admin-app .ar-stats-box .ark-bar { background: var(--ar-panel); }
+#alpharecall-admin-app .ar-stats-trend { min-width: 0; }
+#alpharecall-admin-app .ar-stats-trend-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+#alpharecall-admin-app .ar-stats-trend-head h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.015em; color: var(--ar-ink); }
+/* The measure switch scrolls inside itself on a phone, never the page. */
+#alpharecall-admin-app .ar-stats-metrics {
+  margin-left: auto;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#alpharecall-admin-app .ar-stats-metrics::-webkit-scrollbar { display: none; }
+#alpharecall-admin-app .ar-stats-metrics > button { flex: none; }
+#alpharecall-admin-app .ar-stats-trend > .ar-stats-quiet { padding: 40px 0; }
+
+#alpharecall-admin-app .ar-stats-nums {
+  min-width: 0;
+  padding: 18px 24px 10px;
+  border-radius: 18px;
+  background: var(--ar-fill);
+  --ar-stats-line: color-mix(in srgb, var(--ar-ink) 9%, transparent);
+  --ar-stats-shade: var(--ar-fill-2);
+}
+#alpharecall-admin-app .ar-stats-nums h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ar-ink); }
+#alpharecall-admin-app .ar-stats-nums table { width: 100%; border-collapse: collapse; }
+#alpharecall-admin-app .ar-stats-nums tbody :is(th, td) {
+  padding: 8px 0;
+  border-top: 1px solid var(--ar-stats-line);
+  font-size: 13px;
+  line-height: 1.4;
+  vertical-align: baseline;
+  border-radius: 0;
+}
+#alpharecall-admin-app .ar-stats-nums tbody tr:first-child :is(th, td) { border-top: 0; }
+#alpharecall-admin-app .ar-stats-nums tbody th { text-align: left; font-weight: 400; color: var(--ar-ink); overflow-wrap: anywhere; }
+#alpharecall-admin-app .ar-stats-nums tbody td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#alpharecall-admin-app .ar-stats-nums tbody td:nth-child(2) { padding-left: 12px; font-size: 14px; font-weight: 600; color: var(--ar-ink); }
+#alpharecall-admin-app .ar-stats-nums tbody td:nth-child(3) { width: 72px; padding-left: 12px; font-size: 12.5px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-stats-nums tbody td.is-up { color: var(--ar-accent); }
+#alpharecall-admin-app .ar-stats-nums .ar-stats-more { font-size: 13px; color: var(--ar-ink); }
+#alpharecall-admin-app .ar-stats-use {
+  display: block;
+  height: 4px;
+  margin-top: 7px;
+  border-radius: 2px;
+  background: var(--ar-stats-shade);
+  overflow: hidden;
+}
+#alpharecall-admin-app .ar-stats-use i { display: block; height: 100%; border-radius: 2px; background: var(--ar-accent); }
+#alpharecall-admin-app .ar-stats-use.is-near i { background: var(--ar-warn); }
+#alpharecall-admin-app .ar-stats-use.is-over i { background: var(--ar-red); }
+/* The lists' rows are the admin's zebra tables everywhere else: these are a sheet of figures on hairlines. */
+#alpharecall-admin-app .ar-stats :is(.ar-stats-nums, .ar-stats-latest) table:not(.ar-chat-shell *) tbody tr:is(:nth-child(odd), :hover) { background: none; }
+
+/* ─── Dati: three lists ─── */
+#alpharecall-admin-app .ar-stats-lists {
+  display: grid;
+  grid-template-columns: repeat(var(--lists, 3), minmax(0, 1fr));
+  gap: 32px 56px;
+  align-items: start;
+  margin-top: 36px;
+  padding-top: 28px;
+  border-top: 1px solid var(--ar-stats-line);
+}
+#alpharecall-admin-app .ar-stats-lists > section { min-width: 0; }
+
+/* ─── Dati: the latest conversations ─── */
+#alpharecall-admin-app .ar-stats-latest {
+  margin-top: 36px;
+  padding-top: 28px;
+  border-top: 1px solid var(--ar-stats-line);
+}
+#alpharecall-admin-app .ar-stats-recent { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.4; }
+#alpharecall-admin-app .ar-stats-recent tbody :is(th, td) {
+  padding: 10px 16px 10px 0;
+  border-top: 1px solid var(--ar-stats-line);
+  vertical-align: baseline;
+  text-align: left;
+  border-radius: 0;
+}
+#alpharecall-admin-app .ar-stats-recent tbody tr:first-child :is(th, td) { border-top: 0; }
+#alpharecall-admin-app .ar-stats-recent tbody th { font-size: 13px; font-weight: 500; white-space: nowrap; }
+#alpharecall-admin-app .ar-stats-recent tbody th a { color: var(--ar-ink); text-decoration: none; border-radius: 6px; }
+#alpharecall-admin-app .ar-stats-recent tbody th a:hover { text-decoration: underline; text-underline-offset: 3px; }
+#alpharecall-admin-app .ar-stats-recent tbody td:nth-child(2) { width: 60%; color: var(--ar-ink-2); overflow-wrap: anywhere; }
+#alpharecall-admin-app .ar-stats-recent tbody td:nth-child(3) { white-space: nowrap; }
+#alpharecall-admin-app .ar-stats-recent tbody td:last-child { padding-right: 0; text-align: right; color: var(--ar-ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#alpharecall-admin-app .ar-stats-recent .ark-status { font-weight: 400; font-size: 12.5px; }
+
+/* ─── Motion: short, and none when the system asks for less ─── */
+@media (prefers-reduced-motion: no-preference) {
+  #alpharecall-admin-app .ar-stats-col { transition: opacity 0.15s; }
+  #alpharecall-admin-app .ar-stats-heat i { transition: transform 0.12s; }
+  #alpharecall-admin-app .ar-stats-more { transition: color 0.15s; }
+}
 
 /* ─── Narrow ─── */
-@container ar-page (max-width: 820px) {
-  #alpharecall-admin-app .ar-stats-grid { grid-template-columns: minmax(0, 1fr); }
+@container ar-page (max-width: 1000px) {
+  #alpharecall-admin-app :is(.ar-stats-let, .ar-stats-under, .ar-stats-dati, .ar-stats-lists) { grid-template-columns: minmax(0, 1fr); }
 }
-@container ar-page (max-width: 620px) {
-  #alpharecall-admin-app .ar-stats { padding-top: 0; gap: 18px; }
-  #alpharecall-admin-app .ar-stats-headline { font-size: 24px; }
-  #alpharecall-admin-app .ar-stats-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #alpharecall-admin-app .ar-stats-pair { grid-template-columns: minmax(0, 1fr); }
-  #alpharecall-admin-app .ar-stats-gaps li { flex-wrap: wrap; gap: 8px; }
-  #alpharecall-admin-app .ar-stats-gap-text { flex-basis: 100%; }
+@container ar-page (max-width: 700px) {
+  #alpharecall-admin-app .ar-stats { padding-top: 0; }
+  #alpharecall-admin-app .ar-stats-bar-top { margin-bottom: 20px; }
   #alpharecall-admin-app .ar-stats-sp { display: none; }
   #alpharecall-admin-app .ar-stats-range { order: 3; flex-basis: 100%; }
-  #alpharecall-admin-app .ar-stats-insights li { gap: 10px; }
-  #alpharecall-admin-app .ar-stats-insight-icon { margin-left: 0; margin-right: 0; }
-  #alpharecall-admin-app .ar-stats-box-head h3 { flex-basis: 100%; }
-}
-
-/* ─── Customer satisfaction (inbox tools): the average with its denominator, then the votes ─── */
-#alpharecall-admin-app .ar-stats-csat-body { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 1.4fr); gap: 16px 32px; align-items: start; }
-#alpharecall-admin-app .ar-stats-csat-figure { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-#alpharecall-admin-app .ar-stats-csat-average { margin: 0; display: flex; align-items: baseline; gap: 6px; color: var(--ar-ink-2); font-size: 14px; }
-#alpharecall-admin-app .ar-stats-csat-average b { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; color: var(--ar-ink); font-variant-numeric: tabular-nums; }
-#alpharecall-admin-app .ar-stats-csat-count { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ar-ink-2); }
-#alpharecall-admin-app .ar-stats-csat .ar-stats-breakdown { gap: 8px; }
-@media (max-width: 640px) {
-  #alpharecall-admin-app .ar-stats-csat-body { grid-template-columns: minmax(0, 1fr); }
-}
-
-/* ─── Wide page: two columns ─── */
-/* What happened and the days beside each other, then results and questions; the headline, the
-   figures and the lists that need the room keep the whole row. */
-@container ar-page (min-width: 1000px) {
-  #alpharecall-admin-app .ar-stats-report {
+  #alpharecall-admin-app .ar-stats-article .ar-stats-headline { font-size: 25px; }
+  #alpharecall-admin-app :is(.ar-stats-rail, .ar-stats-pair) { grid-template-columns: minmax(0, 1fr); }
+  #alpharecall-admin-app .ar-stats-rail { padding: 18px 16px; }
+  #alpharecall-admin-app .ar-stats-nums { padding: 16px 16px 8px; }
+  #alpharecall-admin-app .ar-stats-todo li { grid-template-columns: 16px minmax(0, 1fr); }
+  #alpharecall-admin-app .ar-stats-todo .ar-stats-act { grid-column: 2; justify-self: start; margin-top: 6px; }
+  #alpharecall-admin-app .ar-stats-signoff .ar-stats-more { margin-left: 0; }
+  #alpharecall-admin-app .ar-stats-metrics { margin-left: 0; }
+  /* The latest conversations as blocks: who and when, the first words, the state. */
+  #alpharecall-admin-app .ar-stats-recent :is(tbody, tr, th, td) { display: block; }
+  #alpharecall-admin-app .ar-stats-recent tbody tr {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 16px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--ar-stats-line);
   }
-  #alpharecall-admin-app .ar-stats-report > * { grid-column: 1 / -1; }
-  #alpharecall-admin-app .ar-stats-report > .ar-stats-insights,
-  #alpharecall-admin-app .ar-stats-report > .ar-stats-insights + .ar-stats-box { grid-column: auto; }
-  #alpharecall-admin-app .ar-stats-pair { gap: 16px; }
-  #alpharecall-admin-app .ar-stats-headline { max-width: 28em; }
+  #alpharecall-admin-app .ar-stats-recent tbody tr:first-child { border-top: 0; padding-top: 0; }
+  #alpharecall-admin-app .ar-stats-recent tbody :is(th, td) { padding: 0; border: 0; width: auto; }
+  #alpharecall-admin-app .ar-stats-recent tbody th { white-space: normal; overflow-wrap: anywhere; }
+  #alpharecall-admin-app .ar-stats-recent tbody td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; width: auto; }
+  #alpharecall-admin-app .ar-stats-recent tbody td:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
+  #alpharecall-admin-app .ar-stats-recent tbody td:last-child { grid-column: 2; grid-row: 1; }
 }

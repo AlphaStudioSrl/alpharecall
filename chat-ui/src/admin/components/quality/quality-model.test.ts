@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createT } from "@/admin/lib/i18n";
 import {
-  addProblem, alertText, changedText, failureText, groupQuestions, indexHasProblems, monthsSince, originText, pageName,
+  addProblem, alertText, changedText, failureText, orderQuestions, keptQuestion, expectedFromSources, indexHasProblems, monthsSince, originText, pageName,
   qualityAlert, questionKey, roomLeft, shortUrl, staleText, staleUse, summaryLine, lastRunLine, EMPTY_SUMMARY,
   type IndexHealth, type StaleSource, type TestQuestion, type TestSummary,
 } from "./quality-model";
@@ -27,11 +27,27 @@ describe("pages", () => {
 });
 
 describe("test questions", () => {
-  it("shows a regression apart from a question that never passed", () => {
-    const groups = groupQuestions([question(1, "pass"), question(2, "regression"), question(3, "never_passed"), question(4, "not_run"), question(5, "regression")]);
-    expect(groups.regressions.map((q) => q.id)).toEqual([2, 5]);
-    expect(groups.neverPassed.map((q) => q.id)).toEqual([3]);
-    expect(groups.passing.map((q) => q.id)).toEqual([1, 4]);
+  it("lists what broke first, then what never passed, then the rest, each in its saved order", () => {
+    const ordered = orderQuestions([question(1, "pass"), question(2, "regression"), question(3, "never_passed"), question(4, "not_run"), question(5, "regression")]);
+    expect(ordered.map((q) => q.id)).toEqual([2, 5, 3, 1, 4]);
+  });
+
+  it("knows a question of the chat that is already kept, case and punctuation aside", () => {
+    const kept = [question(1, "pass", { question: "Quanto costa la spedizione?" })];
+    expect(keptQuestion("quanto costa la spedizione", kept)?.id).toBe(1);
+    expect(keptQuestion("Quanto costa il reso?", kept)).toBeUndefined();
+    expect(keptQuestion("  ", kept)).toBeUndefined();
+  });
+
+  it("expects the page an answer drew on most, never a file or a hand-written text", () => {
+    expect(expectedFromSources([
+      { url: "https://sito.it/chi-siamo/", title: "Chi siamo", score: 0.41 },
+      { url: "upload://listino.pdf", title: "Listino", score: 0.93 },
+      { url: "https://sito.it/spedizioni/", title: "Spedizioni", score: 0.82 },
+    ])).toEqual({ url: "https://sito.it/spedizioni/", title: "Spedizioni" });
+    expect(expectedFromSources([{ url: "https://sito.it/a/", title: null }])).toEqual({ url: "https://sito.it/a/", title: "" });
+    expect(expectedFromSources([{ url: "", title: "Testo" }, { url: null }])).toBeNull();
+    expect(expectedFromSources([])).toBeNull();
   });
 
   it("sums up the list in one line", () => {

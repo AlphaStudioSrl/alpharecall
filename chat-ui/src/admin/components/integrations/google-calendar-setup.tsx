@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { apiFetch } from "@/admin/lib/api";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { googleCalendarErrorCopy, useGoogleCalendarConnect } from "./use-google-calendar-connect";
 
 export type GoogleCalendarConnection = {
@@ -224,10 +225,9 @@ export function GoogleCalendarSetup({ locale, connection, loading, onChange }: P
       ) : null}
 
       <section className="space-y-3 rounded-xl border p-4" aria-labelledby="google-calendar-calendar-title">
-        <div>
+        <LabelWithHelp help={en ? "Only calendars where this account can create events are listed." : "Sono elencati solo i calendari in cui l'account può creare eventi."} label={en ? "Calendar and event defaults" : "Calendario e valori predefiniti"}>
           <h4 id="google-calendar-calendar-title" className="text-sm font-semibold">{en ? "Calendar and event defaults" : "Calendario e valori predefiniti"}</h4>
-          <p className="text-xs text-muted-foreground">{en ? "Only calendars where this account can create events are listed." : "Sono elencati solo i calendari in cui l'account può creare eventi."}</p>
-        </div>
+        </LabelWithHelp>
         {metadataError ? <p className="text-xs text-destructive" role="alert">{en ? "Could not load writable calendars. Reconnect and retry." : "Impossibile caricare i calendari scrivibili. Ricollega e riprova."}</p> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -255,10 +255,9 @@ export function GoogleCalendarSetup({ locale, connection, loading, onChange }: P
       </section>
 
       <section className="space-y-3 rounded-xl border p-4" aria-labelledby="google-calendar-hours-title">
-        <div>
+        <LabelWithHelp help={en ? "Visitors are offered free slots inside these hours, as long as the appointment length set above. Times are in the calendar's timezone." : "Ai visitatori proponiamo gli orari liberi in questa fascia, lunghi quanto la durata impostata sopra. Gli orari seguono il fuso del calendario."} label={en ? "When visitors can book" : "Quando si può prenotare"}>
           <h4 id="google-calendar-hours-title" className="text-sm font-semibold">{en ? "When visitors can book" : "Quando si può prenotare"}</h4>
-          <p className="text-xs text-muted-foreground">{en ? "Visitors are offered free slots inside these hours, as long as the appointment length set above. Times are in the calendar's timezone." : "Ai visitatori proponiamo gli orari liberi in questa fascia, lunghi quanto la durata impostata sopra. Gli orari seguono il fuso del calendario."}</p>
-        </div>
+        </LabelWithHelp>
         <fieldset className="flex flex-wrap gap-2">
           <legend className="sr-only">{en ? "Bookable days" : "Giorni prenotabili"}</legend>
           {days.map((label, day) => (
@@ -292,7 +291,9 @@ export function GoogleCalendarSetup({ locale, connection, loading, onChange }: P
       </section>
 
       <section className="space-y-2 rounded-xl border p-4" aria-labelledby="google-calendar-sync-title">
-        <div><h4 id="google-calendar-sync-title" className="text-sm font-semibold">{en ? "Availability and synchronization" : "Disponibilità e sincronizzazione"}</h4><p className="text-xs text-muted-foreground">{en ? "Remote changes apply only to events created and linked by this connector." : "Le modifiche remote si applicano solo agli eventi creati e collegati da questo connettore."}</p></div>
+        <LabelWithHelp help={en ? "Remote changes apply only to events created and linked by this connector." : "Le modifiche remote si applicano solo agli eventi creati e collegati da questo connettore."} label={en ? "Availability and synchronization" : "Disponibilità e sincronizzazione"}>
+          <h4 id="google-calendar-sync-title" className="text-sm font-semibold">{en ? "Availability and synchronization" : "Disponibilità e sincronizzazione"}</h4>
+        </LabelWithHelp>
         {([
           ["conflict_checks", en ? "Reject busy times" : "Rifiuta orari occupati"],
           ["inbound_enabled", en ? "Reconcile Google changes" : "Riconcilia modifiche Google"],

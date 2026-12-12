@@ -161,11 +161,17 @@ export function useTeamState() {
 }
 
 /** Statistiche > Team: the report of a period. `null` while loading; `available: false` on another plan. */
-export function useTeamReport(from: Date, to: Date) {
+export function useTeamReport(from: Date, to: Date, enabled = true) {
   const [report, setReport] = useState<TeamReport | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "plan" | "failed">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "plan" | "failed">(enabled ? "loading" : "plan");
   const range = `${from.toISOString()}|${to.toISOString()}`;
   const load = useCallback(async (signal?: { cancelled: boolean }) => {
+    // Not asked where the plan or the role has no team report: nothing to wait for.
+    if (!enabled) {
+      setReport(null);
+      setStatus("plan");
+      return;
+    }
     setStatus("loading");
     const [start, end] = range.split("|");
     try {
@@ -178,7 +184,7 @@ export function useTeamReport(from: Date, to: Date) {
       setReport(null);
       setStatus((error as { status?: number })?.status === 403 ? "plan" : "failed");
     }
-  }, [range]);
+  }, [range, enabled]);
   useEffect(() => {
     const signal = { cancelled: false };
     void load(signal);

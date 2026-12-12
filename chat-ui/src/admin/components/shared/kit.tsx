@@ -15,7 +15,7 @@
  * Quick reference:
  *   <PageHead title subtitle actions />           page title row (replaces the frame's default title)
  *   <Group label action><Row …/><Row …/></Group>  settings rows on a soft fill
- *   <Row label description htmlFor>{control}</Row>
+ *   <Row label help htmlFor>{control}</Row>      help = the explanation, behind a "?"; description = a state that stays in sight
  *   <Toggle checked onCheckedChange aria-label />
  *   <SelectPill value onValueChange options />    compact select (white on fills)
  *   <Segmented value onValueChange options />     2-4 exclusive options
@@ -37,7 +37,11 @@ import { cn } from "@/admin/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ChevronRight, Search, type LucideIcon } from "@/components/icons";
+import { HelpTooltip } from "@/admin/components/shared/help-tooltip";
 import { useOwnPageHead } from "@/admin/components/layout/frame-context";
+
+/** A label's words when it is plain text, for the name of its help button. */
+const plain = (node: React.ReactNode): string | undefined => (typeof node === "string" ? node : undefined);
 
 /** The semantic colour pairs of the design system. */
 export type Tone = "accent" | "warn" | "info" | "violet" | "red" | "mute" | "ink";
@@ -48,8 +52,10 @@ export type Tone = "accent" | "warn" | "info" | "violet" | "red" | "mute" | "ink
 
 export interface PageHeadProps {
   title: React.ReactNode;
-  /** One line under the title: counts, context, what the page is for. */
+  /** One line under the title for what changes: counts, state. What the page is for goes in `help`. */
   subtitle?: React.ReactNode;
+  /** What the page is for, behind a "?" after the title. */
+  help?: React.ReactNode;
   /** Buttons aligned to the right of the title (primary action last). */
   actions?: React.ReactNode;
   /** Small line above the title (e.g. the date on Oggi). */
@@ -63,18 +69,20 @@ export interface PageHeadProps {
  * The page title row (x-head). Rendering it tells the frame to drop the
  * default title it shows above pages that have none.
  */
-export function PageHead({ title, subtitle, actions, eyebrow, size = "md", className }: PageHeadProps) {
+export function PageHead({ title, subtitle, help, actions, eyebrow, size = "md", className }: PageHeadProps) {
   useOwnPageHead();
-  return <PageHeadView title={title} subtitle={subtitle} actions={actions} eyebrow={eyebrow} size={size} className={className} />;
+  return <PageHeadView title={title} subtitle={subtitle} help={help} actions={actions} eyebrow={eyebrow} size={size} className={className} />;
 }
 
 /** PageHead without the frame registration; the frame uses it for its default title. */
-export function PageHeadView({ title, subtitle, actions, eyebrow, size = "md", className }: PageHeadProps) {
+export function PageHeadView({ title, subtitle, help, actions, eyebrow, size = "md", className }: PageHeadProps) {
   return (
     <div className={cn("ark-head", size === "lg" && "ark-head-lg", className)}>
       <div className="ark-head-text">
         {eyebrow && <p className="ark-head-eyebrow">{eyebrow}</p>}
-        <h1 className="ark-head-title">{title}</h1>
+        {help
+          ? <div className="ark-help-line"><h1 className="ark-head-title">{title}</h1><HelpTooltip text={help} label={plain(title)} /></div>
+          : <h1 className="ark-head-title">{title}</h1>}
         {subtitle && <p className="ark-head-sub">{subtitle}</p>}
       </div>
       {actions && <div className="ark-head-actions">{actions}</div>}
@@ -126,6 +134,8 @@ export function Box({
 export interface GroupProps {
   /** Small caption above the rows ("Aspetto", "Inviti in attesa"). */
   label?: React.ReactNode;
+  /** What the group's settings do, behind a "?" after the caption. */
+  help?: React.ReactNode;
   /** Something aligned right of the caption (a link, a count). */
   action?: React.ReactNode;
   children: React.ReactNode;
@@ -133,13 +143,15 @@ export interface GroupProps {
 }
 
 /** Rows on one soft fill, with an optional caption (x-group + x-rows). */
-export function Group({ label, action, children, className }: GroupProps) {
+export function Group({ label, help, action, children, className }: GroupProps) {
   const id = useId();
   return (
     <section className={cn("ark-group", className)} aria-labelledby={label ? id : undefined}>
       {(label || action) && (
         <div className="ark-group-head">
-          {label && <h2 id={id} className="ark-section-title">{label}</h2>}
+          {label && (help
+            ? <span className="ark-help-line"><h2 id={id} className="ark-section-title">{label}</h2><HelpTooltip text={help} label={plain(label)} /></span>
+            : <h2 id={id} className="ark-section-title">{label}</h2>)}
           {action}
         </div>
       )}
@@ -150,7 +162,9 @@ export function Group({ label, action, children, className }: GroupProps) {
 
 export interface RowProps {
   label: React.ReactNode;
-  /** One quiet line under the label. */
+  /** What the setting does, behind a "?" after the label. Explanations go here, never under the label. */
+  help?: React.ReactNode;
+  /** One quiet line under the label, for what must stay in sight: a state, a warning, a plan note. */
   description?: React.ReactNode;
   /** The control on the right (Toggle, SelectPill, Segmented, a value, buttons). */
   children?: React.ReactNode;
@@ -165,15 +179,17 @@ export interface RowProps {
 }
 
 /** One settings row: label + description left, control right (x-r). */
-export function Row({ label, description, children, htmlFor, onClick, value, leading, className }: RowProps) {
+export function Row({ label, help, description, children, htmlFor, onClick, value, leading, className }: RowProps) {
+  const name = htmlFor ? <label htmlFor={htmlFor} className="ark-row-label">{label}</label> : <span className="ark-row-label">{label}</span>;
   const text = (
     <span className="ark-row-text">
-      {htmlFor ? <label htmlFor={htmlFor} className="ark-row-label">{label}</label> : <span className="ark-row-label">{label}</span>}
+      {/* A row that is itself a button cannot hold the "?" button: its help is drawn beside the row. */}
+      {help && !onClick ? <span className="ark-help-line">{name}<HelpTooltip text={help} label={plain(label)} /></span> : name}
       {description && <small className="ark-row-desc">{description}</small>}
     </span>
   );
   if (onClick) {
-    return (
+    const button = (
       <button type="button" className={cn("ark-row ark-row-button", className)} onClick={onClick}>
         {leading}
         {text}
@@ -181,6 +197,8 @@ export function Row({ label, description, children, htmlFor, onClick, value, lea
         <ChevronRight className="ark-row-chevron" aria-hidden="true" />
       </button>
     );
+    if (!help) return button;
+    return <div className="ark-row-with-help">{button}<HelpTooltip text={help} label={plain(label)} /></div>;
   }
   return (
     <div className={cn("ark-row", className)}>

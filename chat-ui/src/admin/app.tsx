@@ -66,7 +66,6 @@ const SettingsView = page<{ view: "widget" | "agent" | "team" | "notifications" 
   () => import("./components/settings/settings-page"), "SettingsView",
 );
 const CharacterPage = page(() => import("./components/assistant/character-page"), "CharacterPage");
-const QualityPage = page(() => import("./components/quality/quality-page"), "QualityPage");
 const ProvaPage = page(() => import("./components/assistant/prova-page"), "ProvaPage");
 const UpgradePage = page(() => import("./components/upgrade/upgrade-page"), "UpgradePage");
 
@@ -90,7 +89,6 @@ const LEAF_CHUNK: Record<string, { prefetch: () => Promise<unknown> }> = {
   "assistente/contenuti": ContentPage,
   "assistente/dati": ContentPage,
   "assistente/faq": HelpdeskPage,
-  "assistente/qualita": QualityPage,
   "assistente/carattere": CharacterPage,
   "assistente/prova": ProvaPage,
   "widget/widget": SettingsView,
@@ -179,8 +177,6 @@ function LeafPage({ id, params }: { id: string; params: Record<string, string> }
       return <ContentPage view="business" />;
     case "assistente/faq":
       return <HelpdeskPage />;
-    case "assistente/qualita":
-      return <QualityPage />;
     case "assistente/carattere":
       return <CharacterPage />;
     case "assistente/prova":

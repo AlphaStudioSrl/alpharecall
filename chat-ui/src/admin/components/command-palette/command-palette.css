@@ -53,7 +53,7 @@
 }
 [data-ar-portal] .ar-palette-search input::placeholder { color: var(--ar-ink-3); }
 [data-ar-portal] button.ar-palette-esc {
-  font: 11px var(--ar-mono);
+  font: 500 11px var(--ar-font);
   color: var(--ar-ink-3);
   background: var(--ar-fill);
   border-radius: 5px;
@@ -96,7 +96,7 @@
 }
 [data-ar-portal] .ar-palette-detail { color: var(--ar-ink-3); }
 [data-ar-portal] .ar-palette-kbd {
-  font: 11px var(--ar-mono);
+  font: 500 11px var(--ar-font);
   color: var(--ar-ink-3);
   background: none;
   flex: none;

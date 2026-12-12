@@ -8,6 +8,7 @@
  */
 import { parseApiDate, toZonedDateKey, getTimezone } from "@/admin/lib/datetime";
 import { toNumber } from "@/admin/lib/format";
+import { WEEKDAYS, parseHours } from "@/lib/opening-hours";
 import type {
   AnalyticsEntry,
   AnalyticsPayload,
@@ -42,6 +43,11 @@ export interface SeriesPoint {
   /** "YYYY-MM-DD" in the tenant's zone. */
   date: string;
   conversations: number;
+  /**
+   * Of the day's conversations, the ones that reached a person. Counted by
+   * the server only: without it the chart draws one segment, never a guess.
+   */
+  handedOff?: number;
   conversions: number;
   /** Tool calls that day; only the server report has them. */
   tools?: number;
@@ -61,7 +67,16 @@ export interface PeriodReport {
   truncated: boolean;
   /** "api": the server's performance report; "derived": computed here. */
   source: "api" | "derived";
+  /**
+   * The period's conversations by weekday (0 = Monday) and hour 0-23 in the
+   * tenant's zone; null when there is none to place (an older API, an empty
+   * period, a thread list that does not cover the period).
+   */
+  hours?: HoursGrid | null;
 }
+
+/** 7 weekdays (Monday first) of 24 hourly counts. */
+export type HoursGrid = number[][];
 
 /* ------------------------------------------------------------------ */
 /*  Small helpers                                                      */
@@ -217,6 +232,7 @@ export function deriveReport(data: DashboardData | null, days: PeriodDays, now =
     const at = timeOf(t.created_at);
     return at === null ? min : min === null ? at : Math.min(min, at);
   }, null);
+  const truncated = total > threads.length && oldest !== null && oldest > prevStart;
   return {
     days,
     start: new Date(start),
@@ -224,8 +240,10 @@ export function deriveReport(data: DashboardData | null, days: PeriodDays, now =
     current: metricsBetween(data, start, end),
     previous: metricsBetween(data, prevStart, start),
     series: derivedSeries(data, days, now),
-    truncated: total > threads.length && oldest !== null && oldest > prevStart,
+    truncated,
     source: "derived",
+    // A cut list holds the newest threads only: its grid would be the last days, not the period.
+    hours: truncated ? null : hoursFromThreads(data, start, end),
   };
 }
 
@@ -236,7 +254,9 @@ export interface PerformanceReportPayload {
   period_days?: number;
   current?: Record<string, unknown>;
   previous?: Record<string, unknown>;
-  series?: { date?: string; conversations?: number; conversions?: number; tools?: number }[];
+  series?: { date?: string; conversations?: number; handed_off?: number; conversions?: number; tools?: number }[];
+  /** Conversations by weekday (Monday first) and hour; absent on an older API, null for an empty period. */
+  hours?: unknown;
 }
 
 function metricsFromApi(raw: Record<string, unknown> | undefined): PeriodMetrics {
@@ -269,6 +289,8 @@ export function reportFromApi(payload: unknown, days: PeriodDays, now = Date.now
     .map((s) => ({
       date: String(s.date),
       conversations: toNumber(s.conversations),
+      // Never more than the day's conversations: the two segments are its parts.
+      ...(s.handed_off !== undefined ? { handedOff: Math.min(toNumber(s.handed_off), toNumber(s.conversations)) } : {}),
       conversions: toNumber(s.conversions),
       ...(s.tools !== undefined ? { tools: toNumber(s.tools) } : {}),
     }))
@@ -282,7 +304,125 @@ export function reportFromApi(payload: unknown, days: PeriodDays, now = Date.now
     series,
     truncated: false,
     source: "api",
+    hours: hoursGrid(p.hours),
   };
+}
+
+/* ------------------------------------------------------------------ */
+/*  When visitors write                                                */
+/* ------------------------------------------------------------------ */
+
+/** A 7 x 24 grid with at least one conversation in it, or null. */
+export function hoursGrid(raw: unknown): HoursGrid | null {
+  if (!Array.isArray(raw) || raw.length !== 7) return null;
+  if (!raw.every((day) => Array.isArray(day) && day.length === 24)) return null;
+  const grid = (raw as unknown[][]).map((day) => day.map((n) => Math.max(0, Math.round(toNumber(n)))));
+  return grid.some((day) => day.some((n) => n > 0)) ? grid : null;
+}
+
+/** The grid counted here, from the visitor threads started in the range. */
+function hoursFromThreads(data: DashboardData | null, start: number, end: number): HoursGrid | null {
+  const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  for (const th of visitorThreads(data)) {
+    if (!within(th.created_at, start, end)) continue;
+    const at = zonedHourAndDay(th.created_at);
+    // zonedHourAndDay counts from Sunday; the grid from Monday.
+    if (at) grid[(at.weekday + 6) % 7][at.hour] += 1;
+  }
+  return hoursGrid(grid);
+}
+
+/** 7 weekdays (Monday first) of 24 flags: the hour is inside the opening hours. */
+export type OpeningGrid = boolean[][];
+
+/**
+ * The opening hours of Dati attività (`business_hours`: text per weekday,
+ * "9:00-13:00, 15:00-19:00") as hours of the week. An hour is open when more
+ * than half of it is. Null when no day has hours that read as times: the
+ * page then cannot tell open from closed and does not try.
+ */
+export function openingGrid(businessHours: unknown): OpeningGrid | null {
+  if (!businessHours || typeof businessHours !== "object") return null;
+  const week = businessHours as Record<string, unknown>;
+  let known = false;
+  const grid = WEEKDAYS.map((day) => {
+    const ranges = parseHours(typeof week[day] === "string" ? (week[day] as string) : "");
+    if (ranges.length) known = true;
+    return Array.from({ length: 24 }, (_, hour) => {
+      const from = hour * 60;
+      const inside = ranges.reduce((sum, [s, e]) => sum + Math.max(0, Math.min(e, from + 60) - Math.max(s, from)), 0);
+      return inside > 30;
+    });
+  });
+  return known ? grid : null;
+}
+
+/** The calendar day ("YYYY-MM-DD") falls on a weekday with no opening hours. False when they are unknown. */
+export function isClosedDay(dateKey: string, open: OpeningGrid | null): boolean {
+  if (!open) return false;
+  const at = Date.parse(`${dateKey}T12:00:00Z`);
+  if (Number.isNaN(at)) return false;
+  const weekday = (new Date(at).getUTCDay() + 6) % 7;
+  return !open[weekday].some(Boolean);
+}
+
+export interface HoursSummary {
+  total: number;
+  /** Share (0-100) of the conversations outside the opening hours; null when those are unknown. */
+  closedShare: number | null;
+  /**
+   * The fullest three hours in a row, [from, to): among the hours outside
+   * the opening hours when some conversations arrive there, else among all.
+   */
+  window: { from: number; to: number } | null;
+  /** The weekday (0 = Monday) with most conversations. */
+  busiestDay: number;
+}
+
+const WINDOW_HOURS = 3;
+
+export function hoursSummary(hours: HoursGrid, open: OpeningGrid | null): HoursSummary {
+  let total = 0;
+  let closed = 0;
+  const byHour = Array<number>(24).fill(0);
+  const closedByHour = Array<number>(24).fill(0);
+  const byDay = hours.map((day, d) =>
+    day.reduce((sum, n, h) => {
+      total += n;
+      byHour[h] += n;
+      if (open && !open[d][h]) {
+        closed += n;
+        closedByHour[h] += n;
+      }
+      return sum + n;
+    }, 0)
+  );
+  const source = closed > 0 ? closedByHour : byHour;
+  let window: HoursSummary["window"] = null;
+  let best = 0;
+  for (let from = 0; from + WINDOW_HOURS <= 24; from += 1) {
+    const sum = source.slice(from, from + WINDOW_HOURS).reduce((a, b) => a + b, 0);
+    if (sum > best) {
+      best = sum;
+      window = { from, to: from + WINDOW_HOURS };
+    }
+  }
+  return {
+    total,
+    closedShare: open && total > 0 ? Math.round((closed / total) * 100) : null,
+    window,
+    busiestDay: byDay.indexOf(Math.max(...byDay)),
+  };
+}
+
+/** The hours the heatmap draws, [from, to): 7 to midnight, earlier when someone wrote before 7. */
+export function heatColumns(hours: HoursGrid): { from: number; to: number } {
+  let first = 7;
+  for (const day of hours) {
+    const h = day.findIndex((n) => n > 0);
+    if (h >= 0 && h < first) first = h;
+  }
+  return { from: first, to: 24 };
 }
 
 /* ------------------------------------------------------------------ */
@@ -328,6 +468,10 @@ export interface ChartBucket {
   end: string;
   conversations: number;
   conversions: number;
+  /** Passed to the team; absent unless every day of the bar has the server's count. */
+  handedOff?: number;
+  /** Tool calls; absent unless every day of the bar has the server's count. */
+  tools?: number;
 }
 
 /**
@@ -340,11 +484,15 @@ export function chartBuckets(series: SeriesPoint[]): { step: 1 | 7; buckets: Cha
   const buckets: ChartBucket[] = [];
   for (let end = series.length; end > 0; end -= step) {
     const slice = series.slice(Math.max(0, end - step), end);
+    const whole = (key: "handedOff" | "tools") =>
+      slice.every((s) => s[key] !== undefined) ? { [key]: slice.reduce((a, s) => a + (s[key] ?? 0), 0) } : {};
     buckets.unshift({
       start: slice[0].date,
       end: slice[slice.length - 1].date,
       conversations: slice.reduce((a, s) => a + s.conversations, 0),
       conversions: slice.reduce((a, s) => a + s.conversions, 0),
+      ...whole("handedOff"),
+      ...whole("tools"),
     });
   }
   return { step, buckets };

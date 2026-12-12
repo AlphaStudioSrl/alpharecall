@@ -471,10 +471,10 @@ class AlphaRecall_Chat
             "retryMessage" => "Retry",
             "messageInput" => "Type your message",
             "errorPrefix" => "Error:",
-            "thinking" => "Analyzing the information...",
+            "thinking" => "Thinking...",
             "securityCheck" => "Running a quick security check...",
             "securityCheckFailed" => "The security check didn't go through. Please try again in a moment.",
-            "thinkingLabel" => "Analyzing the information",
+            "thinkingLabel" => "Thinking",
             "doneThinking" => "Analysis complete",
             "thoughtForSeconds" => "Analysis took {n} seconds",
             "thoughtForMinutes" => "Analysis took {n} minutes",
@@ -1202,6 +1202,29 @@ class AlphaRecall_Chat
         }
         if (isset($result["components"]) && is_array($result["components"])) {
             $reply["components"] = array_values(array_filter($result["components"], "is_array"));
+        }
+        return $reply;
+    }
+
+    /**
+     * What Prova gets of the API's reply: everything "Cosa ha usato" shows
+     * (the answer, the citations with their scores, the tool rounds, the
+     * cards), without the model's name, the provider or what the turn
+     * consumed (owner, 2026-12-12: not for the site's administrator either).
+     */
+    private const PROVA_HIDDEN = ["usage", "model", "provider", "cost", "cache_hit"];
+
+    public static function prova_chat_reply($result): array
+    {
+        if (!is_array($result)) {
+            return [];
+        }
+        $reply = array_diff_key($result, array_flip(self::PROVA_HIDDEN));
+        if (isset($reply["citations"]) && is_array($reply["citations"])) {
+            $reply["citations"] = array_map(
+                static fn($c) => is_array($c) ? array_diff_key($c, ["is_byok" => true]) : $c,
+                $reply["citations"]
+            );
         }
         return $reply;
     }

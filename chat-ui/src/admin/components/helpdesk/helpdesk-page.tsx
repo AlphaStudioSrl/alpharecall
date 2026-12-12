@@ -35,6 +35,7 @@ import { faqCategoryPatch, withFaqCategory } from "./faq-category";
 import { useHelpdesk, type HelpdeskItem } from "@/admin/hooks/use-helpdesk";
 import { useBackgroundJobs } from "@/admin/hooks/use-background-jobs";
 import { InlineSelect } from "@/admin/components/shared/inline-select";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { PageHead, Chips, SearchField, IconButton, Tag, Toggle, Empty } from "@/admin/components/shared/kit";
 import { ScrollRow } from "@/admin/components/shared/scroll-row";
 import { assistantName } from "@/admin/components/assistant/shared";
@@ -384,8 +385,9 @@ function Suggestions({
       <section className="as-suggest" aria-labelledby="as-suggest-title">
         <div className="as-suggest-head">
           <Wand2 aria-hidden="true" />
-          <h2 id="as-suggest-title" className="font-semibold">{interpolate(t("assistant.faq.emptySuggestTitle"), { name })}</h2>
-          <span className="as-muted as-small">{t("assistant.faq.emptySuggestBody")}</span>
+          <LabelWithHelp help={t("assistant.faq.emptySuggestBody")} label={interpolate(t("assistant.faq.emptySuggestTitle"), { name })}>
+            <h2 id="as-suggest-title" className="font-semibold">{interpolate(t("assistant.faq.emptySuggestTitle"), { name })}</h2>
+          </LabelWithHelp>
           <span className="as-spacer" />
           <Button variant="secondary" size="sm" onClick={onGenerate} disabled={generating}>
             {generating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
@@ -1064,7 +1066,7 @@ export function HelpdeskPage() {
   if (!hasHelpdeskAccess) {
     return (
       <div className="as-page">
-        <PageHead title={t("nav.leaves.assistente.faq")} subtitle={interpolate(t("assistant.faq.subtitle"), { name })} />
+        <PageHead title={t("nav.leaves.assistente.faq")} help={interpolate(t("assistant.faq.subtitle"), { name })} />
         <div className="as-suggest">
           <Empty
             icon={Lock}
@@ -1118,7 +1120,7 @@ export function HelpdeskPage() {
       <FaqIntents onAdd={openAddModal} />
       <PageHead
         title={t("nav.leaves.assistente.faq")}
-        subtitle={interpolate(t("assistant.faq.subtitle"), { name })}
+        help={interpolate(t("assistant.faq.subtitle"), { name })}
         actions={
           <div className="flex flex-wrap items-center gap-2" data-tour="helpdesk-actions">
             <Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={importing}>
@@ -1378,16 +1380,13 @@ export function HelpdeskPage() {
         <form className="flex flex-col gap-5 p-6" onSubmit={(e) => { e.preventDefault(); void handleSave(); }}>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-ink">
-                {modalMode === "edit" ? t("helpdesk.editFaq") : t("helpdesk.addFaq")}
-              </h2>
-              <p className="mt-0.5 text-xs text-ink-2">
-                {editingDraft
-                  ? t("assistant.faq.editDraftDesc")
-                  : modalMode === "edit"
-                    ? t("helpdesk.editFaqDesc")
-                    : interpolate(t("helpdesk.addFaqDesc"), { name })}
-              </p>
+              <LabelWithHelp help={modalMode === "edit" ? undefined : interpolate(t("helpdesk.addFaqDesc"), { name })} label={t("helpdesk.addFaq")}>
+                <h2 className="text-base font-semibold text-ink">
+                  {modalMode === "edit" ? t("helpdesk.editFaq") : t("helpdesk.addFaq")}
+                </h2>
+              </LabelWithHelp>
+              {/* Saving a prepared answer approves it: that stays in sight. */}
+              {editingDraft && <p className="mt-0.5 text-xs text-ink-2">{t("assistant.faq.editDraftDesc")}</p>}
             </div>
             <IconButton icon={X} label={t("common.close")} onClick={closeModal} type="button" className="-mr-2 -mt-1" />
           </div>
@@ -1432,9 +1431,11 @@ export function HelpdeskPage() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ar-faq-answer" className="text-xs text-ink-3">
-                {t("helpdesk.answerLabel")}
-              </Label>
+              <LabelWithHelp help={t("helpdesk.answerHint")} label={t("helpdesk.answerLabel")}>
+                <Label htmlFor="ar-faq-answer" className="text-xs text-ink-3">
+                  {t("helpdesk.answerLabel")}
+                </Label>
+              </LabelWithHelp>
               <Textarea
                 id="ar-faq-answer"
                 value={formA}
@@ -1443,15 +1444,14 @@ export function HelpdeskPage() {
                 rows={5}
                 className="resize-y leading-relaxed"
               />
-              <p className="text-[11px] text-ink-3">
-                {t("helpdesk.answerHint")}
-              </p>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label id="ar-faq-category-label" className="text-xs text-ink-3">
-                {t("helpdesk.categoryLabel")}
-              </Label>
+              <LabelWithHelp help={t("helpdesk.categoryHint")} label={t("helpdesk.categoryLabel")}>
+                <Label id="ar-faq-category-label" className="text-xs text-ink-3">
+                  {t("helpdesk.categoryLabel")}
+                </Label>
+              </LabelWithHelp>
               <InlineSelect
                 ariaLabelledby="ar-faq-category-label"
                 value={formCategoryId}
@@ -1465,9 +1465,6 @@ export function HelpdeskPage() {
                   })),
                 ]}
               />
-              <p className="text-[11px] text-ink-3">
-                {t("helpdesk.categoryHint")}
-              </p>
             </div>
           </div>
 
@@ -1516,14 +1513,11 @@ export function HelpdeskPage() {
         <form className="flex flex-col gap-5 p-6" onSubmit={(e) => { e.preventDefault(); void handleSaveCat(); }}>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-ink">
-                {catModalMode === "edit" ? t("helpdesk.editCategory") : t("helpdesk.addCategory")}
-              </h2>
-              <p className="mt-0.5 text-xs text-ink-2">
-                {catModalMode === "edit"
-                  ? t("helpdesk.editCategoryDesc")
-                  : t("helpdesk.addCategoryDesc")}
-              </p>
+              <LabelWithHelp help={catModalMode === "edit" ? undefined : t("helpdesk.addCategoryDesc")} label={t("helpdesk.addCategory")}>
+                <h2 className="text-base font-semibold text-ink">
+                  {catModalMode === "edit" ? t("helpdesk.editCategory") : t("helpdesk.addCategory")}
+                </h2>
+              </LabelWithHelp>
             </div>
             <IconButton icon={X} label={t("common.close")} onClick={closeCatModal} type="button" className="-mr-2 -mt-1" />
           </div>

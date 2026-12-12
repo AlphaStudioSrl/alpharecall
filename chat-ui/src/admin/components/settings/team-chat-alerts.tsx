@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowRight, Loader2 } from "@/components/icons";
 import { Group, Row, Toggle } from "@/admin/components/shared/kit";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import "./impostazioni.css";
 import { IntegrationLogo } from "./integration-logos";
 
@@ -115,7 +116,8 @@ function statusLine(t: T, state: ChannelState, planAllowed: boolean, waiting: bo
   }
   if (!state.connected) {
     if (telegram && !state.available) return { text: t("teamAlerts.telegramUnavailable") };
-    return { text: t(telegram ? "teamAlerts.telegramIdle" : "teamAlerts.slackIdle") };
+    // What the channel is for is the row's help: an idle row has no line under its name.
+    return { text: "" };
   }
   if (app && state.needs_channel) {
     return {
@@ -366,12 +368,13 @@ export function TeamChatAlerts() {
               key={state.channel}
               leading={<IntegrationLogo name={state.channel} />}
               label={t(`teamAlerts.${state.channel}`)}
-              description={
+              help={t(state.channel === "telegram" ? "teamAlerts.telegramIdle" : "teamAlerts.slackIdle")}
+              description={(line.text || line.problem) && (
                 <>
                   {line.text}
                   {line.problem && <span className="ars-row-problem" role="status">{line.problem}</span>}
                 </>
-              }
+              )}
             >
               <div className="ars-ctl">{controls(state)}</div>
             </Row>
@@ -658,7 +661,9 @@ function ChannelSettings({ state, events, planAllowed, onSaved, onDisconnected, 
 
           {chosen.includes(HANDOFF) && (
             <div className="grid gap-2">
-              <Label htmlFor={`${id}-reminder`}>{t("teamAlerts.reminderLabel")}</Label>
+              <LabelWithHelp help={t("teamAlerts.reminderHint")} label={t("teamAlerts.reminderLabel")}>
+                <Label htmlFor={`${id}-reminder`}>{t("teamAlerts.reminderLabel")}</Label>
+              </LabelWithHelp>
               <span className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Input
                   id={`${id}-reminder`}
@@ -672,7 +677,6 @@ function ChannelSettings({ state, events, planAllowed, onSaved, onDisconnected, 
                 />
                 {t("teamAlerts.reminderUnit")}
               </span>
-              <p className="text-xs text-muted-foreground">{t("teamAlerts.reminderHint")}</p>
             </div>
           )}
 

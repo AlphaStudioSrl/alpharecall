@@ -77,6 +77,8 @@
   --ar-accent-ink: #FFFFFF;
   --ar-warn: #93560F;
   --ar-warn-soft: #F8EEE0;
+  /* The second colour of a figure: results beside conversations, hours outside the opening hours. Marks only, never text. */
+  --ar-sand: #B58E5A;
   --ar-info: #2C4E89;
   --ar-info-soft: #EAF0F9;
   --ar-violet: #683C88;
@@ -91,8 +93,10 @@
   --ar-r-group: 14px;
   --ar-r-control: 10px;
   --ar-r-modal: 22px;
-  --ar-font: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --ar-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Owner, 2026-12-12: Lexend for titles, Manrope for text (both bundled, OFL). */
+  --ar-font: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ar-font-head: "Lexend Variable", "Lexend", var(--ar-font);
+  --ar-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* shadcn mapping (light) */
   --background: 0 0% 100%;
@@ -147,11 +151,17 @@
   font-family: var(--ar-font);
   font-size: 14px;
   line-height: 1.5;
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
+  text-rendering: geometricPrecision;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background: var(--ar-canvas);
   color-scheme: light;
+}
+
+/* Titles in the title face, whatever component draws them. */
+#alpharecall-admin-app :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--ar-font-head);
 }
 
 /* Dark: the same structure one step apart, accent lifted for dark surfaces.
@@ -171,6 +181,7 @@
   --ar-accent-ink: #06120C;
   --ar-warn: #EDB877;
   --ar-warn-soft: #2A2116;
+  --ar-sand: #D1B07F;
   --ar-info: #A4BFF3;
   --ar-info-soft: #18213A;
   --ar-violet: #D7AEEB;

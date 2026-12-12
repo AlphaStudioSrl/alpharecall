@@ -30,8 +30,6 @@ export interface ProvaReply {
   output: string;
   citations: ProvaCitation[];
   sources: { title?: string | null; url?: string | null }[];
-  usage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number; cost?: number } | null;
-  model: string | null;
   conversationId: string | null;
   tool: string | null;
   /** The component types, for the trace. */
@@ -288,7 +286,7 @@ export async function askAssistant(text: string, conversationId: string | null, 
     const res = await fetchWithProofOfWork(`${base()}/chat`, {
       method: "POST",
       // X-AlphaRecall-Prova: the proxy sends a logged-in admin the whole reply
-      // (usage, model, citations, rounds) for "Cosa ha usato"; a visitor's
+      // (citations with scores, rounds; never the model or usage) for "Cosa ha usato"; a visitor's
       // /chat gets only what the widget shows (AlphaRecall_Chat::public_chat_reply).
       headers: { ...headers(sig), "X-Visitor-Token": token, "X-AlphaRecall-Prova": "1" },
       credentials: "same-origin",
@@ -331,8 +329,6 @@ export async function askAssistant(text: string, conversationId: string | null, 
       output,
       citations: Array.isArray(data.citations) ? data.citations : [],
       sources: Array.isArray(data.sources) ? data.sources : [],
-      usage: data.usage && typeof data.usage === "object" ? data.usage : null,
-      model: data.model ? String(data.model) : null,
       conversationId: data.conversation_id ? String(data.conversation_id) : conversationId,
       tool: data.tool ? String(data.tool) : null,
       components: componentNames(componentData),

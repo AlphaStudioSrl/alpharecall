@@ -1,7 +1,8 @@
 /**
- * Addestramento > Qualità: the shapes the plugin answers on `/quality*`
- * (class-ar-rest-quality.php, API app/quality_routes.py) and the pure rules the
- * screen and the bell draw from. No React here.
+ * Prova > Controlli (the page "Qualità delle risposte" until 0.7.2): the shapes the
+ * plugin answers on `/quality*` (class-ar-rest-quality.php, API app/quality_routes.py)
+ * and the pure rules the panel, the chat's "Salva come domanda di prova" and the bell
+ * draw from. No React here.
  */
 import { interpolate, type TFunction } from "@/admin/lib/i18n";
 import { formatNumber, formatRelativeTime } from "@/admin/lib/format";
@@ -107,14 +108,10 @@ export function shortUrl(url: string): string {
   return url.replace(/^https?:\/\/(www\.)?/i, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
 }
 
-/** The questions in the three groups the screen shows, each in its saved order. */
-export function groupQuestions(questions: TestQuestion[]): { regressions: TestQuestion[]; neverPassed: TestQuestion[]; passing: TestQuestion[] } {
-  return {
-    regressions: questions.filter((q) => q.state === "regression"),
-    neverPassed: questions.filter((q) => q.state === "never_passed"),
-    // A question not run yet (a search that could not be made) sits with the passing ones, marked.
-    passing: questions.filter((q) => q.state === "pass" || q.state === "not_run"),
-  };
+/** The questions as the panel lists them: what broke first, then what never worked, then the rest, each in its saved order. */
+export function orderQuestions(questions: TestQuestion[]): TestQuestion[] {
+  const rank = (q: TestQuestion) => (q.state === "regression" ? 0 : q.state === "never_passed" ? 1 : 2);
+  return questions.map((q, i) => ({ q, i })).sort((a, b) => rank(a.q) - rank(b.q) || a.i - b.i).map(({ q }) => q);
 }
 
 /** "12 su 14 trovano la loro pagina" */
@@ -220,6 +217,23 @@ export function addProblem(question: string, page: PageRef | null, tests: Pick<T
 /** Case, punctuation and spacing aside (as the API's normalized question, closely enough for a hint). */
 export function questionKey(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ").trim();
+}
+
+/** The kept question with these words, if there is one (the chat marks an answer whose question is kept). */
+export function keptQuestion(text: string, questions: TestQuestion[]): TestQuestion | undefined {
+  const key = questionKey(text);
+  return key ? questions.find((q) => questionKey(q.question) === key) : undefined;
+}
+
+/**
+ * The page a question saved from an answer should expect: the source the answer drew on
+ * most that is a page of the site (a file or a hand-written text has no address to expect).
+ */
+export function expectedFromSources(sources: { url?: string | null; title?: string | null; score?: number | null }[]): PageRef | null {
+  const pages = sources.filter((s) => /^https?:\/\//i.test(String(s.url || "")));
+  if (!pages.length) return null;
+  const top = pages.reduce((best, s) => (Number(s.score ?? 0) > Number(best.score ?? 0) ? s : best));
+  return { url: String(top.url), title: String(top.title || "") };
 }
 
 /** How many more questions the list takes. */

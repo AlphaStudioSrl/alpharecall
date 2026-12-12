@@ -717,7 +717,19 @@
   #alpharecall-admin-app .as-prova-cols { flex: none; }
 }
 #alpharecall-admin-app .as-prova-col-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-#alpharecall-admin-app .as-prova-col-head b { font-weight: 600; }
+#alpharecall-admin-app .as-prova-col-head :is(b, h2) { margin: 0; font-size: inherit; line-height: inherit; font-weight: 600; }
+/* The right panel's tabs sit on the fill: the track is the panel colour, the chosen tab the deeper fill. */
+#alpharecall-admin-app .as-prova-col-head .ark-seg { background: var(--ar-panel); }
+#alpharecall-admin-app .as-prova-col-head .ark-seg > button[data-on] { background: var(--ar-fill-2); box-shadow: none !important; }
+#alpharecall-admin-app .as-prova-col-head .ark-seg em { color: var(--ar-red); font-weight: 600; }
+/* The tabs stay at the top of the right panel while a long list of checks scrolls under them. */
+@container ar-page (min-width: 861px) {
+  #alpharecall-admin-app .as-prova-col-head:has(.ark-seg) {
+    position: sticky; top: -18px; z-index: 1;
+    margin: -18px -18px -8px; padding: 18px 18px 8px;
+    border-radius: 20px 20px 0 0; background: var(--ar-fill);
+  }
+}
 #alpharecall-admin-app .as-msgs { display: flex; flex-direction: column; gap: 16px; }
 #alpharecall-admin-app .as-v {
   align-self: flex-end;
@@ -757,6 +769,10 @@
 }
 #alpharecall-admin-app button.as-ai-pick:hover,
 #alpharecall-admin-app button.as-ai-pick[aria-pressed="true"] { color: var(--ar-accent); font-weight: 500; }
+/* Under an answer: its details, and keeping its question as a test question. */
+#alpharecall-admin-app .as-ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+#alpharecall-admin-app .as-ai-kept { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .as-ai-kept :is(svg, .ar-aicon) { width: 12px; height: 12px; color: var(--ar-accent); }
 #alpharecall-admin-app .as-md { white-space: normal; }
 #alpharecall-admin-app .as-md > * + * { margin-top: 8px; }
 #alpharecall-admin-app .as-md :is(ul, ol) { padding-left: 18px; }
@@ -909,3 +925,114 @@
 }
 #alpharecall-admin-app .as-suggestion:hover:not(:disabled) { color: var(--ar-ink); background: var(--ar-fill-2); }
 #alpharecall-admin-app .as-suggestion:disabled { cursor: default; opacity: 0.6; }
+
+/* ─── Prova > Controlli (prova-checks.tsx): test questions, pages read, sources to check ───
+   Rows on the panel colour like the sources of "Cosa ha usato". Fills only: no borders, no rings, no tiles. */
+#alpharecall-admin-app .as-ctl { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+#alpharecall-admin-app :is(.as-ctl-group, .as-ctl-sub, .as-ctl-failed) { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+#alpharecall-admin-app .as-ctl-sub { margin-top: 10px; }
+#alpharecall-admin-app .as-ctl-head { display: flex; align-items: center; gap: 6px; min-height: 28px; min-width: 0; }
+#alpharecall-admin-app .as-ctl-head :is(h2, h3) { margin: 0; }
+#alpharecall-admin-app .as-ctl-head .as-spacer { flex: 1; }
+#alpharecall-admin-app .as-ctl-meta { font-size: 12px; color: var(--ar-ink-3); margin-left: 4px; }
+#alpharecall-admin-app :is(.as-ctl-text, .as-ctl-failed p) { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ar-ink-2); }
+#alpharecall-admin-app .as-ctl-line { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ar-ink-2); }
+#alpharecall-admin-app .as-ctl-line > :is(svg, .ar-aicon) { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+#alpharecall-admin-app .as-ctl-ok > :is(svg, .ar-aicon) { color: var(--ar-accent); }
+#alpharecall-admin-app .as-ctl-warn > :is(svg, .ar-aicon) { color: var(--ar-warn); }
+#alpharecall-admin-app .as-ctl-link { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+#alpharecall-admin-app .as-ctl-link:hover,
+#alpharecall-admin-app .as-ctl-link:focus-visible { text-decoration-color: currentColor; outline: none; }
+
+#alpharecall-admin-app :is(.as-ctl-rows, .as-ctl-folds, .as-ctl-items) { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
+#alpharecall-admin-app :is(.as-ctl-rows, .as-ctl-folds) { gap: 4px; }
+#alpharecall-admin-app .as-ctl-row { display: flex; align-items: flex-start; gap: 6px; padding: 9px 6px 9px 12px; border-radius: 12px; background: var(--ar-panel); min-width: 0; }
+#alpharecall-admin-app .as-ctl-row-text { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; line-height: 1.35; padding-block: 2px; }
+#alpharecall-admin-app .as-ctl-row-text b { font-weight: 500; font-size: 12.5px; color: var(--ar-ink); overflow-wrap: anywhere; }
+#alpharecall-admin-app .as-ctl-row-text small { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 11.5px; color: var(--ar-ink-2); min-width: 0; overflow-wrap: anywhere; }
+#alpharecall-admin-app .as-ctl-row-text small > span { min-width: 0; }
+#alpharecall-admin-app .as-ctl-row-actions { display: flex; align-items: center; flex: none; }
+/* Quiet until wanted: the row is the question, not its buttons. */
+#alpharecall-admin-app :is(.as-ctl-row-actions, .as-ctl-head) .ark-ib { color: var(--ar-ink-3); }
+#alpharecall-admin-app :is(.as-ctl-row-actions, .as-ctl-head) .ark-ib:hover:not(:disabled) { color: var(--ar-ink); }
+#alpharecall-admin-app :is(.as-ctl-row-actions, .as-ctl-head) .ark-ib :is(svg, .ar-aicon) { width: 14px; height: 14px; }
+#alpharecall-admin-app .as-ctl-spin :is(svg, .ar-aicon) { animation: as-ctl-spin 0.9s linear infinite; }
+@keyframes as-ctl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #alpharecall-admin-app .as-ctl-spin :is(svg, .ar-aicon) { animation: none; } }
+
+/* Text buttons: "Vedi tutte (12)", and a line's remedy ("Leggi il sito ora"). */
+#alpharecall-admin-app button:is(.as-ctl-more, .as-ctl-inline) { padding: 0; background: none !important; font: inherit; font-size: 12px; cursor: pointer; }
+#alpharecall-admin-app button.as-ctl-more { align-self: flex-start; min-height: 24px; color: var(--ar-ink-3); }
+#alpharecall-admin-app button.as-ctl-more:hover { color: var(--ar-ink); }
+#alpharecall-admin-app button.as-ctl-inline { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; font-weight: 500; color: var(--ar-ink); white-space: nowrap; }
+#alpharecall-admin-app button.as-ctl-inline:hover:not(:disabled) { color: var(--ar-accent); }
+#alpharecall-admin-app button.as-ctl-inline:disabled { color: var(--ar-ink-3); cursor: default; }
+#alpharecall-admin-app button.as-ctl-inline :is(svg, .ar-aicon) { width: 12px; height: 12px; }
+
+/* Pagine e fonti: a line per thing to look at. One that lists pages opens in place. */
+#alpharecall-admin-app .as-ctl-fold { border-radius: 12px; background: var(--ar-panel); min-width: 0; }
+#alpharecall-admin-app .as-ctl-fold-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ar-ink);
+  text-align: left;
+}
+#alpharecall-admin-app .as-ctl-fold-line { cursor: pointer; flex-wrap: nowrap; gap: 6px; }
+#alpharecall-admin-app button.as-ctl-fold-toggle { padding: 0; min-height: 24px; background: none !important; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+#alpharecall-admin-app .as-ctl-fold-line > .as-spacer { flex: 1; }
+#alpharecall-admin-app .as-ctl-fold-head > span:first-child { flex: 1 1 160px; min-width: 0; }
+#alpharecall-admin-app .as-ctl-fold-head > :is(svg, .ar-aicon) { width: 14px; height: 14px; flex: none; color: var(--ar-ink-3); transition: transform 0.15s ease; }
+#alpharecall-admin-app .as-ctl-fold[data-open] .as-ctl-fold-head > :is(svg, .ar-aicon) { transform: rotate(180deg); }
+#alpharecall-admin-app .as-ctl-fold-body { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 10px; min-width: 0; }
+#alpharecall-admin-app .as-ctl-items > li { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; padding: 7px 0; font-size: 12px; color: var(--ar-ink-2); min-width: 0; }
+#alpharecall-admin-app .as-ctl-items > li + li { box-shadow: 0 -1px 0 0 var(--ar-fill); }
+#alpharecall-admin-app .as-ctl-items > li > small { flex: none; font-size: 11.5px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .as-ctl-items > li.as-ctl-source { align-items: center; }
+#alpharecall-admin-app .as-ctl-source .as-ctl-row-text { flex: 1 1 180px; }
+
+/* The dialog renders in a portal, hence [data-ar-portal]. */
+/* The dialog: a question and the page that should answer it. */
+[data-ar-portal] .aq-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+[data-ar-portal] .aq-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+[data-ar-portal] .aq-field > label,
+[data-ar-portal] .aq-field-label { font-size: 13px; font-weight: 600; color: var(--ar-ink-2); }
+[data-ar-portal] .aq-input {
+  appearance: none;
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: hsl(var(--ar-control));
+  color: var(--ar-ink);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+  box-shadow: none;
+}
+[data-ar-portal] .aq-input:focus { background: hsl(var(--ar-control-hover)); outline: none; box-shadow: none; }
+[data-ar-portal] .aq-input::placeholder { color: var(--ar-placeholder, var(--ar-ink-3)); }
+[data-ar-portal] .aq-form-question { margin: 0; font-size: 14px; font-weight: 500; color: var(--ar-ink); overflow-wrap: anywhere; }
+[data-ar-portal] .aq-form-error { margin: 0; font-size: 12.5px; color: var(--ar-red); }
+[data-ar-portal] .aq-field > .ark-search { width: 100%; }
+[data-ar-portal] .aq-pages { display: flex; flex-direction: column; gap: 2px; height: 216px; overflow-y: auto; padding: 4px; border-radius: 14px; background: var(--ar-fill); }
+[data-ar-portal] .aq-pages-note { margin: auto; padding: 12px; font-size: 13px; color: var(--ar-ink-3); text-align: center; }
+[data-ar-portal] .aq-page-option { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; cursor: pointer; min-width: 0; outline: none; }
+[data-ar-portal] .aq-page-option:hover { background: var(--ar-panel); }
+[data-ar-portal] .aq-page-option b { font-weight: 500; font-size: 13.5px; color: var(--ar-ink); overflow-wrap: anywhere; }
+[data-ar-portal] .aq-page-option small { font-size: 12px; color: var(--ar-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-ar-portal] .aq-picked { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 14px; background: var(--ar-fill); min-width: 0; }
+[data-ar-portal] .aq-picked small { color: var(--ar-ink-3); }
+[data-ar-portal] .aq-row-text { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; line-height: 1.35; }
+[data-ar-portal] .aq-row-text b { font-weight: 500; font-size: 13.5px; color: var(--ar-ink); overflow-wrap: anywhere; }
+[data-ar-portal] .aq-row-text small { font-size: 12px; overflow-wrap: anywhere; }

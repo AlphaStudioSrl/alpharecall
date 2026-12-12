@@ -45,7 +45,7 @@ export function WooCommerceRow() {
       <Row
         leading={<IntegrationLogo name="woocommerce" />}
         label="WooCommerce"
-        description={t("advancedPage.wooDesc")}
+        help={t("advancedPage.wooDesc")}
       >
         {on && <Status tone="accent">{t("advancedPage.active")}</Status>}
         <Button variant="secondary" onClick={() => setOpen(true)}>

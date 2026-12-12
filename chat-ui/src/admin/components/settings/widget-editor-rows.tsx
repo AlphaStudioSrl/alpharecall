@@ -9,9 +9,9 @@ import { HelpTooltip } from "@/admin/components/shared/help-tooltip";
  */
 interface RowProps {
   label: React.ReactNode;
-  /** Long explanation behind a "?" button next to the label. */
-  help?: string;
-  /** One quiet line under the label. */
+  /** The explanation, behind a "?" button next to the label. */
+  help?: React.ReactNode;
+  /** One quiet line under the label, only for what must stay in sight (a state, a warning). */
   description?: React.ReactNode;
   /** Id of the control, so the label names and focuses it. */
   htmlFor?: string;
@@ -26,7 +26,7 @@ function RowText({ label, help, description, htmlFor }: Pick<RowProps, "label" |
     <span className="ark-row-text">
       <span className="we-row-label">
         {htmlFor ? <label htmlFor={htmlFor} className="ark-row-label">{label}</label> : <span className="ark-row-label">{label}</span>}
-        {help && <HelpTooltip text={help} />}
+        {help && <HelpTooltip text={help} label={typeof label === "string" ? label : undefined} />}
       </span>
       {description && <small className="ark-row-desc">{description}</small>}
     </span>
