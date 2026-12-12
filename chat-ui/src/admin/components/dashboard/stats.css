@@ -1,9 +1,9 @@
 /* Statistiche (stats-page.tsx, stats-data.tsx). Mockup: stats B "Weekly report". */
 
+/* The page's whole width, like every other section: the report reads in one column on a narrow
+   page and puts its boxes side by side on a wide one (the last block of this file). */
 #alpharecall-admin-app .ar-stats {
   width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
   padding: 6px 0 12px;
   display: flex;
   flex-direction: column;
@@ -408,4 +408,21 @@
 #alpharecall-admin-app .ar-stats-csat .ar-stats-breakdown { gap: 8px; }
 @media (max-width: 640px) {
   #alpharecall-admin-app .ar-stats-csat-body { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ─── Wide page: two columns ─── */
+/* What happened and the days beside each other, then results and questions; the headline, the
+   figures and the lists that need the room keep the whole row. */
+@container ar-page (min-width: 1000px) {
+  #alpharecall-admin-app .ar-stats-report {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 16px;
+    align-items: start;
+  }
+  #alpharecall-admin-app .ar-stats-report > * { grid-column: 1 / -1; }
+  #alpharecall-admin-app .ar-stats-report > .ar-stats-insights,
+  #alpharecall-admin-app .ar-stats-report > .ar-stats-insights + .ar-stats-box { grid-column: auto; }
+  #alpharecall-admin-app .ar-stats-pair { gap: 16px; }
+  #alpharecall-admin-app .ar-stats-headline { max-width: 28em; }
 }

@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.7.0
+Stable tag: 0.7.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -391,13 +391,7 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.7.0 =
-* Staff copilot in Messaggi (Performance and Business): a suggested reply drafted from your site's pages, a summary above the messages, and translation both ways with the original one tap away. You send every reply.
-* Addestramento > Qualità delle risposte: which pages were read; a warning when a page answers come from is gone or a year old; (paid plans) up to 50 test questions, retried after every sync.
-* Polylang sites: answers come from the pages in the visitor's language, or from the main-language page where one is not translated.
-* Paid plans: saved replies (type "/"), tags with a filter, a search that also finds a case code or a tag, and one satisfaction question (1 to 5, optional comment) after a resolved case, in the chat or by e-mail.
-* Business: new cases go to the person online who speaks the customer's language and handles the topic; team hours and closed days; targets for first reply and resolution with a warning before one is missed; team figures in Statistiche.
-* Zapier is listed in Impostazioni > Avanzate as "In arrivo": not connectable yet, nothing is sent. Each integration shows its logo.
-* Fixes: a request announced without its card; a described order problem goes to the team at once.
+= 0.7.1 =
+* Statistiche uses the whole width of the page, like the other sections: on a wide screen the report shows its boxes side by side.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

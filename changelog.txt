@@ -1,4 +1,13 @@
-AlphaRecall changelog: versions before 0.6.0. The current versions are in readme.txt.
+AlphaRecall changelog: versions before 0.7.1. The current version is in readme.txt.
+
+= 0.7.0 =
+* Staff copilot in Messaggi (Performance and Business): a suggested reply drafted from your site's pages, a summary above the messages, and translation both ways with the original one tap away. You send every reply.
+* Addestramento > Qualità delle risposte: which pages were read; a warning when a page answers come from is gone or a year old; (paid plans) up to 50 test questions, retried after every sync.
+* Polylang sites: answers come from the pages in the visitor's language, or from the main-language page where one is not translated.
+* Paid plans: saved replies (type "/"), tags with a filter, a search that also finds a case code or a tag, and one satisfaction question (1 to 5, optional comment) after a resolved case, in the chat or by e-mail.
+* Business: new cases go to the person online who speaks the customer's language and handles the topic; team hours and closed days; targets for first reply and resolution with a warning before one is missed; team figures in Statistiche.
+* Zapier is listed in Impostazioni > Avanzate as "In arrivo": not connectable yet, nothing is sent. Each integration shows its logo.
+* Fixes: a request announced without its card; a described order problem goes to the team at once.
 
 = 0.5.0 =
 * WooCommerce orders in the chat: a shopper signed in to your shop sees their own orders; a guest gives the order number and the order's e-mail and types a 6-digit code sent to that address. Nothing is shown before.
