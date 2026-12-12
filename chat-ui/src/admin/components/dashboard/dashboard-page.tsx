@@ -648,7 +648,7 @@ function RecentActivity({ t, data, assistant, now, collections }: { t: T; data: 
   const items = useFeed(t, data, assistant, now, collections);
   return (
     <section className="ar-today-recent" data-tour="dashboard-recent" aria-labelledby="ar-today-recent-title">
-      <h2 id="ar-today-recent-title" className="ark-lbl">{t("today.recent")}</h2>
+      <h2 id="ar-today-recent-title" className="ark-section-title">{t("today.recent")}</h2>
       {items.length ? <Feed items={items} /> : <p className="ar-today-quiet">{t("today.recentEmpty")}</p>}
     </section>
   );

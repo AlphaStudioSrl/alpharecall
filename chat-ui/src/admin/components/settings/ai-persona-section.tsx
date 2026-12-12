@@ -327,7 +327,7 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
 
       {/* How it talks: tone chosen by example */}
       <section className="as-section" aria-labelledby="as-tone-title">
-        <h2 id="as-tone-title" className="ark-lbl px-1">{t("assistant.carattere.howItTalks")}</h2>
+        <h2 id="as-tone-title" className="ark-section-title px-1">{t("assistant.carattere.howItTalks")}</h2>
         <div role="radiogroup" aria-labelledby="as-tone-title" className="as-tone-group">
           <div className="as-grid4 as-tone-grid">
             {PERSONALITY_PRESETS.map((preset, index) => {
@@ -398,7 +398,7 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
 
       {/* Special instructions */}
       <section className="as-section">
-        <label htmlFor="agent-instructions" className="ark-lbl px-1">{t("persona.specialInstructions")}</label>
+        <label htmlFor="agent-instructions" className="ark-section-title px-1">{t("persona.specialInstructions")}</label>
         <Textarea
           id="agent-instructions"
           value={customPrompt}

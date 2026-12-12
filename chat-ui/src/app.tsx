@@ -166,8 +166,8 @@ const KEYBOARD_MIN_PX = 120;
  * viewport, so a panel anchored to the layout viewport would sit under the keyboard. While
  * `active`, the visual viewport's offset (--ar-vv-top) and the height hidden below it
  * (--ar-vv-bottom) are written on the shell, where widget-design.css's phone rules read them,
- * once per frame at most, with data-keyboard="open" while the keyboard is up (the phone sheet then
- * uses the space above it, card ejk08bjn3g12). A thread that was at its bottom stays there as the panel shrinks.
+ * once per frame at most, with data-keyboard="open" while the keyboard is up (card ejk08bjn3g12; no rule
+ * reads it since the sheet takes the whole height anyway). A thread that was at its bottom stays there as the panel shrinks.
  * Focusing the composer scrolls the window back to 0: iOS scrolls the document to reveal the
  * field and would leave the page behind offset under the pinned body.
  */

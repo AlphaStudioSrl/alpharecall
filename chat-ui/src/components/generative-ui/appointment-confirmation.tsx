@@ -1,6 +1,6 @@
 import * as React from "react";
-import { CalendarPlus } from "lucide-react";
-import { DrawnCheck } from "@/lib/card-motion";
+import { CalendarCheck, CalendarPlus } from "lucide-react";
+import { CardHead } from "./card-head";
 import { cardCopy, cardLocale, widgetNames } from "@/lib/card-copy";
 import { buildIcs, downloadIcs, eventWindow } from "@/lib/appointment-ics";
 
@@ -85,7 +85,6 @@ export function appointmentWhen(appointment: AppointmentDetails, now = new Date(
  */
 export function AppointmentConfirmation({ component }: AppointmentConfirmationProps) {
   const copy = cardCopy();
-  const titleId = React.useId();
   const appointment = component.appointment || {};
   const when = appointmentWhen(appointment);
   const status = String(appointment.status || component.status || "").toLowerCase();
@@ -113,11 +112,9 @@ export function AppointmentConfirmation({ component }: AppointmentConfirmationPr
   };
 
   return (
-    <section className="ar-card ar-appt-card ar-m-card" aria-labelledby={titleId} data-state={repeated ? "repeated" : confirmed ? "confirmed" : "requested"}>
-      <div className="ar-card-head">
-        <span className="ar-draft-done-mark" aria-hidden="true"><DrawnCheck /></span>
-        <h3 id={titleId} className="ar-card-title">{title}</h3>
-      </div>
+    <section className="ar-card ar-appt-card ar-m-card" aria-label={title} data-state={repeated ? "repeated" : confirmed ? "confirmed" : "requested"}>
+      <CardHead icon={CalendarCheck} title={copy.apptDefault} tone="done"
+        status={repeated ? copy.statusAlreadyRequested : confirmed ? copy.statusConfirmed : copy.statusRequested} />
       <div className="ar-appt-when">
         <p className="ar-appt-day">{dayLine}</p>
         {when ? <p className="ar-appt-time">{when.time}</p> : null}

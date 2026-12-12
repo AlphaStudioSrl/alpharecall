@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -14,7 +15,8 @@ import { useApp } from "@/admin/app-context";
 import { NavLink } from "@/admin/lib/nav-context";
 import { cn } from "@/admin/lib/utils";
 import { Avatar, Empty, IconButton, ListItem, SearchField, Segmented, Status, Tag } from "@/admin/components/shared/kit";
-import { isClosed, needsPerson, searchTerm, type BulkThreadAction, type ChatThread, type ConversationFilter, type SearchStatus } from "@/admin/hooks/use-conversations";
+import { isClosed, needsPerson, searchTerm, type BulkThreadAction, type CaseOwnerFilter, type ChatThread, type ConversationFilter, type SearchStatus } from "@/admin/hooks/use-conversations";
+import { CaseOwnershipUpsell } from "./case-panel";
 import { Check, CheckCheck, MessageSquare, RotateCcw, Search, Star, Trash2, Users, X, Loader2 } from "@/components/icons";
 import {
   BulkBar,
@@ -65,6 +67,11 @@ interface ConversationListProps {
   /** The chosen team member, or null for every chat. */
   operatorId?: number | null;
   onOperatorChange?: (id: number | null) => void;
+  /** "Altri filtri" > Casi: the chats whose open case is mine ("me") or nobody's ("none"). */
+  caseOwner?: CaseOwnerFilter | null;
+  onCaseOwnerChange?: (owner: CaseOwnerFilter | null) => void;
+  /** The site's plan gives cases an owner (Business); otherwise the entry shows the plan note. */
+  caseOwnership?: boolean;
   /**
    * Bulk actions (feat-029): resolve, reopen, read or delete the chats picked
    * in the list, or every chat `bulkScope.filter` matches ("Seleziona tutte
@@ -100,10 +107,14 @@ export function ConversationList({
   operators = [],
   operatorId = null,
   onOperatorChange,
+  caseOwner = null,
+  onCaseOwnerChange,
+  caseOwnership = false,
   onBulk,
   bulkScope,
 }: ConversationListProps) {
   const { t } = useApp();
+  const [ownerUpsell, setOwnerUpsell] = useState(false);
   const bot = useBotName();
   const [searchDraft, setSearchDraft] = useSearchDraft(search, onSearchChange);
 
@@ -164,8 +175,9 @@ export function ConversationList({
   const operatorName = operatorId !== null
     ? operators.find((o) => o.id === operatorId)?.name || `#${operatorId}`
     : null;
-  // The operator filter is answered by the API, like the search box.
-  const searchStatus = term || operatorName ? searchState?.status ?? "idle" : "idle";
+  const ownerChip = caseOwner ? t(caseOwner === "me" ? "inboxPage.case.filters.chipMe" : "inboxPage.case.filters.chipNone") : null;
+  // The operator and case-owner filters are answered by the API, like the search box.
+  const searchStatus = term || operatorName || caseOwner ? searchState?.status ?? "idle" : "idle";
   // Nothing to show yet but the search is on its way: the skeleton, not "no results".
   const waitingForSearch = searchStatus === "pending" && threads.length === 0;
   // Matches in the other tabs, when this one has none (counts are the search's).
@@ -186,8 +198,8 @@ export function ConversationList({
             <IconButton
               icon={ListFilter}
               label={t("inboxPage.list.moreFilters")}
-              className={cn((extra || operatorName) && "ar-inbox-filter-on")}
-              aria-pressed={extra || operatorName ? true : undefined}
+              className={cn((extra || operatorName || caseOwner) && "ar-inbox-filter-on")}
+              aria-pressed={extra || operatorName || caseOwner ? true : undefined}
             />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
@@ -216,6 +228,24 @@ export function ConversationList({
                 </DropdownMenuRadioGroup>
               </>
             )}
+            {onCaseOwnerChange && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t("inboxPage.case.filters.label")}</DropdownMenuLabel>
+                {caseOwnership ? (
+                  <DropdownMenuRadioGroup
+                    value={caseOwner ?? ""}
+                    onValueChange={(v) => onCaseOwnerChange(v === "me" || v === "none" ? v : null)}
+                  >
+                    <DropdownMenuRadioItem value="">{t("inboxPage.case.filters.all")}</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="me">{t("inboxPage.case.filters.me")}</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="none">{t("inboxPage.case.filters.none")}</DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                ) : (
+                  <DropdownMenuItem onClick={() => setOwnerUpsell(true)}>{t("inboxPage.case.filters.plan")}</DropdownMenuItem>
+                )}
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -239,7 +269,7 @@ export function ConversationList({
           placeholder={t("inboxPage.list.search")}
           className="ar-inbox-search"
         />
-        {(term || operatorName) && searchStatus !== "idle" && (searchStatus !== "done" || term) && (
+        {(term || operatorName || caseOwner) && searchStatus !== "idle" && (searchStatus !== "done" || term) && (
           <p className={cn("ar-inbox-search-status", searchStatus === "error" && "ark-c-warn")} role="status" aria-live="polite">
             {searchStatus === "pending" && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
             {searchStatus === "pending"
@@ -249,8 +279,14 @@ export function ConversationList({
                 : tf(t, searchState?.total === 1 ? "inboxPage.list.searchFoundOne" : "inboxPage.list.searchFound", { n: searchState?.total ?? threads.length })}
           </p>
         )}
-        {(extra || visitorFilter || operatorName) && (
+        {(extra || visitorFilter || operatorName || ownerChip) && (
           <div className="ar-inbox-active-filters">
+            {ownerChip && onCaseOwnerChange && (
+              <button type="button" className="ar-inbox-chip ark-focus" onClick={() => onCaseOwnerChange(null)} aria-label={`${ownerChip}: ${t("inboxPage.filters.clear")}`}>
+                {ownerChip}
+                <X aria-hidden="true" />
+              </button>
+            )}
             {extra && (
               <button type="button" className="ar-inbox-chip ark-focus" onClick={() => onFilterChange("all")} aria-label={`${label(extra)}: ${t("inboxPage.filters.clear")}`}>
                 {label(extra)}
@@ -274,6 +310,7 @@ export function ConversationList({
       </div>
 
       <div className="ar-inbox-scroll" aria-busy={loading || undefined}>
+        {ownerUpsell && !caseOwnership && <CaseOwnershipUpsell testId="case-filter-plan-note" />}
         {error && (
           <div role="alert" className="ar-inbox-alert ar-inbox-list-alert">
             <span>{error}</span>
@@ -298,7 +335,7 @@ export function ConversationList({
             ))}
           </div>
         ) : threads.length === 0 ? (
-          error ? null : <EmptyList filter={filter} search={term} operator={operatorName} bot={bot} elsewhere={elsewhere} onShowAll={() => onFilterChange("all")} />
+          error ? null : <EmptyList filter={filter} search={term} operator={operatorName} caseOwner={caseOwner} bot={bot} elsewhere={elsewhere} onShowAll={() => onFilterChange("all")} />
         ) : (
           <>
             {onBulk && selection.showAll && (
@@ -566,9 +603,11 @@ export function avatarName(thread: ChatThread, visitorWord: string): string {
   return personName(thread.visitor?.display_name) || personName(thread.visitor_name) || visitorEmail(thread) || visitorWord.charAt(0);
 }
 
-function EmptyList({ filter, search, operator = null, bot, elsewhere = 0, onShowAll }: {
+function EmptyList({ filter, search, operator = null, caseOwner = null, bot, elsewhere = 0, onShowAll }: {
   filter: ConversationFilter;
   search: string;
+  /** The case-owner filter the list is narrowed to. */
+  caseOwner?: CaseOwnerFilter | null;
   /** The team member the list is narrowed to. */
   operator?: string | null;
   bot: string;
@@ -582,6 +621,16 @@ function EmptyList({ filter, search, operator = null, bot, elsewhere = 0, onShow
       {tf(t, elsewhere === 1 ? "inboxPage.empty.searchElsewhereOne" : "inboxPage.empty.searchElsewhere", { n: elsewhere })}
     </Button>
   ) : undefined;
+  if (caseOwner && !search && !operator) {
+    return (
+      <Empty
+        icon={MessageSquare}
+        title={t(caseOwner === "me" ? "inboxPage.case.empty.meTitle" : "inboxPage.case.empty.noneTitle")}
+        description={t("inboxPage.case.empty.body")}
+        action={showAll}
+      />
+    );
+  }
   if (operator && !search) {
     return (
       <Empty

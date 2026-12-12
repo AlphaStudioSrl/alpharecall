@@ -654,7 +654,7 @@
    Keyboard focus — always visible
    ═══════════════════════════════════════════════════ */
 
-/* A 2px accent ring on the control the keyboard is on, so the stop never
+/* A 2px neutral ring (never the accent: no coloured ring on any state) on the control the keyboard is on, so the stop never
    reads as the selected item (selection is a fill: nav, tabs, chips).
    ui-surfaces.css strips every outline with !important at up to (1,2,1); this rule
    weighs more, so it wins wherever it sits. Not drawn on:
@@ -667,9 +667,11 @@
    Inside scrolling rows and lists the ring is drawn inset (below), because
    the scroll box would clip a ring drawn outside the control. */
 :is(#alpharecall-admin-app, [data-ar-portal]) :is(button, a, summary, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="link"], [tabindex]:not([tabindex^="-"], input, textarea, select, [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]), input:is([type="checkbox"], [type="radio"], [type="range"])):focus-visible:not(:is(.ar-chat-shell, .lp-root, [data-ar-portal-owner="widget"]) *, [role="option"], [role^="menuitem"]) {
-  outline: 2px solid var(--ar-accent) !important;
+  outline: 2px solid var(--ar-focus-ring, var(--ar-ink-3)) !important;
   outline-offset: 2px;
 }
+/* Keyboard only: focus handed back by a menu after a mouse pick draws nothing (lib/input-modality.ts). */
+html[data-ar-pointer] { --ar-focus-ring: transparent; }
 :is(#alpharecall-admin-app, [data-ar-portal]) :is(.ar-sub-list, .ar-top-tabs, .ar-inbox-scroll, .ark-tbl, .ark-chips, .ark-seg) :is(button, a, [role="tab"], [tabindex]):focus-visible {
   outline-offset: -2px !important;
 }

@@ -3,6 +3,7 @@ import { apiFetch } from "@/admin/lib/api";
 import { usePoll } from "@/admin/lib/poll";
 import { wpAttachmentClient, type ChatAttachment } from "@/lib/chat-attachments";
 import { SUPPORT_TEAM_PLAN_REQUIRED, reportSupportTeamPlanRequired } from "@/admin/lib/support-team";
+import { isSupportAction, markSupportReplySeen, type SupportActionId } from "@/admin/lib/support-state";
 
 export interface SupportThread {
   id: number;
@@ -19,6 +20,10 @@ export interface SupportMessage {
   format: string;
   created_at: string | null;
   attachments?: ChatAttachment[];
+  /** A person's reply: who wrote it ("Giulia"), when the team member has a name. */
+  name?: string | null;
+  /** The action card the assistant proposed with this answer (the server checked it). */
+  action?: SupportActionId | null;
 }
 
 /** Codes whose detail the API writes for the dashboard user (USER_FACING_403_CODES in the proxy). */
@@ -46,7 +51,10 @@ function streamError(parsed: Record<string, unknown>): SupportStreamError {
   );
 }
 
-export function useSupportChat() {
+/** `section`: the admin page open now ("assistente/contenuti"), sent with each message. */
+export function useSupportChat({ section }: { section?: string } = {}) {
+  const sectionRef = useRef(section);
+  sectionRef.current = section;
   const attachmentClient = useMemo(() => wpAttachmentClient("support-chat/attachments"), []);
   const cfg = (window as any).AlphaRecallAdmin || {};
   const storageKey = `ar-support-active-thread:${cfg.settings?.tenant_id || cfg.restUrl || ""}:${cfg.currentUser?.id || ""}`;
@@ -63,7 +71,10 @@ export function useSupportChat() {
   const [threadsLoading, setThreadsLoading] = useState(true);
   // "Plan": the plan does not include this, errorDetail carries the API's own
   // (Italian) reason; "Wait": rate limited, retryAfter is the wait in seconds.
-  const [error, setError] = useState<"History" | "Messages" | "Send" | "Close" | "Unavailable" | "Plan" | "Wait" | null>(null);
+  // "Server": the API answered with its own sentence (errorDetail) instead of a reply.
+  const [error, setError] = useState<"History" | "Messages" | "Send" | "Close" | "Unavailable" | "Plan" | "Wait" | "Server" | null>(null);
+  // The action proposed by the answer that just streamed, until the saved message (which carries it) is read.
+  const [proposedAction, setProposedAction] = useState<SupportActionId | null>(null);
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const [retryAfter, setRetryAfter] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
@@ -119,9 +130,25 @@ export function useSupportChat() {
         setMessages(res.messages || []);
         setThreadStatus(res.status || "open");
         setStreamingText("");
+        setProposedAction(null);
         setError(prev => prev === "Messages" ? null : prev);
+        // The API has just recorded this read: the reply is no longer "unseen".
+        markSupportReplySeen(threadId);
       }
     } catch (err) {
+      if (current() && (err as { status?: number } | null)?.status === 404) {
+        // The thread is gone (retention, an old e-mail link): the normal opening, not an error bar.
+        epoch.current++;
+        activeRef.current = null;
+        setActiveThreadId(null);
+        setMessages([]);
+        setThreadStatus("open");
+        setStreamingText("");
+        setProposedAction(null);
+        setLoading(false);
+        setError(prev => prev === "Messages" ? null : prev);
+        return;
+      }
       if (current()) setError(prev => prev || "Messages");
       return err; // The poll backs off on it.
     }
@@ -151,6 +178,7 @@ export function useSupportChat() {
     setSending(false);
     setLoading(false);
     setStreamingText("");
+    setProposedAction(null);
     setError(null);
   }, []);
 
@@ -188,7 +216,8 @@ export function useSupportChat() {
       const res = await fetch(cfg.supportStreamUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-WP-Nonce": cfg.nonce || "" },
-        body: JSON.stringify({ input: { query: content.trim() }, conversation_id: threadId, attachment_ids: attachments.map(file => file.id) }),
+        body: JSON.stringify({ input: { query: content.trim() }, conversation_id: threadId, attachment_ids: attachments.map(file => file.id),
+          ...(sectionRef.current ? { section: sectionRef.current } : {}) }),
         signal: controller.signal,
       });
       if (!current()) return;
@@ -223,6 +252,8 @@ export function useSupportChat() {
               setStreamingText("");
               finished = true;
               break;
+            } else if (parsed.event === "support_action") {
+              if (isSupportAction(parsed.action)) setProposedAction(parsed.action);
             } else if (parsed.delta) {
               accumulated += parsed.delta;
               setStreamingText(accumulated);
@@ -246,6 +277,10 @@ export function useSupportChat() {
         } else if (err instanceof SupportStreamError && (err.status === 429 || err.code.startsWith("rate_limited"))) {
           setRetryAfter(err.retryAfter);
           setError("Wait");
+        } else if (err instanceof SupportStreamError && !err.status && !err.code && err.message.trim()) {
+          // No status and no code: the API's own sentence for a turn it could not answer.
+          setErrorDetail(err.message.trim());
+          setError("Server");
         } else {
           setError("Send");
         }
@@ -285,6 +320,6 @@ export function useSupportChat() {
     await fetchThreads();
   }, [fetchMessages, fetchThreads]);
 
-  return { threads, activeThreadId, messages, streamingText, loading, sending, threadsLoading, error, errorDetail, retryAfter,
+  return { threads, activeThreadId, messages, streamingText, proposedAction, loading, sending, threadsLoading, error, errorDetail, retryAfter,
     threadStatus, sendMessage, startNewThread, selectThread, closeThread, fetchThreads, refresh, attachmentClient };
 }

@@ -39,8 +39,12 @@ import {
   PanelRight,
   Headset,
   AlertTriangle,
+  Mail,
 } from "@/components/icons";
 import { MessageBubble } from "./message-bubble";
+import { useCase } from "@/admin/hooks/use-case";
+import { CaseBar, CaseMailState, CaseNoteBlock } from "./case-panel";
+import { caseView, replyTarget, type CaseExtra, type ReplyVia } from "./case-model";
 import { dayLabel, elapsed, isEscalation, tf, threadStatus, transcript, unansweredMessage, useBotName, visitorEmail, visitorName, waitingSince } from "./inbox-format";
 
 interface ConversationDetailProps {
@@ -58,6 +62,7 @@ interface ConversationDetailProps {
     profileInfo?: { profile_id?: number; profile_name?: string; profile_avatar?: string },
     attachmentIds?: string[],
     attachmentFiles?: ChatAttachment[],
+    via?: ReplyVia,
   ) => Promise<void>;
   /** Resolves false when nothing was saved (another change was pending, or it failed). */
   onUpdateThread?: (threadId: number, updates: ThreadUpdate) => Promise<boolean | void>;
@@ -201,6 +206,20 @@ function ConversationDetailView({
     return () => observer.disconnect();
   }, [thread?.id]);
 
+  // The conversation's support case, when a handoff opened one: read again when
+  // a message lands or the conversation changes hands (Risolvi / Riapri move it).
+  const lastSettled = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) if (!messages[i].pending) return messages[i].id;
+    return 0;
+  }, [messages]);
+  const [caseSending, setCaseSending] = useState(false);
+  const supportCase = useCase(thread?.id ?? null, `${lastSettled}:${thread?.status ?? ""}`, caseSending);
+  const view = useMemo(() => caseView(supportCase.data, messages), [supportCase.data, messages]);
+  useEffect(() => { setCaseSending(view.sending); }, [view.sending]);
+  // The operator's choice of channel for the next replies; null follows the API.
+  const [viaChoice, setViaChoice] = useState<ReplyVia | null>(null);
+  const target = replyTarget(supportCase.data, viaChoice, supportCase.preview);
+
   // The day of each message, worked out once per transcript (not twice per row per render).
   const dayKeys = useMemo(
     () => messages.map((msg) => toZonedDateKey(parseApiDate(msg.created_at) ?? new Date())),
@@ -246,9 +265,11 @@ function ConversationDetailView({
     const text = reply.trim() || attachments.labels.defaultMessage;
     const files = attachments.ready;
     const targetId = thread?.id;
+    // What the composer says is what happens: the channel on screen goes with the reply.
+    const via = target?.via;
     setReply("");
     try {
-      if (files.length) await onSendReply(text, replyProfile, files.map(file => file.id), files);
+      if (files.length || via) await onSendReply(text, replyProfile, files.map(file => file.id), files, via);
       else await onSendReply(text, replyProfile);
       if (prevThreadId.current === targetId) attachments.clearSent();
     } catch {
@@ -257,7 +278,7 @@ function ConversationDetailView({
     } finally {
       isSendingRef.current = false;
     }
-  }, [reply, sending, onSendReply, replyProfile, attachments, thread?.id]);
+  }, [reply, sending, onSendReply, replyProfile, attachments, thread?.id, target?.via]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -338,6 +359,9 @@ function ConversationDetailView({
   const busyIcon = (updates: ThreadUpdate) =>
     updating === threadUpdateKey(updates) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null;
   const sub = [thread.title && thread.title !== name ? thread.title : null, email && email !== name ? email : null].filter(Boolean).join(" · ");
+  const extras = (items: CaseExtra[] | undefined) => items?.map((extra) => extra.kind === "note"
+    ? <CaseNoteBlock key={`note-${extra.note.id}`} note={extra.note} />
+    : <CaseMailState key={`receipt-${extra.email.id}`} email={extra.email} side="center" busy={supportCase.busy} onResend={supportCase.resend} />);
 
   /* ---------- Thread selected ---------- */
   return (
@@ -505,6 +529,17 @@ function ConversationDetailView({
 
       {error && <ErrorBanner message={error} />}
 
+      {supportCase.data && !staleFrom && (
+        <CaseBar
+          data={supportCase.data}
+          ownership={supportCase.ownership}
+          assignees={supportCase.assignees}
+          busy={supportCase.busy}
+          onAssign={supportCase.assign}
+          onAddNote={supportCase.addNote}
+        />
+      )}
+
       {/* Messages area */}
       <div ref={scrollRef} className="ar-thread-scroll">
         <div className="ar-thread-msgs" role="log" aria-label={name} aria-busy={loading || undefined}>
@@ -533,10 +568,20 @@ function ConversationDetailView({
             </div>
           ) : (
             messages.map((msg, i) => {
+              const mail = view.mail.get(msg.id);
               return (
                 <Fragment key={msg.id}>
+                  {i === 0 && extras(view.leading)}
                   {(i === 0 || dayKeys[i] !== dayKeys[i - 1]) && <p className="ar-thread-day">{dayLabel(msg.created_at, t)}</p>}
                   <MessageBubble message={msg} visitor={thread.visitor} visitorLabel={name} botName={bot} />
+                  {mail && (
+                    <CaseMailState
+                      email={mail}
+                      side={msg.role === "user" ? "visitor" : "team"}
+                      busy={supportCase.busy}
+                      onResend={supportCase.resend}
+                    />
+                  )}
                   {msg === unanswered && (
                     <p className="ar-thread-unanswered">
                       <AlertTriangle aria-hidden="true" />
@@ -548,6 +593,7 @@ function ConversationDetailView({
                       {tf(t, "inboxPage.thread.handoff", { bot, time: formatTime(msg.created_at) })}
                     </Tag>
                   )}
+                  {extras(view.after.get(msg.id))}
                 </Fragment>
               );
             })
@@ -584,7 +630,18 @@ function ConversationDetailView({
                 {tf(t, "inboxPage.composer.aiOwned", { bot })}
               </div>
             )}
-            {left && (
+            {target && (
+              <div className="ar-composer-note ar-case-channel" role="status" data-testid="case-reply-channel" data-via={target.via}>
+                {target.via === "email" ? <Mail aria-hidden="true" /> : <MessageSquare aria-hidden="true" />}
+                <span>
+                  {target.via === "email"
+                    ? <>{tf(t, "inboxPage.case.replyEmail", { email: "" })}<b>{target.address}</b></>
+                    : t(target.canEmail ? "inboxPage.case.replyChat" : "inboxPage.case.replyChatNoMail")}
+                  {target.via === "email" && attachments.ready.length > 0 && <> {t("inboxPage.case.replyEmailFiles")}</>}
+                </span>
+              </div>
+            )}
+            {left && target?.via !== "email" && (
               <div className="ar-composer-note ar-composer-note-left" role="note">
                 <span>
                   {t(`inboxPage.visitorLeft.${left.reason}Note`)}
@@ -621,6 +678,18 @@ function ConversationDetailView({
                       value: String(p.id),
                       label: p.name + (p.title ? ` · ${p.title}` : ""),
                     })),
+                  ]}
+                />
+              )}
+              {target?.canEmail && (
+                <SelectPill
+                  value={target.via}
+                  onValueChange={(value) => setViaChoice(value as ReplyVia)}
+                  aria-label={t("inboxPage.case.via")}
+                  className="ar-composer-via"
+                  options={[
+                    { value: "chat", label: t("inboxPage.case.viaChat") },
+                    { value: "email", label: t("inboxPage.case.viaEmail") },
                   ]}
                 />
               )}

@@ -12,6 +12,8 @@ import { widgetCopy } from "@/lib/widget-copy";
 import { cardCopy } from "@/lib/card-copy";
 import { formatDelta, formatMoney, formatNumber, formatPercent, widgetLocale } from "@/lib/number-format";
 import { NumberTicker } from "@/lib/card-motion";
+import { ChartColumn } from "lucide-react";
+import { CardHead } from "@/components/generative-ui/card-head";
 import { moveRadioFocus } from "@/components/generative-ui/radio-keys";
 
 /** The value written the site's way ("1.450 €", "12,5%", "2,5 Mln"), and how it is spoken when that differs. */
@@ -143,12 +145,7 @@ export function StatsDisplay({
           </div>
         </>
       ) : title || description ? (
-        <div className="ar-card-head">
-          <div className="ar-card-heading">
-            {title && <h3 className="ar-card-title">{title}</h3>}
-            {description && <p className="ar-card-sub">{description}</p>}
-          </div>
-        </div>
+        <CardHead icon={ChartColumn} title={title} sub={description} />
       ) : null}
       <dl className="ar-stats-rows" data-stagger>
         {shown.map((stat) => {

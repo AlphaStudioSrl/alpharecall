@@ -39,7 +39,7 @@ class AlphaRecall_Branding
      *
      * @return array{business_name: string, logo_url: string, primary_color: string, accent_color: string, source: string, neutral_color: bool, extracted_at: int}
      */
-    public static function extract(): array
+    public static function extract(?callable $ask = null): array
     {
         $result = [
             "business_name" => self::extract_business_name(),
@@ -63,7 +63,60 @@ class AlphaRecall_Branding
             $result["accent_color"] = $color["color"];
         }
 
+        // The backend reads the site too and has a model check the color
+        // (app/brand_palette.py, card ag1s68o1nrpr): a cookie banner's or a
+        // plugin's button color is not the brand. It gets what WordPress said.
+        $payload = ["name" => $result["business_name"]];
+        if ($result["primary_color"] !== "") {
+            $payload["wordpress"] = ["hex" => $result["primary_color"], "source" => $result["source"]];
+        }
+        $answer = $ask ? $ask($payload) : self::ask_backend($payload);
+
+        return self::apply_backend_check($result, $answer);
+    }
+
+    /**
+     * The backend's checked color over the plugin's own reading. Only an
+     * answer the model decided ("checked") counts: a site the backend cannot
+     * reach (a local one), an error or a malformed color changes nothing.
+     * "llm:neutral" or "neutral" means the site has no brand color: the widget keeps its own.
+     *
+     * @param mixed $answer
+     */
+    public static function apply_backend_check(array $result, $answer): array
+    {
+        if (!is_array($answer) || empty($answer["checked"])) {
+            return $result;
+        }
+        $source = (string) ($answer["source"] ?? "");
+        if ($source === "llm:neutral" || $source === "neutral") {
+            $result["primary_color"] = "";
+            $result["accent_color"] = "";
+            $result["neutral_color"] = true;
+            return $result;
+        }
+        $hex = self::normalize_hex((string) ($answer["accent"] ?? ""));
+        if (!$hex) {
+            return $result;
+        }
+        $result["primary_color"] = $hex;
+        $result["accent_color"] = $hex;
+        $result["neutral_color"] = false;
+        $result["source"] = "backend:" . $source;
         return $result;
+    }
+
+    /** @return mixed The backend's answer, or null when the site has no tenant yet. */
+    private static function ask_backend(array $payload)
+    {
+        if (!class_exists("AlphaRecall_Client") || !class_exists("AlphaRecall_Settings")) {
+            return null;
+        }
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        if (!$tenant_id) {
+            return null;
+        }
+        return AlphaRecall_Client::get_instance()->brand_palette($tenant_id, $payload);
     }
 
     /* ─── Business Name ─── */

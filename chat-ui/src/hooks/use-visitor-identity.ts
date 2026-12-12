@@ -96,6 +96,9 @@ function writeStoredToken(token: string): void {
   if (setGatedItem(getStorageKey(), envelope, { strictlyNecessary: true })) touchWidgetIdentity();
 }
 
+/** Before the app starts: the visitor a case e-mail's link stands for (lib/case-link.ts). */
+export const storeVisitorToken = writeStoredToken;
+
 export function useVisitorIdentity({
   restBase,
   nonce,

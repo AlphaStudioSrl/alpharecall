@@ -280,7 +280,7 @@
       "placeholder": "Write a question like a visitor...",
       "truncated": "The text was shortened to {max} characters.",
       "send": "Try",
-      "disclosure": "Each test is a real conversation: it shows in Messages and counts toward your plan's replies.",
+      "disclosure": "Tests count toward your plan's replies.",
       "errorSession": "Could not open a test chat with the site. Reload the page and try again.",
       "errorQuota": "You reached your plan's reply limit.",
       "errorChat": "{name} did not answer. Try again shortly.",
@@ -328,7 +328,6 @@
       "handoffNamed": "The chat was passed to the team: {name} does not answer until an operator hands it back.",
       "handoffClosed": "The team closed this chat: the assistant no longer answers here. Start over to open a new one.",
       "handoffClosedNamed": "The team closed this chat: {name} no longer answers here. Start over to open a new one.",
-      "openInInbox": "Open in Messages",
       "errorExpired": "Your session expired: reload the page.",
       "errorUnreadable": "We could not read {name}'s answer. Try again.",
       "reload": "Reload",
@@ -1359,6 +1358,71 @@
     "uncategorized": "Uncategorized"
   },
   "inboxPage": {
+    "case": {
+      "name": "Case",
+      "label": "Case {reference}",
+      "state": {
+        "new": "New",
+        "open": "Open",
+        "waiting_customer": "Waiting for the customer",
+        "resolved": "Resolved"
+      },
+      "mailMissing": "No e-mail address: replies stay in the chat",
+      "mailBounced": "{email} does not receive e-mail",
+      "owner": "Case owner",
+      "ownerNone": "Unassigned",
+      "ownerMe": "Assigned to you ({name})",
+      "ownerIs": "Assigned to {name}",
+      "assign": "Assign",
+      "upsellTitle": "An owner for every case",
+      "upsellBody": "On the Business plan you assign each case to a team member and get the \"Mine\" and \"Unassigned\" filters.",
+      "upsellCta": "See the plans",
+      "noteAdd": "Internal note",
+      "noteAddShort": "Note",
+      "noteTitle": "Internal note",
+      "noteOnlyTeam": "Only the team sees it",
+      "noteHint": "Only the team sees it. It is never sent to the customer, in the chat or by e-mail.",
+      "notePlaceholder": "Write a note for the team...",
+      "noteSave": "Save note",
+      "replyChat": "Reply in the chat",
+      "replyChatNoMail": "Reply in the chat. This case has no e-mail address.",
+      "replyEmail": "Reply by e-mail to {email}",
+      "replyEmailFiles": "Attachments stay in the chat: the e-mail carries the text only.",
+      "via": "Where the reply goes",
+      "viaChat": "In the chat",
+      "viaEmail": "By e-mail",
+      "mail": {
+        "sent": "Sent by e-mail to {email}",
+        "pending": "Sending the e-mail to {email}",
+        "failed": "The e-mail to {email} was not sent.",
+        "resend": "Send again",
+        "resending": "Sending...",
+        "received": "Arrived by e-mail",
+        "receivedOther": "Arrived by e-mail from another address",
+        "receiptSent": "Receipt sent to {email}",
+        "receiptPending": "Sending the receipt to {email}",
+        "receiptFailed": "The receipt to {email} was not sent."
+      },
+      "filters": {
+        "label": "Cases",
+        "all": "All cases",
+        "me": "Mine",
+        "none": "Unassigned",
+        "chipMe": "Cases: mine",
+        "chipNone": "Cases: unassigned",
+        "plan": "Mine and Unassigned: Business plan"
+      },
+      "empty": {
+        "meTitle": "No case assigned to you here",
+        "noneTitle": "No case to assign here",
+        "body": "Try another tab or clear the filter."
+      },
+      "errors": {
+        "note": "The note could not be saved.",
+        "assign": "The case could not be assigned.",
+        "resend": "The e-mail could not be sent again."
+      }
+    },
     "list": {
       "title": "Conversations",
       "contacts": "Contacts",
@@ -2434,9 +2498,6 @@
     "statusescalated": "Waiting for a support person",
     "statushandoff": "With a support person",
     "statusclosed": "Closed",
-    "suggestionSetup": "Help me set up my widget",
-    "suggestionKnowledge": "How do I update my knowledge base?",
-    "suggestionHuman": "I'd like to talk to a person",
     "errorHistory": "We couldn't load your history. Try refreshing.",
     "errorMessages": "We couldn't refresh the messages, but your conversation is still here.",
     "errorSend": "The connection dropped. Refresh to see if your message got through before sending it again.",
@@ -2448,8 +2509,6 @@
     "newConversation": "New conversation",
     "placeholder": "Write a message...",
     "send": "Send",
-    "escalated": "Handed to a support person",
-    "adminJoined": "A support person joined the chat",
     "threadClosed": "This conversation is closed",
     "closeThread": "Close conversation",
     "noThreads": "No support conversations yet",
@@ -2458,7 +2517,125 @@
     "thinking": "Analyzing the information...",
     "previewReply": "This is a preview: support isn't connected.",
     "closedBanner": "This conversation is closed. Start a new one to keep going.",
-    "escalatedBanner": "We've passed your request to a support person. They'll reply shortly."
+    "open": "Open support",
+    "openAttention": "Open support: there is something to look at",
+    "back": "Back to the chat",
+    "errorServer": "Support could not answer.",
+    "statusLine": {
+      "ai": "AlphaRecall Assistant, answers right away",
+      "waiting": "Waiting for a person",
+      "waitingTime": "Waiting for a person, {time}",
+      "human": "With {name}, from AlphaRecall support",
+      "humanUnnamed": "With a person from AlphaRecall support",
+      "closed": "Conversation closed"
+    },
+    "humanLabel": "{name}, AlphaRecall support",
+    "bellReply": "Support replied",
+    "bellReplyFrom": "{name} replied to your support request.",
+    "bellReplyText": "A person replied to your support request.",
+    "context": {
+      "title": "You are in {section}",
+      "pages": "{n} pages read",
+      "plan": "{plan} plan",
+      "replies": "{used} of {limit} replies used"
+    },
+    "issue": {
+      "sync_failed": "The last sync of the site failed. The assistant still answers with the content read on {date}.",
+      "sync_failed_first": "The last sync of the site failed.",
+      "never_synced": "The site has not been read yet: the assistant does not know your content.",
+      "sync_stale": "The last successful sync was {days} days ago.",
+      "replies_low": "You have used {used} of {limit} replies: {left} left.",
+      "replies_exhausted": "The replies included in the plan are used up: the widget stays hidden until the renewal or a higher plan.",
+      "trial_ended": "The free trial is over: the widget stays hidden until you choose a plan.",
+      "calendar_disconnected": "Google Calendar needs to be connected again.",
+      "widget_off": "The widget is off: it does not show on the site.",
+      "widget_test_mode": "The widget is in Test mode: only the chosen users see it."
+    },
+    "action": {
+      "resync": {
+        "title": "Shall I sync the site now?",
+        "sub": "I read the site's pages again. You can keep working meanwhile.",
+        "confirm": "Yes, sync"
+      },
+      "open_plan": {
+        "title": "Plans and included replies",
+        "sub": "The plan is changed in Settings, Plan.",
+        "confirm": "Open Plan"
+      },
+      "open_calendar": {
+        "title": "Google Calendar",
+        "sub": "It is connected again in Settings, Advanced.",
+        "confirm": "Open Advanced"
+      },
+      "open_widget": {
+        "title": "Who sees the widget",
+        "sub": "It is chosen in Customization.",
+        "confirm": "Open Customization"
+      },
+      "open_content": {
+        "title": "Content read from the site",
+        "sub": "It is in Training, Content.",
+        "confirm": "Open Content"
+      },
+      "notNow": "Not now",
+      "starting": "Starting the sync...",
+      "running": "Reading the site again...",
+      "progress": "{done} of {total} pages",
+      "done": "Sync completed",
+      "donePages": "Sync completed: {n} pages read",
+      "failed": "The sync failed",
+      "failedSub": "You can try again, or I pass the request to a person.",
+      "retry": "Try again",
+      "askTeam": "Ask the team",
+      "askTeamMessage": "The sync keeps failing, I'd like to talk to a person",
+      "opened": "Page opened beside this panel",
+      "statusDone": "Done",
+      "statusFailed": "Failed"
+    },
+    "suggest": {
+      "human": "I'd like to talk to a person",
+      "state": {
+        "sync": "Why did the sync fail?",
+        "replies": "What happens when the replies run out?",
+        "calendar": "How do I connect Google Calendar again?",
+        "widget": "Why doesn't the widget show on the site?"
+      },
+      "oggi": {
+        "1": "What does the Today page show?",
+        "2": "Why doesn't the widget show on the site?",
+        "3": "How do I try the assistant before publishing it?"
+      },
+      "inbox": {
+        "1": "How do I answer a chat myself?",
+        "2": "How do I hand a chat back to the assistant?",
+        "3": "Where are the contacts collected?"
+      },
+      "richieste": {
+        "1": "Where do I see the bookings?",
+        "2": "How do I connect Google Calendar?",
+        "3": "What is in the Tools log?"
+      },
+      "statistiche": {
+        "1": "How do I read the statistics?",
+        "2": "What are unanswered questions?",
+        "3": "How do I improve the assistant's answers?"
+      },
+      "assistente": {
+        "1": "How do I exclude a page?",
+        "2": "How often is the site read again?",
+        "3": "How do I add a frequent question?"
+      },
+      "widget": {
+        "1": "How do I change the widget colours?",
+        "2": "How do I move the chat button?",
+        "3": "Who sees the widget in Test mode?"
+      },
+      "impostazioni": {
+        "1": "How do I change plan?",
+        "2": "How do I add a team member?",
+        "3": "How do I get alerts by email?"
+      }
+    }
   },
   "theme": {
     "light": "Light",
@@ -3023,6 +3200,16 @@
     "restart": "Start over"
   },
   "planPage": {
+    "advantage": {
+      "timesReplies": "{times} times the replies you have now",
+      "fromTrial": "{replies} replies every month, not {trial} in total",
+      "lessPerMonth": "{amount} less per month than now",
+      "lessPerYear": "{amount} less per year than now",
+      "sameYearly": "Same plan, {amount} less per year"
+    },
+    "yearlySaves": "-{pct}%",
+    "yearlySavesLabel": "Yearly billing saves up to {pct}%",
+    "savesPerYear": "You save {amount} a year",
     "trialDays": "trial, {days} days left",
     "trialDaysOne": "trial, 1 day left",
     "endsOn": "ends on {date}",
@@ -3315,5 +3502,106 @@
       "update": "Updating: {done} of {total}",
       "erase": "Erasing data: {done} of {total}"
     }
+  },
+  "teamAlerts": {
+    "group": "Team chat alerts",
+    "soon": "Coming soon",
+    "soonBody": "Soon your team will be able to get a message on Telegram or Slack when a person is needed.",
+    "groupHint": "A message on Telegram or Slack when a person is needed, with the link to open the request.",
+    "telegram": "Telegram",
+    "slack": "Slack",
+    "loadFailed": "The team chat alerts could not be loaded.",
+    "retry": "Try again",
+    "planTitle": "Telegram and Slack alerts are included in the Business plan",
+    "planBody": "On Business the team gets a chat message as soon as a visitor asks for a person, leaves a request or books.",
+    "planKept": "Until the site is on Business no alert is sent, even if a chat is already connected.",
+    "planCta": "Move to Business",
+    "telegramUnavailable": "Not active yet: the AlphaRecall bot for Telegram has not been switched on for this service. Once it is, the button to connect it appears here.",
+    "telegramIdle": "Get alerts in a private chat or in the team's Telegram group.",
+    "slackIdle": "Get alerts in a Slack channel of the team.",
+    "waiting": "Waiting for Telegram: press Start in the chat with the bot.",
+    "connectedTo": "Connected to {target}.",
+    "connected": "Connected.",
+    "paused": "Alerts paused.",
+    "pausedPlan": "Alerts stopped: the current plan does not include them.",
+    "reasonStopped": "Someone wrote /stop in the chat: alerts are stopped. Connect Telegram again to resume.",
+    "reasonGoneTelegram": "The bot was removed or blocked in the chat: alerts are stopped. Connect Telegram again.",
+    "reasonGoneSlack": "The webhook no longer exists or the channel is archived: alerts are stopped. Paste a new webhook.",
+    "lastError": "Last send failed: {error}",
+    "connect": "Connect",
+    "reconnect": "Connect again",
+    "configure": "Configure",
+    "enableFor": "Alerts on {channel}",
+    "connectTitle": "Connect Telegram",
+    "connectBody": "Open Telegram and press Start: the chat you do it from will get the alerts. For a team group, add the bot to the group.",
+    "connectOpen": "Open Telegram",
+    "connectGroup": "Add to a group",
+    "connectWaiting": "Waiting for you to press Start. This window updates by itself.",
+    "connectExpires": "The link lasts 15 minutes and works once.",
+    "connectExpired": "The link has expired. Create a new one.",
+    "connectNew": "New link",
+    "connectFailed": "The Telegram link could not be created.",
+    "connectedToast": "Telegram connected: alerts arrive in {target}.",
+    "connectedToastPlain": "Telegram connected.",
+    "settingsTitle": "Alerts on {channel}",
+    "settingsDesc": "Choose what to alert the team about and what the message says.",
+    "slackSetupDesc": "In Slack create an incoming webhook for the team's channel and paste its address here.",
+    "webhookLabel": "Webhook address",
+    "webhookPlaceholder": "https://hooks.slack.com/services/...",
+    "webhookSaved": "Saved: {hint}. Paste a new one only to change it.",
+    "webhookHelp": "It starts with https://hooks.slack.com/services/. We keep it encrypted and never show it again.",
+    "webhookInvalid": "The address must start with https://hooks.slack.com/services/",
+    "eventsLabel": "Alert for",
+    "eventsNone": "Choose at least one kind of alert.",
+    "events": {
+      "escalation.created": "A visitor asks to talk to a person",
+      "contact.created": "Contact requests",
+      "appointment.created": "Bookings",
+      "lead.created": "New contacts",
+      "case.customer_replied": "Customer replies by e-mail"
+    },
+    "detailsLabel": "Write name, e-mail and phone in the message",
+    "detailsHint": "Off, the alert only says what arrived and links to the request in WordPress. On, the visitor's details also pass through {channel}.",
+    "reminderLabel": "Reminder if nobody answers",
+    "reminderHint": "One second alert, only if nobody took the conversation. 0 to send none.",
+    "reminderUnit": "minutes",
+    "test": "Send a test message",
+    "testSent": "Test message sent: check the chat.",
+    "testFailed": "The test message was not sent.",
+    "disconnect": "Disconnect",
+    "disconnected": "{channel} disconnected.",
+    "disconnectFailed": "{channel} could not be disconnected.",
+    "save": "Save",
+    "saved": "Alerts saved.",
+    "saveFailed": "The alerts could not be saved.",
+    "planRequired": "Team chat alerts are included in the Business plan.",
+    "failedTitle": "Alerts that did not arrive",
+    "failedRetrying": "trying again",
+    "failedGaveUp": "not sent",
+    "slackConnect": "Connect Slack",
+    "slackUseWebhook": "Use a webhook",
+    "waitingSlack": "Waiting for Slack: allow access on the page you opened.",
+    "slackConnectTitle": "Connect Slack",
+    "slackConnectBody": "Open Slack, pick your team's workspace and allow access. Then come back here to choose the channel.",
+    "slackConnectOpen": "Open Slack",
+    "slackConnectWaiting": "Waiting for Slack's consent. This window updates by itself.",
+    "slackConnectExpires": "The link is valid for 10 minutes.",
+    "slackConnectFailed": "Could not open the link to Slack.",
+    "slackConnectedToast": "Slack connected: alerts go to {target}.",
+    "slackConnectedToastPlain": "Slack connected.",
+    "slackChooseToast": "Slack connected. Now choose the channel.",
+    "slackNeedsChannel": "Connected to {workspace}. Choose the channel that gets the alerts.",
+    "slackNeedsChannelPlain": "Slack is connected. Choose the channel that gets the alerts.",
+    "chooseChannel": "Choose the channel",
+    "connectedToIn": "Connected to {target} ({workspace}).",
+    "reasonGoneSlackApp": "The app was removed from the Slack workspace: alerts are stopped. Connect Slack again.",
+    "channelLabel": "Channel",
+    "channelPlaceholder": "Choose a channel",
+    "channelPrivate": "private",
+    "channelHelp": "Only channels where you added the app show up here. In Slack: open the channel, Integrations, Add an app.",
+    "channelNone": "The app is not in any channel yet. In Slack open the channel, Integrations, Add an app. Then press Refresh.",
+    "channelRefresh": "Refresh",
+    "channelLoadFailed": "Could not read the Slack channels. Press Refresh to try again.",
+    "channelMissing": "Choose the channel that gets the alerts."
   }
 }

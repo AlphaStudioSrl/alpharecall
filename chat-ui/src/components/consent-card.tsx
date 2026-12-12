@@ -4,6 +4,7 @@ import * as React from "react";
 import { getChatStrings } from "@/strings";
 import { cn } from "@/lib/utils";
 import { ShieldCheck } from "lucide-react";
+import { CardHead } from "@/components/generative-ui/card-head";
 
 type ConsentDecision = "accept" | "decline";
 type ConsentState = "idle" | "submitting" | "accepted" | "declined" | "expired" | "error";
@@ -163,17 +164,8 @@ export function ConsentCard({ component, onSendMessage }: ConsentCardProps) {
       aria-busy={state === "submitting"}
       className="ar-card ar-consent-card"
     >
-      <div className="ar-card-head">
-        <ShieldCheck aria-hidden="true" className="ar-card-icon" />
-        <div className="ar-card-heading">
-          <h3 id={titleId} className="ar-card-title">
-            {component.title || strings.consentCardTitle}
-          </h3>
-          <p className="ar-card-sub">
-            {strings.consentCardBody.replace("{purpose}", midSentence(component.purpose_label))}
-          </p>
-        </div>
-      </div>
+      <CardHead icon={ShieldCheck} titleId={titleId} title={component.title || strings.consentCardTitle}
+        sub={strings.consentCardBody.replace("{purpose}", midSentence(component.purpose_label))} />
 
       {summaryRows.length > 0 ? (
         <div className="ar-consent-summary">

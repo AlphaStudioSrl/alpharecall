@@ -1,4 +1,10 @@
-AlphaRecall changelog: versions before 0.3.3. The current versions are in readme.txt.
+AlphaRecall changelog: versions before 0.4.0. The current versions are in readme.txt.
+
+= 0.3.3 =
+* Four reply styles in Come parla, onboarding and the setup: Conciso, Amichevole, Professionale, Dettagliato, each a tone and an answer length. Personalizzato keeps your own description. Older tone values read as the nearest style.
+* A booked appointment shows a confirmation card in the chat: the day, the time in your business's time zone, the service and the name, with Aggiungi al calendario (an .ics file for any calendar app).
+* Assistente > Ruolo holds 500 characters and a custom tone 120, with a counter. They were cut at 160 and 40 when saved, with nothing on screen.
+* Dashboard notifications follow the light or dark theme.
 
 = 0.3.2 =
 * While working, the chat says what it does: the topic searched, the pages read, the day checked, the free times found.

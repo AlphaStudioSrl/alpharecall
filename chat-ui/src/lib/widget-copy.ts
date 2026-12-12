@@ -104,6 +104,11 @@ const IT = {
   days: ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"],
   daysLong: ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"],
   weekHours: "Orari della settimana",
+  caseLink: {
+    invalid: "Questo link non è valido. Puoi scriverci qui: ti rispondiamo in chat.",
+    expired: "Questo link è scaduto. Puoi scriverci qui: ti rispondiamo in chat.",
+    failed: "Non riusciamo ad aprire la conversazione. Riprova tra poco dal link nell'e-mail.",
+  },
 };
 
 type WidgetCopy = typeof IT;
@@ -211,6 +216,11 @@ const EN: WidgetCopy = {
   days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   daysLong: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
   weekHours: "Opening hours this week",
+  caseLink: {
+    invalid: "This link is not valid. You can write to us here: we reply in the chat.",
+    expired: "This link has expired. You can write to us here: we reply in the chat.",
+    failed: "We cannot open the conversation. Try the link in the e-mail again in a moment.",
+  },
 };
 
 export function widgetCopy(locale?: string): WidgetCopy {

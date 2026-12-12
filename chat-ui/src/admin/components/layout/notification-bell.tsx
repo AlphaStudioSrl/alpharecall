@@ -6,6 +6,7 @@ import { useApp } from "@/admin/app-context";
 import { formatRelativeTime } from "@/admin/lib/format";
 import { cn } from "@/admin/lib/utils";
 import { useNav } from "@/admin/lib/nav-context";
+import { SupportReplyRow, useSupportReplyCount } from "@/admin/components/support/support-button";
 
 const TYPE_CONFIG: Record<string, { icon: typeof Bell; color: string }> = {
   escalation: { icon: AlertTriangle, color: "text-rose-500" },
@@ -104,7 +105,10 @@ export function NotificationBell() {
   const { t } = useApp();
   const { navigate } = useNav();
   const [open, setOpen] = useState(false);
-  const { items, unreadCount, truncated, markAsRead, markAllAsRead, clearAll } = useNotifications();
+  const { items, unreadCount: listUnread, truncated, markAsRead, markAllAsRead, clearAll } = useNotifications();
+  // A reply from the AlphaRecall support team counts as one unread and leads the list.
+  const supportReplies = useSupportReplyCount();
+  const unreadCount = listUnread + supportReplies;
   // Same screen, no reload: the router opens the section and the page reads
   // thread= / item= / tab= from the URL as it mounts.
   const openHref = (href: string) => {
@@ -163,14 +167,15 @@ export function NotificationBell() {
 
         {/* List */}
         <div className="max-h-[320px] overflow-y-auto scrollbar-none">
-          {items.length === 0 ? (
+          <SupportReplyRow onOpen={() => setOpen(false)} />
+          {items.length === 0 && supportReplies === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 gap-2">
               <Bell className="size-6 text-muted-foreground/30" />
               <p className="text-xs text-muted-foreground">
                 {t("notifications.empty") || "No notifications"}
               </p>
             </div>
-          ) : (
+          ) : items.length === 0 ? null : (
             items.map((item) => (
               <NotificationRow key={item.id} item={item} onMarkRead={markAsRead} onOpen={openHref} t={t} />
             ))
@@ -181,7 +186,7 @@ export function NotificationBell() {
         {items.length > 0 && (
           <div className="bg-muted/40 px-3 py-2 text-center">
             <span className="text-[10px] text-muted-foreground">
-              {items.length}{truncated ? "+" : ""} {t("notifications.total") || "notifications"} · {unreadCount}{truncated ? "+" : ""} {t("notifications.unread") || "unread"}
+              {items.length + supportReplies}{truncated ? "+" : ""} {t("notifications.total") || "notifications"} · {unreadCount}{truncated ? "+" : ""} {t("notifications.unread") || "unread"}
             </span>
           </div>
         )}

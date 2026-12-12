@@ -235,7 +235,7 @@ export function ToolSettingsSection({ calendarRequest = 0 }: { calendarRequest?:
   return (
     <section className="as-section" aria-labelledby="as-tools-title">
       <div className="as-section-head">
-        <h2 id="as-tools-title" className="ark-lbl px-1">{t("assistant.carattere.toolsTitle")}</h2>
+        <h2 id="as-tools-title" className="ark-section-title px-1">{t("assistant.carattere.toolsTitle")}</h2>
         <span className="as-spacer" />
         <span className="as-faint as-num text-xs">
           {plural(t, "assistant.carattere.toolsActiveOne", "assistant.carattere.toolsActive", activeCount, { total })}
@@ -244,7 +244,7 @@ export function ToolSettingsSection({ calendarRequest = 0 }: { calendarRequest?:
 
       {TOOL_GROUPS.map((group) => (
         <div key={group.key} className="flex flex-col gap-2">
-          <h3 className="as-subgroup-label">{t(`assistant.tools.group.${group.key}`)}</h3>
+          <h3 className="ark-lbl px-1">{t(`assistant.tools.group.${group.key}`)}</h3>
           <div className="as-grid4">
             {group.tools.map((tool) => {
               const on = isOn(tool.key);

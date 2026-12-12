@@ -1,3 +1,4 @@
+import "./lib/input-modality";
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { AppProvider, useApp, useAppStatic } from "./app-context";
 import { AdminShell } from "./components/layout/admin-shell";

@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { ChevronDown } from "lucide-react";
 import { cardCopy } from "@/lib/card-copy";
 import { NumberTicker, useAutoHeight } from "@/lib/card-motion";
+import { CardHead } from "@/components/generative-ui/card-head";
 import { cn } from "./_adapter";
 import "../shared/tool-cards.css";
 import type {
@@ -161,13 +162,7 @@ function OrderSummaryRoot({
         aria-labelledby={titleId}
         className={cn("ar-card ar-order-card", className)}
       >
-        <div className="ar-card-head">
-          <Package aria-hidden="true" focusable="false" className="ar-card-icon" />
-          <div className="ar-card-heading">
-            <h3 id={titleId} className="ar-card-title">{title}</h3>
-            <p className="ar-card-sub">{widgetCopy().orderSummaryError}</p>
-          </div>
-        </div>
+        <CardHead icon={Package} titleId={titleId} title={title} sub={widgetCopy().orderSummaryError} />
       </section>
     );
   }

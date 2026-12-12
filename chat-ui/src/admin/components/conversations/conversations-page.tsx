@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useLiveParams } from "@/admin/lib/nav-context";
 import { Panel } from "@/admin/components/shared/kit";
-import { FILTER_STATUSES, searchTerm, useConversations, type ChatMessage } from "@/admin/hooks/use-conversations";
+import { FILTER_STATUSES, searchTerm, useConversations, type CaseOwnerFilter, type ChatMessage } from "@/admin/hooks/use-conversations";
+import { supportTeamAvailable } from "@/admin/lib/support-team";
 import { apiFetch } from "@/admin/lib/api";
 import { useBlacklist } from "@/admin/hooks/use-blacklist";
 import { useSupportProfiles } from "@/admin/hooks/use-support-profiles";
@@ -30,7 +31,7 @@ export function ConversationsPage({ view }: { view?: "conversations" | "visitors
  * pane shows at a time (list, then thread, then details).
  */
 function InboxPanes() {
-  const { t } = useApp();
+  const { t, licenseTier } = useApp();
   // A notification or a link clicked while the inbox is open selects the
   // thread in place: remounting would refetch the list and everything around it.
   const { params, visit } = useLiveParams();
@@ -41,6 +42,14 @@ function InboxPanes() {
   const setOperatorFilter = useCallback((id: number | null) => {
     setOperatorFilterState(id);
     syncParam("operator", id);
+  }, []);
+  // "Altri filtri" > Casi: whose open case (Business), kept in the URL as `owner`.
+  const caseOwnership = supportTeamAvailable(licenseTier);
+  const [caseOwnerState, setCaseOwnerState] = useState<CaseOwnerFilter | null>(caseOwnerParam(params.owner));
+  const caseOwner = caseOwnership ? caseOwnerState : null;
+  const setCaseOwner = useCallback((owner: CaseOwnerFilter | null) => {
+    setCaseOwnerState(owner);
+    syncParam("owner", owner);
   }, []);
   const { profiles: operators } = useSupportProfiles();
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -82,9 +91,10 @@ function InboxPanes() {
     total,
   } = useConversations(true, {
     // A deep link or a visitor filter must show its thread whatever its status.
-    initialFilter: deepThread || visitorFilter || operatorFilter ? "all" : "attention",
+    initialFilter: deepThread || visitorFilter || operatorFilter || caseOwner ? "all" : "attention",
     visitorId: visitorFilter,
     operatorId: operatorFilter,
+    caseOwner,
   });
 
   const { blacklist } = useBlacklist();
@@ -135,7 +145,7 @@ function InboxPanes() {
    * only when more chats exist than are loaded.
    */
   const term = searchTerm(search);
-  const serverSearch = !!term || operatorFilter !== null;
+  const serverSearch = !!term || operatorFilter !== null || caseOwner !== null;
   const statuses = FILTER_STATUSES[filter];
   const needStatusCounts = !serverSearch && visitorFilter === null && !!statuses && listHasMore;
   const [statusCounts, setStatusCounts] = useState<Record<string, number> | null>(null);
@@ -150,7 +160,8 @@ function InboxPanes() {
   let bulkScope: { total: number; filter: Record<string, unknown> | null } = { total: threads.length, filter: null };
   const flags = { favorites_only: filter === "favorites" || undefined, unread_only: filter === "unread" || undefined, status: statuses };
   if (serverSearch) {
-    if (searchStatus === "done" && searchTotal !== null) {
+    // "Seleziona tutte le N" has no case-owner filter on the server: with it, only the loaded chats.
+    if (searchStatus === "done" && searchTotal !== null && caseOwner === null) {
       bulkScope = {
         total: searchTotal,
         filter: { ...flags, search: term || undefined, visitor_id: visitorFilter ?? undefined, operator_id: operatorFilter ?? undefined },
@@ -189,8 +200,10 @@ function InboxPanes() {
       setVisitorFilter(visitor);
       const operator = positiveId(params.operator);
       setOperatorFilterState(operator);
+      const owner = caseOwnerParam(params.owner);
+      setCaseOwnerState(owner);
       // The tab the inbox opens on for a deep link (see initialFilter).
-      if ((deepThread || visitor || operator) && filter !== "all") setFilter("all");
+      if ((deepThread || visitor || operator || owner) && filter !== "all") setFilter("all");
     }
     // selectThread loads messages by ID even if not in the current filter.
     if (deepThread && (first || deepThread !== selectedThreadId)) open(deepThread);
@@ -265,6 +278,9 @@ function InboxPanes() {
           operators={operators}
           operatorId={operatorFilter}
           onOperatorChange={setOperatorFilter}
+          caseOwner={caseOwner}
+          onCaseOwnerChange={setCaseOwner}
+          caseOwnership={caseOwnership}
           onBulk={bulkThreads}
           bulkScope={bulkScope}
         />
@@ -311,6 +327,11 @@ function InboxPanes() {
 
 /** The details pane's transcript while one loads: one array, so its memo holds. */
 const NO_MESSAGES: ChatMessage[] = [];
+
+/** "me" / "none" from the `owner` URL parameter, else null. */
+export function caseOwnerParam(value: string | null | undefined): CaseOwnerFilter | null {
+  return value === "me" || value === "none" ? value : null;
+}
 
 /** A positive integer id from a URL parameter, else null. */
 export function positiveId(value: string | null | undefined): number | null {

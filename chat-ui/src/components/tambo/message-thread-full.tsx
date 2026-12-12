@@ -36,6 +36,7 @@ import type { AttachmentClient, ChatAttachment } from "@/lib/chat-attachments";
 import * as React from "react";
 import { getChatStrings } from "@/strings";
 import { widgetCopy } from "@/lib/widget-copy";
+import { caseLinkNotice, clearCaseLinkNotice, subscribeCaseLinkNotice } from "@/lib/case-link";
 import { cardCopy } from "@/lib/card-copy";
 import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
 import { headerIdentity } from "@/lib/header-identity";
@@ -275,6 +276,7 @@ type ThreadTurnProps = {
   running: boolean;
   /** What the assistant is doing; empty for a turn that cannot show it. */
   statusMessage: string;
+  statusTool?: string;
   isLatest: boolean;
   stale: boolean;
   name: string;
@@ -290,7 +292,7 @@ type ThreadTurnProps = {
  * newest answer does not draw the older turns (and their maps, tables and forms) again.
  */
 const ThreadTurn = React.memo(function ThreadTurn({
-  message, sameSender, entering, streaming, running, statusMessage, isLatest, stale,
+  message, sameSender, entering, streaming, running, statusMessage, statusTool, isLatest, stale,
   name, avatarUrl, locale, attachmentClient, onSend, onRetry,
 }: ThreadTurnProps) {
   const strings = getChatStrings();
@@ -378,7 +380,7 @@ const ThreadTurn = React.memo(function ThreadTurn({
           <div className="ar-answer-text ar-answer-narrative">{toolNarrative}</div>
         ) : null}
         {running && !hasText && !toolNarrative ? (
-          <ChatWorking>
+          <ChatWorking tool={statusTool}>
             <Shimmer as="span" duration={1.6} className="ar-working-text">{statusMessage || strings.thinking}</Shimmer>
           </ChatWorking>
         ) : null}
@@ -457,6 +459,8 @@ const ComposerArea = React.memo(function ComposerArea({
 }: ComposerAreaProps) {
   const strings = getChatStrings();
   const copy = widgetCopy();
+  // A case e-mail's link that did not open its conversation: one sentence, until the visitor writes.
+  const caseLinkProblem = React.useSyncExternalStore(subscribeCaseLinkNotice, caseLinkNotice, () => null);
   const attachments = useAttachmentDraft(attachmentClient, conversationKey);
   const [draft, setDraft] = React.useState("");
   const [preparing, setPreparing] = React.useState(false);
@@ -479,6 +483,11 @@ const ComposerArea = React.memo(function ComposerArea({
     <div className="ar-composer-area">
       {away && (
         <button type="button" className="ar-jump-latest" onClick={onJump}><ArrowDown aria-hidden="true" />{strings.latestMessages}</button>
+      )}
+      {caseLinkProblem && (
+        <div className="ar-alert ar-alert-note" role="status" data-testid="case-link-notice">
+          <span className="ar-alert-text">{copy.caseLink[caseLinkProblem]}</span>
+        </div>
       )}
       {errorText ? (
         <div className="ar-alert" role="alert">
@@ -508,7 +517,7 @@ const AUTO_SCROLL_MS = { smooth: 700, auto: 150 } as const;
 export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadFullProps>(
   ({ className, ...props }, ref) => {
     const runtime = useChatRuntime();
-    const { isRunning, statusMessage, humanHandling, error, sendMessage, cancel, attachmentClient, conversationKey } = runtime;
+    const { isRunning, statusMessage, statusTool, humanHandling, error, sendMessage, cancel, attachmentClient, conversationKey } = runtime;
     const messages = useStableMessages(runtime.messages);
     const strings = getChatStrings();
     const config = widgetConfig();
@@ -545,10 +554,10 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
     const runningRef = React.useRef(isRunning);
     runningRef.current = isRunning;
     const send = React.useCallback<SendMessage>(
-      (text, files) => (files ? sendRef.current(text, files) : sendRef.current(text)),
+      (text, files) => { clearCaseLinkNotice(); return files ? sendRef.current(text, files) : sendRef.current(text); },
       [],
     );
-    const sendText = React.useCallback((text: string) => { void sendRef.current(text); }, []);
+    const sendText = React.useCallback((text: string) => { clearCaseLinkNotice(); void sendRef.current(text); }, []);
     const onCancel = React.useCallback(() => cancelRef.current(), []);
     const retry = React.useCallback((messageId: string) => {
       const list = messagesRef.current;
@@ -705,6 +714,7 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
                   streaming={running && index === messages.length - 1}
                   running={running}
                   statusMessage={running && !message.text?.trim() ? statusMessage : ""}
+                  statusTool={running && !message.text?.trim() ? statusTool : ""}
                   isLatest={message.id === lastAssistantId}
                   stale={!!lastAssistantId && message.id !== lastAssistantId}
                   name={name}

@@ -1,4 +1,5 @@
 import type { TamboThreadMessage } from "@tambo-ai/react";
+import { getChatStrings } from "@/strings";
 import { getToolCallRequest } from "./get-tool-call-request";
 
 /**
@@ -16,9 +17,8 @@ export function getToolStatusMessage(
     return null;
   }
 
-  const toolCallMessage = isLoading
-    ? `Calling ${getToolCallRequest(message)?.toolName ?? "tool"}`
-    : `Called ${getToolCallRequest(message)?.toolName ?? "tool"}`;
+  // Never the tool's internal name ("Calling email_lead"): the widget's own copy, in the site's language.
+  const toolCallMessage = isLoading ? getChatStrings().thinking : getChatStrings().doneThinking;
   const toolStatusMessage = isLoading
     ? message.component?.statusMessage
     : message.component?.completionStatusMessage;

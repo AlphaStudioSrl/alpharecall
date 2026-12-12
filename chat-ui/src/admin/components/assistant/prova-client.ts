@@ -212,7 +212,10 @@ async function ensureVisitor(sig: Signature): Promise<string> {
   try {
     res = await fetchWithProofOfWork(`${base()}/visitor-register`, {
       method: "POST",
-      headers: headers(sig),
+      // X-AlphaRecall-Prova: for a logged-in admin the proxy marks this session as
+      // a test (owner, 2026-12-11): hidden from Messaggi, Contatti and the
+      // statistics, its bookings and requests are dry runs; it still counts in the plan.
+      headers: { ...headers(sig), "X-AlphaRecall-Prova": "1" },
       credentials: "same-origin",
       body: JSON.stringify({ anonymous: true }),
     }, { onChallenge: () => { challenged = true; } });
@@ -270,7 +273,7 @@ export async function askAssistant(text: string, conversationId: string | null, 
     controller.abort();
   }, PROVA_TIMEOUT_MS);
   // The proxy keeps waiting on the API after the browser gives up, and the
-  // API would answer, save the test in Messaggi and count it: name the turn
+  // API would answer and count it: name the turn
   // so "Ricomincia" stops it there too (lib/turn-cancel).
   const turnId = newTurnId();
   const stop = () => {

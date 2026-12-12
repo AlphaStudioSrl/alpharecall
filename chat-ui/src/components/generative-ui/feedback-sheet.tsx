@@ -3,6 +3,7 @@ import { ArrowUp, ThumbsDown, ThumbsUp } from "lucide-react";
 import { ChatSheet } from "@/components/chat/sheet";
 import { cardCopy } from "@/lib/card-copy";
 import { useAutoHeight, useSharedLayout } from "@/lib/card-motion";
+import { CardHead } from "./card-head";
 
 const ASKED_KEY = "alpharecall_feedback_sent";
 
@@ -189,15 +190,8 @@ export function FeedbackReceipt({ component }: {
   const vote: Vote | null = rating >= 4 ? "up" : rating > 0 && rating <= 2 ? "down" : null;
   return (
     <section className="ar-card ar-feedback-card ar-m-card" role="status">
-      <div className="ar-card-head">
-        {vote ? <Thumb vote={vote} /> : null}
-        <div className="ar-card-heading">
-          <h3 className="ar-card-title">{copy.feedbackThanks}</h3>
-          {component.description && !/grazie|thank/i.test(String(component.description))
-            ? <p className="ar-card-sub">{String(component.description)}</p>
-            : null}
-        </div>
-      </div>
+      <CardHead mark={vote ? <Thumb vote={vote} /> : undefined} title={copy.feedbackThanks}
+        sub={component.description && !/grazie|thank/i.test(String(component.description)) ? String(component.description) : null} />
     </section>
   );
 }

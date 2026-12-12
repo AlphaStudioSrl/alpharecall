@@ -1,5 +1,6 @@
 import * as React from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, CircleHelp } from "lucide-react";
+import { CardHead } from "./card-head";
 import { SafeMarkdown } from "@/components/safe-markdown";
 import { markdownComponents } from "@/components/tambo/markdown-components";
 import { cardCopy } from "@/lib/card-copy";
@@ -41,10 +42,7 @@ export function FaqListCard({ component }: FaqListCardProps) {
 
   return (
     <section className="ar-card ar-faqc ar-m-card" aria-label={title}>
-      <div className="ar-card-heading">
-        <h3 className="ar-card-title">{title}</h3>
-        <p className="ar-card-sub">{copy.faqCount(items.length)}</p>
-      </div>
+      <CardHead icon={CircleHelp} title={title} status={copy.faqCount(items.length)} />
       <ul className="ar-faqc-list" data-stagger="">
         {items.map((item, index) => {
           const expanded = open === index;

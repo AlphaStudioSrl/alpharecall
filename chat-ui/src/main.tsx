@@ -9,6 +9,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "@/app";
 import { expireWidgetStorage } from "@/lib/storage-expiry";
+import { openCaseLink } from "@/lib/case-link";
 import "@fontsource-variable/geist";
 import "@/index.css";
 import "@/widget-design.css";
@@ -22,5 +23,9 @@ if (root && !root.hasAttribute("data-ar-app")) {
   // Before anything reads it: what this browser keeps goes with the server's chats.
   expireWidgetStorage((window as any).AlphaRecallChat?.config?.storageRetentionDays);
   // The launcher's button stays until React's first commit replaces it.
-  ReactDOM.createRoot(root).render(<App />);
+  const start = () => ReactDOM.createRoot(root).render(<App />);
+  // Opened from a case e-mail (?alpharecall_case=<token>): the conversation is put in place first,
+  // because the app reads its visitor and its conversation once, when it starts.
+  const restBase = String((window as any).AlphaRecallChat?.restUrl || "").replace(/\/$/, "");
+  void openCaseLink(restBase).then(start, start);
 }

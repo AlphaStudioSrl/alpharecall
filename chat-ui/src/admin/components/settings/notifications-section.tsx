@@ -40,6 +40,7 @@ import {
 import { Info } from "lucide-react";
 import { PageHead, Group, Row, Toggle, SelectPill, IconButton, type Tone } from "@/admin/components/shared/kit";
 import { saveNotificationPreferences, useNotificationPreferences, type NotificationType } from "@/admin/lib/notification-preferences";
+import { TeamChatAlerts } from "./team-chat-alerts";
 import "./impostazioni.css";
 
 type EmailFlag = "email_notify_appointments" | "email_notify_submissions" | "email_notify_feedback";
@@ -318,6 +319,8 @@ export function NotificationsSection() {
         })}
       </div>
       <p className="ars-note"><Info aria-hidden="true" />{t("notifRules.scopeNote")}</p>
+
+      <TeamChatAlerts />
 
       <Group label={t("notifRules.reportsGroup")}>
         <Row

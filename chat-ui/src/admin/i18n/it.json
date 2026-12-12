@@ -280,7 +280,7 @@
       "placeholder": "Scrivi una domanda come un visitatore...",
       "truncated": "Il testo è stato accorciato a {max} caratteri.",
       "send": "Prova",
-      "disclosure": "Ogni prova è una conversazione vera: la trovi in Messaggi e conta nelle risposte del piano.",
+      "disclosure": "Le prove contano nelle risposte del piano.",
       "errorSession": "Non riesco ad aprire una chat di prova con il sito. Ricarica la pagina e riprova.",
       "errorQuota": "Hai raggiunto il limite di risposte del piano.",
       "errorChat": "{name} non ha risposto. Riprova tra poco.",
@@ -328,7 +328,6 @@
       "handoffNamed": "La chat è passata al team: {name} non risponde finché un operatore non la restituisce.",
       "handoffClosed": "Il team ha chiuso questa chat: l'assistente non risponde più qui. Ricomincia per aprirne una nuova.",
       "handoffClosedNamed": "Il team ha chiuso questa chat: {name} non risponde più qui. Ricomincia per aprirne una nuova.",
-      "openInInbox": "Apri in Messaggi",
       "errorExpired": "La sessione è scaduta: ricarica la pagina.",
       "errorUnreadable": "Non siamo riusciti a leggere la risposta di {name}. Riprova.",
       "reload": "Ricarica",
@@ -1359,6 +1358,71 @@
     "uncategorized": "Senza categoria"
   },
   "inboxPage": {
+    "case": {
+      "name": "Caso",
+      "label": "Caso {reference}",
+      "state": {
+        "new": "Nuovo",
+        "open": "Aperto",
+        "waiting_customer": "In attesa del cliente",
+        "resolved": "Risolto"
+      },
+      "mailMissing": "Nessun indirizzo e-mail: le risposte restano nella chat",
+      "mailBounced": "{email} non riceve le e-mail",
+      "owner": "Responsabile del caso",
+      "ownerNone": "Non assegnato",
+      "ownerMe": "Assegnato a te ({name})",
+      "ownerIs": "Assegnato a {name}",
+      "assign": "Assegna",
+      "upsellTitle": "Un responsabile per ogni caso",
+      "upsellBody": "Con il piano Business assegni ogni caso a una persona del team e trovi i filtri «I miei» e «Non assegnati».",
+      "upsellCta": "Vedi i piani",
+      "noteAdd": "Nota interna",
+      "noteAddShort": "Nota",
+      "noteTitle": "Nota interna",
+      "noteOnlyTeam": "La vede solo il team",
+      "noteHint": "La vede solo il team. Non viene inviata al cliente, né in chat né via e-mail.",
+      "notePlaceholder": "Scrivi una nota per il team...",
+      "noteSave": "Salva nota",
+      "replyChat": "Risposta in chat",
+      "replyChatNoMail": "Risposta in chat. Nessun indirizzo e-mail per questo caso.",
+      "replyEmail": "Risposta via e-mail a {email}",
+      "replyEmailFiles": "Gli allegati restano nella chat: l'e-mail porta solo il testo.",
+      "via": "Dove va la risposta",
+      "viaChat": "In chat",
+      "viaEmail": "Via e-mail",
+      "mail": {
+        "sent": "Inviata via e-mail a {email}",
+        "pending": "Invio dell'e-mail a {email} in corso",
+        "failed": "L'e-mail a {email} non è partita.",
+        "resend": "Invia di nuovo",
+        "resending": "Invio...",
+        "received": "Arrivata via e-mail",
+        "receivedOther": "Arrivata via e-mail da un altro indirizzo",
+        "receiptSent": "Ricevuta inviata a {email}",
+        "receiptPending": "Invio della ricevuta a {email} in corso",
+        "receiptFailed": "La ricevuta a {email} non è partita."
+      },
+      "filters": {
+        "label": "Casi",
+        "all": "Tutti i casi",
+        "me": "I miei",
+        "none": "Non assegnati",
+        "chipMe": "Casi: i miei",
+        "chipNone": "Casi: non assegnati",
+        "plan": "I miei e Non assegnati: piano Business"
+      },
+      "empty": {
+        "meTitle": "Nessun caso assegnato a te qui",
+        "noneTitle": "Nessun caso da assegnare qui",
+        "body": "Prova un'altra scheda o togli il filtro."
+      },
+      "errors": {
+        "note": "Non riesco a salvare la nota.",
+        "assign": "Non riesco ad assegnare il caso.",
+        "resend": "Non riesco a inviare di nuovo l'e-mail."
+      }
+    },
     "list": {
       "title": "Conversazioni",
       "contacts": "Contatti",
@@ -2434,9 +2498,6 @@
     "statusescalated": "In attesa di una persona del supporto",
     "statushandoff": "Con una persona del supporto",
     "statusclosed": "Chiusa",
-    "suggestionSetup": "Aiutami a configurare il widget",
-    "suggestionKnowledge": "Come aggiorno la knowledge base?",
-    "suggestionHuman": "Vorrei parlare con una persona",
     "errorHistory": "Non riusciamo a caricare la cronologia. Prova ad aggiornare.",
     "errorMessages": "Non riusciamo ad aggiornare i messaggi, ma la conversazione è ancora qui.",
     "errorSend": "La connessione si è interrotta. Aggiorna per vedere se il messaggio è arrivato, prima di rimandarlo.",
@@ -2448,8 +2509,6 @@
     "newConversation": "Nuova conversazione",
     "placeholder": "Scrivi un messaggio...",
     "send": "Invia",
-    "escalated": "Passata a una persona del supporto",
-    "adminJoined": "Una persona del supporto è entrata in chat",
     "threadClosed": "Questa conversazione è chiusa",
     "closeThread": "Chiudi la conversazione",
     "noThreads": "Ancora nessuna conversazione con il supporto",
@@ -2458,7 +2517,125 @@
     "thinking": "Sto analizzando le informazioni...",
     "previewReply": "Questa è un'anteprima: il supporto non è collegato.",
     "closedBanner": "Conversazione chiusa. Aprine una nuova per continuare.",
-    "escalatedBanner": "Abbiamo passato la tua richiesta a una persona del supporto: ti risponderà a breve."
+    "open": "Apri il supporto",
+    "openAttention": "Apri il supporto: c'è qualcosa da vedere",
+    "back": "Torna alla chat",
+    "errorServer": "Il supporto non è riuscito a rispondere.",
+    "statusLine": {
+      "ai": "Assistente AlphaRecall, risponde subito",
+      "waiting": "In attesa di una persona",
+      "waitingTime": "In attesa di una persona, {time}",
+      "human": "Con {name}, del supporto AlphaRecall",
+      "humanUnnamed": "Con una persona del supporto AlphaRecall",
+      "closed": "Conversazione chiusa"
+    },
+    "humanLabel": "{name}, supporto AlphaRecall",
+    "bellReply": "Il supporto ti ha risposto",
+    "bellReplyFrom": "{name} ha risposto alla tua richiesta di assistenza.",
+    "bellReplyText": "Una persona ha risposto alla tua richiesta di assistenza.",
+    "context": {
+      "title": "Sei in {section}",
+      "pages": "{n} pagine lette",
+      "plan": "piano {plan}",
+      "replies": "{used} di {limit} risposte usate"
+    },
+    "issue": {
+      "sync_failed": "L'ultima sincronizzazione del sito non è riuscita. L'assistente risponde ancora con i contenuti letti il {date}.",
+      "sync_failed_first": "L'ultima sincronizzazione del sito non è riuscita.",
+      "never_synced": "Il sito non è ancora stato letto: l'assistente non conosce i tuoi contenuti.",
+      "sync_stale": "L'ultima sincronizzazione riuscita è di {days} giorni fa.",
+      "replies_low": "Hai usato {used} risposte su {limit}: ne restano {left}.",
+      "replies_exhausted": "Le risposte incluse nel piano sono finite: il widget resta nascosto fino al rinnovo o a un piano superiore.",
+      "trial_ended": "La prova gratuita è finita: il widget resta nascosto finché non scegli un piano.",
+      "calendar_disconnected": "Il collegamento con Google Calendar va rifatto.",
+      "widget_off": "Il widget è spento: sul sito non compare.",
+      "widget_test_mode": "Il widget è in modalità Test: lo vedono solo gli utenti scelti."
+    },
+    "action": {
+      "resync": {
+        "title": "Risincronizzo il sito adesso?",
+        "sub": "Rileggo le pagine del sito. Intanto puoi continuare a lavorare.",
+        "confirm": "Sì, risincronizza"
+      },
+      "open_plan": {
+        "title": "Piani e risposte incluse",
+        "sub": "Il piano si cambia in Impostazioni, Piano.",
+        "confirm": "Apri Piano"
+      },
+      "open_calendar": {
+        "title": "Google Calendar",
+        "sub": "Il collegamento si rifà in Impostazioni, Avanzate.",
+        "confirm": "Apri Avanzate"
+      },
+      "open_widget": {
+        "title": "Chi vede il widget",
+        "sub": "Si sceglie in Personalizzazione.",
+        "confirm": "Apri Personalizzazione"
+      },
+      "open_content": {
+        "title": "Contenuti letti dal sito",
+        "sub": "Li trovi in Addestramento, Contenuti.",
+        "confirm": "Apri Contenuti"
+      },
+      "notNow": "Non ora",
+      "starting": "Avvio la sincronizzazione...",
+      "running": "Sto rileggendo il sito...",
+      "progress": "{done} di {total} pagine",
+      "done": "Sincronizzazione riuscita",
+      "donePages": "Sincronizzazione riuscita: {n} pagine lette",
+      "failed": "La sincronizzazione non è riuscita",
+      "failedSub": "Puoi riprovare, oppure passo la richiesta a una persona.",
+      "retry": "Riprova",
+      "askTeam": "Chiedi al team",
+      "askTeamMessage": "La sincronizzazione non riesce, vorrei parlare con una persona",
+      "opened": "Pagina aperta qui accanto",
+      "statusDone": "Fatto",
+      "statusFailed": "Non riuscita"
+    },
+    "suggest": {
+      "human": "Vorrei parlare con una persona",
+      "state": {
+        "sync": "Perché la sincronizzazione non è riuscita?",
+        "replies": "Cosa succede quando finiscono le risposte?",
+        "calendar": "Come ricollego Google Calendar?",
+        "widget": "Perché il widget non compare sul sito?"
+      },
+      "oggi": {
+        "1": "Cosa mostra la pagina Oggi?",
+        "2": "Perché il widget non compare sul sito?",
+        "3": "Come provo l'assistente prima di pubblicarlo?"
+      },
+      "inbox": {
+        "1": "Come rispondo io a una chat?",
+        "2": "Come restituisco una chat all'assistente?",
+        "3": "Dove trovo i contatti raccolti?"
+      },
+      "richieste": {
+        "1": "Dove vedo le prenotazioni?",
+        "2": "Come collego Google Calendar?",
+        "3": "Cosa trovo nel Registro strumenti?"
+      },
+      "statistiche": {
+        "1": "Come leggo le statistiche?",
+        "2": "Cosa sono le domande senza risposta?",
+        "3": "Come miglioro le risposte dell'assistente?"
+      },
+      "assistente": {
+        "1": "Come escludo una pagina?",
+        "2": "Ogni quanto viene riletto il sito?",
+        "3": "Come aggiungo una domanda frequente?"
+      },
+      "widget": {
+        "1": "Come cambio i colori del widget?",
+        "2": "Come sposto il pulsante della chat?",
+        "3": "Chi vede il widget in modalità Test?"
+      },
+      "impostazioni": {
+        "1": "Come cambio piano?",
+        "2": "Come aggiungo un collaboratore?",
+        "3": "Come ricevo gli avvisi via email?"
+      }
+    }
   },
   "theme": {
     "light": "Chiaro",
@@ -3023,6 +3200,16 @@
     "restart": "Ricomincia"
   },
   "planPage": {
+    "advantage": {
+      "timesReplies": "{times} volte le risposte di adesso",
+      "fromTrial": "{replies} risposte ogni mese, non {trial} in tutto",
+      "lessPerMonth": "{amount} in meno al mese rispetto ad adesso",
+      "lessPerYear": "{amount} in meno all'anno rispetto ad adesso",
+      "sameYearly": "Stesso piano, {amount} in meno all'anno"
+    },
+    "yearlySaves": "-{pct}%",
+    "yearlySavesLabel": "Con la fatturazione annuale risparmi fino al {pct}%",
+    "savesPerYear": "Risparmi {amount} all'anno",
     "trialDays": "prova, ancora {days} giorni",
     "trialDaysOne": "prova, ancora 1 giorno",
     "endsOn": "finisce il {date}",
@@ -3315,5 +3502,106 @@
       "update": "Aggiornamento: {done} di {total}",
       "erase": "Cancellazione dati: {done} di {total}"
     }
+  },
+  "teamAlerts": {
+    "group": "Avvisi in chat al team",
+    "soon": "In arrivo",
+    "soonBody": "Presto il team potrà ricevere un messaggio su Telegram o Slack quando serve una persona.",
+    "groupHint": "Un messaggio su Telegram o Slack quando serve una persona, con il link per aprire la richiesta.",
+    "telegram": "Telegram",
+    "slack": "Slack",
+    "loadFailed": "Non riesco a leggere gli avvisi in chat.",
+    "retry": "Riprova",
+    "planTitle": "Gli avvisi su Telegram e Slack sono inclusi nel piano Business",
+    "planBody": "Con Business il team riceve un messaggio in chat appena un visitatore chiede una persona, lascia una richiesta o prenota.",
+    "planKept": "Finché il sito non è su Business nessun avviso parte, anche se una chat è già collegata.",
+    "planCta": "Passa a Business",
+    "telegramUnavailable": "Non ancora attivo: il bot di AlphaRecall per Telegram non è stato acceso su questo servizio. Appena lo è, qui compare il pulsante per collegarlo.",
+    "telegramIdle": "Ricevi gli avvisi in una chat privata o in un gruppo Telegram del team.",
+    "slackIdle": "Ricevi gli avvisi in un canale Slack del team.",
+    "waiting": "In attesa di Telegram: premi Avvia nella chat con il bot.",
+    "connectedTo": "Collegato a {target}.",
+    "connected": "Collegato.",
+    "paused": "Avvisi in pausa.",
+    "pausedPlan": "Avvisi fermi: il piano attuale non li include.",
+    "reasonStopped": "Qualcuno ha scritto /stop nella chat: gli avvisi sono fermi. Collega di nuovo Telegram per riprenderli.",
+    "reasonGoneTelegram": "Il bot è stato rimosso o bloccato nella chat: gli avvisi sono fermi. Collega di nuovo Telegram.",
+    "reasonGoneSlack": "Il webhook non esiste più o il canale è archiviato: gli avvisi sono fermi. Incolla un nuovo webhook.",
+    "lastError": "Ultimo invio non riuscito: {error}",
+    "connect": "Collega",
+    "reconnect": "Collega di nuovo",
+    "configure": "Configura",
+    "enableFor": "Avvisi su {channel}",
+    "connectTitle": "Collega Telegram",
+    "connectBody": "Apri Telegram e premi Avvia: la chat da cui lo fai riceverà gli avvisi. Per un gruppo del team, aggiungi il bot al gruppo.",
+    "connectOpen": "Apri Telegram",
+    "connectGroup": "Aggiungi a un gruppo",
+    "connectWaiting": "Aspetto che tu prema Avvia. Questa finestra si aggiorna da sola.",
+    "connectExpires": "Il collegamento vale 15 minuti e funziona una volta sola.",
+    "connectExpired": "Il collegamento è scaduto. Creane uno nuovo.",
+    "connectNew": "Nuovo collegamento",
+    "connectFailed": "Non riesco a creare il collegamento a Telegram.",
+    "connectedToast": "Telegram collegato: gli avvisi arrivano in {target}.",
+    "connectedToastPlain": "Telegram collegato.",
+    "settingsTitle": "Avvisi su {channel}",
+    "settingsDesc": "Scegli di cosa avvisare il team e cosa scrivere nel messaggio.",
+    "slackSetupDesc": "In Slack crea un webhook in arrivo per il canale del team e incolla qui il suo indirizzo.",
+    "webhookLabel": "Indirizzo del webhook",
+    "webhookPlaceholder": "https://hooks.slack.com/services/...",
+    "webhookSaved": "Salvato: {hint}. Incollane uno nuovo solo per cambiarlo.",
+    "webhookHelp": "Inizia con https://hooks.slack.com/services/. Lo conserviamo cifrato e non lo mostriamo più.",
+    "webhookInvalid": "L'indirizzo deve iniziare con https://hooks.slack.com/services/",
+    "eventsLabel": "Avvisa per",
+    "eventsNone": "Scegli almeno un tipo di avviso.",
+    "events": {
+      "escalation.created": "Un visitatore chiede di parlare con una persona",
+      "contact.created": "Richieste di contatto",
+      "appointment.created": "Prenotazioni",
+      "lead.created": "Nuovi contatti",
+      "case.customer_replied": "Risposte dei clienti via e-mail"
+    },
+    "detailsLabel": "Scrivi nome, e-mail e telefono nel messaggio",
+    "detailsHint": "Spento, l'avviso dice solo cosa è arrivato e porta alla richiesta in WordPress. Acceso, i dati del visitatore passano anche da {channel}.",
+    "reminderLabel": "Promemoria se nessuno risponde",
+    "reminderHint": "Un solo secondo avviso, solo se nessuno ha preso in carico la conversazione. 0 per non mandarlo.",
+    "reminderUnit": "minuti",
+    "test": "Invia messaggio di prova",
+    "testSent": "Messaggio di prova inviato: controlla la chat.",
+    "testFailed": "Il messaggio di prova non è partito.",
+    "disconnect": "Scollega",
+    "disconnected": "{channel} scollegato.",
+    "disconnectFailed": "Non sono riuscito a scollegare {channel}.",
+    "save": "Salva",
+    "saved": "Avvisi salvati.",
+    "saveFailed": "Non sono riuscito a salvare gli avvisi.",
+    "planRequired": "Gli avvisi in chat sono inclusi nel piano Business.",
+    "failedTitle": "Avvisi non arrivati",
+    "failedRetrying": "nuovo tentativo in corso",
+    "failedGaveUp": "non inviato",
+    "slackConnect": "Collega Slack",
+    "slackUseWebhook": "Usa un webhook",
+    "waitingSlack": "In attesa di Slack: consenti l'accesso nella pagina che hai aperto.",
+    "slackConnectTitle": "Collega Slack",
+    "slackConnectBody": "Apri Slack, scegli lo spazio di lavoro del team e consenti l'accesso. Poi torna qui per scegliere il canale.",
+    "slackConnectOpen": "Apri Slack",
+    "slackConnectWaiting": "Aspetto il consenso da Slack. Questa finestra si aggiorna da sola.",
+    "slackConnectExpires": "Il collegamento vale 10 minuti.",
+    "slackConnectFailed": "Non riesco ad aprire il collegamento a Slack.",
+    "slackConnectedToast": "Slack collegato: gli avvisi arrivano in {target}.",
+    "slackConnectedToastPlain": "Slack collegato.",
+    "slackChooseToast": "Slack collegato. Ora scegli il canale.",
+    "slackNeedsChannel": "Collegato a {workspace}. Scegli il canale in cui ricevere gli avvisi.",
+    "slackNeedsChannelPlain": "Slack è collegato. Scegli il canale in cui ricevere gli avvisi.",
+    "chooseChannel": "Scegli il canale",
+    "connectedToIn": "Collegato a {target} ({workspace}).",
+    "reasonGoneSlackApp": "L'app è stata rimossa dallo spazio di lavoro di Slack: gli avvisi sono fermi. Collega di nuovo Slack.",
+    "channelLabel": "Canale",
+    "channelPlaceholder": "Scegli un canale",
+    "channelPrivate": "privato",
+    "channelHelp": "Qui compaiono solo i canali in cui hai aggiunto l'app. In Slack: apri il canale, Integrazioni, Aggiungi un'app.",
+    "channelNone": "L'app non è ancora in nessun canale. In Slack apri il canale, Integrazioni, Aggiungi un'app. Poi premi Aggiorna.",
+    "channelRefresh": "Aggiorna",
+    "channelLoadFailed": "Non riesco a leggere i canali di Slack. Premi Aggiorna per riprovare.",
+    "channelMissing": "Scegli il canale in cui ricevere gli avvisi."
   }
 }

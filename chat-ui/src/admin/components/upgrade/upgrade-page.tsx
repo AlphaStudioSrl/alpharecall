@@ -21,6 +21,7 @@ import { interpolate, plural } from "@/admin/lib/i18n";
 import { toast } from "sonner";
 import { PageHead, Tag, Group, Row } from "@/admin/components/shared/kit";
 import { pricingQuotaCopy } from "./pricing-copy";
+import { bestYearlySavingPercent, money, planAdvantage, yearlySaving } from "./plan-advantage";
 import "../settings/impostazioni.css";
 
 function isSafeUrl(url: unknown): url is string {
@@ -506,6 +507,8 @@ export function UpgradePage() {
     }
   }
 
+  const bestSaving = bestYearlySavingPercent(billingPlans);
+
   // Trial days remaining
   const trialDays = sub?.tier === activeTier && sub?.trial_end && !sub.trial_expired
     ? Math.ceil((new Date(sub.trial_end).getTime() - Date.now()) / 86400000)
@@ -612,7 +615,7 @@ export function UpgradePage() {
 
       <section className="ark-group" aria-labelledby="ar-plans-title" data-tour="upgrade-plans">
         <div className="ars-plans-head">
-          <h2 id="ar-plans-title" className="ark-lbl">{t("planPage.plans")}</h2>
+          <h2 id="ar-plans-title" className="ark-section-title">{t("planPage.plans")}</h2>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="ars-rule-link" aria-expanded={showAllFeatures} onClick={() => setShowAllFeatures((v) => !v)}>
               {showAllFeatures ? t("planPage.fewerFeatures") : t("planPage.allFeatures")}
@@ -621,6 +624,12 @@ export function UpgradePage() {
               {(["month", "year"] as const).map((interval) => (
                 <button key={interval} type="button" aria-pressed={billingInterval === interval} onClick={() => setBillingInterval(interval)}>
                   {t(interval === "month" ? "billing.monthly" : "billing.yearly")}
+                  {interval === "year" && bestSaving > 0 && (
+                    <span className="ars-interval-save" title={t("planPage.yearlySavesLabel").replace("{pct}", String(bestSaving))}>
+                      <span aria-hidden="true">{t("planPage.yearlySaves").replace("{pct}", String(bestSaving))}</span>
+                      <span className="sr-only">{t("planPage.yearlySavesLabel").replace("{pct}", String(bestSaving))}</span>
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -663,6 +672,12 @@ export function UpgradePage() {
               plan.tier === "free";
             const quiet = isCurrentPurchase || trialRedeemed || plan.tier === "free";
             const features = showAllFeatures ? plan.features : plan.features.slice(0, 4);
+            // What this plan gives compared with the one in use, and what yearly billing saves: computed
+            // from the API's figures (plan-advantage.ts), so a price change needs no new text.
+            const advantage = planAdvantage(t, { current: activeTier, target: plan.tier, interval: billingInterval,
+              currentInterval: sub?.billing_interval, plans: billingPlans, lang });
+            const saving = billingInterval === "year" && !isCurrentTier ? yearlySaving(billingPlans, plan.tier) : null;
+            const gains = [advantage, saving && t("planPage.savesPerYear").replace("{amount}", money(saving.cents, saving.currency, lang))].filter(Boolean);
 
             return (
               <div
@@ -678,6 +693,7 @@ export function UpgradePage() {
                     {isCurrentTier && <Tag>{t("planPage.current")}</Tag>}
                     {isFeatured && <Tag tone="accent">{t("plans.popular")}</Tag>}
                   </div>
+                  {gains.length > 0 && <span className="ars-plan-gain">{gains.join(" · ")}</span>}
                   <span className="ars-plan-feat">{features.join(" · ")}</span>
                   {isCurrentTier && sub && (
                     <>

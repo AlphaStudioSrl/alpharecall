@@ -2,6 +2,7 @@ import * as React from "react";
 import { CalendarDays, CalendarCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { ChatSheet } from "@/components/chat/sheet";
 import { cardCopy, cardLocale } from "@/lib/card-copy";
+import { CardHead } from "./card-head";
 import { moveRadioFocus, radioTabIndex } from "./radio-keys";
 
 type Slot = { start: string; end: string };
@@ -141,7 +142,8 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
   const pageDays = days.slice(page * DAYS_PER_PAGE, page * DAYS_PER_PAGE + DAYS_PER_PAGE);
   const pages = Math.ceil(days.length / DAYS_PER_PAGE);
   const reason = component.reason ? copy.bookingReasons[component.reason] : "";
-  const summary = [minutes ? copy.bookingMinutes(minutes) : "", copy.bookingFreeSlots(total)].filter(Boolean).join(" · ");
+  // How many are free stands on the right of the header; the line under the title keeps the duration.
+  const summary = minutes ? copy.bookingMinutes(minutes) : "";
   const shortLabel = (d: Day) => `${d.short.toLocaleLowerCase(cardLocale())} ${d.number}`;
 
   const openAt = (index: number) => {
@@ -169,13 +171,7 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
   if (confirmed) {
     return (
       <section className="ar-card ar-booking-card" data-state="confirmed" role="status">
-        <div className="ar-card-head">
-          <CalendarCheck aria-hidden="true" className="ar-card-icon" />
-          <div className="ar-card-heading">
-            <h3 className="ar-card-title">{copy.bookingRequested(confirmed.day.label, confirmed.slot.time)}</h3>
-            <p className="ar-card-sub">{copy.bookingRequestedSub}</p>
-          </div>
-        </div>
+        <CardHead icon={CalendarCheck} title={copy.bookingRequested(confirmed.day.label, confirmed.slot.time)} sub={copy.bookingRequestedSub} />
       </section>
     );
   }
@@ -183,13 +179,7 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
   return (
     <>
       <section className="ar-card ar-booking-card" aria-label={copy.bookingTitle}>
-        <div className="ar-card-head">
-          <CalendarDays aria-hidden="true" className="ar-card-icon" />
-          <div className="ar-card-heading">
-            <h3 className="ar-card-title">{copy.bookingTitle}</h3>
-            <p className="ar-card-sub">{summary}</p>
-          </div>
-        </div>
+        <CardHead icon={CalendarDays} title={copy.bookingTitle} sub={summary} status={copy.statusFree(total)} />
         {reason ? <p className="ar-card-text">{reason}</p> : null}
         <div className="ar-days" role="group" aria-label={copy.bookingDays}>
           {days.slice(0, DAYS_PER_PAGE).map((d, index) => (

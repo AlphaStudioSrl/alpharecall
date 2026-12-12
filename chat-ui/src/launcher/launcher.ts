@@ -8,7 +8,9 @@
  * src/main.tsx) and its full assets/css/chat.css only when it is wanted:
  *
  * - right away when the chat must be on screen at load: the chat was left open
- *   (restored after a reload) or the page has a slot (data-alpharecall-dock);
+ *   (restored after a reload), the page has a slot (data-alpharecall-dock), or
+ *   the page was opened from a case e-mail (?alpharecall_case=<token>: the app
+ *   exchanges the token and opens on that conversation, lib/case-link.ts);
  * - shortly before the invite (config.autoOpenDelay) is due, when it can show and the visitor has
  *   moved, scrolled, touched or typed (a page nobody uses never runs the app);
  * - on the visitor's first sign of interest in the launcher (pointer over it,
@@ -29,6 +31,7 @@
  * page cacheable; a prefetch of the app asks for none either (lib/chat-session).
  */
 import { findVisibleDockSlot } from "@/lib/dock-slot-find";
+import { caseLinkParam } from "@/lib/case-link-token";
 import { getGatedItem } from "@/lib/consent-storage";
 import { chatStateKey } from "@/lib/storage-expiry";
 import { contrastColor } from "@/lib/brand-color";
@@ -539,8 +542,13 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
   // A slot hidden at this breakpoint counts as no slot, as in the app. If the
   // app fails to load (blocked, a network error), the button comes back so a
   // click can try again.
-  const eager = savedChatOpen() ? "restore" : findVisibleDockSlot() ? "dock" : null;
+  const eager = caseLinkParam() !== null ? "case-link" : savedChatOpen() ? "restore" : findVisibleDockSlot() ? "dock" : null;
   if (eager) {
+    if (eager === "case-link") {
+      // The link asks for the chat as a click does: the app opens it once the token is exchanged.
+      boot.open = true;
+      boot.openedBy = "launcher";
+    }
     const unpad = eager === "restore" ? padPageForRestoredPanel(config) : null;
     void loadApp(eager).then(() => {
       if (pending) return;

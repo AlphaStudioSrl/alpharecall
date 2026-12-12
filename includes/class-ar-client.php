@@ -548,6 +548,17 @@ class AlphaRecall_Client
         return $this->request("GET", "/support/{$tenant_id}/threads/{$thread_id}/messages{$qs}", null, $headers);
     }
 
+    /** @param array{widget_enabled: bool, widget_mode: string} $widget what only WordPress knows of the widget */
+    public function support_state(int $tenant_id, array $widget): array|WP_Error
+    {
+        $headers = $this->tenant_headers($tenant_id);
+        $qs = http_build_query([
+            "widget_enabled" => !empty($widget["widget_enabled"]) ? "true" : "false",
+            "widget_mode" => (string) ($widget["widget_mode"] ?? "production"),
+        ]);
+        return $this->request("GET", "/support/{$tenant_id}/state?{$qs}", null, $headers);
+    }
+
     public function close_support_thread(int $tenant_id, int $thread_id): array|WP_Error
     {
         $headers = $this->tenant_headers($tenant_id);
@@ -931,6 +942,24 @@ class AlphaRecall_Client
         return $this->request("POST", "/tenants/{$tenant_id}/integrations/woocommerce/events", $payload, $this->tenant_headers($tenant_id));
     }
 
+    /** Staff alerts on Telegram and Slack (Impostazioni > Notifiche): the tenant's /staff-alerts endpoints. */
+    public function staff_alerts(int $tenant_id, string $method, string $path = "", ?array $body = null): array|WP_Error
+    {
+        return $this->request($method, "/tenants/{$tenant_id}/staff-alerts" . $path, $body, $this->tenant_headers($tenant_id));
+    }
+
+    /** Support cases of the tenant (Messaggi): $path starts with "/" or "?". */
+    public function cases(int $tenant_id, string $method, string $path = "", ?array $body = null): array|WP_Error
+    {
+        return $this->request($method, "/tenants/{$tenant_id}/cases" . $path, $body, $this->tenant_headers($tenant_id));
+    }
+
+    /** The link in a case e-mail: the conversation it opens and a visitor session for it. */
+    public function visitor_case_link(int $tenant_id, string $token, array $extra_headers = []): array|WP_Error
+    {
+        return $this->request("POST", "/chat/{$tenant_id}/visitor/case-link", ["token" => $token], array_merge($this->tenant_headers($tenant_id), $extra_headers));
+    }
+
     public function send_weekly_report_test(int $tenant_id): array|WP_Error
     {
         $headers = $this->tenant_headers($tenant_id);
@@ -1224,6 +1253,13 @@ class AlphaRecall_Client
     {
         $headers = $this->tenant_headers($tenant_id);
         return $this->request("PUT", "/tenants/{$tenant_id}/prompt/tenant", $payload, $headers);
+    }
+
+    /** The widget colors from the site, checked by a model (POST /tenants/{id}/branding/palette). */
+    public function brand_palette(int $tenant_id, array $payload): array|WP_Error
+    {
+        $headers = $this->tenant_headers($tenant_id);
+        return $this->request_with_timeout("POST", "/tenants/{$tenant_id}/branding/palette", $payload, $headers, 25);
     }
 
     public function generate_persona(int $tenant_id): array|WP_Error

@@ -36,7 +36,6 @@
   flex-direction: column;
   gap: 8px;
 }
-#alpharecall-admin-app .ar-stats-intro .ark-lbl { font-weight: 400; }
 #alpharecall-admin-app .ar-stats-headline {
   font-size: 30px;
   font-weight: 600;

@@ -1,7 +1,11 @@
 import { useRef, useEffect, useState } from "react";
 import { useApp } from "@/admin/app-context";
 import { ArrowDown, Loader2 } from "lucide-react";
-import { ChatComposer, ChatIdentity, ChatSuggestions, ChatWelcome } from "@/components/chat/presentation";
+import { ChatComposer, ChatIdentity, ChatWorking } from "@/components/chat/presentation";
+import { interpolate } from "@/admin/lib/i18n";
+import type { SupportActionId, SupportState } from "@/admin/lib/support-state";
+import { SupportActionCard, type SupportActionRunner } from "./support-action-card";
+import { SupportOpening, type SupportPlace } from "./support-opening";
 import { SafeMarkdown } from "@/components/safe-markdown";
 import { markdownComponents } from "@/components/tambo/markdown-components";
 import type { SupportMessage } from "@/admin/hooks/use-support-chat";
@@ -19,10 +23,15 @@ interface SupportChatProps {
   onSend: (content: string, attachments?: ChatAttachment[]) => void;
   onNewThread: () => void;
   attachmentClient?: AttachmentClient;
+  /** The action the answer that just streamed proposed, before its saved message is read. */
+  proposedAction?: SupportActionId | null;
+  place: SupportPlace;
+  state: SupportState | null;
+  runner: SupportActionRunner;
 }
 
 export function SupportChat({ messages, streamingText, sending, loading, threadStatus,
-  draft, onDraftChange, onSend, onNewThread, attachmentClient }: SupportChatProps) {
+  draft, onDraftChange, onSend, onNewThread, attachmentClient, proposedAction, place, state, runner }: SupportChatProps) {
   const { t, lang } = useApp();
   const attachments = useAttachmentDraft(attachmentClient, undefined, lang);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -46,14 +55,14 @@ export function SupportChat({ messages, streamingText, sending, loading, threadS
     attachments.clearSent();
   };
   const isClosed = threadStatus === "closed";
+  // One card: the newest answer's. An older proposal is history, not a button.
+  const carded = isClosed ? undefined : [...messages].reverse().find((message) => message.role !== "user" && message.role !== "system");
+  const cardFor = carded?.action ? carded.id : null;
 
   return (
     <>
-      {threadStatus === "escalated" || threadStatus === "handoff" || isClosed ? (
-        <div className="ar-support-notice" role="status">
-          {t(isClosed ? "support.closedBanner" : threadStatus === "handoff" ? "support.adminJoined" : "support.escalatedBanner")}
-        </div>
-      ) : null}
+      {/* Waiting and "with a person" are the header's status line; only the end needs saying here. */}
+      {isClosed ? <div className="ar-support-notice" role="status">{t("support.closedBanner")}</div> : null}
       <div ref={viewportRef} className="ar-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
         role="log" aria-label={t("support.transcript")} aria-busy={loading || sending}
         onScroll={(event) => {
@@ -64,20 +73,24 @@ export function SupportChat({ messages, streamingText, sending, loading, threadS
         {loading && messages.length === 0 ? (
           <div className="ar-support-loading" role="status"><Loader2 className="size-4 animate-spin" />{t("support.loading")}</div>
         ) : messages.length === 0 && !sending ? (
-          <>
-            <ChatWelcome title={t("support.emptyTitle")} subtitle={t("support.startChat")} />
-            {!isClosed && <ChatSuggestions questions={[t("support.suggestionSetup"), t("support.suggestionKnowledge"), t("support.suggestionHuman")]}
-              onPick={send} disabled={sending || loading} />}
-          </>
-        ) : messages.map((message) => <SupportMessageBubble key={message.id} message={message} attachmentClient={attachmentClient} />)}
+          isClosed ? null : <SupportOpening place={place} state={state} runner={runner} onPick={send} disabled={sending || loading} />
+        ) : messages.map((message) => (
+          <SupportMessageBubble key={message.id} message={message} attachmentClient={attachmentClient}>
+            {message.id === cardFor && message.action && !sending
+              ? <SupportActionCard action={message.action} runner={runner} onAskTeam={send} /> : null}
+          </SupportMessageBubble>
+        ))}
         {(streamingText || sending) && (
           <div className="ar-support-message ar-msg-group">
             <ChatIdentity name={t("support.assistantName")} />
             <div className="ar-support-message-content text-sm">
               {streamingText ? <SafeMarkdown components={markdownComponents}>{streamingText}</SafeMarkdown>
-                : <span className="text-muted-foreground" role="status">{t("support.thinking")}</span>}
+                : <ChatWorking>{t("support.thinking")}</ChatWorking>}
             </div>
           </div>
+        )}
+        {proposedAction && !sending && !cardFor && !isClosed && (
+          <div className="ar-support-message"><SupportActionCard action={proposedAction} runner={runner} onAskTeam={send} /></div>
         )}
       </div>
       <div className="ar-composer-area mx-auto mt-auto flex w-full max-w-3xl flex-col gap-2"
@@ -96,7 +109,9 @@ export function SupportChat({ messages, streamingText, sending, loading, threadS
   );
 }
 
-function SupportMessageBubble({ message, attachmentClient }: { message: SupportMessage; attachmentClient?: AttachmentClient }) {
+function SupportMessageBubble({ message, attachmentClient, children }: {
+  message: SupportMessage; attachmentClient?: AttachmentClient; children?: React.ReactNode;
+}) {
   const { t, lang } = useApp();
   if (message.role === "system") return <p className="ar-support-system">{message.content}</p>;
   if (message.role === "user") return (
@@ -107,11 +122,13 @@ function SupportMessageBubble({ message, attachmentClient }: { message: SupportM
   );
   return (
     <div className="ar-support-message ar-msg-group">
-      <ChatIdentity human={message.role === "human"} name={t(message.role === "human" ? "support.humanName" : "support.assistantName")} />
+      <ChatIdentity human={message.role === "human"} name={message.role !== "human" ? t("support.assistantName")
+        : message.name ? interpolate(t("support.humanLabel"), { name: message.name }) : t("support.humanName")} />
       <div className="ar-support-message-content text-sm">
         <MessageAttachments files={message.attachments} client={attachmentClient} locale={lang} />
         <SafeMarkdown components={markdownComponents}>{message.content}</SafeMarkdown>
       </div>
+      {children}
     </div>
   );
 }

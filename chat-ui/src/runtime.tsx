@@ -91,6 +91,8 @@ type ChatRuntimeContextValue = {
   messages: RuntimeMessage[];
   isRunning: boolean;
   statusMessage: string;
+  /** The tool the running step is using ("" while the model only thinks): the live line draws its icon. */
+  statusTool: string;
   humanHandling: boolean;
   /**
    * The thread's raw status from the backend: "open" (the AI answers),
@@ -355,10 +357,10 @@ const withAssistantToolCall = (
       props: prevComponent?.props ?? {},
       toolCallRequest,
       ...(phase === "loading"
-        ? { statusMessage: prevComponent?.statusMessage ?? `Calling ${toolName}` }
+        ? { statusMessage: prevComponent?.statusMessage ?? toolStatusMessage([toolName]) }
         : {
             completionStatusMessage:
-              prevComponent?.completionStatusMessage ?? `Called ${toolName}`,
+              prevComponent?.completionStatusMessage ?? getChatStrings().doneThinking,
           }),
     },
   };
@@ -622,11 +624,12 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
   );
 
   const setThreadStage = React.useCallback(
-    (threadId: string, generationStage: GenerationStage, statusMessage = "") => {
+    (threadId: string, generationStage: GenerationStage, statusMessage = "", statusTool = "") => {
       updateThread(threadId, (thread) => ({
         ...thread,
         generationStage,
         statusMessage,
+        statusTool,
       }));
     },
     [updateThread]
@@ -1355,7 +1358,8 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
                       setThreadStage(
                         targetThreadId,
                         GenerationStage.STREAMING_RESPONSE,
-                        streamStatusLabel(parsed?.label) || toolStatusMessage(toolNames)
+                        streamStatusLabel(parsed?.label) || toolStatusMessage(toolNames),
+                        toolName
                       );
                       setAssistantToolCall(toolName, "loading");
                       return false;
@@ -1925,6 +1929,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       messages: runtimeMessages,
       isRunning,
       statusMessage: currentThread.statusMessage || getChatStrings().thinking,
+      statusTool: isRunning ? String((currentThread as { statusTool?: string }).statusTool || "") : "",
       humanHandling: ["handoff", "escalated", "closed"].includes(String(currentThread.metadata?.chat_status || "")),
       chatStatus: currentThread.metadata?.chat_status ? String(currentThread.metadata.chat_status) : null,
       handoffContact: currentThread.metadata?.handoff_contact ? String(currentThread.metadata.handoff_contact) : null,
@@ -1941,7 +1946,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       forgetConversation,
       forgetVisitor,
     }),
-    [appendHumanMessage, attachmentClient, cancelCurrent, forgetConversation, forgetVisitor, clearConversation, currentThread.id, currentThread.statusMessage, currentThread.metadata?.chat_status, currentThread.metadata?.handoff_contact, currentThread.messages, isRunning, runtimeError, runtimeMessages, sendMessage, setConversationStatus]
+    [appendHumanMessage, attachmentClient, cancelCurrent, forgetConversation, forgetVisitor, clearConversation, currentThread.id, currentThread.statusMessage, (currentThread as { statusTool?: string }).statusTool, currentThread.metadata?.chat_status, currentThread.metadata?.handoff_contact, currentThread.messages, isRunning, runtimeError, runtimeMessages, sendMessage, setConversationStatus]
   );
 
   const threads = React.useMemo(() => {

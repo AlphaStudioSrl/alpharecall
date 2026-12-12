@@ -414,7 +414,7 @@ export function transcript(thread: ChatThread, messages: ChatMessage[], t: TFunc
 }
 
 /** Writes `thread=` or `visitor=` on the address so a reload or a copied link reopens it. */
-export function syncParam(key: "thread" | "visitor" | "operator", id: number | null) {
+export function syncParam(key: "thread" | "visitor" | "operator" | "owner", id: number | string | null) {
   try {
     const url = new URL(window.location.href);
     if (id === null) url.searchParams.delete(key);

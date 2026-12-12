@@ -77,7 +77,12 @@ describe("host page push (side panel)", () => {
 describe("phones", () => {
   it("anchor the full-screen panel and the sheet to the visual viewport, 0 until the app measures it", () => {
     expect(designCss).toMatch(/\.ar-chat-panel:not\(\[data-docked\]\) \{ inset: var\(--ar-vv-top, 0px\) 0 var\(--ar-vv-bottom, 0px\);/);
-    expect(designCss).toMatch(/inset: calc\(max\(56px, 12dvh\) \+ var\(--ar-vv-top, 0px\)\) 8px calc\(8px \+ var\(--ar-vv-bottom, 0px\)\) !important;/);
+    expect(designCss).toMatch(/inset: calc\(max\(8px, env\(safe-area-inset-top\)\) \+ var\(--ar-vv-top, 0px\)\) 8px calc\(8px \+ var\(--ar-vv-bottom, 0px\)\) !important;/);
+  });
+
+  it("give the sheet the whole height, typing or not (kanban cax7mmar0cpr): no gap kept above it", () => {
+    expect(designCss).not.toMatch(/12dvh/);
+    expect(designCss).not.toMatch(/\[data-keyboard="open"\]/);
   });
 
   it("take taps without delay or double-tap zoom", () => {

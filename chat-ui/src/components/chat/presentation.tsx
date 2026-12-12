@@ -7,10 +7,14 @@ import {
   CreditCard,
   FileText,
   Globe,
+  Mail,
   MapPin,
   MessageCircle,
   Phone,
+  Search,
+  Send,
   Sparkle,
+  Tag,
   Square,
   UserRound,
   type LucideIcon,
@@ -52,11 +56,57 @@ export function ChatIdentity({ name, human = false }: { name: string; human?: bo
   );
 }
 
-/** "Cerco nel listino...": what the assistant is doing while the turn runs. */
-export function ChatWorking({ children }: { children: React.ReactNode }) {
+export type StatusIconKind = "calendar" | "mail" | "send" | "phone" | "search" | "tag" | "person" | "spark";
+
+const STATUS_ICONS: Record<StatusIconKind, LucideIcon> = {
+  calendar: CalendarDays, mail: Mail, send: Send, phone: Phone, search: Search, tag: Tag, person: UserRound, spark: Sparkle,
+};
+
+/**
+ * The icon of every tool the API can name in a `tool_start` (TOOL_DOCS in app/agent.py), by what it does for the
+ * visitor. A new tool gets its line here: src/__tests__/widget-live-status.test.tsx fails until it has one.
+ */
+export const TOOL_STATUS_ICONS: Record<string, StatusIconKind> = {
+  appointment_availability: "calendar", restaurant_availability: "calendar", lodging_availability: "calendar",
+  appointment: "calendar", appointment_get: "calendar", appointment_update: "calendar", appointment_delete: "calendar",
+  event_list: "calendar", event_register: "calendar",
+  email_lead: "mail", email_lead_get: "mail", email_lead_update: "mail", email_lead_delete: "mail",
+  newsletter_subscribe: "mail",
+  contact_form: "send", quote_request: "send", job_application: "send", property_inquiry: "send", feedback: "send",
+  callback_request: "phone",
+  knowledge_search: "search", faq_search: "search", product_search: "search", order_lookup: "search",
+  business_info: "search",
+  coupon_check: "tag", cart_link: "tag",
+  escalate: "person",
+  clarify: "spark", display: "spark",
+};
+
+/** Which icon stands for the tool that is running: by what it does for the visitor, not by its name. */
+export function statusIconKind(tool: string | null | undefined): StatusIconKind {
+  const name = String(tool || "").toLowerCase().replace(/-/g, "_");
+  if (!name) return "spark";
+  const known = Object.prototype.hasOwnProperty.call(TOOL_STATUS_ICONS, name) ? TOOL_STATUS_ICONS[name] : null;
+  if (known) return known;
+  // A name this build does not know (a newer API, a card type): the nearest family.
+  if (/^(appointment|event_)|availability/.test(name)) return "calendar";
+  if (/^(email_lead|newsletter)/.test(name)) return "mail";
+  if (/callback/.test(name)) return "phone";
+  if (/search|lookup|^faq/.test(name)) return "search";
+  if (/coupon|cart/.test(name)) return "tag";
+  return "spark";
+}
+
+/**
+ * "Controllo gli orari liberi...": what the assistant is doing while the turn runs. One light line, no bubble
+ * (owner pick 2026-12-11, "Riga viva"): the icon of the action moves, the text shimmers, and the line goes
+ * when the answer arrives.
+ */
+export function ChatWorking({ children, tool }: { children: React.ReactNode; tool?: string | null }) {
+  const kind = statusIconKind(tool);
+  const Icon = STATUS_ICONS[kind];
   return (
-    <div className="ar-working" role="status">
-      <span className="ar-message-avatar ar-ai-mark" aria-hidden="true"><Sparkle /></span>
+    <div className="ar-working" role="status" data-kind={kind}>
+      <Icon className="ar-working-icon" aria-hidden="true" />
       {children}
     </div>
   );

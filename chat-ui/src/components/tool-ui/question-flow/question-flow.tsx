@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronLeft } from "lucide-react";
+import { Check, ChevronLeft, ListChecks } from "lucide-react";
+import { CardHead } from "@/components/generative-ui/card-head";
 import type {
   QuestionFlowProps,
   QuestionFlowReceiptProps,
@@ -10,9 +11,8 @@ import type {
 } from "./schema";
 import { cardCopy } from "@/lib/card-copy";
 import { moveRadioFocus, radioTabIndex } from "@/components/generative-ui/radio-keys";
-import { DrawnCheck, useAutoHeight } from "@/lib/card-motion";
+import { useAutoHeight } from "@/lib/card-motion";
 
-const DoneMark = () => <span className="ar-flow-done-mark" aria-hidden="true"><DrawnCheck /></span>;
 
 type Step = {
   id: string;
@@ -41,10 +41,7 @@ function QuestionFlowReceipt({ id, choice, className }: QuestionFlowReceiptProps
   return (
     <section className={`ar-card ar-flow-card ar-m-card${className ? ` ${className}` : ""}`} data-slot="question-flow"
       data-tool-ui-id={id} data-receipt="true" role="status" aria-label={choice.title}>
-      <div className="ar-card-head">
-        <DoneMark />
-        <div className="ar-card-heading"><h3 className="ar-card-title">{choice.title}</h3></div>
-      </div>
+      <CardHead icon={ListChecks} title={choice.title} status={cardCopy().statusDone} tone="done" />
       <dl className="ar-fields ar-flow-sum" data-stagger>
         {choice.summary.map((item, index) => (
           <div key={index} className="ar-field ar-field--static">
@@ -171,19 +168,9 @@ function QuestionFlowSteps(props: Exclude<QuestionFlowProps, QuestionFlowReceipt
     return (
       <section className={`ar-card ar-flow-card ar-m-card${props.className ? ` ${props.className}` : ""}`} data-slot="question-flow"
         data-tool-ui-id={props.id} data-receipt="true" role="status">
-        <div className="ar-card-head">
-          <DoneMark />
-          <div className="ar-card-heading">
-            {answers.length === 1 ? (
-              <>
-                <h3 className="ar-card-title">{answers[0].value}</h3>
-                <p className="ar-card-sub">{answers[0].question}</p>
-              </>
-            ) : (
-              <h3 className="ar-card-title">{copy.flowAnswered}</h3>
-            )}
-          </div>
-        </div>
+        <CardHead icon={ListChecks} status={copy.statusDone} tone="done"
+          title={answers.length === 1 ? answers[0].value : copy.flowAnswered}
+          sub={answers.length === 1 ? answers[0].question : null} />
         {answers.length > 1 ? (
           <dl className="ar-fields ar-flow-sum" data-stagger>
             {answers.map((a, i) => (

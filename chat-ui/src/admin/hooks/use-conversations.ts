@@ -97,6 +97,9 @@ export interface ChatMessage {
  */
 export type ConversationFilter = "attention" | "ai" | "all" | "unread" | "favorites" | "resolved";
 
+/** "I miei" / "Non assegnati": by who owns the conversation's support case (Business plan), answered by the API. */
+export type CaseOwnerFilter = "me" | "none";
+
 export type ThreadUpdate = { title?: string; status?: string; action?: "takeover" | "resume_ai" };
 
 /** Which control an update came from, so that one shows the pending state. */
@@ -156,7 +159,7 @@ function serverQuery(filter: ConversationFilter, offset = 0) {
  * profile, "Altri filtri" > Operatore) keeps the chats that team member replied
  * in, with or without a term (card gbztrbczsxzr).
  */
-export function searchQuery(filter: ConversationFilter, term: string, visitorId: number | null, offset = 0, operatorId: number | null = null): string {
+export function searchQuery(filter: ConversationFilter, term: string, visitorId: number | null, offset = 0, operatorId: number | null = null, caseOwner: CaseOwnerFilter | null = null): string {
   const params = new URLSearchParams({ limit: String(SEARCH_PAGE) });
   if (term) params.set("search", term);
   if (offset) params.set("offset", String(offset));
@@ -166,6 +169,7 @@ export function searchQuery(filter: ConversationFilter, term: string, visitorId:
   if (filter === "unread") params.set("unread_only", "true");
   if (visitorId !== null) params.set("visitor_id", String(visitorId));
   if (operatorId !== null) params.set("operator_id", String(operatorId));
+  if (caseOwner) params.set("case_owner", caseOwner);
   return `/chat-threads?${params}`;
 }
 
@@ -225,6 +229,8 @@ export interface UseConversationsOptions {
   visitorId?: number | null;
   /** Only the chats this team member (support profile id) replied in: filtered by the API. */
   operatorId?: number | null;
+  /** Only the chats whose open case is the acting user's ("me") or nobody's ("none"): filtered by the API. */
+  caseOwner?: CaseOwnerFilter | null;
 }
 
 /**
@@ -271,7 +277,7 @@ class RecentTranscripts {
 
 export function useConversations(isViewing = true, options: UseConversationsOptions = {}) {
   const { t } = useApp();
-  const { visitorId = null, operatorId = null } = options;
+  const { visitorId = null, operatorId = null, caseOwner = null } = options;
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const threadsRef = useRef<ChatThread[]>([]);
   threadsRef.current = threads;
@@ -402,7 +408,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   // thread id, title, every message), inside the tab and the person filter.
   const term = searchTerm(search);
   // The operator filter has no field in the loaded threads: the API answers it, like a search.
-  const searchKey = term || operatorId !== null ? JSON.stringify([term, filter, visitorId, operatorId]) : "";
+  const searchKey = term || operatorId !== null || caseOwner ? JSON.stringify([term, filter, visitorId, operatorId, caseOwner]) : "";
   const [found, setFound] = useState<SearchResult | null>(null);
   const foundRef = useRef<SearchResult | null>(null);
   foundRef.current = found;
@@ -426,7 +432,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     const timer = window.setTimeout(() => {
       const controller = new AbortController();
       run.controller = controller;
-      apiFetch<unknown>(searchQuery(filter, term, visitorId, 0, operatorId), { cache: "reload", signal: controller.signal })
+      apiFetch<unknown>(searchQuery(filter, term, visitorId, 0, operatorId, caseOwner), { cache: "reload", signal: controller.signal })
         .then((res) => {
           if (searchRun.current !== run) return;
           const count = Number((res as { total?: unknown } | null)?.total);
@@ -452,7 +458,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
       window.clearTimeout(timer);
       run.controller?.abort();
     };
-    // `searchKey` carries term, filter, visitorId and operatorId.
+    // `searchKey` carries term, filter, visitorId, operatorId and caseOwner.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchKey, searchNonce]);
 
@@ -462,7 +468,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     if (!found || found.key !== run.key) return false;
     setLoadingMore(true);
     try {
-      const res = await apiFetch<unknown>(searchQuery(filter, term, visitorId, found.items.length, operatorId), { cache: "reload" });
+      const res = await apiFetch<unknown>(searchQuery(filter, term, visitorId, found.items.length, operatorId, caseOwner), { cache: "reload" });
       if (searchRun.current !== run) return true;
       const raw = normalizeCollection<ChatThread>(res).filter((thread) => thread.thread_type !== "support");
       const count = Number((res as { total?: unknown } | null)?.total);
@@ -478,7 +484,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     } finally {
       setLoadingMore(false);
     }
-  }, [found, filter, term, visitorId, operatorId, t]);
+  }, [found, filter, term, visitorId, operatorId, caseOwner, t]);
 
   /* ---------- load messages for a thread ---------- */
 
@@ -641,6 +647,8 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
       attachmentIds: string[] = [],
       /** The files themselves, for the reply shown while it is on its way. */
       attachmentFiles: ChatAttachment[] = [],
+      /** Where the reply goes when the conversation has a support case and the operator chose: else the API decides. */
+      via?: "chat" | "email",
     ) => {
       const threadId = selectedThreadId;
       if (!threadId || !content.trim()) return;
@@ -672,6 +680,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
         if (profileInfo?.profile_id) body.profile_id = profileInfo.profile_id;
         if (profileInfo?.profile_name) body.profile_name = profileInfo.profile_name;
         if (profileInfo?.profile_avatar) body.profile_avatar = profileInfo.profile_avatar;
+        if (via) body.via = via;
 
         const res = await apiFetch<ChatMessage>(
           `/chat-threads/${encodeURIComponent(threadId)}/messages`,
@@ -978,7 +987,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   // While searching, the tabs count the matches (the last answer's, until the next one lands).
   const searchCounts = searchKey && found?.byStatus ? countsByStatus(found.byStatus) : null;
   // Until the API answers an operator filter, none of the loaded chats is known to match.
-  const waitingForOperator = operatorId !== null && !currentResult;
+  const waitingForOperator = (operatorId !== null || caseOwner !== null) && !currentResult;
 
   /* ---------- auto-load on mount ---------- */
 

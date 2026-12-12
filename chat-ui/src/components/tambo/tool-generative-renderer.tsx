@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { useState } from "react";
-import { Search, ShoppingBag } from "lucide-react";
+import { Search, ShoppingBag, type LucideIcon } from "lucide-react";
+import { CardHead } from "@/components/generative-ui/card-head";
+import { DrawnCheck } from "@/lib/card-motion";
 import {
   EventCards,
   CouponResult,
@@ -332,7 +334,7 @@ function CardForm({ title, description, fields, submitText, icon, onSubmit }: {
   description?: string;
   fields: FormField[];
   submitText: string;
-  icon?: React.ReactNode;
+  icon?: LucideIcon;
   /** False when nothing was sent (every field empty): the form stays usable. */
   onSubmit: (values: Record<string, string>) => boolean;
 }) {
@@ -348,13 +350,7 @@ function CardForm({ title, description, fields, submitText, icon, onSubmit }: {
       }}
     >
       {title || description ? (
-        <div className="ar-card-head">
-          {icon}
-          <div className="ar-card-heading">
-            {title ? <h3 className="ar-card-title">{title}</h3> : null}
-            {description ? <p className="ar-card-sub">{description}</p> : null}
-          </div>
-        </div>
+        <CardHead icon={icon} title={title} sub={description} />
       ) : null}
       {fields.map((field) => {
         const id = `${baseId}-${field.id}`;
@@ -600,6 +596,24 @@ function businessInfoCard(info: Record<string, any>) {
   return <InfoCard info={info as BusinessInfo} />;
 }
 
+/** Actions that end in a line, not a card: the result is one fact ("Email registrata · mario@rossi.it"). */
+const RECEIPT_TOOLS = new Set([
+  "email_lead", "email_lead_update", "email_lead_delete", "newsletter_subscribe", "event_register",
+  "appointment_update", "appointment_delete", "job_application", "property_inquiry",
+]);
+
+function ReceiptLine({ component }: { component: Record<string, any> }) {
+  const title = toText(component.title).trim();
+  if (!title) return null;
+  const detail = toText(asArray(component.lines).filter(isRecord).map((line) => toText(line.value).trim()).find(Boolean));
+  return (
+    <p className="ar-receipt">
+      <span className="ar-receipt-check" aria-hidden="true"><DrawnCheck /></span>
+      <span><b>{title}</b>{detail ? <> · {detail}</> : null}</span>
+    </p>
+  );
+}
+
 function ErrorFallback() {
   return <p className="ar-note ar-note--start">{cardCopy().toolError}</p>;
 }
@@ -799,7 +813,11 @@ export function buildGenerativeToolComponent({
       if (ctool === "appointment" && isBookedAppointment(cData)) {
         return <AppointmentConfirmation component={cData} />;
       }
-      // Other tool_status types (email_lead, etc.) → no component, just text
+      // An action with no card of its own: one line that says what was done (owner pick 2026-12-11,
+      // "Riga con spunta"). A lookup, a miss or a failure is no receipt.
+      if (RECEIPT_TOOLS.has(ctool) && !["not_found", "failed"].includes(toText(cData.status).toLowerCase())) {
+        return <ReceiptLine component={cData} />;
+      }
       return null;
     }
   }
@@ -882,7 +900,7 @@ export function buildGenerativeToolComponent({
       <CardCarousel key="tool-product-search" items={productCards(productItems)} label={widgetCopy().productResults} />,
       <CardForm
         key="tool-product-refine"
-        icon={<Search aria-hidden="true" className="ar-card-icon" />}
+        icon={Search}
         title={widgetCopy().refineSearch}
         fields={[{ id: "query", type: "text", label: widgetCopy().search, placeholder: toText(toolOutput?.query) || widgetCopy().searchAnother }]}
         submitText={widgetCopy().search}
@@ -905,7 +923,7 @@ export function buildGenerativeToolComponent({
     blocks.push(
       <CardForm
         key={`fast-checkout-${idx}`}
-        icon={<ShoppingBag aria-hidden="true" className="ar-card-icon" />}
+        icon={ShoppingBag}
         title={toText(component.title) || widgetCopy().quickCheckout}
         description={toText(component.description) || widgetCopy().quickCheckoutHint}
         fields={fields}

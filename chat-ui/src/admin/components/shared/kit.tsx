@@ -139,7 +139,7 @@ export function Group({ label, action, children, className }: GroupProps) {
     <section className={cn("ark-group", className)} aria-labelledby={label ? id : undefined}>
       {(label || action) && (
         <div className="ark-group-head">
-          {label && <h2 id={id} className="ark-lbl">{label}</h2>}
+          {label && <h2 id={id} className="ark-section-title">{label}</h2>}
           {action}
         </div>
       )}

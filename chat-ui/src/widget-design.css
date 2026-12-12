@@ -531,11 +531,23 @@
 :is(.ar-chat-shell, .lp-root) .ar-message-avatar svg { width: 15px; height: 15px; }
 :is(.ar-chat-shell, .lp-root) .ar-msg-group { display: block; }
 
-/* While the turn runs: a bare AI mark and what it is doing. */
-:is(.ar-chat-shell, .lp-root) .ar-working { display: flex; align-items: center; gap: 10px; min-height: 26px; font-size: calc(14px * var(--ar-font-scale, 1)); }
-/* In the thread it is a bubble under the avatar ("typing..."), so the mark steps aside. */
-:is(.ar-chat-shell, .lp-root) .ar-answer > .ar-working { min-height: 44px; padding: 11px 16px; border-radius: 6px 22px 22px 22px; background: var(--ar-them); }
-:is(.ar-chat-shell, .lp-root) .ar-answer > .ar-working .ar-ai-mark { display: none; }
+/* While the turn runs: one light line, no bubble ("Riga viva", owner pick 2026-12-11). The action's icon
+   nods, the text shimmers; the line goes when the answer arrives. */
+:is(.ar-chat-shell, .lp-root) .ar-working { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 2px 4px; color: var(--ar-ink-2); font-size: calc(14px * var(--ar-font-scale, 1)); }
+:is(.ar-chat-shell, .lp-root) .ar-working-icon { width: 16px; height: 16px; flex: none; color: var(--ar-brand); }
+:is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-working-icon { color: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ar-chat-shell, .lp-root) .ar-working { animation: ar-working-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  :is(.ar-chat-shell, .lp-root) .ar-working-icon { animation: ar-working-nod 1.2s ease-in-out infinite; }
+}
+@keyframes ar-working-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes ar-working-nod { 0%, 100% { transform: none; } 30% { transform: translateY(-2px) rotate(-8deg); } 60% { transform: translateY(0) rotate(6deg); } }
+
+/* After an action with no card: what was done, with a check that draws itself ("Riga con spunta"). */
+:is(.ar-chat-shell, .lp-root) .ar-receipt { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 4px; color: var(--ar-ink-2); font-size: calc(13.5px * var(--ar-font-scale, 1)); line-height: 1.4; overflow-wrap: anywhere; }
+:is(.ar-chat-shell, .lp-root) .ar-receipt b { color: var(--ar-ink); font-weight: 500; }
+:is(.ar-chat-shell, .lp-root) .ar-receipt-check { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--ar-brand); color: var(--ar-brand-ink, #fff); }
+:is(.ar-chat-shell, .lp-root) .ar-receipt-check svg { width: 10px; height: 10px; stroke-width: 3.2; }
 :is(.ar-chat-shell, .lp-root) .ar-ai-mark { width: 26px; min-width: 26px; height: 26px; color: var(--ar-brand); }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-ai-mark { color: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
 :is(.ar-chat-shell, .lp-root) .ar-ai-mark svg { width: 14px; height: 14px; }
@@ -896,6 +908,8 @@
   font-size: calc(13px * var(--ar-font-scale, 1));
   line-height: 1.4;
 }
+/* Not a failure of the chat (a case e-mail's link that no longer opens): the same line, without the red. */
+:is(.ar-chat-shell, .lp-root) .ar-alert.ar-alert-note { background: var(--ar-fill); color: var(--ar-ink-2); }
 :is(.ar-chat-shell, .lp-root) .ar-alert > svg { width: 15px; height: 15px; flex: none; }
 :is(.ar-chat-shell, .lp-root) .ar-alert-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 :is(.ar-chat-shell, .lp-root) .ar-alert-action {
@@ -1112,6 +1126,12 @@
 :is(.ar-chat-shell, .lp-root) .ar-card-heading { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.3; }
 :is(.ar-chat-shell, .lp-root) .ar-card-title { margin: 0; font-size: calc(14.5px * var(--ar-font-scale, 1)); font-weight: 600; color: var(--ar-ink); }
 :is(.ar-chat-shell, .lp-root) .ar-card-sub { margin: 2px 0 0; font-size: calc(12.5px * var(--ar-font-scale, 1)); color: var(--ar-ink-2); line-height: 1.4; }
+/* The card's state, on the right of every header ("3 liberi", "Confermato"): a quiet pill on the panel
+   colour; a finished state takes the brand colour and a check that draws itself. */
+:is(.ar-chat-shell, .lp-root) .ar-card-status { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; max-width: 46%; margin-left: auto; padding: 2px 10px; border-radius: 999px; background: var(--ar-panel); color: var(--ar-ink-2); font-size: calc(12.5px * var(--ar-font-scale, 1)); line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+:is(.ar-chat-shell, .lp-root) .ar-card-status[data-tone="done"] { color: var(--ar-brand); font-weight: 500; }
+:is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-card-status[data-tone="done"] { color: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
+:is(.ar-chat-shell, .lp-root) .ar-card-status svg { width: 12px; height: 12px; flex: none; }
 :is(.ar-chat-shell, .lp-root) .ar-card-link { align-self: flex-start; color: var(--ar-ink-2); font-size: calc(12.5px * var(--ar-font-scale, 1)); text-decoration: underline; text-underline-offset: 3px; }
 :is(.ar-chat-shell, .lp-root) .ar-card-link:hover { color: var(--ar-ink); }
 
@@ -1489,21 +1509,17 @@
   .ar-chat-shell .ar-send { width: 40px; height: 40px; }
   .ar-chat-shell .ar-composer-field { padding-left: 16px; border-radius: 24px; }
   body.admin-bar #alpharecall-chat-root .ar-chat-shell .ar-chat-panel:not([data-docked]) { top: max(46px, var(--ar-vv-top, 0px)) !important; height: auto !important; }
-  /* "Schermo intero sul telefono" off (lib/phone-frame.ts, card 9khuv3tqzh3f): a sheet that leaves the
-     top of the page in view over the dimmed backdrop, with the widget's corners, rising instead of sliding. */
-  #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]),
-  body.admin-bar #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]) {
-    inset: calc(max(56px, 12dvh) + var(--ar-vv-top, 0px)) 8px calc(8px + var(--ar-vv-bottom, 0px)) !important;
+  /* "Schermo intero sul telefono" off (lib/phone-frame.ts, card 9khuv3tqzh3f): a sheet with the widget's
+     corners over the dimmed backdrop, rising instead of sliding. It takes the whole height, typing or not
+     (owner, card cax7mmar0cpr: the gap it used to keep above cost the thread too much room). */
+  #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]) {
+    inset: calc(max(8px, env(safe-area-inset-top)) + var(--ar-vv-top, 0px)) 8px calc(8px + var(--ar-vv-bottom, 0px)) !important;
     width: auto !important;
     height: auto !important;
     border-radius: var(--ar-sheet-radius, 18px) !important;
   }
-  /* While typing (keyboard open, data-keyboard from app.tsx) the sheet gives up the gap above it:
-     with the keyboard taking ~40% of the screen, 12dvh more would leave the thread a few lines. */
-  #alpharecall-chat-root .ar-chat-shell[data-keyboard="open"] .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]) {
-    top: calc(8px + var(--ar-vv-top, 0px)) !important;
-  }
-  body.admin-bar #alpharecall-chat-root .ar-chat-shell[data-keyboard="open"] .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]) {
+  /* Under the WordPress toolbar (46px on phones), which stays fixed above the page. */
+  body.admin-bar #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"]:not([data-docked]) {
     top: max(54px, calc(8px + var(--ar-vv-top, 0px))) !important;
   }
   #alpharecall-chat-root .ar-chat-shell .ar-chat-panel[data-phone-fullscreen="false"][data-open="false"] { transform: translate3d(0, 24px, 0); }

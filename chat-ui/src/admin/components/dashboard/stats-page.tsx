@@ -686,7 +686,7 @@ export function StatsPage() {
         {view === "report" ? (
           <article className="ar-stats-report" aria-labelledby="ar-stats-eyebrow">
             <div className="ar-stats-intro">
-              <p id="ar-stats-eyebrow" className="ark-lbl">{t(`stats.eyebrow${days}`)}</p>
+              <p id="ar-stats-eyebrow" className="ark-eyebrow">{t(`stats.eyebrow${days}`)}</p>
               <Headline t={t} report={report} assistant={assistant} />
             </div>
             <Tiles t={t} report={report} bookings={bookings} />

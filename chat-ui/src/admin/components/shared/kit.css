@@ -83,11 +83,28 @@
   gap: 8px;
   padding-inline: 4px;
 }
+/* Heading scale (owner 2026-12-11: grouping headings read as body text). Four steps, used everywhere:
+   page title (.ark-head-title, 24px) > section heading (.ark-section-title, 16px ink) > group label
+   (.ark-lbl, 13px semibold, secondary ink) > eyebrow / meta (.ark-eyebrow, 12px muted). Card titles are
+   14px semibold, their text 13px muted, so a group label never reads like a card's description. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-section-title {
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ar-ink);
+}
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-lbl {
-  font-size: 12px;
-  font-weight: 450;
-  color: var(--ar-ink-3);
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--ar-ink-2);
   letter-spacing: 0;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-eyebrow {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ar-ink-3);
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-rows {
   background: var(--ar-fill);

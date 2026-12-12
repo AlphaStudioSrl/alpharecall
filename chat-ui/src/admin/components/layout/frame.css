@@ -23,6 +23,23 @@
   min-width: 0;
 }
 
+/* ─── Support side panel: the page narrows beside it (support-panel.css draws the panel) ─── */
+#alpharecall-admin-app .ar-frame { position: relative; }
+@media (min-width: 1200px) {
+  #alpharecall-admin-app .ar-frame { transition: padding-right 240ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  #alpharecall-admin-app .ar-frame[data-support="open"] { padding-right: calc(8px + var(--ar-support-w, 400px) + 8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #alpharecall-admin-app .ar-frame { transition: none; }
+}
+
+/* "Supporto" in the top bar (support-button.tsx): the search pill's shape, a dot when something needs the owner.
+   Here and not in support-panel.css: that file loads with the panel, the button is always on screen. */
+#alpharecall-admin-app .ar-support-btn-icon { position: relative; display: inline-flex; }
+#alpharecall-admin-app .ar-support-dot { position: absolute; top: -3px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ar-warn); box-shadow: 0 0 0 2px var(--ar-panel); }
+#alpharecall-admin-app .ar-support-dot[data-tone="critical"] { background: var(--ar-red); }
+#alpharecall-admin-app .ar-support-dot[data-tone="reply"] { background: var(--ar-accent); }
+
 /* ─── Top bar ─── */
 #alpharecall-admin-app .ar-top {
   display: grid;

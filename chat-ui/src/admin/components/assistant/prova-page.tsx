@@ -226,6 +226,9 @@ export function ProvaPage() {
                       {turn.handoff ? (
                         // The team has the chat: a state of the conversation,
                         // not a failure, so no Riprova (it would get the same).
+                        // The server keeps test chats with the assistant, so this
+                        // is only a fallback; the chat is hidden from Messaggi,
+                        // so no link to it there.
                         <div className="as-sys" data-tone="handoff" role="status">
                           <Headset aria-hidden="true" />
                           <div className="as-sys-body">
@@ -237,15 +240,6 @@ export function ProvaPage() {
                                   <RotateCcw className="size-3.5" />
                                   {t("assistant.prova.restart")}
                                 </Button>
-                                {turn.handoff.conversationId && (
-                                  <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => navigate("inbox/conversazioni", { params: { thread: String(turn.handoff!.conversationId) } })}
-                                  >
-                                    {t("assistant.prova.openInInbox")}
-                                  </Button>
-                                )}
                               </div>
                             )}
                           </div>

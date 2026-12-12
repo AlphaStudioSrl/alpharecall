@@ -1273,6 +1273,8 @@ class AlphaRecall_Settings
 
         // Auto-extract branding from the WordPress site (runs once)
         if (empty($options["branding_auto_applied"])) {
+            // Saved first: the backend's color check authenticates with the tenant key just received.
+            self::persist($options);
             $branding = AlphaRecall_Branding::extract();
             self::apply_branding_defaults($options, $branding);
             $options["branding_auto_applied"] = true;

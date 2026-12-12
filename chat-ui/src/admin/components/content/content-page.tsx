@@ -514,7 +514,7 @@ export function PlanUsage({ stats, leftOut = 0 }: { stats: PdfStats | null; left
   const full = !!quota && (stats.kb_pages_used >= quota || leftOut > 0);
   return (
     <div className="as-section">
-      <span className="ark-lbl px-1">{t("assistant.contenuti.planTitle")}</span>
+      <h2 className="ark-section-title px-1">{t("assistant.contenuti.planTitle")}</h2>
       <div className="as-suggest">
         {quota ? (
           <div className="flex flex-col gap-2">
@@ -1050,7 +1050,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
         <div className="flex min-w-0 flex-col gap-6">
           {runs.length > 0 && (
             <div className="as-section">
-              <span className="ark-lbl px-1">{t("content.recentSyncs")}</span>
+              <h2 className="ark-section-title px-1">{t("content.recentSyncs")}</h2>
               <Feed
                 className="px-1"
                 items={runs.slice(0, 4).map((run) => {

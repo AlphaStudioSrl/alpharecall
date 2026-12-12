@@ -25,7 +25,7 @@
 
 #alpharecall-admin-app .a3-sp { flex: 1; }
 #alpharecall-admin-app .a3-faint { color: var(--ar-ink-3); font-size: 12.5px; }
-#alpharecall-admin-app .a3-lbl { font-size: 12px; font-weight: 400; color: var(--ar-ink-3); }
+#alpharecall-admin-app .a3-lbl { font-size: 13px; font-weight: 600; color: var(--ar-ink-2); } /* = .ark-lbl, the group label step */
 #alpharecall-admin-app .a3-spin svg { animation: spin 1s linear infinite; }
 
 /* Head actions: icon-only view switch (x-seg with list/board glyphs). */

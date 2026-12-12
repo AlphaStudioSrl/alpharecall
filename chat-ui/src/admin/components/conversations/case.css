@@ -1,0 +1,156 @@
+/* The support case of a conversation (Messaggi): the strip under the thread
+   head, internal notes in the transcript, e-mail states under a message. */
+#alpharecall-admin-app .ar-case {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 18px 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--ar-fill);
+  font-size: 12.5px;
+  color: var(--ar-ink-2);
+}
+#alpharecall-admin-app .ar-case-row { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; min-width: 0; }
+#alpharecall-admin-app .ar-case-ref { color: var(--ar-ink-3); white-space: nowrap; }
+#alpharecall-admin-app .ar-case-ref b { font-weight: 600; color: var(--ar-ink); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+#alpharecall-admin-app .ar-case-mail { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-case-mail > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#alpharecall-admin-app .ar-case-mail :is(svg, .ar-aicon) { width: 13px; height: 13px; flex: none; }
+#alpharecall-admin-app .ar-case-mail-off { color: var(--ar-warn); }
+#alpharecall-admin-app .ar-case-spacer { flex: 1; }
+#alpharecall-admin-app .ar-case-owner { max-width: 210px; height: 28px; font-size: 12px; background: var(--ar-panel); }
+#alpharecall-admin-app .ar-case-btn {
+  appearance: none;
+  border: 0;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--ar-panel);
+  color: var(--ar-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#alpharecall-admin-app .ar-case-btn:hover { background: var(--ar-fill-2); }
+#alpharecall-admin-app .ar-case-btn:disabled { opacity: 0.55; cursor: default; }
+#alpharecall-admin-app .ar-case-btn :is(svg, .ar-aicon) { width: 13px; height: 13px; flex: none; }
+#alpharecall-admin-app .ar-case-note-short { display: none; }
+/* A phone: two rows. Reference, state and the note button; then the address and the owner. */
+@media (max-width: 759px) {
+  #alpharecall-admin-app .ar-case { margin: 0 12px 8px; padding: 9px 10px; }
+  #alpharecall-admin-app .ar-case-row { flex-wrap: wrap; gap: 8px 6px; }
+  #alpharecall-admin-app .ar-case-row > .ar-case-ref { order: 1; }
+  #alpharecall-admin-app .ar-case-row > .ark-tag { order: 2; }
+  #alpharecall-admin-app .ar-case-row > .ar-case-note-btn { order: 3; margin-left: auto; padding: 0 8px; }
+  /* The spacer is the line break. */
+  #alpharecall-admin-app .ar-case-row > .ar-case-spacer { display: block; order: 4; flex: 0 0 100%; height: 0; margin: -4px 0; }
+  #alpharecall-admin-app .ar-case-row > .ar-case-mail { order: 5; flex: 1 1 0; }
+  #alpharecall-admin-app .ar-case-row > :is(.ar-case-owner, .ar-case-btn:not(.ar-case-note-btn)) { order: 6; flex: none; }
+  #alpharecall-admin-app .ar-case-owner { max-width: 168px; }
+  #alpharecall-admin-app .ar-case-note-short { display: inline; }
+  /* The sentence that stands in for a missing address wraps instead of being cut. */
+  #alpharecall-admin-app .ar-case-mail-off > span { white-space: normal; line-height: 1.3; }
+  #alpharecall-admin-app .ar-case-note-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #alpharecall-admin-app .ar-case-note-btn { position: relative; }
+}
+#alpharecall-admin-app .ar-case .ars-upsell { background: var(--ar-panel); padding: 14px 16px; border-radius: 12px; }
+
+/* The note form: its own block, away from the reply composer, in the notes' colour. */
+#alpharecall-admin-app .ar-case-note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--ar-warn-soft);
+  color: var(--ar-ink);
+}
+#alpharecall-admin-app .ar-case-note-title { font-weight: 600; font-size: 12.5px; display: flex; align-items: center; gap: 6px; }
+#alpharecall-admin-app .ar-case-note-title :is(svg, .ar-aicon) { width: 13px; height: 13px; }
+#alpharecall-admin-app .ar-case-note-form p { margin: 0; font-size: 12px; color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-case-note-form textarea {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  resize: vertical;
+  min-height: 64px;
+  max-height: 220px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--ar-panel);
+  color: var(--ar-ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#alpharecall-admin-app .ar-case-note-actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+/* A note in the transcript: full width, tinted, labelled. Never a bubble. */
+#alpharecall-admin-app .ar-case-note {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--ar-warn-soft);
+  color: var(--ar-ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+#alpharecall-admin-app .ar-case-note-head { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-case-note-head b { font-weight: 600; color: var(--ar-ink); }
+#alpharecall-admin-app .ar-case-note-head :is(svg, .ar-aicon) { width: 12px; height: 12px; flex: none; }
+#alpharecall-admin-app .ar-case-note-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Under a message: how its e-mail went. */
+#alpharecall-admin-app .ar-case-mailstate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin: -12px 0 0;
+  font-size: 12px;
+  color: var(--ar-ink-3);
+}
+#alpharecall-admin-app .ar-case-mailstate[data-side="visitor"] { align-self: flex-end; justify-content: flex-end; text-align: right; }
+#alpharecall-admin-app .ar-case-mailstate[data-side="center"] { align-self: center; margin: 0; justify-content: center; text-align: center; }
+#alpharecall-admin-app .ar-case-mailstate[data-state="failed"] { color: var(--ar-red); }
+#alpharecall-admin-app .ar-case-mailstate :is(svg, .ar-aicon) { width: 13px; height: 13px; flex: none; }
+#alpharecall-admin-app .ar-case-mailstate > span { overflow-wrap: anywhere; }
+#alpharecall-admin-app .ar-case-mailstate button {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ar-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+#alpharecall-admin-app .ar-case-mailstate button:disabled { opacity: 0.55; cursor: default; }
+
+/* The composer says where the reply goes. */
+#alpharecall-admin-app .ar-composer-note.ar-case-channel { color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-composer-note.ar-case-channel b { font-weight: 600; color: var(--ar-ink); overflow-wrap: anywhere; }
+#alpharecall-admin-app .ar-composer-note.ar-case-channel :is(svg, .ar-aicon) { color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-composer-via { max-width: 150px; height: 28px; font-size: 12px; }
+
+/* The list: the owner filter's plan note. */
+#alpharecall-admin-app .ar-inbox-list .ars-upsell { margin: 4px 6px 8px; padding: 14px; border-radius: 12px; gap: 10px; }
+
+@media (max-width: 759px) {
+  #alpharecall-admin-app .ar-case { margin: 0 12px 6px; padding: 8px 10px; }
+  #alpharecall-admin-app .ar-case-owner { max-width: 150px; }
+  #alpharecall-admin-app .ar-case-spacer { display: none; }
+}

@@ -14,6 +14,7 @@ import { getConfig } from "@/admin/lib/config";
 import { NotificationBell } from "./notification-bell";
 import { BackgroundJobsIndicator } from "./background-jobs-indicator";
 import { UserMenu } from "./user-menu";
+import { SupportButton } from "@/admin/components/support/support-button";
 import { openCommandPalette, paletteShortcutLabel } from "./frame-events";
 import { fadeAttrs, useCenterCurrent, useScrollEdges } from "@/admin/components/shared/scroll-row";
 
@@ -207,6 +208,7 @@ export function TopBar({ inboxCount }: { inboxCount: number | null }) {
           <span className="ar-find-label">{t("nav.shell.search")}</span>
           <kbd aria-hidden="true">{shortcut}</kbd>
         </button>
+        <SupportButton />
         <BackgroundJobsIndicator />
         <NotificationBell />
         <UserMenu />

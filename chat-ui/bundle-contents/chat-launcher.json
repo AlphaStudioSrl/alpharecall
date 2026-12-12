@@ -7,6 +7,7 @@
         "src/launcher/main.ts",
         "src/launcher/phone-query.ts",
         "src/lib/brand-color.ts",
+        "src/lib/case-link-token.ts",
         "src/lib/chat-session.ts",
         "src/lib/consent-storage.ts",
         "src/lib/dock-slot-find.ts",

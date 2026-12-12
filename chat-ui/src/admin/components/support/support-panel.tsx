@@ -6,7 +6,10 @@ import { formatShortDate, formatTime } from "@/admin/lib/datetime";
 import { interpolate } from "@/admin/lib/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChatWelcome } from "@/components/chat/presentation";
+import type { SupportState } from "@/admin/lib/support-state";
 import { SupportChat } from "./support-chat";
+import type { SupportActionRunner } from "./support-action-card";
+import type { SupportPlace } from "./support-opening";
 import widgetDesignCss from "@/widget-design.css?raw";
 import "./support-panel.css";
 
@@ -15,9 +18,36 @@ import "./support-panel.css";
 const supportDesignCss = widgetDesignCss.replaceAll(".ar-chat-shell", "#alpharecall-admin-app .ar-support-shell")
   .replaceAll(".lp-root", "#alpharecall-admin-app .ar-support-shell");
 
+/** A panel with nothing to act on: outside the app shell (tests, the support-only popup) no action is offered. */
+const NO_RUNNER: SupportActionRunner = {
+  allowed: [], sync: { status: "idle", done: null, total: null }, startSync: () => {}, open: () => false,
+};
+
+/**
+ * The line under the title: who is on the other side now. The reply time is
+ * only said when the server has one configured (`state.reply_time`).
+ */
+export function supportStatusLine(t: (key: string) => string, lang: string, chat: Pick<ReturnType<typeof useSupportChat>, "threadStatus" | "messages">,
+  state: SupportState | null): string {
+  if (chat.threadStatus === "closed") return t("support.statusLine.closed");
+  if (chat.threadStatus === "handoff") {
+    const name = [...chat.messages].reverse().find((message) => message.role === "human" && message.name)?.name;
+    return name ? interpolate(t("support.statusLine.human"), { name }) : t("support.statusLine.humanUnnamed");
+  }
+  if (chat.threadStatus === "escalated") {
+    const time = state?.reply_time ? (lang === "en" ? state.reply_time.en : state.reply_time.it) : "";
+    return time ? interpolate(t("support.statusLine.waitingTime"), { time }) : t("support.statusLine.waiting");
+  }
+  return t("support.statusLine.ai");
+}
+
 /** Adapts the support lifecycle to the same presentation contract as Chat/FAQ. */
-export function SupportPanel({ chat, onDismiss }: { chat: ReturnType<typeof useSupportChat>; onDismiss?: () => void }) {
-  const { t, theme } = useApp();
+export function SupportPanel({ chat, onDismiss, place, state = null, runner = NO_RUNNER }: {
+  chat: ReturnType<typeof useSupportChat>; onDismiss?: () => void;
+  place?: SupportPlace; state?: SupportState | null; runner?: SupportActionRunner;
+}) {
+  const { t, theme, lang } = useApp();
+  const where = place ?? { id: "", label: t("support.title") };
   const [tab, setTab] = useState<"chat" | "history">("chat");
   const [draft, setDraft] = useState("");
   // A streamed conversation_id must not remount the focused composer.
@@ -32,13 +62,13 @@ export function SupportPanel({ chat, onDismiss }: { chat: ReturnType<typeof useS
       <style>{supportDesignCss}</style>
       <div className="ar-chat-panel ar-support-panel" data-widget-style="popup" data-open="true">
         <header className="ar-chat-header flex items-center justify-between">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="ar-chat-identity">
             <div className="ar-chat-avatar ar-chat-avatar--mark flex shrink-0 items-center justify-center" aria-hidden="true">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
             </div>
             <div className="min-w-0 leading-tight">
               <div className="ar-chat-header-name truncate">{t("support.title")}</div>
-              <div className="ar-chat-header-status">AlphaRecall</div>
+              <div className="ar-chat-header-status" role="status" data-thread-status={chat.threadStatus}>{supportStatusLine(t, lang, chat, state)}</div>
             </div>
           </div>
           <div className="ar-chat-header-actions flex items-center">
@@ -61,14 +91,15 @@ export function SupportPanel({ chat, onDismiss }: { chat: ReturnType<typeof useS
           <button type="button" aria-pressed={tab === "history"} aria-controls={`${id}-history`} onClick={history}><Clock size={14} />{t("support.history")}</button>
         </div>
         {chat.error && <div className="ar-support-error" role="alert"><span>{
-          chat.error === "Plan" && chat.errorDetail ? chat.errorDetail
+          (chat.error === "Plan" || chat.error === "Server") && chat.errorDetail ? chat.errorDetail
             : interpolate(t(`support.error${chat.error}`), { seconds: chat.retryAfter ?? 60 })}</span>
           <button type="button" onClick={() => { void chat.refresh(); }}>{t("support.refresh")}</button></div>}
         {/* Keep the composer and scroll position alive when browsing history. */}
         <div id={`${id}-chat`} className="ar-support-content" hidden={tab !== "chat"}>
           <SupportChat key={threadView} messages={chat.messages} streamingText={chat.streamingText}
              sending={chat.sending} loading={chat.loading} threadStatus={chat.threadStatus}
-             attachmentClient={chat.attachmentClient}
+             attachmentClient={chat.attachmentClient} proposedAction={chat.proposedAction}
+             place={where} state={state} runner={runner}
             draft={draft} onDraftChange={setDraft} onSend={chat.sendMessage} onNewThread={newThread} />
         </div>
         <div id={`${id}-history`} className="ar-thread-viewport ar-support-history" hidden={tab !== "history"}>

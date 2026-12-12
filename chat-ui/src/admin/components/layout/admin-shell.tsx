@@ -1,4 +1,4 @@
-import React, { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import React, { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useNav, useNavBadge } from "@/admin/lib/nav-context";
@@ -19,6 +19,9 @@ const SupportChatPopup = lazy(async () => ({
 }));
 
 /** A support chunk that does not arrive closes the popup with a toast, not the whole app. */
+/** How long the support panel takes to slide out (support-panel.css, ar-support-out). */
+const SUPPORT_CLOSE_MS = 220;
+
 class SupportChunkBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -43,7 +46,7 @@ class SupportChunkBoundary extends Component<{ onFail: () => void; children: Rea
 function Frame({ children }: { children: React.ReactNode }) {
   useAppViewport();
   const { t } = useApp();
-  const { leaf, route, visit } = useNav();
+  const { leaf, route, visit, clearParams } = useNav();
   const frame = useFrame();
   const mainRef = useRef<HTMLDivElement>(null);
 
@@ -58,13 +61,33 @@ function Frame({ children }: { children: React.ReactNode }) {
   const description = useLeafDescription();
   const inboxCount = useInboxCount();
   useNavBadge("inbox/conversazioni", inboxCount || null);
-  const [supportOpen, setSupportOpen] = useState(false);
+  // The support side panel: "closing" keeps it mounted while it slides out.
+  const [support, setSupport] = useState<"closed" | "open" | "closing">("closed");
+  const [supportThread, setSupportThread] = useState<number | null>(null);
+  const supportOpen = support !== "closed";
+  const closeSupport = useCallback(() => setSupport((now) => (now === "open" ? "closing" : now)), []);
+  useEffect(() => {
+    if (support !== "closing") return;
+    const done = setTimeout(() => setSupport((now) => (now === "closing" ? "closed" : now)), SUPPORT_CLOSE_MS);
+    return () => clearTimeout(done);
+  }, [support]);
 
   useEffect(() => {
-    const open = () => setSupportOpen(true);
+    const open = (event: Event) => {
+      const id = Number((event as CustomEvent<{ threadId?: number | null }>).detail?.threadId);
+      setSupportThread(Number.isSafeInteger(id) && id > 0 ? id : null);
+      setSupport("open");
+    };
     window.addEventListener(OPEN_SUPPORT_EVENT, open);
+    // "&ar_support=<thread id>": the link in the e-mail that carries an operator's reply.
+    const linked = Number(new URLSearchParams(window.location.search).get("ar_support"));
+    if (Number.isSafeInteger(linked) && linked > 0) {
+      clearParams(["ar_support"]);
+      setSupportThread(linked);
+      setSupport("open");
+    }
     return () => window.removeEventListener(OPEN_SUPPORT_EVENT, open);
-  }, []);
+  }, [clearParams]);
 
   const layout = { ...leaf.frame, ...(frame?.override ?? {}) };
   const showDefaultHead = !layout.panels && (frame?.ownHeads ?? 0) === 0;
@@ -77,7 +100,7 @@ function Frame({ children }: { children: React.ReactNode }) {
     // Height comes from admin.css (.ar-shell-height): WordPress's admin bar is
     // 32px on desktop but 46px under 783px, so a hardcoded calc cuts off the
     // bottom of the app on narrow viewports.
-    <div className="ar-frame ar-shell-height">
+    <div className="ar-frame ar-shell-height" data-support={support === "open" ? "open" : undefined}>
       <TopBar inboxCount={inboxCount} />
       {/* One tree for every layout: a page that switches to `panels` from
           its own effect must not be remounted by the switch. */}
@@ -107,12 +130,12 @@ function Frame({ children }: { children: React.ReactNode }) {
       {supportOpen && (
         <SupportChunkBoundary
           onFail={() => {
-            setSupportOpen(false);
+            setSupport("closed");
             toast.error(t("nav.shell.pageLoadFailed"));
           }}
         >
           <Suspense fallback={null}>
-            <SupportChatPopup onClose={() => setSupportOpen(false)} />
+            <SupportChatPopup onClose={closeSupport} threadId={supportThread} closing={support === "closing"} />
           </Suspense>
         </SupportChunkBoundary>
       )}

@@ -269,6 +269,30 @@ class AlphaRecall_Rest
             "methods" => "POST", "permission_callback" => [$this, "verify_woocommerce_tool_request"], "callback" => [$this, "woocommerce_cart_link"],
         ]);
 
+        // Staff alerts on Telegram and Slack (Impostazioni > Notifiche).
+        register_rest_route("alpharecall/v1", "/staff-alerts", [
+            "methods" => "GET", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "get_staff_alerts"],
+        ]);
+        register_rest_route("alpharecall/v1", "/staff-alerts/deliveries", [
+            "methods" => "GET", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "list_staff_alert_deliveries"],
+        ]);
+        register_rest_route("alpharecall/v1", "/staff-alerts/telegram/connect", [
+            "methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "start_staff_alert_telegram"],
+        ]);
+        register_rest_route("alpharecall/v1", "/staff-alerts/slack/connect", [
+            "methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "start_staff_alert_slack"],
+        ]);
+        register_rest_route("alpharecall/v1", "/staff-alerts/slack/channels", [
+            "methods" => "GET", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "list_staff_alert_slack_channels"],
+        ]);
+        register_rest_route("alpharecall/v1", "/staff-alerts/(?P<channel>telegram|slack)", [
+            ["methods" => "PUT", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "update_staff_alert_channel"]],
+            ["methods" => "DELETE", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "delete_staff_alert_channel"]],
+        ]);
+        register_rest_route("alpharecall/v1", "/staff-alerts/(?P<channel>telegram|slack)/test", [
+            "methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "test_staff_alert_channel"],
+        ]);
+
         register_rest_route("alpharecall/v1", "/weekly-report/test", [
             "methods" => "POST",
             "permission_callback" => [$this, "require_admin"],
@@ -602,6 +626,33 @@ class AlphaRecall_Rest
             "methods" => "DELETE",
             "permission_callback" => [$this, "require_support"],
             "callback" => [$this, "delete_chat_thread"],
+        ]);
+
+        // Support cases (Messaggi): the case of a conversation, notes, ownership, e-mail resend.
+        register_rest_route("alpharecall/v1", "/cases", [
+            "methods" => "GET", "permission_callback" => [$this, "require_support"], "callback" => [$this, "list_cases"],
+        ]);
+        register_rest_route("alpharecall/v1", "/cases/assignees", [
+            "methods" => "GET", "permission_callback" => [$this, "require_support"], "callback" => [$this, "list_case_assignees"],
+        ]);
+        register_rest_route("alpharecall/v1", "/cases/by-conversation/(?P<id>\\d+)", [
+            "methods" => "GET", "permission_callback" => [$this, "require_support"], "callback" => [$this, "get_conversation_case"],
+        ]);
+        register_rest_route("alpharecall/v1", "/cases/(?P<id>\\d+)/notes", [
+            "methods" => "POST", "permission_callback" => [$this, "require_support"], "callback" => [$this, "add_case_note"],
+        ]);
+        register_rest_route("alpharecall/v1", "/cases/(?P<id>\\d+)/claim", [
+            "methods" => "POST", "permission_callback" => [$this, "require_support"], "callback" => [$this, "claim_case"],
+        ]);
+        register_rest_route("alpharecall/v1", "/cases/(?P<id>\\d+)/assign", [
+            "methods" => "POST", "permission_callback" => [$this, "require_support"], "callback" => [$this, "assign_case"],
+        ]);
+        register_rest_route("alpharecall/v1", "/cases/(?P<id>\\d+)/emails/(?P<email>\\d+)/resend", [
+            "methods" => "POST", "permission_callback" => [$this, "require_support"], "callback" => [$this, "resend_case_email"],
+        ]);
+        // The link in a case e-mail (?alpharecall_case=<token>): public, like visitor-register.
+        register_rest_route("alpharecall/v1", "/visitor/case-link", [
+            "methods" => "POST", "permission_callback" => [$this, "verify_public_request"], "callback" => [$this, "visitor_case_link"],
         ]);
 
         register_rest_route("alpharecall/v1", "/blacklisted-visitors", [
@@ -940,6 +991,11 @@ class AlphaRecall_Rest
             "methods" => "GET",
             "permission_callback" => [$this, "require_support"],
             "callback" => [$this, "list_support_thread_messages"],
+        ]);
+        register_rest_route("alpharecall/v1", "/support-chat/state", [
+            "methods" => "GET",
+            "permission_callback" => [$this, "require_support"],
+            "callback" => [$this, "support_chat_state"],
         ]);
         register_rest_route("alpharecall/v1", "/support-chat/threads/(?P<id>\\d+)/close", [
             "methods" => "POST",
@@ -1531,6 +1587,14 @@ class AlphaRecall_Rest
         ["POST", "/integrations/woocommerce/test", "test_woocommerce_integration", "require_admin"],
         ["POST", "/integrations/woocommerce/sync", "sync_woocommerce_integration", "require_admin"],
         ["GET", "/integrations/woocommerce/sync-status", "woocommerce_sync_status", "require_admin"],
+        ["GET", "/staff-alerts", "get_staff_alerts", "require_admin"],
+        ["GET", "/staff-alerts/deliveries", "list_staff_alert_deliveries", "require_admin"],
+        ["POST", "/staff-alerts/telegram/connect", "start_staff_alert_telegram", "require_admin"],
+        ["POST", "/staff-alerts/slack/connect", "start_staff_alert_slack", "require_admin"],
+        ["GET", "/staff-alerts/slack/channels", "list_staff_alert_slack_channels", "require_admin"],
+        ["PUT", "/staff-alerts/(?P<channel>telegram|slack)", "update_staff_alert_channel", "require_admin"],
+        ["DELETE", "/staff-alerts/(?P<channel>telegram|slack)", "delete_staff_alert_channel", "require_admin"],
+        ["POST", "/staff-alerts/(?P<channel>telegram|slack)/test", "test_staff_alert_channel", "require_admin"],
         ["POST", "/weekly-report/test", "send_weekly_report_test", "require_admin"],
         ["PATCH", "/tenant-retention", "update_tenant_retention", "require_admin"],
         ["POST", "/helpdesk/reorder", "reorder_helpdesk", "require_admin"],
@@ -1587,6 +1651,13 @@ class AlphaRecall_Rest
         ["PATCH", "/gdpr/visitors/by-id/(?P<id>\\d+)/rectify", "gdpr_rectify_visitor_by_id", "require_wp_admin"],
         ["PATCH", "/chat-threads/(?P<id>\\d+)", "update_chat_thread", "require_support"],
         ["DELETE", "/chat-threads/(?P<id>\\d+)", "delete_chat_thread", "require_support"],
+        ["GET", "/cases", "list_cases", "require_support"],
+        ["GET", "/cases/assignees", "list_case_assignees", "require_support"],
+        ["GET", "/cases/by-conversation/(?P<id>\\d+)", "get_conversation_case", "require_support"],
+        ["POST", "/cases/(?P<id>\\d+)/notes", "add_case_note", "require_support"],
+        ["POST", "/cases/(?P<id>\\d+)/claim", "claim_case", "require_support"],
+        ["POST", "/cases/(?P<id>\\d+)/assign", "assign_case", "require_support"],
+        ["POST", "/cases/(?P<id>\\d+)/emails/(?P<email>\\d+)/resend", "resend_case_email", "require_support"],
         ["GET", "/blacklisted-visitors", "list_blacklisted_visitors", "require_support"],
         ["POST", "/blacklisted-visitors", "create_blacklisted_visitor", "require_support"],
         ["DELETE", "/blacklisted-visitors/(?P<id>\\d+)", "delete_blacklisted_visitor", "require_support"],
@@ -1633,6 +1704,7 @@ class AlphaRecall_Rest
         ["POST", "/support-profiles/(?P<id>\\d+)/assign", "assign_profile", "require_admin"],
         ["GET", "/support-chat/threads", "list_support_threads", "require_support"],
         ["GET", "/support-chat/threads/(?P<id>\\d+)/messages", "list_support_thread_messages", "require_support"],
+        ["GET", "/support-chat/state", "support_chat_state", "require_support"],
         ["POST", "/support-chat/threads/(?P<id>\\d+)/close", "close_support_thread", "require_support"],
         ["GET", "/events", "list_events", "require_admin"],
         ["POST", "/events", "create_event", "require_admin"],
@@ -1930,6 +2002,11 @@ class AlphaRecall_Rest
                 202
             );
         }
+        // "Nome dell'attività" is also who the e-mails about a support case come from.
+        // Best effort: a failure here must not fail the profile.
+        if ($profile["name"] !== "") {
+            AlphaRecall_Client::get_instance()->update_tenant_settings($tenant_id, ["business_name" => mb_substr($profile["name"], 0, 80)]);
+        }
         $prompt = AlphaRecall_Settings::build_prompt_from_profile($profile);
         $client = AlphaRecall_Client::get_instance();
         $result = $client->update_prompt($tenant_id, [
@@ -2076,6 +2153,11 @@ class AlphaRecall_Rest
         );
         if (empty($payload)) {
             return new WP_REST_Response(["error" => "No settings provided."], 400);
+        }
+        // Sites set up before support cases never sent their name: it goes with any save.
+        $business_name = sanitize_text_field((string) (((array) ($options["business_profile"] ?? []))["name"] ?? ""));
+        if ($business_name !== "") {
+            $payload["business_name"] = mb_substr($business_name, 0, 80);
         }
         $client = AlphaRecall_Client::get_instance();
         $result = $client->update_tenant_settings($tenant_id, $payload);
@@ -2255,6 +2337,106 @@ class AlphaRecall_Rest
         return $this->integration_response(
             AlphaRecall_WooCommerce::get_instance()->cart_link(self::json_body($request))
         );
+    }
+
+    /**
+     * Staff alerts on Telegram and Slack: a thin proxy to the tenant's
+     * /staff-alerts endpoints. The channel comes from the route, and a save
+     * forwards only the settings the screen has (the Slack webhook address
+     * goes to the API, which keeps it encrypted; WordPress never stores it).
+     * Slack's own app is connected at Slack: the API gives the address to open
+     * and, afterwards, the channels to choose from.
+     */
+    private function staff_alerts_call(string $method, string $path = "", ?array $body = null): WP_REST_Response
+    {
+        $tenant_id = $this->integration_tenant_id();
+        if (!$tenant_id) return new WP_REST_Response(["error" => "Website not configured."], 400);
+        return $this->integration_response(AlphaRecall_Client::get_instance()->staff_alerts($tenant_id, $method, $path, $body));
+    }
+
+    /** "telegram" or "slack" from the route, or "" for anything else. */
+    private static function staff_alert_channel(WP_REST_Request $request): string
+    {
+        $channel = (string) ($request["channel"] ?? "");
+        return in_array($channel, ["telegram", "slack"], true) ? $channel : "";
+    }
+
+    private static function unknown_staff_alert_channel(): WP_REST_Response
+    {
+        return new WP_REST_Response(["error" => "Canale sconosciuto."], 404);
+    }
+
+    public function get_staff_alerts(): WP_REST_Response
+    {
+        return $this->staff_alerts_call("GET");
+    }
+
+    public function list_staff_alert_deliveries(WP_REST_Request $request): WP_REST_Response
+    {
+        $failed = rest_sanitize_boolean($request->get_param("failed") ?? false) ? 1 : 0;
+        $limit = max(1, min(100, (int) ($request->get_param("limit") ?? 20) ?: 20));
+        return $this->staff_alerts_call("GET", "/deliveries?failed={$failed}&limit={$limit}");
+    }
+
+    public function start_staff_alert_telegram(): WP_REST_Response
+    {
+        return $this->staff_alerts_call("POST", "/telegram/connect", []);
+    }
+
+    /** The Slack page where the owner adds our app to a workspace. The API builds the address. */
+    public function start_staff_alert_slack(): WP_REST_Response
+    {
+        return $this->staff_alerts_call("POST", "/slack/connect", []);
+    }
+
+    /** The channels the Slack app was invited to. */
+    public function list_staff_alert_slack_channels(): WP_REST_Response
+    {
+        return $this->staff_alerts_call("GET", "/slack/channels");
+    }
+
+    public function update_staff_alert_channel(WP_REST_Request $request): WP_REST_Response
+    {
+        $channel = self::staff_alert_channel($request);
+        if ($channel === "") return self::unknown_staff_alert_channel();
+        $sent = self::json_body($request);
+        $body = [];
+        foreach (["enabled", "include_contact_details"] as $flag) {
+            if (array_key_exists($flag, $sent)) $body[$flag] = rest_sanitize_boolean($sent[$flag]);
+        }
+        if (isset($sent["events"]) && is_array($sent["events"])) {
+            $body["events"] = array_values(array_filter($sent["events"], static fn($event) => is_string($event) && $event !== ""));
+        }
+        if (isset($sent["reminder_minutes"]) && is_numeric($sent["reminder_minutes"])) {
+            $body["reminder_minutes"] = (int) $sent["reminder_minutes"];
+        }
+        if ($channel === "slack" && isset($sent["webhook_url"]) && is_string($sent["webhook_url"]) && trim($sent["webhook_url"]) !== "") {
+            $body["webhook_url"] = trim($sent["webhook_url"]);
+        }
+        if ($channel === "slack" && isset($sent["channel_id"]) && is_string($sent["channel_id"])
+            && preg_match('/^[A-Za-z0-9]{1,32}$/', trim($sent["channel_id"]))) {
+            $body["channel_id"] = trim($sent["channel_id"]);
+        }
+        // The API reads the settings in this order; keep it stable for the tests and the logs.
+        $ordered = [];
+        foreach (["enabled", "events", "include_contact_details", "reminder_minutes", "webhook_url", "channel_id"] as $key) {
+            if (array_key_exists($key, $body)) $ordered[$key] = $body[$key];
+        }
+        return $this->staff_alerts_call("PUT", "/" . $channel, $ordered);
+    }
+
+    public function delete_staff_alert_channel(WP_REST_Request $request): WP_REST_Response
+    {
+        $channel = self::staff_alert_channel($request);
+        if ($channel === "") return self::unknown_staff_alert_channel();
+        return $this->staff_alerts_call("DELETE", "/" . $channel);
+    }
+
+    public function test_staff_alert_channel(WP_REST_Request $request): WP_REST_Response
+    {
+        $channel = self::staff_alert_channel($request);
+        if ($channel === "") return self::unknown_staff_alert_channel();
+        return $this->staff_alerts_call("POST", "/" . $channel . "/test", []);
     }
 
     public function send_weekly_report_test(): WP_REST_Response
@@ -2981,6 +3163,11 @@ class AlphaRecall_Rest
         if ($operator_id > 0 && $operator_id <= 2147483647) {
             $filters["operator_id"] = $operator_id;
         }
+        // "Miei" / "Non assegnati": by who owns the conversation's support case.
+        $case_owner = (string) ($request->get_param("case_owner") ?? "");
+        if (in_array($case_owner, ["me", "none"], true)) {
+            $filters["case_owner"] = $case_owner;
+        }
         $client = AlphaRecall_Client::get_instance();
         $result = $client->list_chat_threads(
             $tenant_id, $limit, max(0, $offset),
@@ -3326,6 +3513,8 @@ class AlphaRecall_Rest
         $ids = AlphaRecall_Chat_Attachments::ids($payload["attachment_ids"] ?? null);
         if (is_wp_error($ids)) { return new WP_REST_Response(["error" => $ids->get_error_message()], 422); }
         $payload["attachment_ids"] = $ids;
+        // Where the reply goes when the conversation has a case: the operator's choice, else the API decides.
+        $payload["via"] = in_array($payload["via"] ?? null, ["chat", "email"], true) ? $payload["via"] : "auto";
         $payload = array_merge($payload, $this->reply_attribution($payload));
         $client = AlphaRecall_Client::get_instance();
         $result = $client->create_chat_thread_message($tenant_id, $thread_id, $payload);
@@ -3366,6 +3555,130 @@ class AlphaRecall_Rest
             return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
         }
         return new WP_REST_Response($result);
+    }
+
+    /**
+     * Support cases: a thin proxy to the tenant's /cases endpoints. Who acts
+     * comes from the WordPress session (the actor headers and the public name),
+     * never from the browser.
+     */
+    private function cases_call(string $method, string $path = "", ?array $body = null): WP_REST_Response
+    {
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        if (!$tenant_id) return new WP_REST_Response(["error" => "Website not configured."], 400);
+        $result = AlphaRecall_Client::get_instance()->cases($tenant_id, $method, $path, $body);
+        if (is_wp_error($result)) {
+            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
+        }
+        return new WP_REST_Response($result);
+    }
+
+    /** The name a case shows for a team member: the public one, else the display name. */
+    private static function case_person_name(object $user): string
+    {
+        $name = AlphaRecall_Support_Role::public_name($user);
+        return $name !== "" ? $name : (string) ($user->display_name ?? "");
+    }
+
+    /** Who can own a case: the Team di supporto and the site's administrators. */
+    private static function case_assignees(): array
+    {
+        $people = [];
+        foreach (get_users(["role__in" => [AlphaRecall_Support_Role::ROLE, "administrator"], "orderby" => "display_name", "order" => "ASC"]) as $user) {
+            $people[(int) $user->ID] = ["id" => (int) $user->ID, "name" => self::case_person_name($user), "is_self" => (int) $user->ID === get_current_user_id()];
+        }
+        return $people;
+    }
+
+    public function list_cases(WP_REST_Request $request): WP_REST_Response
+    {
+        $query = [
+            "limit" => max(1, min(200, (int) ($request->get_param("limit") ?? 50))),
+            "offset" => max(0, (int) ($request->get_param("offset") ?? 0)),
+        ];
+        $state = (string) ($request->get_param("state") ?? "");
+        if (in_array($state, ["new", "open", "waiting_customer", "resolved"], true)) $query["state"] = $state;
+        $assignee = (string) ($request->get_param("assignee") ?? "");
+        if (in_array($assignee, ["mine", "unassigned"], true)) $query["assignee"] = $assignee;
+        $search = sanitize_text_field((string) ($request->get_param("search") ?? ""));
+        if ($search !== "") $query["search"] = mb_substr($search, 0, 200);
+        return $this->cases_call("GET", "?" . http_build_query($query, "", "&", PHP_QUERY_RFC3986));
+    }
+
+    public function list_case_assignees(): WP_REST_Response
+    {
+        $response = new WP_REST_Response(["items" => array_values(self::case_assignees())]);
+        $response->header("Cache-Control", "private, no-store");
+        return $response;
+    }
+
+    public function get_conversation_case(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->cases_call("GET", "/by-conversation/" . absint($request["id"] ?? 0));
+    }
+
+    public function add_case_note(WP_REST_Request $request): WP_REST_Response
+    {
+        $body = self::json_body($request);
+        $text = sanitize_textarea_field(is_string($body["body"] ?? null) ? $body["body"] : "");
+        if (trim($text) === "") return new WP_REST_Response(["error" => "Scrivi la nota."], 422);
+        return $this->cases_call("POST", "/" . absint($request["id"] ?? 0) . "/notes", [
+            "body" => $text, "author_name" => self::case_person_name(wp_get_current_user()),
+        ]);
+    }
+
+    public function claim_case(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->cases_call("POST", "/" . absint($request["id"] ?? 0) . "/claim", [
+            "name" => self::case_person_name(wp_get_current_user()),
+        ]);
+    }
+
+    public function assign_case(WP_REST_Request $request): WP_REST_Response
+    {
+        $body = self::json_body($request);
+        $user_id = absint($body["wp_user_id"] ?? 0);
+        $payload = ["wp_user_id" => null, "author_name" => self::case_person_name(wp_get_current_user())];
+        if ($user_id > 0) {
+            // Only a person of this site's team, under the name the site knows them by.
+            $person = self::case_assignees()[$user_id] ?? null;
+            if (!$person) return new WP_REST_Response(["error" => "Questa persona non fa parte del team."], 422);
+            $payload["wp_user_id"] = $user_id;
+            $payload["name"] = $person["name"];
+        }
+        return $this->cases_call("POST", "/" . absint($request["id"] ?? 0) . "/assign", $payload);
+    }
+
+    public function resend_case_email(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->cases_call("POST", "/" . absint($request["id"] ?? 0) . "/emails/" . absint($request["email"] ?? 0) . "/resend", []);
+    }
+
+    /** ?alpharecall_case=<token> in a case e-mail: the conversation and a session for it. */
+    public function visitor_case_link(WP_REST_Request $request): WP_REST_Response
+    {
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        if (!$tenant_id) return new WP_REST_Response(["error" => "Website not configured."], 400);
+        if (!$this->enforce_public_rate_limit($request, "case_link", 20)) {
+            return new WP_REST_Response(["error" => "Troppe richieste. Riprova tra poco."], 429);
+        }
+        $body = self::json_body($request);
+        $token = is_string($body["token"] ?? null) ? trim($body["token"]) : "";
+        if (preg_match('/^[A-Za-z0-9_-]{20,64}$/', $token) !== 1) {
+            return new WP_REST_Response(["error" => "Questo link non è valido.", "code" => "case_link_invalid"], 404);
+        }
+        $result = AlphaRecall_Client::get_instance()->visitor_case_link($tenant_id, $token, $this->shield_headers($request, false));
+        if (is_wp_error($result)) {
+            $status = $this->upstream_status($result);
+            return new WP_REST_Response([
+                "error" => $result->get_error_message(),
+                "code" => $status === 410 ? "case_link_expired" : "case_link_invalid",
+            ], $status);
+        }
+        $allowed = array_intersect_key((array) $result, ["thread_id" => true, "visitor_token" => true, "reference" => true, "state" => true]);
+        $response = new WP_REST_Response($allowed);
+        $response->header("Cache-Control", "private, no-store");
+        return $response;
     }
 
     public function generate_chat_thread_title(WP_REST_Request $request): WP_REST_Response
@@ -4226,13 +4539,17 @@ class AlphaRecall_Rest
         if (!$tenant_key) {
             return new WP_REST_Response(["error" => "Tenant API key unavailable."], 502);
         }
-        $this->queue_analytics($tenant_id, [
-            "kind" => "conversation",
-            "data" => [
-                "source" => "wordpress",
-                "direction" => "inbound",
-            ],
-        ]);
+        // Prova's questions are a test, not a conversation of the site.
+        $prova = AlphaRecall_Chat::wants_full_chat_reply($request);
+        if (!$prova) {
+            $this->queue_analytics($tenant_id, [
+                "kind" => "conversation",
+                "data" => [
+                    "source" => "wordpress",
+                    "direction" => "inbound",
+                ],
+            ]);
+        }
         $headers = [
             "X-Tenant-Key" => $tenant_key,
             "X-AlphaRecall-Client-IP" => $this->client_ip(),
@@ -4252,7 +4569,7 @@ class AlphaRecall_Rest
         if ($pow !== "") {
             $headers["X-AlphaRecall-PoW"] = $pow;
         }
-        $headers = array_merge($headers, $this->shield_headers($request));
+        $headers = array_merge($headers, $this->shield_headers($request), $this->prova_test_headers($request));
         self::allow_chat_wait();
         $result = $client->raw_request("POST", "/inference/{$tenant_id}/invoke", $payload, $headers, self::CHAT_TIMEOUT);
         if (is_wp_error($result)) {
@@ -4266,16 +4583,18 @@ class AlphaRecall_Rest
             }
             return $this->api_error_response($result);
         }
-        $this->queue_analytics($tenant_id, [
-            "kind" => "conversation",
-            "data" => [
-                "source" => "wordpress",
-                "direction" => "outbound",
-            ],
-        ]);
+        if (!$prova) {
+            $this->queue_analytics($tenant_id, [
+                "kind" => "conversation",
+                "data" => [
+                    "source" => "wordpress",
+                    "direction" => "outbound",
+                ],
+            ]);
+        }
         // Visitors get what the stream would have shown them; the full reply
         // (usage, model, raw citations...) only reaches an admin's Prova.
-        $response = new WP_REST_Response(AlphaRecall_Chat::wants_full_chat_reply($request) ? $result : AlphaRecall_Chat::public_chat_reply($result));
+        $response = new WP_REST_Response($prova ? $result : AlphaRecall_Chat::public_chat_reply($result));
         $response->header("Cache-Control", "private, no-store");
         return $response;
     }
@@ -4746,7 +5065,8 @@ class AlphaRecall_Rest
         // The actor headers come from AlphaRecall_Client::tenant_headers(): a verified
         // admin (cookie + REST nonce + manage_options) is exempt from the bot
         // shield's challenge, anyone else is a "viewer".
-        $extra_headers = array_merge($extra_headers, $this->shield_headers($request, false));
+        // X-AlphaRecall-Test (Prova only): the API opens a test session.
+        $extra_headers = array_merge($extra_headers, $this->shield_headers($request, false), $this->prova_test_headers($request));
         $client = AlphaRecall_Client::get_instance();
         $result = $client->register_visitor($tenant_id, $data, $visitor_token, $extra_headers);
         if (is_wp_error($result)) {
@@ -5576,6 +5896,19 @@ class AlphaRecall_Rest
             $headers["X-Actor-Role"] = current_user_can("manage_options") ? "manage_options" : "alpharecall_admin";
         }
         return $headers;
+    }
+
+    /**
+     * X-AlphaRecall-Test: 1 for Prova only (owner, 2026-12-11): a logged-in
+     * plugin admin sending X-AlphaRecall-Prova (AlphaRecall_Chat::wants_full_chat_reply).
+     * The API then opens a test session: hidden from Messaggi, Contatti and the
+     * statistics, its tools are dry runs, it still counts in the plan. The API
+     * takes the mark only with the tenant key and a verified admin's actor
+     * headers; a browser's own X-AlphaRecall-Test is never forwarded.
+     */
+    private function prova_test_headers(WP_REST_Request $request): array
+    {
+        return AlphaRecall_Chat::wants_full_chat_reply($request) ? ["X-AlphaRecall-Test" => "1"] : [];
     }
 
     private function pow_header(WP_REST_Request $request): string
@@ -6750,6 +7083,53 @@ class AlphaRecall_Rest
         return new WP_REST_Response($result);
     }
 
+    /**
+     * What the support panel shows before the owner asks (open problems, the
+     * actions offered, when a person answers). The widget's visibility is
+     * known only here, so it rides along from the saved options.
+     */
+    public function support_chat_state(WP_REST_Request $request): WP_REST_Response
+    {
+        $options = AlphaRecall_Settings::get_options();
+        $tenant_id = (int) ($options["tenant_id"] ?? 0);
+        if (!$tenant_id) {
+            return new WP_REST_Response(["error" => "Website not configured."], 400);
+        }
+        $chat = (array) ($options["chat_config"] ?? []);
+        $mode = (string) ($chat["displayMode"] ?? "production");
+        $result = AlphaRecall_Client::get_instance()->support_state($tenant_id, [
+            "widget_enabled" => !array_key_exists("enabled", $chat) || !empty($chat["enabled"]),
+            "widget_mode" => preg_match('/^[a-z]{1,24}$/', $mode) === 1 ? $mode : "production",
+        ]);
+        if (is_wp_error($result)) {
+            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
+        }
+        return new WP_REST_Response($result);
+    }
+
+    /** What a support turn sends to the API: only these four fields, each checked. */
+    public static function support_stream_payload(array $payload, array $ids): array
+    {
+        $conversation_id = $payload["conversation_id"] ?? null;
+        // The admin sends {query: "..."}; a plain string is accepted too.
+        $input = $payload["input"] ?? null;
+        if (is_array($input)) {
+            $input = $input["query"] ?? null;
+        }
+        return [
+            "input" => is_string($input) ? $input : "",
+            "conversation_id" => is_numeric($conversation_id) && (int) $conversation_id > 0 ? (int) $conversation_id : null,
+            "attachment_ids" => $ids,
+            "section" => self::support_section($payload["section"] ?? null),
+        ];
+    }
+
+    /** "assistente/contenuti": the admin page the support message was written from, or null. */
+    public static function support_section(mixed $value): ?string
+    {
+        return is_string($value) && preg_match('/^[a-z]{1,24}(\/[a-z0-9-]{1,40})?$/', $value) === 1 ? $value : null;
+    }
+
     public function support_chat_stream(): void
     {
         // Every answer below is an event stream, the early refusals included.
@@ -6791,12 +7171,7 @@ class AlphaRecall_Rest
             echo "data: " . wp_json_encode(["error" => $ids->get_error_message()]) . "\n\n";
             exit;
         }
-        $conversation_id = $payload["conversation_id"] ?? null;
-        $payload = [
-            "input" => is_string($payload["input"] ?? null) ? $payload["input"] : "",
-            "conversation_id" => is_numeric($conversation_id) && (int) $conversation_id > 0 ? (int) $conversation_id : null,
-            "attachment_ids" => $ids,
-        ];
+        $payload = self::support_stream_payload($payload, $ids);
         $api_base = $client->get_api_base();
         if (!$api_base) {
             status_header(502);
@@ -6819,7 +7194,7 @@ class AlphaRecall_Rest
         header("Connection: keep-alive");
 
         $url = rtrim($api_base, "/") . "/support/{$tenant_id}/invoke/stream";
-        $relayed = AlphaRecall_SSE_Relay::post($url, $client->tenant_headers($tenant_id), $payload, 300);
+        $relayed = AlphaRecall_SSE_Relay::post($url, self::support_stream_headers($client->tenant_headers($tenant_id)), $payload, 300);
         if (!$relayed["ok"] || $relayed["status"] >= 400) {
             // JSON error bodies are intentionally filtered from the SSE relay.
             // Report failure explicitly so a denied/failed turn is not silent.
@@ -6835,6 +7210,15 @@ class AlphaRecall_Rest
      * brings that detail, and a 429 its wait; any other API detail stays out,
      * since it can name internals.
      */
+    /** The support agent is told the plugin version installed now, not the one recorded when the site connected. */
+    public static function support_stream_headers(array $headers): array
+    {
+        if (defined("ALPHARECALL_PLUGIN_VERSION")) {
+            $headers["X-AlphaRecall-Plugin-Version"] = (string) ALPHARECALL_PLUGIN_VERSION;
+        }
+        return $headers;
+    }
+
     private static function support_stream_error(array $relayed): array
     {
         $status = (int) ($relayed["status"] ?? 0) ?: 502;

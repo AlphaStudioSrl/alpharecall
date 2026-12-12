@@ -10,6 +10,8 @@ import {
   useState,
 } from "react";
 
+import { ChartColumn } from "lucide-react";
+import { CardHead } from "@/components/generative-ui/card-head";
 import { cn } from "@/lib/utils";
 import { loadChartPlot } from "@/lib/card-bundles";
 import { ChartPlotPlaceholder } from "./chart-plot-box";
@@ -83,12 +85,7 @@ export const Chart = memo(function Chart({
       aria-label={title || undefined}
     >
       {(title || description) && (
-        <div className="ar-card-head">
-          <div className="ar-card-heading">
-            {title && <h3 className="ar-card-title">{title}</h3>}
-            {description && <p className="ar-card-sub">{description}</p>}
-          </div>
-        </div>
+        <CardHead icon={ChartColumn} title={title} sub={description} />
       )}
       <div className="ar-chart-plot">
         <Suspense fallback={<ChartPlotPlaceholder />}>

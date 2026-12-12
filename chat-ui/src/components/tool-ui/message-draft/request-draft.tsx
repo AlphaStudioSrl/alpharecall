@@ -3,7 +3,8 @@
 import * as React from "react";
 import { ChevronDown, Pencil, Plus, Send } from "lucide-react";
 import { cardCopy } from "@/lib/card-copy";
-import { DrawnCheck, useAutoHeight } from "@/lib/card-motion";
+import { useAutoHeight } from "@/lib/card-motion";
+import { CardHead } from "@/components/generative-ui/card-head";
 
 export type DraftField = {
   id: string;
@@ -264,19 +265,17 @@ export function RequestDraft({
       <article ref={outer} className={`ar-card ar-draft-card ar-m-card${className ? ` ${className}` : ""}`} data-slot="message-draft"
         data-tool-ui-id={id} data-state={state} aria-labelledby={titleId}>
         <div ref={inner} className="ar-draft-inner">
-          <div className="ar-card-head" role="status">
-            <span className="ar-draft-done-mark" aria-hidden="true"><DrawnCheck /></span>
-            <div className="ar-card-heading">
-              <h3 id={titleId} className="ar-card-title">{repeated ? copy.draftAlreadySent : sentTitle || copy.draftSent}</h3>
-              {(showSentTime && !repeated && sentAt) || replyTo ? (
-                <p className="ar-card-sub ar-m-in" style={{ "--i": 3 } as React.CSSProperties}>
-                  {showSentTime && !repeated && sentAt ? <span>{copy.draftSentAt(formatTime(sentAt))}</span> : null}
-                  {showSentTime && !repeated && sentAt && replyTo ? " · " : null}
-                  {replyTo ? <span>{copy.draftReplyTo(replyTo)}</span> : null}
-                </p>
-              ) : null}
-            </div>
-          </div>
+          <CardHead role="status" icon={Send} titleId={titleId} tone="done"
+            title={repeated ? copy.draftAlreadySent : sentTitle || copy.draftSent}
+            status={repeated ? copy.statusAlreadySent : copy.statusSent}
+            subProps={{ className: "ar-m-in", style: { "--i": 3 } as React.CSSProperties }}
+            sub={(showSentTime && !repeated && sentAt) || replyTo ? (
+              <>
+                {showSentTime && !repeated && sentAt ? <span>{copy.draftSentAt(formatTime(sentAt))}</span> : null}
+                {showSentTime && !repeated && sentAt && replyTo ? " · " : null}
+                {replyTo ? <span>{copy.draftReplyTo(replyTo)}</span> : null}
+              </>
+            ) : null} />
           {bodyText ? (
             <>
               <button type="button" className="ar-draft-peek" aria-expanded={peek} onClick={() => setPeek((v) => !v)}>
