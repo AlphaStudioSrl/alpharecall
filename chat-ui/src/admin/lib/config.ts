@@ -44,6 +44,8 @@ export interface AlphaRecallAdminConfig {
   nonce: string;
   upgradeUrl: string;
   pluginVersion: string;
+  /** WooCommerce is running on the site: the widget editor offers the shop nudges. */
+  storeActive?: boolean;
   licenseTier: LicenseTier;
   navMode: string;
   /** Section the page opened on (lib/nav.ts routeFromName); the URL wins when it names one. */

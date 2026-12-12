@@ -4,6 +4,9 @@ if (!defined("ABSPATH")) {
     exit;
 }
 
+// The shop nudge settings (0.5.0) are sanitized, stripped and read for the page here.
+require_once __DIR__ . "/class-ar-shop-nudge.php";
+
 class AlphaRecall_Chat
 {
     private static ?AlphaRecall_Chat $instance = null;
@@ -219,6 +222,14 @@ class AlphaRecall_Chat
         if (is_array($enabled_tools) && array_key_exists("feedback", $enabled_tools)
             && filter_var($enabled_tools["feedback"], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === false) {
             $config["feedbackEnabled"] = false;
+        }
+
+        // Shop nudges (0.5.0): the editor's settings stay out of the page; it gets what this page can show
+        // (a product page, a store with the cart nudge on), the same for every visitor.
+        $shop_nudge = AlphaRecall_Shop_Nudge::for_page($config);
+        $config = AlphaRecall_Shop_Nudge::strip($config);
+        if ($shop_nudge) {
+            $config["shopNudge"] = $shop_nudge;
         }
 
         $tenant_id = (int) ($options["tenant_id"] ?? 0);
@@ -488,7 +499,10 @@ class AlphaRecall_Chat
                 "property_inquiry" => "Sending your request to the agency...",
                 "product_search" => "Finding the best products for you...",
                 "order_lookup" => "Looking up your order...",
+                "order_request" => "Passing your request to the team...",
                 "cart_link" => "Preparing the product link...",
+                "product_details" => "Checking variants and stock...",
+                "shipping_quote" => "Working out shipping...",
                 "knowledge_search" => "Looking up the right information...",
                 "faq_search" => "Checking the FAQs for an answer...",
                 "business_info" => "Checking the business details...",
@@ -570,6 +584,10 @@ class AlphaRecall_Chat
             "humanHandlingLabel" => "The team is replying · AI paused",
             "copiedLabel" => "Copied",
             "dismissLabel" => "Dismiss",
+            "nudgeCartTwo" => "{name} and one more item",
+            "nudgeCartMore" => "{name} and {n} more items",
+            "nudgeProductReply" => "Which options does {prodotto} come in?",
+            "nudgeShippingReply" => "How much is shipping?",
             "moreOptions" => "More options",
             "welcomeIntro" => "Hi, I'm {name}.",
             "welcomeHelp" => "How can I help?",
@@ -595,6 +613,21 @@ class AlphaRecall_Chat
             "emailBusiness" => "Send an e-mail",
             "directionsBusiness" => "Directions",
         ];
+    }
+
+    /**
+     * The shop account of this chat request, for the API: a signed-in shopper
+     * may see their own orders without the order number, e-mail and code a
+     * guest is asked for. Read from the WordPress session of the request that
+     * carries the message, never from what the browser says, and sent with
+     * every turn, so it ends when the shopper signs out.
+     *
+     * @return array<string, string>
+     */
+    public static function shopper_headers(): array
+    {
+        $user_id = is_user_logged_in() ? (int) get_current_user_id() : 0;
+        return $user_id > 0 ? ["X-AlphaRecall-Shopper" => (string) $user_id] : [];
     }
 
     /** The logged-in user the widget pre-fills (POST /chat-session only, never the page). */
@@ -1003,6 +1036,7 @@ class AlphaRecall_Chat
         if ($visitor_token !== "") {
             $headers["X-Visitor-Token"] = $visitor_token;
         }
+        $headers += self::shopper_headers();
         $device_id = sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_X_ALPHARECALL_DEVICE_ID"] ?? "")));
         if (preg_match('/^[a-f0-9]{32}$/', $device_id) === 1) {
             $headers["X-AlphaRecall-Device-Id"] = $device_id;

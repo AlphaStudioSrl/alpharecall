@@ -18,10 +18,11 @@
   --foreground: 0 0% 96%;
   --muted: 0 0% 14%;
 }
-/* The side panel: full height at the right of the app. From 1200px the page
-   narrows beside it (frame.css pads .ar-frame); under that it lies over the
-   page; on a phone it is the whole screen (below). */
-.ar-support-side { position: absolute; z-index: 40; top: 8px; right: 8px; bottom: 8px; width: var(--ar-support-w, 400px); max-width: calc(100% - 16px); }
+/* The side panel: at the right of the page, under the top bar, which keeps its
+   full width (frame.css: .ar-stage holds the page and the panel). From 1200px
+   the page narrows beside it; under that it lies over the page; on a phone it
+   is the whole screen (below). */
+.ar-support-side { position: absolute; z-index: 40; top: 0; right: 0; bottom: 0; width: var(--ar-support-w, 400px); max-width: 100%; }
 .ar-support-shell .ar-support-panel { display: flex; flex-direction: column; position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; overflow: hidden; border-radius: var(--ar-r-panel, 14px); background: hsl(var(--background)); box-shadow: var(--ar-sh-panel, none); }
 @media (max-width: 1199px) {
   .ar-support-shell .ar-support-panel { box-shadow: 0 18px 48px rgb(17 19 18 / 16%), 0 2px 6px rgb(17 19 18 / 6%); }
@@ -34,8 +35,6 @@
 @keyframes ar-support-out { to { opacity: 0; transform: translateX(24px); } }
 /* Opening: what is wrong, where the owner is, what to ask. */
 .ar-support-opening { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 768px; margin-inline: auto; }
-.ar-support-context { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: hsl(var(--muted)); font-size: 12.5px; line-height: 1.45; color: hsl(var(--muted-foreground)); }
-.ar-support-context b { font-weight: 600; color: hsl(var(--foreground)); }
 .ar-support-shell .ar-support-action { margin-top: 8px; }
 .ar-support-shell .ar-support-action .ar-working { padding-inline: 0; flex-wrap: wrap; }
 .ar-support-progress { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 12.5px; color: hsl(var(--muted-foreground)); }
@@ -46,8 +45,6 @@
 /* The status line is a sentence ("In attesa di una persona, di solito entro ..."): it wraps, the buttons stay beside it. */
 .ar-support-shell .ar-chat-header { flex-wrap: nowrap; }
 .ar-support-shell .ar-chat-header-status { display: block; margin-top: 2px; overflow-wrap: anywhere; }
-.ar-support-shell .ar-chat-tabs button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 6px; padding-block: 6px; font-size: 12px; line-height: 16px; font-weight: 500; color: hsl(var(--muted-foreground)); }
-.ar-support-shell .ar-chat-tabs button:hover { background: hsl(var(--ar-control-hover)); }
 .ar-support-shell .ar-starter-chip { text-align: left; cursor: pointer; line-height: 1.4; }
 .ar-support-shell .ar-starter-chip:disabled { opacity: .55; cursor: default; }
 .ar-support-message { width: 100%; max-width: 768px; min-width: 0; margin-inline: auto; padding-block: 6px; flex-shrink: 0; }
@@ -60,11 +57,18 @@
 .ar-support-error { display: flex; align-items: center; gap: 10px; padding: 10px 18px; font-size: 12px; line-height: 1.5; background: hsl(var(--muted)); }
 .ar-support-error span { flex: 1; }
 .ar-support-error button { min-height: 44px; padding: 8px; border-radius: 10px; text-decoration: underline; text-underline-offset: 3px; }
-.ar-support-shell .ar-support-history { display: flex; flex: 1; flex-direction: column; overflow-y: auto; }
-.ar-support-thread { text-align: left; border-radius: 12px; padding: 12px 14px; background: hsl(var(--ar-control)); flex-shrink: 0; }
+/* The AlphaRecall mark in the header: the logo itself, no tile behind it. */
+.ar-support-shell .ar-support-mark { object-fit: cover; background: none; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; display: inline-flex; align-items: center; justify-content: center; }
+/* Earlier conversations: a plain list under a way back, no cards. */
+.ar-support-shell .ar-support-history { display: flex; flex: 1; flex-direction: column; gap: 4px; overflow-y: auto; padding: 6px 10px 16px; scrollbar-width: thin; scrollbar-color: hsl(var(--foreground) / 0.18) transparent; }
+.ar-support-back { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 40px; padding: 6px 10px 6px 8px; border-radius: 10px; font-size: 13px; font-weight: 600; color: hsl(var(--foreground)); cursor: pointer; }
+.ar-support-back:hover { background: hsl(var(--ar-control-hover)); }
+.ar-support-threads { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.ar-support-threads li + li { border-top: 1px solid hsl(var(--foreground) / 0.07); }
+.ar-support-thread { display: block; width: 100%; text-align: left; padding: 12px 10px; border-radius: 10px; cursor: pointer; }
 .ar-support-thread:hover { background: hsl(var(--ar-control-hover)); }
-.ar-support-thread-title { display: block; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.ar-support-thread-meta { display: block; margin-top: 4px; font-size: 11px; color: hsl(var(--muted-foreground)); }
+.ar-support-thread-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.ar-support-thread-meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; font-size: 11.5px; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
 .ar-support-loading { display: flex; align-items: center; gap: 8px; padding-block: 12px; font-size: 13px; color: hsl(var(--muted-foreground)); }
 .ar-support-latest { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-size: 12px; border-radius: 12px; background: hsl(var(--ar-control)); }
 /* Menus may be portalled outside the admin root by SurfacePortal. */

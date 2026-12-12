@@ -15,6 +15,7 @@
         "src/lib/invite-gate.ts",
         "src/lib/launcher-style.ts",
         "src/lib/public-signature.ts",
+        "src/lib/shop-nudge.ts",
         "src/lib/storage-expiry.ts",
         "src/lib/widget-boot.ts",
         "src/lib/widget-image-urls.ts",

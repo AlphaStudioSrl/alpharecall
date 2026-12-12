@@ -1,13 +1,13 @@
 /**
  * Which part of the widget a chat_config edit is about. The live preview
  * collapses to the launcher for button edits, shows the invite next to it for
- * invite edits, opens the welcome for welcome edits and opens the panel for
+ * invite edits (a shop nudge in its place for nudge edits), opens the welcome for welcome edits and opens the panel for
  * the rest, so the changed element is on screen (card mjz3uzsl34i0). A phone-only setting
  * also turns the stage to the phone (card 9khuv3tqzh3f).
  */
 export type PreviewFocus = {
   id: number;
-  target: "launcher" | "invite" | "welcome" | "panel" | "phone";
+  target: "launcher" | "invite" | "nudge" | "welcome" | "panel" | "phone";
   /**
    * Another edit of the part already on show (typing in Titolo, letter by
    * letter): the preview stays as it is, a test chat in it included. Without
@@ -36,6 +36,14 @@ const LAUNCHER_KEYS = new Set([
 const INVITE_KEYS = new Set([
   "auto_open_greeting",
   "auto_open_delay",
+]);
+
+const NUDGE_KEYS = new Set([
+  "shop_nudge_cart",
+  "shop_nudge_cart_text",
+  "shop_nudge_product",
+  "shop_nudge_product_text",
+  "shop_nudge_delay",
 ]);
 
 const WELCOME_KEYS = new Set([
@@ -74,6 +82,7 @@ export function previewTargetFor(patch: Record<string, unknown>): PreviewFocus["
   if (keys.includes("phoneFullscreen")) return "phone";
   if (keys.some((key) => LAUNCHER_KEYS.has(key))) return "launcher";
   if (keys.some((key) => INVITE_KEYS.has(key))) return "invite";
+  if (keys.some((key) => NUDGE_KEYS.has(key))) return "nudge";
   if (keys.some((key) => WELCOME_KEYS.has(key))) return "welcome";
   if (keys.some((key) => PANEL_KEYS.has(key))) return "panel";
   return null;

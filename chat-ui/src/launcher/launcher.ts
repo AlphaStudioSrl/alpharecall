@@ -11,7 +11,8 @@
  *   (restored after a reload), the page has a slot (data-alpharecall-dock), or
  *   the page was opened from a case e-mail (?alpharecall_case=<token>: the app
  *   exchanges the token and opens on that conversation, lib/case-link.ts);
- * - shortly before the invite (config.autoOpenDelay) is due, when it can show and the visitor has
+ * - shortly before the invite (config.autoOpenDelay) or a shop nudge (config.shopNudge, lib/shop-nudge:
+ *   a product page, a cart with something in it) is due, when it can show and the visitor has
  *   moved, scrolled, touched or typed (a page nobody uses never runs the app);
  * - on the visitor's first sign of interest in the launcher (pointer over it,
  *   touch, keyboard focus), so it is usually ready by the click;
@@ -39,6 +40,7 @@ import { widgetNumber } from "@/lib/widget-numbers";
 import { detectHostTheme } from "@/lib/host-theme";
 import { applyWidgetRootTheme } from "@/lib/widget-root-theme";
 import { inviteDelaySeconds, inviteMayShow } from "@/lib/invite-gate";
+import { shopNudgeDelaySeconds } from "@/lib/shop-nudge";
 import { widgetBoot, type WidgetBoot } from "@/lib/widget-boot";
 import { prefetchChatSession } from "@/lib/chat-session";
 import { motionDuration, scheduleVisibleTimeout, startLauncherMotion } from "@/widget-timing";
@@ -567,12 +569,15 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
   // The invite needs the app, but a page nobody touches (a crawler, a speed test, a tab left in the
   // background) should not run it: start the countdown on the visitor's first sign of life. The invite
   // still shows at its delay from page load, or right away if the visitor arrives later than that.
-  const delay = inviteDelaySeconds(config);
-  if (delay > 0 && inviteMayShow(config)) {
+  // A shop nudge (a product page, a cart left with something in it: lib/shop-nudge) takes the invite's place
+  // on its page, at its own delay.
+  const nudgeDelay = shopNudgeDelaySeconds(config);
+  const delay = nudgeDelay || inviteDelaySeconds(config);
+  if (nudgeDelay > 0 || (delay > 0 && inviteMayShow(config))) {
     const startedAt = Date.now();
     onFirstActivity(() => {
       const wait = delay * 1000 - INVITE_LEAD_MS - (Date.now() - startedAt);
-      scheduleVisibleTimeout(() => void loadApp("invite"), Math.max(0, wait));
+      scheduleVisibleTimeout(() => void loadApp(nudgeDelay > 0 ? "shop-nudge" : "invite"), Math.max(0, wait));
     });
   }
 

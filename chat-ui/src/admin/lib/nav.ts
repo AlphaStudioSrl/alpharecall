@@ -304,7 +304,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       icon: Settings,
       tab: "settings",
       anchor: "settings-advanced-tab",
-      keywords: "avanzate guida tutorial configurazione iniziale webhook woocommerce negozio google calendar advanced",
+      keywords: "avanzate guida tutorial configurazione iniziale webhook woocommerce negozio google calendar calendly zendesk ticket integrazioni advanced",
     },
   ]),
 ];

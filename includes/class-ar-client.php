@@ -948,16 +948,35 @@ class AlphaRecall_Client
         return $this->request($method, "/tenants/{$tenant_id}/staff-alerts" . $path, $body, $this->tenant_headers($tenant_id));
     }
 
+    /** Calendly or Zendesk of the tenant (Impostazioni > Avanzate): $path is "" or starts with "/". */
+    public function integration(int $tenant_id, string $slug, string $method, string $path = "", ?array $body = null): array|WP_Error
+    {
+        if (!in_array($slug, ["calendly", "zendesk"], true)) {
+            return new WP_Error("alpharecall_unknown_integration", "Unknown integration.", ["status" => 404]);
+        }
+        return $this->request($method, "/tenants/{$tenant_id}/integrations/{$slug}" . $path, $body, $this->tenant_headers($tenant_id));
+    }
+
     /** Support cases of the tenant (Messaggi): $path starts with "/" or "?". */
     public function cases(int $tenant_id, string $method, string $path = "", ?array $body = null): array|WP_Error
     {
         return $this->request($method, "/tenants/{$tenant_id}/cases" . $path, $body, $this->tenant_headers($tenant_id));
     }
 
-    /** The link in a case e-mail: the conversation it opens and a visitor session for it. */
-    public function visitor_case_link(int $tenant_id, string $token, array $extra_headers = []): array|WP_Error
+    /** Which orders the conversation's verified shopper looked up or opened a request for. */
+    public function conversation_orders(int $tenant_id, int $thread_id): array|WP_Error
     {
-        return $this->request("POST", "/chat/{$tenant_id}/visitor/case-link", ["token" => $token], array_merge($this->tenant_headers($tenant_id), $extra_headers));
+        return $this->request("GET", "/tenants/{$tenant_id}/chat-threads/{$thread_id}/orders", null, $this->tenant_headers($tenant_id));
+    }
+
+    /** The link in a case e-mail: the conversation it opens and a visitor session for it. */
+    public function visitor_case_link(int $tenant_id, string $token, array $extra_headers = [], string $visitor_token = ""): array|WP_Error
+    {
+        $body = ["token" => $token];
+        if ($visitor_token !== "") {
+            $body["visitor_token"] = $visitor_token;
+        }
+        return $this->request("POST", "/chat/{$tenant_id}/visitor/case-link", $body, array_merge($this->tenant_headers($tenant_id), $extra_headers));
     }
 
     public function send_weekly_report_test(int $tenant_id): array|WP_Error

@@ -2,6 +2,8 @@ import { useDeferredValue, useMemo, useState, useEffect, useRef } from "react";
 import { DEFAULT_LAUNCHER_STYLE, launcherFaceUrl, launcherShowsFace, launcherStyleOf, launcherTexts, launcherUsesLabel } from "@/lib/launcher-style";
 import { toast } from "sonner";
 import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
+import { NUDGE_DEFAULT_TEXT, NUDGE_DELAY, cartSummary, nudgeText } from "@/lib/shop-nudge";
+import { getChatStrings } from "@/strings";
 import { phoneOpensFullscreen } from "@/lib/phone-frame";
 import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
@@ -58,6 +60,8 @@ const FONT_PRESETS = [
 ] as const;
 
 const DELAYS = [5, 10, 15, 20, 30];
+/** Seconds on the page before a shop nudge (lib/shop-nudge NUDGE_DELAY: 10 to 120). */
+const NUDGE_DELAYS = [10, 20, 30, 45, 60, 90, 120];
 const MAX_STARTERS = MAX_STARTER_QUESTIONS;
 
 /**
@@ -127,6 +131,8 @@ export function ChatCustomizer() {
 
   const [previewDemo, setPreviewDemo] = useState<PreviewDemo>({ id: 0, event: "open" });
   const [previewFocus, setPreviewFocus] = useState<PreviewFocus | null>(null);
+  // The shop nudge last edited: the one the preview shows.
+  const [nudgeKind, setNudgeKind] = useState<"cart" | "product">("cart");
   const [topic, setTopic] = useState<TopicKey>("look");
 
   /* ── What this visit changed ── */
@@ -298,6 +304,17 @@ export function ChatCustomizer() {
     return helpdeskEntries.slice(0, MAX_STARTER_QUESTIONS).map((entry) => entry.question.trim());
   }, [customStarters, helpdeskEntries]);
 
+  // The nudge the preview shows after a nudge edit: the owner's sentence (or the default) with an example product.
+  const nudgeTemplate = String(chat[`shop_nudge_${nudgeKind}_text`] || "").trim() || NUDGE_DEFAULT_TEXT[nudgeKind];
+  const shopNudgeSample = useMemo(() => {
+    const product = t("widget.editor.nudgeSampleProduct");
+    const strings = getChatStrings() as unknown as Record<string, string>;
+    const shipping = strings.nudgeShippingReply;
+    return nudgeKind === "cart"
+      ? { text: nudgeText(nudgeTemplate, cartSummary([{ name: product, quantity: 1 }, { name: "-", quantity: 1 }], strings)), replies: [shipping] }
+      : { text: nudgeText(nudgeTemplate, product), replies: [nudgeText(strings.nudgeProductReply, product), shipping] };
+  }, [nudgeKind, nudgeTemplate, t]);
+
   const previewProps = useMemo(
     () => ({
       language: String(tenantSettings.response_language || "it"),
@@ -358,12 +375,13 @@ export function ChatCustomizer() {
       marginY: num("marginY", 24),
       autoOpenGreeting: str("auto_open_greeting"),
       autoOpenDelay: num("auto_open_delay", 0),
+      shopNudgeSample,
       helpdeskEntries,
       privacyNoticeUrl: String(tenantSettings.privacy_notice_url || ""),
     }),
     // str/num read `chat`, which is a dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chat, tenantSettings, starterQuestions, customStarters, helpdeskEntries, attribution],
+    [chat, tenantSettings, starterQuestions, customStarters, helpdeskEntries, attribution, shopNudgeSample],
   );
   // The preview follows at a lower priority: a keystroke or a colour-drag
   // frame renders the form first, and the (memoised) preview after it.
@@ -651,6 +669,41 @@ export function ChatCustomizer() {
       </>}
     </Group>
   );
+  // Shop nudges (0.5.0): only where WooCommerce runs. Each is off until switched on here.
+  const nudgeRow = (kind: "cart" | "product") => {
+    const on = chat[`shop_nudge_${kind}`] === true;
+    const key = kind === "cart" ? "Cart" : "Product";
+    return <>
+      <SettingRow
+        label={t(`widget.editor.nudge${key}`)}
+        help={t(`widget.editor.nudge${key}Help`)}
+        htmlFor={`widget-nudge-${kind}`}
+        description={on ? t(`widget.editor.nudge${key}On`) : t("widget.editor.inviteOffShort")}
+      >
+        <Toggle id={`widget-nudge-${kind}`} checked={on} onCheckedChange={(next) => { setNudgeKind(kind); update({ [`shop_nudge_${kind}`]: next }); }} />
+      </SettingRow>
+      {on && (
+        <StackRow label={t(`widget.editor.nudge${key}Text`)} help={t(`widget.editor.nudge${key}TextHelp`)} htmlFor={`widget-nudge-${kind}-text`}>
+          <Input id={`widget-nudge-${kind}-text`} placeholder={NUDGE_DEFAULT_TEXT[kind]} value={str(`shop_nudge_${kind}_text`)} maxLength={200}
+            onFocus={() => setNudgeKind(kind)}
+            onChange={(e) => { setNudgeKind(kind); update({ [`shop_nudge_${kind}_text`]: e.target.value }); }} />
+        </StackRow>
+      )}
+    </>;
+  };
+  const nudgeDelay = num("shop_nudge_delay", NUDGE_DELAY.fallback);
+  const groupNudges = window.AlphaRecallAdmin?.storeActive ? (
+    <Group label={t("widget.editor.groupNudges")}>
+      {nudgeRow("cart")}
+      {nudgeRow("product")}
+      {(chat.shop_nudge_cart === true || chat.shop_nudge_product === true) && (
+        <SettingRow label={t("widget.editor.nudgeDelay")} description={t("widget.editor.nudgeLimits")}>
+          <SelectPill aria-label={t("widget.editor.nudgeDelay")} value={String(nudgeDelay)} onValueChange={(v) => update({ shop_nudge_delay: Number(v) })}
+            options={(NUDGE_DELAYS.includes(nudgeDelay) ? NUDGE_DELAYS : [...NUDGE_DELAYS, nudgeDelay].sort((a, b) => a - b)).map((v) => ({ value: String(v), label: interpolate(t("widget.delaySeconds"), { n: v }) }))} />
+        </SettingRow>
+      )}
+    </Group>
+  ) : null;
   const groupWindow = (
     <Group label={t("widget.editor.groupWindow")}>
       <SettingRow label={t("widget.widgetStyle")} help={t("widget.helpWidgetStyle")}>
@@ -713,7 +766,7 @@ export function ChatCustomizer() {
     { key: "welcome", label: t("widget.editor.layout.welcome"), short: t("widget.editor.layout.welcomeShort"), focus: "welcome",
       body: groupWelcome },
     { key: "launcher", label: t("widget.editor.layout.launcher"), short: t("widget.editor.layout.launcherShort"), focus: "launcher",
-      body: <>{groupLauncher}{groupInvite}</> },
+      body: <>{groupLauncher}{groupInvite}{groupNudges}</> },
     { key: "behaviour", label: t("widget.editor.layout.behaviour"), short: t("widget.editor.layout.behaviourShort"), focus: "panel",
       body: <>{groupBehaviour}{groupExperience}</> },
   ];

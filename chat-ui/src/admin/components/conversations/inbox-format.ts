@@ -220,7 +220,10 @@ function day(value: unknown): string {
   }
 }
 
-export const isEscalation = (message: ChatMessage) => message.tool === "escalate" && !message.tool_output?.error;
+/** A return or parcel request that reached the team is a hand-off like any other (app/order_agent.py hands_off). */
+const isOrderRequest = (message: ChatMessage) => message.tool === "order_request" && message.tool_output?.status === "request_sent";
+export const isEscalation = (message: ChatMessage) =>
+  (message.tool === "escalate" && !message.tool_output?.error) || isOrderRequest(message);
 
 /** Knowledge lookups are shown as sources, not as a tool line. */
 const SILENT_TOOLS = new Set(["knowledge_search", "faq_search", "business_info", "display", "clarify"]);
@@ -271,6 +274,9 @@ export function toolNote(message: ChatMessage, t: TFunction): { icon: LucideIcon
       return { icon: FileText, text: t("inboxPage.tools.property") };
     case "order_lookup":
       return { icon: FileText, text: t("inboxPage.tools.order") };
+    case "order_request":
+      // Only a request that reached the team: one refused for a missing verification passed nothing.
+      return out.status === "request_sent" ? { icon: FileText, text: t("inboxPage.tools.orderRequest") } : null;
     case "product_search":
       return { icon: FileText, text: t("inboxPage.tools.products") };
     case "restaurant_availability":
@@ -288,6 +294,10 @@ export function toolNote(message: ChatMessage, t: TFunction): { icon: LucideIcon
       return { icon: CalendarDays, text: t("inboxPage.tools.events") };
     case "coupon_check":
       return { icon: FileText, text: t("inboxPage.tools.coupon") };
+    case "product_details":
+      return { icon: FileText, text: t("inboxPage.tools.productDetails") };
+    case "shipping_quote":
+      return { icon: FileText, text: t("inboxPage.tools.shipping") };
     default:
       // Integration and custom tools: their ids are not Italian, so no name.
       return { icon: MessageSquare, text: t("inboxPage.tools.generic") };
@@ -307,7 +317,10 @@ const CARD_TOOLS: Record<string, string> = {
   appointment: "appointment", appointment_update: "appointment", appointment_availability: "slots",
   email_lead: "lead", email_lead_update: "lead", newsletter_subscribe: "newsletter", quote_request: "quote",
   contact_form: "contact", callback_request: "callback", feedback: "feedback", event_register: "event",
-  job_application: "job", property_inquiry: "property", escalate: "escalation",
+  job_application: "job", property_inquiry: "property", escalate: "escalation", order_request: "escalation",
+};
+const ORDER_REQUESTS: Record<string, string> = {
+  return: "inboxPage.orders.request.return", missing: "inboxPage.orders.request.missing", damaged: "inboxPage.orders.request.damaged",
 };
 
 /**
@@ -338,6 +351,8 @@ export function chatOutcomes(thread: ChatThread, messages: ChatMessage[], t: TFu
     const kind = message.tool ? CARD_TOOLS[message.tool] : undefined;
     if (!kind || message.role !== "assistant") continue;
     const out = (message.tool_output ?? {}) as Record<string, unknown>;
+    // An order request that was not passed on (no verified order yet) made nothing.
+    if (message.tool === "order_request" && !isOrderRequest(message)) continue;
     const failed = Boolean(out.error || out.guard_blocked);
     const at = formatTime(message.created_at);
     let status: ChatOutcome["status"] = failed
@@ -348,7 +363,11 @@ export function chatOutcomes(thread: ChatThread, messages: ChatMessage[], t: TFu
     if (kind === "escalation" && !failed) {
       status = escalationStatus(thread, messages, message, t, bot);
       const channel = str(out.channel);
-      detail = [str(out.issue), channel ? tf(t, "inboxPage.cards.via", { channel, time: at }) : ""].filter(Boolean).join(" · ") || detail;
+      const request = ORDER_REQUESTS[str(out.kind)];
+      const about = request
+        ? [t(request), str(out.order_number) ? tf(t, "inboxPage.orders.number", { number: str(out.order_number) }) : ""].filter(Boolean).join(", ")
+        : str(out.issue);
+      detail = [about, channel ? tf(t, "inboxPage.cards.via", { channel, time: at }) : ""].filter(Boolean).join(" · ") || detail;
     } else if (kind === "appointment" && !failed) {
       if (out.status === "unavailable") continue;
       status = { tone: "info", label: t("inboxPage.cards.booked") };

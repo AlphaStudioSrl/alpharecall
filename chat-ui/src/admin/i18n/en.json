@@ -224,11 +224,23 @@
       },
       "order_lookup": {
         "label": "Order status",
-        "desc": "Shows the status only after verifying the purchase email"
+        "desc": "Shows order and shipment to a signed-in customer, or to whoever confirms the code sent to the purchase email"
+      },
+      "order_request": {
+        "label": "Returns and delivery problems",
+        "desc": "Passes a return request or a missing or damaged parcel to the team, with the order attached. The team always decides"
       },
       "cart_link": {
         "label": "Cart link",
         "desc": "Creates safe links that add products to the cart"
+      },
+      "product_details": {
+        "label": "Variants, stock and comparison",
+        "desc": "Tells which sizes and colours are in stock with their price and compares up to three products"
+      },
+      "shipping_quote": {
+        "label": "Shipping cost",
+        "desc": "Works out shipping to a postcode from the store's zones and methods"
       },
       "event_list": {
         "label": "Event list",
@@ -1569,6 +1581,7 @@
       "job": "Received a job application",
       "property": "Logged a property inquiry",
       "order": "Looked up an order",
+      "orderRequest": "Passed a request about an order to the team",
       "products": "Showed some products",
       "failed": "The tool did not work",
       "generic": "Used a tool",
@@ -1578,7 +1591,9 @@
       "leadDeleted": "Deleted the contact",
       "cart": "Prepared a cart link",
       "events": "Looked up upcoming events",
-      "coupon": "Checked a discount code"
+      "coupon": "Checked a discount code",
+      "productDetails": "Checked variants and stock",
+      "shipping": "Worked out shipping"
     },
     "context": {
       "label": "Visitor details",
@@ -1599,6 +1614,37 @@
       "openContact": "Open the contact card",
       "openRequest": "Open in Requests",
       "anonymous": "Did not leave a name"
+    },
+    "orders": {
+      "title": "Order",
+      "titleMany": "Orders",
+      "number": "Order #{number}",
+      "short": "#{number}",
+      "recent": "The customer's other orders",
+      "request": {
+        "return": "Return request",
+        "missing": "Parcel not delivered",
+        "damaged": "Damaged parcel",
+        "pending": "To be assessed: the decision is the team's."
+      },
+      "date": "Date",
+      "total": "Total",
+      "payment": "Payment",
+      "shipTo": "Delivery",
+      "items": "Items",
+      "shipped": "Shipped on {date}",
+      "track": "Tracking",
+      "noShipment": "No shipment recorded for this order.",
+      "noTracking": "The store does not record shipment data.",
+      "registered": "Registered customer",
+      "guest": "Guest",
+      "viaAccount": "signed in to the shop",
+      "viaCode": "verified with the code sent by e-mail",
+      "open": "Open in WooCommerce",
+      "gone": "This order is no longer in the store.",
+      "storeOff": "WooCommerce is not active on this site: the order's details are not available.",
+      "restricted": "An order is attached to this conversation. Seeing it needs access to orders in WooCommerce.",
+      "restrictedMany": "Some orders are attached to this conversation. Seeing them needs access to orders in WooCommerce."
     },
     "cards": {
       "appointment": "Appointment",
@@ -2238,6 +2284,20 @@
       "inviteAfter": "After {n} seconds on the page",
       "inviteOpensAfter": "With no greeting the chat opens by itself after {n} seconds",
       "inviteOffShort": "Off",
+      "groupNudges": "Shop messages",
+      "nudgeCart": "Cart left behind",
+      "nudgeCartHelp": "When the visitor has products in the cart and stays on a page, a message naming them appears next to the chat button. Never at checkout, on order pages or in the account.",
+      "nudgeCartOn": "Shown to visitors with products in the cart",
+      "nudgeCartText": "Cart text",
+      "nudgeCartTextHelp": "Write {carrello} where the cart contents should go, for example \"Hoodie and one more item\". Leave empty for the default text.",
+      "nudgeProduct": "Product page",
+      "nudgeProductHelp": "On a product page, after the wait, a message with the product's name and two ready questions appears next to the chat button.",
+      "nudgeProductOn": "Shown on product pages",
+      "nudgeProductText": "Product text",
+      "nudgeProductTextHelp": "Write {prodotto} where the product's name should go. Leave empty for the default text.",
+      "nudgeDelay": "Wait",
+      "nudgeLimits": "One message per visit, no more than one every 24 hours, never over an open chat. On the pages where it shows it takes the invite's place.",
+      "nudgeSampleProduct": "Hooded sweatshirt",
       "groupWindow": "Window",
       "size": "Size",
       "sizePanelHelp": "The panel takes the full height: this changes the width",
@@ -2484,9 +2544,8 @@
     "title": "Support",
     "assistantName": "AlphaRecall Assistant",
     "humanName": "AlphaRecall support",
-    "chat": "Chat",
-    "history": "History",
-    "navigation": "Support navigation",
+    "previous": "Earlier conversations",
+    "backToChat": "Back to the chat",
     "actions": "Conversation actions",
     "dismiss": "Close support",
     "transcript": "Support messages",
@@ -2511,7 +2570,6 @@
     "send": "Send",
     "threadClosed": "This conversation is closed",
     "closeThread": "Close conversation",
-    "noThreads": "No support conversations yet",
     "emptyTitle": "How can we help?",
     "startChat": "Start a chat with AlphaRecall support",
     "thinking": "Analyzing the information...",
@@ -2533,12 +2591,6 @@
     "bellReply": "Support replied",
     "bellReplyFrom": "{name} replied to your support request.",
     "bellReplyText": "A person replied to your support request.",
-    "context": {
-      "title": "You are in {section}",
-      "pages": "{n} pages read",
-      "plan": "{plan} plan",
-      "replies": "{used} of {limit} replies used"
-    },
     "issue": {
       "sync_failed": "The last sync of the site failed. The assistant still answers with the content read on {date}.",
       "sync_failed_first": "The last sync of the site failed.",
@@ -3603,5 +3655,77 @@
     "channelRefresh": "Refresh",
     "channelLoadFailed": "Could not read the Slack channels. Press Refresh to try again.",
     "channelMissing": "Choose the channel that gets the alerts."
+  },
+  "calendly": {
+    "idle": "Bookings from the chat use the free times of your Calendly and land there.",
+    "soon": "Coming soon",
+    "soonBody": "Soon the assistant will be able to book in the free times of your Calendly.",
+    "connectedTo": "Connected to {account}. Event type: {event}.",
+    "paused": "Connected to {account}, paused.",
+    "lastError": "Last error: {error}",
+    "connect": "Connect",
+    "manage": "Manage",
+    "dialogDesc": "The assistant offers the free times of the event type you choose and records the booking on Calendly.",
+    "oauthButton": "Connect Calendly",
+    "oauthIntro": "Calendly opens in another tab: sign in and give AlphaRecall your consent. Then come back here.",
+    "oauthOpen": "Open Calendly again",
+    "oauthWaiting": "Waiting for your consent on Calendly. This window updates by itself.",
+    "oauthFailed": "We could not open the connection with Calendly. Try again.",
+    "connected": "Calendly connected.",
+    "account": "Account",
+    "eventType": "Event type to book",
+    "eventTypeOption": "{name}, {minutes} minutes",
+    "eventTypesFailed": "The event types could not be read. Try again shortly.",
+    "saved": "Saved.",
+    "saveFailed": "Not saved: the previous event type stays.",
+    "noWebhook": "Bookings made directly on Calendly do not appear in the Agenda: Calendly reports them only on a paid plan.",
+    "withWebhook": "Bookings made directly on Calendly appear in the Agenda too.",
+    "googleNote": "If Google Calendar is connected as well, the times offered are Calendly's.",
+    "test": "Test the connection",
+    "testFailed": "Calendly did not answer as expected. Try again shortly.",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect Calendly? Bookings from the chat go back to being requests to confirm by hand.",
+    "disconnectFailed": "We could not disconnect Calendly. Try again.",
+    "disconnected": "Calendly disconnected."
+  },
+  "zendesk": {
+    "idle": "When a visitor asks for a person, the request becomes a ticket in your Zendesk.",
+    "soon": "Coming soon",
+    "soonBody": "Soon requests for a person will be able to become tickets in your Zendesk.",
+    "connectedTo": "Connected to {account}.",
+    "paused": "Connected to {account}, paused.",
+    "lastError": "Last error: {error}",
+    "connect": "Connect",
+    "manage": "Manage",
+    "dialogDesc": "Each case opened in the chat has one ticket: if the visitor asks for a person again, the request is added to the same ticket.",
+    "oauthButton": "Connect Zendesk",
+    "oauthIntro": "Type the name of your Zendesk: it opens in another tab, where an administrator gives AlphaRecall consent. Then come back here.",
+    "oauthOpen": "Open Zendesk again",
+    "oauthWaiting": "Waiting for your consent on Zendesk. This window updates by itself.",
+    "oauthFailed": "We could not open the connection with Zendesk. Check the name and try again.",
+    "subdomainLabel": "Name of your Zendesk",
+    "subdomainHelp": "The part before .zendesk.com in your Zendesk address.",
+    "subdomainMissing": "Enter the name of your Zendesk.",
+    "connected": "Zendesk connected.",
+    "account": "Account",
+    "contactToggle": "Open a ticket for contact requests too",
+    "contactToggleDesc": "As well as when a visitor asks for a person.",
+    "priority": "Priority of new tickets",
+    "priorities": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "saved": "Saved.",
+    "saveFailed": "Not saved: the previous settings stay.",
+    "noWebhook": "Replies and the closing of the ticket stay in Zendesk.",
+    "withWebhook": "Public replies written in Zendesk appear in the conversation, and a solved ticket closes the case.",
+    "test": "Test the connection",
+    "testFailed": "Zendesk did not answer as expected. Try again shortly.",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect Zendesk? Tickets already opened stay in Zendesk, new requests will open no more.",
+    "disconnectFailed": "We could not disconnect Zendesk. Try again.",
+    "disconnected": "Zendesk disconnected."
   }
 }

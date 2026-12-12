@@ -98,6 +98,8 @@ function writeStoredToken(token: string): void {
 
 /** Before the app starts: the visitor a case e-mail's link stands for (lib/case-link.ts). */
 export const storeVisitorToken = writeStoredToken;
+/** The visitor this browser already is, if any: sent with the link so the server can tell a new browser. */
+export const storedVisitorToken = readStoredToken;
 
 export function useVisitorIdentity({
   restBase,

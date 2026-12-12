@@ -7,7 +7,7 @@ import type { SupportIssue, SupportState } from "@/admin/lib/support-state";
 import { ChatIdentity, ChatSuggestions, ChatWelcome } from "@/components/chat/presentation";
 import { SupportActionCard, type SupportActionRunner } from "./support-action-card";
 
-/** Where the owner is: the leaf id sent to the API and the name shown in the card. */
+/** Where the owner is: the leaf id sent to the API (and its name, for labels). */
 export interface SupportPlace {
   /** "assistente/contenuti" (lib/nav.ts leaf id). */
   id: string;
@@ -52,18 +52,11 @@ export function openingSuggestions(t: TFunction, placeId: string, state: Support
   return out;
 }
 
-function siteLine(t: TFunction, site: NonNullable<SupportState["site"]>): string {
-  const parts: string[] = [];
-  if (site.pages > 0) parts.push(interpolate(t("support.context.pages"), { n: formatNumber(site.pages) }));
-  if (site.plan) parts.push(interpolate(t("support.context.plan"), { plan: site.plan }));
-  if (site.replies_limit > 0) parts.push(interpolate(t("support.context.replies"), { used: formatNumber(site.replies_used), limit: formatNumber(site.replies_limit) }));
-  return parts.join(" · ");
-}
-
 /**
  * The panel before the first message: what is wrong (with the card that fixes
- * it), where the owner is and what the site looks like, then the questions
- * that fit this page and this state.
+ * it), then the questions that fit this page and this state. Where the owner
+ * is and the site's figures go to the agent only (the `section` of the turn
+ * and the server's own context): the owner knows them, a card saying so was noise.
  */
 export function SupportOpening({ place, state, runner, onPick, disabled }: {
   place: SupportPlace; state: SupportState | null; runner: SupportActionRunner;
@@ -80,7 +73,6 @@ export function SupportOpening({ place, state, runner, onPick, disabled }: {
   const [acted, setActed] = useState<{ issues: SupportIssue[]; carded: SupportIssue } | null>(null);
   const issues = acted?.issues ?? live;
   const carded = acted?.carded ?? liveCarded;
-  const facts = state?.site ? siteLine(t, state.site) : "";
   return (
     <div className="ar-support-opening">
       {issues.length > 0 && (
@@ -94,12 +86,6 @@ export function SupportOpening({ place, state, runner, onPick, disabled }: {
         </div>
       )}
       {issues.length === 0 && <ChatWelcome title={t("support.emptyTitle")} subtitle={t("support.startChat")} />}
-      {(place.id || facts) && (
-        <div className="ar-support-context">
-          {place.id && <b>{interpolate(t("support.context.title"), { section: place.label })}</b>}
-          {facts && <span>{facts}</span>}
-        </div>
-      )}
       <ChatSuggestions questions={openingSuggestions(t, place.id, state)} onPick={onPick} disabled={!!disabled} />
     </div>
   );

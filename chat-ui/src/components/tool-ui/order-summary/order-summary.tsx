@@ -1,7 +1,7 @@
 import { Package } from "@/components/icons";
 import * as React from "react";
 import type { ReactElement } from "react";
-import { ChevronDown } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { cardCopy } from "@/lib/card-copy";
 import { NumberTicker, useAutoHeight } from "@/lib/card-motion";
 import { CardHead } from "@/components/generative-ui/card-head";
@@ -12,6 +12,7 @@ import type {
   OrderItem,
   Pricing,
   OrderDecision,
+  OrderShipment,
   OrderSummaryVariant,
 } from "./schema";
 import { widgetCopy } from "@/lib/widget-copy";
@@ -142,6 +143,7 @@ function OrderSummaryRoot({
   items,
   pricing,
   choice,
+  tracking,
   className,
 }: OrderSummaryProps) {
   const titleId = `${id}-title`;
@@ -167,7 +169,50 @@ function OrderSummaryRoot({
     );
   }
 
-  return <OrderCard id={id} title={title} variant={resolvedVariant} items={items} pricing={pricing} choice={isReceipt ? choice : undefined} className={className} />;
+  return <OrderCard id={id} title={title} variant={resolvedVariant} items={items} pricing={pricing} choice={isReceipt ? choice : undefined} tracking={tracking} className={className} />;
+}
+
+/** "2026-12-02" as the day the store wrote, whatever the visitor's time zone. */
+function formatDay(day: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(day);
+  if (!match) return undefined;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (isNaN(date.getTime())) return undefined;
+  return date.toLocaleDateString(widgetLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/**
+ * The parcels the store saved for this order: carrier, number, the day it left and the
+ * store's own tracking link. Nothing here is worked out: no saved shipment, no block.
+ */
+function Shipments({ tracking }: { tracking?: OrderShipment[] }) {
+  const copy = cardCopy();
+  const parcels = (Array.isArray(tracking) ? tracking : []).filter((p) => p && typeof p.number === "string" && p.number.trim());
+  if (parcels.length === 0) return null;
+  return (
+    <div className="ar-order-ship">
+      <small className="ar-order-ship-label">{parcels.length > 1 ? copy.orderShipments : copy.orderShipment}</small>
+      <ul className="ar-order-ship-rows">
+        {parcels.map((parcel, index) => {
+          const day = parcel.shippedAt ? formatDay(parcel.shippedAt) : undefined;
+          const href = parcel.url && /^https?:\/\//i.test(parcel.url) ? parcel.url : undefined;
+          return (
+            <li key={`${parcel.number}-${index}`} className="ar-order-ship-row">
+              <span className="ar-order-ship-text">
+                <b>{[parcel.provider, parcel.number].filter(Boolean).join(" · ")}</b>
+                {day ? <small>{copy.orderShipped(day)}</small> : null}
+              </span>
+              {href ? (
+                <a className="ar-order-ship-link" href={href} target="_blank" rel="noopener noreferrer">
+                  {copy.orderTrack}<ArrowUpRight aria-hidden="true" />
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 /**
@@ -175,7 +220,7 @@ function OrderSummaryRoot({
  * big, so the order is recognised without reading; "Vedi dettagli" opens the
  * list and the sums (kept in the page, hidden, so nothing is fetched twice).
  */
-function OrderCard({ id, title, variant, items, pricing, choice, className }: OrderSummaryProps & { variant: OrderSummaryVariant }) {
+function OrderCard({ id, title, variant, items, pricing, choice, tracking, className }: OrderSummaryProps & { variant: OrderSummaryVariant }) {
   const copy = cardCopy();
   const [open, setOpen] = React.useState(false);
   const [outer, inner] = useAutoHeight<HTMLElement>();
@@ -206,6 +251,7 @@ function OrderCard({ id, title, variant, items, pricing, choice, className }: Or
           <h3 id={titleId} className="ar-order-b-name">{name}</h3>
           {sub ? <p className="ar-order-b-sub">{sub}</p> : null}
         </div>
+        <Shipments tracking={tracking} />
         <div id={detailsId} className="ar-order-b-details" hidden={!open}>
           <ul className="ar-order-rows" data-stagger>
             {items.map((item) => <OrderItemRow key={item.id} item={item} currency={currency} decimals={decimals} />)}

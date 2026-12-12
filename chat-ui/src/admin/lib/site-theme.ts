@@ -25,7 +25,10 @@ const REMEMBERED_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 /** How long the stage waits for the site before it gives up and keeps the sketch. */
 export const SITE_PREVIEW_TIMEOUT_MS = 15_000;
 
-const HIDE_ADMIN_BAR = "#wpadminbar{display:none!important}html{margin-top:0!important}";
+// In the framed page only (never on the site itself): no admin bar, and no browser scrollbar beside the
+// preview. The page still scrolls with the wheel, a finger or the keyboard.
+const HIDE_ADMIN_BAR = "#wpadminbar{display:none!important}html{margin-top:0!important}"
+  + "html,body{scrollbar-width:none!important}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0!important;height:0!important}";
 
 export function sameOrigin(url: string, base: string = typeof location !== "undefined" ? location.href : ""): boolean {
   try {

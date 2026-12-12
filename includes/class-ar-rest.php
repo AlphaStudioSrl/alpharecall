@@ -4,6 +4,9 @@ if (!defined("ABSPATH")) {
     exit;
 }
 
+// The shop nudge settings (0.5.0) are sanitized, stripped and read for the page here.
+require_once __DIR__ . "/class-ar-shop-nudge.php";
+
 class AlphaRecall_Rest
 {
     private static ?AlphaRecall_Rest $instance = null;
@@ -265,8 +268,45 @@ class AlphaRecall_Rest
         register_rest_route("alpharecall/v1", "/integrations/woocommerce/order-lookup", [
             "methods" => "POST", "permission_callback" => [$this, "verify_woocommerce_tool_request"], "callback" => [$this, "woocommerce_order_lookup"],
         ]);
+        register_rest_route("alpharecall/v1", "/integrations/woocommerce/customer-orders", [
+            "methods" => "POST", "permission_callback" => [$this, "verify_woocommerce_tool_request"], "callback" => [$this, "woocommerce_customer_orders"],
+        ]);
         register_rest_route("alpharecall/v1", "/integrations/woocommerce/cart-link", [
             "methods" => "POST", "permission_callback" => [$this, "verify_woocommerce_tool_request"], "callback" => [$this, "woocommerce_cart_link"],
+        ]);
+        // Product help (0.5.0): variants, stock and comparison; shipping cost by postcode. Read-only.
+        register_rest_route("alpharecall/v1", "/integrations/woocommerce/product-details", [
+            "methods" => "POST", "permission_callback" => [$this, "verify_woocommerce_tool_request"], "callback" => [$this, "woocommerce_product_details"],
+        ]);
+        register_rest_route("alpharecall/v1", "/integrations/woocommerce/shipping-quote", [
+            "methods" => "POST", "permission_callback" => [$this, "verify_woocommerce_tool_request"], "callback" => [$this, "woocommerce_shipping_quote"],
+        ]);
+
+        // Calendly and Zendesk (Impostazioni > Avanzate): a thin proxy, administrators only.
+        register_rest_route("alpharecall/v1", "/integrations/calendly", [
+            ["methods" => "GET", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "get_calendly_integration"]],
+            ["methods" => "PUT", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "update_calendly_integration"]],
+            ["methods" => "DELETE", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "delete_calendly_integration"]],
+        ]);
+        register_rest_route("alpharecall/v1", "/integrations/calendly/oauth/start", [
+            "methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "start_calendly_oauth"],
+        ]);
+        register_rest_route("alpharecall/v1", "/integrations/calendly/event-types", [
+            "methods" => "GET", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "get_calendly_event_types"],
+        ]);
+        register_rest_route("alpharecall/v1", "/integrations/calendly/test", [
+            "methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "test_calendly_integration"],
+        ]);
+        register_rest_route("alpharecall/v1", "/integrations/zendesk", [
+            ["methods" => "GET", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "get_zendesk_integration"]],
+            ["methods" => "PUT", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "update_zendesk_integration"]],
+            ["methods" => "DELETE", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "delete_zendesk_integration"]],
+        ]);
+        register_rest_route("alpharecall/v1", "/integrations/zendesk/oauth/start", [
+            "methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "start_zendesk_oauth"],
+        ]);
+        register_rest_route("alpharecall/v1", "/integrations/zendesk/test", [
+            "methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "test_zendesk_integration"],
         ]);
 
         // Staff alerts on Telegram and Slack (Impostazioni > Notifiche).
@@ -626,6 +666,11 @@ class AlphaRecall_Rest
             "methods" => "DELETE",
             "permission_callback" => [$this, "require_support"],
             "callback" => [$this, "delete_chat_thread"],
+        ]);
+
+        // The orders of a conversation's verified shopper (Messaggi, read-only).
+        register_rest_route("alpharecall/v1", "/chat-threads/(?P<id>\\d+)/orders", [
+            "methods" => "GET", "permission_callback" => [$this, "require_support"], "callback" => [$this, "get_conversation_orders"],
         ]);
 
         // Support cases (Messaggi): the case of a conversation, notes, ownership, e-mail resend.
@@ -1146,6 +1191,10 @@ class AlphaRecall_Rest
         return $this->rate_limit_check($transient_key, 10, 60);
     }
 
+    /** Order lookups a minute through the store's bridge: one shopper, and all of them together. */
+    private const ORDER_LOOKUPS_PER_SHOPPER = 10;
+    private const ORDER_LOOKUPS_PER_SITE = 120;
+
     /** Verify backend-only WooCommerce tool requests without exposing public order data. */
     public function verify_woocommerce_tool_request(WP_REST_Request $request): bool
     {
@@ -1156,10 +1205,19 @@ class AlphaRecall_Rest
         }
         $ip = sanitize_text_field(wp_unslash((string) ($_SERVER["REMOTE_ADDR"] ?? "unknown")));
         $route = (string) $request->get_route();
-        $order_lookup = str_ends_with($route, "/order-lookup");
-        $bucket = $order_lookup ? "order" : "cart";
-        $limit = $order_lookup ? 10 : 60;
-        return $this->rate_limit_check("alpharecall_woo_{$bucket}_rl_" . md5($ip), $limit, 60);
+        if (!str_ends_with($route, "/order-lookup") && !str_ends_with($route, "/customer-orders")) {
+            return $this->rate_limit_check("alpharecall_woo_cart_rl_" . md5($ip), 60, 60);
+        }
+        // Order lookups: every call comes from the API's one address, so the allowance
+        // is per shopper. The API names the visitor (or the conversation) of the chat
+        // request; the value is trusted because the call carries the tenant key. A call
+        // without it shares one allowance. A ceiling for the whole site stays.
+        $requester = (string) ($request->get_header("x-alpharecall-requester") ?? "");
+        if (preg_match('/^[vc][0-9]{1,12}$/', $requester) !== 1) {
+            $requester = "none";
+        }
+        return $this->rate_limit_check("alpharecall_woo_order_rl_" . md5($ip . "|" . $requester), self::ORDER_LOOKUPS_PER_SHOPPER, 60)
+            && $this->rate_limit_check("alpharecall_woo_order_site_rl_" . md5($ip), self::ORDER_LOOKUPS_PER_SITE, 60);
     }
 
     public function health(WP_REST_Request $request): WP_REST_Response
@@ -1299,6 +1357,7 @@ class AlphaRecall_Rest
             $next["chat_config"] = [
                 ...AlphaRecall_Settings::sanitize_widget_appearance($chat, $current_chat),
                 ...AlphaRecall_Settings::sanitize_widget_visibility($chat, $current_chat),
+                ...AlphaRecall_Shop_Nudge::sanitize($chat, $current_chat),
                 "enabled" => array_key_exists("enabled", $chat)
                     ? !empty($chat["enabled"])
                     : !empty($current_chat["enabled"]),
@@ -1587,6 +1646,17 @@ class AlphaRecall_Rest
         ["POST", "/integrations/woocommerce/test", "test_woocommerce_integration", "require_admin"],
         ["POST", "/integrations/woocommerce/sync", "sync_woocommerce_integration", "require_admin"],
         ["GET", "/integrations/woocommerce/sync-status", "woocommerce_sync_status", "require_admin"],
+        ["GET", "/integrations/calendly", "get_calendly_integration", "require_admin"],
+        ["PUT", "/integrations/calendly", "update_calendly_integration", "require_admin"],
+        ["DELETE", "/integrations/calendly", "delete_calendly_integration", "require_admin"],
+        ["POST", "/integrations/calendly/oauth/start", "start_calendly_oauth", "require_admin"],
+        ["GET", "/integrations/calendly/event-types", "get_calendly_event_types", "require_admin"],
+        ["POST", "/integrations/calendly/test", "test_calendly_integration", "require_admin"],
+        ["GET", "/integrations/zendesk", "get_zendesk_integration", "require_admin"],
+        ["PUT", "/integrations/zendesk", "update_zendesk_integration", "require_admin"],
+        ["DELETE", "/integrations/zendesk", "delete_zendesk_integration", "require_admin"],
+        ["POST", "/integrations/zendesk/oauth/start", "start_zendesk_oauth", "require_admin"],
+        ["POST", "/integrations/zendesk/test", "test_zendesk_integration", "require_admin"],
         ["GET", "/staff-alerts", "get_staff_alerts", "require_admin"],
         ["GET", "/staff-alerts/deliveries", "list_staff_alert_deliveries", "require_admin"],
         ["POST", "/staff-alerts/telegram/connect", "start_staff_alert_telegram", "require_admin"],
@@ -1651,6 +1721,7 @@ class AlphaRecall_Rest
         ["PATCH", "/gdpr/visitors/by-id/(?P<id>\\d+)/rectify", "gdpr_rectify_visitor_by_id", "require_wp_admin"],
         ["PATCH", "/chat-threads/(?P<id>\\d+)", "update_chat_thread", "require_support"],
         ["DELETE", "/chat-threads/(?P<id>\\d+)", "delete_chat_thread", "require_support"],
+        ["GET", "/chat-threads/(?P<id>\\d+)/orders", "get_conversation_orders", "require_support"],
         ["GET", "/cases", "list_cases", "require_support"],
         ["GET", "/cases/assignees", "list_case_assignees", "require_support"],
         ["GET", "/cases/by-conversation/(?P<id>\\d+)", "get_conversation_case", "require_support"],
@@ -2332,11 +2403,153 @@ class AlphaRecall_Rest
         );
     }
 
+    public function woocommerce_customer_orders(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->integration_response(
+            AlphaRecall_WooCommerce::get_instance()->customer_orders(self::json_body($request))
+        );
+    }
+
+    /**
+     * The order panel of a conversation in Messaggi: the API keeps which orders
+     * the verified shopper looked up or opened a request for; the orders
+     * themselves are read here, from this store, and go no further than the
+     * staff member's browser. Read-only.
+     */
+    public function get_conversation_orders(WP_REST_Request $request): WP_REST_Response
+    {
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        $thread_id = absint($request["id"] ?? 0);
+        if (!$tenant_id || !$thread_id) {
+            return new WP_REST_Response(["error" => "Website not configured."], 400);
+        }
+        $result = AlphaRecall_Client::get_instance()->conversation_orders($tenant_id, $thread_id);
+        if (is_wp_error($result)) {
+            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
+        }
+        $links = array_values(array_filter(
+            (array) ($result["orders"] ?? []),
+            static fn($link): bool => is_array($link) && ($link["commerce_platform"] ?? "woocommerce") === "woocommerce"
+        ));
+        return new WP_REST_Response(AlphaRecall_WooCommerce_Orders::staff_panel($links));
+    }
+
     public function woocommerce_cart_link(WP_REST_Request $request): WP_REST_Response
     {
         return $this->integration_response(
             AlphaRecall_WooCommerce::get_instance()->cart_link(self::json_body($request))
         );
+    }
+
+    public function woocommerce_product_details(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->integration_response(AlphaRecall_WooCommerce_Help::product_details(self::json_body($request)));
+    }
+
+    public function woocommerce_shipping_quote(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->integration_response(AlphaRecall_WooCommerce_Help::shipping_quote(self::json_body($request)));
+    }
+
+    /**
+     * Calendly and Zendesk (Impostazioni > Avanzate): a thin proxy to the
+     * tenant's /integrations/<slug> endpoints. A token or a client secret goes
+     * to the API once, which keeps it encrypted; WordPress never stores it and
+     * the API never sends it back. Only the fields the screen has are forwarded.
+     */
+    private function booking_ticket_call(string $slug, string $method, string $path = "", ?array $body = null): WP_REST_Response
+    {
+        $tenant_id = $this->integration_tenant_id();
+        if (!$tenant_id) return new WP_REST_Response(["error" => "Website not configured."], 400);
+        return $this->integration_response(AlphaRecall_Client::get_instance()->integration($tenant_id, $slug, $method, $path, $body));
+    }
+
+    /** One value on one line (an account's name), or "". */
+    private static function one_line(mixed $value): string
+    {
+        if (!is_string($value)) return "";
+        $value = trim($value);
+        return $value !== "" && strlen($value) <= 255 && !preg_match('/\s/', $value) ? $value : "";
+    }
+
+    public function get_calendly_integration(): WP_REST_Response
+    {
+        return $this->booking_ticket_call("calendly", "GET", "/state");
+    }
+
+    /** Calendly's consent page: the one way to connect (our Calendly app). The API builds the address. */
+    public function start_calendly_oauth(): WP_REST_Response
+    {
+        return $this->booking_ticket_call("calendly", "POST", "/oauth/start", []);
+    }
+
+    public function get_calendly_event_types(): WP_REST_Response
+    {
+        return $this->booking_ticket_call("calendly", "GET", "/metadata");
+    }
+
+    public function update_calendly_integration(WP_REST_Request $request): WP_REST_Response
+    {
+        $sent = self::json_body($request);
+        $type = is_string($sent["event_type_uri"] ?? null) ? trim($sent["event_type_uri"]) : "";
+        if (!preg_match('#^https://api\.calendly\.com/event_types/[A-Za-z0-9_-]{1,128}$#', $type)) {
+            return new WP_REST_Response(["error" => "Scegli un tipo di evento del tuo Calendly."], 422);
+        }
+        return $this->booking_ticket_call("calendly", "PUT", "", [
+            "enabled" => array_key_exists("enabled", $sent) ? rest_sanitize_boolean($sent["enabled"]) : true,
+            "event_type_uri" => $type,
+        ]);
+    }
+
+    public function test_calendly_integration(): WP_REST_Response
+    {
+        return $this->booking_ticket_call("calendly", "POST", "/test", []);
+    }
+
+    public function delete_calendly_integration(): WP_REST_Response
+    {
+        return $this->booking_ticket_call("calendly", "DELETE");
+    }
+
+    public function get_zendesk_integration(): WP_REST_Response
+    {
+        return $this->booking_ticket_call("zendesk", "GET", "/state");
+    }
+
+    /** Zendesk's consent page: the one way to connect (our global client). The API builds the address. */
+    public function start_zendesk_oauth(WP_REST_Request $request): WP_REST_Response
+    {
+        $subdomain = self::one_line(self::json_body($request)["subdomain"] ?? null);
+        if ($subdomain === "") {
+            return new WP_REST_Response(["error" => "Scrivi il nome del tuo Zendesk."], 422);
+        }
+        return $this->booking_ticket_call("zendesk", "POST", "/oauth/start", ["subdomain" => $subdomain]);
+    }
+
+    public function update_zendesk_integration(WP_REST_Request $request): WP_REST_Response
+    {
+        $sent = self::json_body($request);
+        $events = array_values(array_intersect(
+            ["escalation.created", "contact.created"],
+            array_filter(is_array($sent["events"] ?? null) ? $sent["events"] : [], "is_string")
+        ));
+        $priority = is_string($sent["default_priority"] ?? null) ? $sent["default_priority"] : "";
+        return $this->booking_ticket_call("zendesk", "PUT", "", [
+            "enabled" => array_key_exists("enabled", $sent) ? rest_sanitize_boolean($sent["enabled"]) : true,
+            // A handoff always opens a ticket: that is what the connection is for.
+            "events" => in_array("escalation.created", $events, true) ? $events : array_merge(["escalation.created"], $events),
+            "default_priority" => in_array($priority, ["low", "normal", "high", "urgent"], true) ? $priority : "normal",
+        ]);
+    }
+
+    public function test_zendesk_integration(): WP_REST_Response
+    {
+        return $this->booking_ticket_call("zendesk", "POST", "/test", []);
+    }
+
+    public function delete_zendesk_integration(): WP_REST_Response
+    {
+        return $this->booking_ticket_call("zendesk", "DELETE");
     }
 
     /**
@@ -3667,7 +3880,13 @@ class AlphaRecall_Rest
         if (preg_match('/^[A-Za-z0-9_-]{20,64}$/', $token) !== 1) {
             return new WP_REST_Response(["error" => "Questo link non è valido.", "code" => "case_link_invalid"], 404);
         }
-        $result = AlphaRecall_Client::get_instance()->visitor_case_link($tenant_id, $token, $this->shield_headers($request, false));
+        // The visitor token this browser already holds: with the conversation's own the
+        // API changes nothing, with any other (or none) it moves the session to this browser.
+        $holder = is_string($body["visitor_token"] ?? null) ? trim($body["visitor_token"]) : "";
+        if (preg_match('/^[A-Za-z0-9_-]{32,128}$/', $holder) !== 1) {
+            $holder = "";
+        }
+        $result = AlphaRecall_Client::get_instance()->visitor_case_link($tenant_id, $token, $this->shield_headers($request, false), $holder);
         if (is_wp_error($result)) {
             $status = $this->upstream_status($result);
             return new WP_REST_Response([
@@ -4570,6 +4789,7 @@ class AlphaRecall_Rest
             $headers["X-AlphaRecall-PoW"] = $pow;
         }
         $headers = array_merge($headers, $this->shield_headers($request), $this->prova_test_headers($request));
+        $headers += AlphaRecall_Chat::shopper_headers();
         self::allow_chat_wait();
         $result = $client->raw_request("POST", "/inference/{$tenant_id}/invoke", $payload, $headers, self::CHAT_TIMEOUT);
         if (is_wp_error($result)) {

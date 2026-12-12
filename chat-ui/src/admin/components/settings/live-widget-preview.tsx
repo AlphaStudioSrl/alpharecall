@@ -109,6 +109,8 @@ export interface LivePreviewProps extends MotionSettings {
   /** The invite: shown next to the button after the delay, when it has a text. */
   autoOpenGreeting?: string;
   autoOpenDelay?: number;
+  /** The shop nudge being edited, with an example product: shown in the invite's place after a nudge edit. */
+  shopNudgeSample?: { text: string; replies: string[] } | null;
   /** Published FAQs. The widget offers its Domande view only when there are some. */
   helpdeskEntries?: PreviewFaqEntry[];
   privacyNoticeUrl?: string;
@@ -301,6 +303,7 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
   const [isOpen, setIsOpen] = useState(true);
   const [view, setView] = useState<"chat" | "faq">("chat");
   const [teaserHidden, setTeaserHidden] = useState(false);
+  const [nudgeOnShow, setNudgeOnShow] = useState(false);
   const hasFaq = helpdeskEntries.some((entry) => entry.enabled !== false);
   useEffect(() => { if (!hasFaq) setView("chat"); }, [hasFaq]);
   const closePreview = () => { restoreFocus.current = true; setIsOpen(false); };
@@ -365,11 +368,13 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
     if (!focusId || !focusTarget) return;
     // A replay still waiting to reopen the panel must not undo this edit.
     clearTimeout(demoTimer.current);
-    if (focusTarget === "launcher" || focusTarget === "invite") {
+    if (focusTarget === "launcher" || focusTarget === "invite" || focusTarget === "nudge") {
+      setNudgeOnShow(focusTarget === "nudge");
       setTeaserHidden(false);
       setIsOpen(false);
       return;
     }
+    setNudgeOnShow(false);
     // A phone-only setting: show it on the phone.
     if (focusTarget === "phone") setDevice("mobile");
     setIsOpen(true);
@@ -437,9 +442,11 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
   const infoMode = headerInfoMode({});
   const openingNow = useOpeningLine(props.business, strings, props.language || "it", showsHours(infoMode));
   const teaserName = persona && headerTitle && persona !== headerTitle ? `${persona} · ${headerTitle}` : title;
-  const teaserReplies = (props.customStarterQuestions || []).filter((q) => q.trim()).slice(0, 2);
-  const greeting = (props.autoOpenGreeting || "").trim();
-  const showTeaser = !isOpen && !teaserHidden && Number(props.autoOpenDelay || 0) > 0 && !!greeting;
+  // After a shop nudge edit the bubble shows that nudge (with an example product), not the invite.
+  const nudgeSample = nudgeOnShow ? props.shopNudgeSample ?? null : null;
+  const teaserReplies = nudgeSample ? nudgeSample.replies : (props.customStarterQuestions || []).filter((q) => q.trim()).slice(0, 2);
+  const greeting = nudgeSample ? nudgeSample.text : (props.autoOpenGreeting || "").trim();
+  const showTeaser = !isOpen && !teaserHidden && (nudgeSample ? !!greeting : Number(props.autoOpenDelay || 0) > 0 && !!greeting);
   // Each image drives exactly one element, same as app.tsx: the logo is the
   // header avatar, the launcher image is the button (card hgxb1pqqin4t).
   // The avatar of the theme the stage shows, as the widget picks it (card h8dosik1g6ic).
@@ -834,7 +841,7 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
 
             <div className="ar-launcher-dock" style={{ bottom: marginY, ...(isLeft ? { left: marginX } : { right: marginX }) }}>
               {showTeaser ? (
-                <div className="ar-teaser-bubble ar-teaser" data-position={isLeft ? "left" : "right"} role="region" aria-label={teaserName}>
+                <div className="ar-teaser-bubble ar-teaser" data-position={isLeft ? "left" : "right"} data-nudge={nudgeSample ? "sample" : undefined} role="region" aria-label={teaserName}>
                   <div className="ar-teaser-row">
                     <AssistantAvatar name={title} imageUrl={avatarUrl} size="sm" />
                     <button type="button" className="ar-teaser-body" onClick={openPreview}>

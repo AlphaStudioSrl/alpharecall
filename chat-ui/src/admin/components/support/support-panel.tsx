@@ -1,11 +1,11 @@
 import { useId, useState } from "react";
-import { Clock, Loader2, MessageCircle, MoreHorizontal, Plus, RotateCcw, X, XCircle } from "lucide-react";
+import { ArrowLeft, Clock, Loader2, MoreHorizontal, Plus, RotateCcw, X, XCircle } from "lucide-react";
 import { useApp } from "@/admin/app-context";
+import { getConfig } from "@/admin/lib/config";
 import type { useSupportChat } from "@/admin/hooks/use-support-chat";
 import { formatShortDate, formatTime } from "@/admin/lib/datetime";
 import { interpolate } from "@/admin/lib/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ChatWelcome } from "@/components/chat/presentation";
 import type { SupportState } from "@/admin/lib/support-state";
 import { SupportChat } from "./support-chat";
 import type { SupportActionRunner } from "./support-action-card";
@@ -53,6 +53,10 @@ export function SupportPanel({ chat, onDismiss, place, state = null, runner = NO
   // A streamed conversation_id must not remount the focused composer.
   const [threadView, setThreadView] = useState(0);
   const id = useId();
+  // Earlier conversations: every one but the one on screen. With none, nothing about a history is shown.
+  const previous = chat.threads.filter((thread) => thread.id !== chat.activeThreadId);
+  const showHistory = tab === "history" && previous.length > 0;
+  const assets = (getConfig()?.assetsUrl || "").replace(/\/$/, "");
   const newThread = () => { chat.startNewThread(); setDraft(""); setThreadView(value => value + 1); setTab("chat"); };
   const history = () => { setTab("history"); void chat.fetchThreads(); };
 
@@ -63,21 +67,21 @@ export function SupportPanel({ chat, onDismiss, place, state = null, runner = NO
       <div className="ar-chat-panel ar-support-panel" data-widget-style="popup" data-open="true">
         <header className="ar-chat-header flex items-center justify-between">
           <div className="ar-chat-identity">
-            <div className="ar-chat-avatar ar-chat-avatar--mark flex shrink-0 items-center justify-center" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
-            </div>
+            {assets ? <img className="ar-chat-avatar ar-support-mark" src={`${assets}/img/alpharecall-icon.png`} alt="" width={36} height={36} />
+              : <span className="ar-chat-avatar ar-support-mark" aria-hidden="true">AR</span>}
             <div className="min-w-0 leading-tight">
               <div className="ar-chat-header-name truncate">{t("support.title")}</div>
               <div className="ar-chat-header-status" role="status" data-thread-status={chat.threadStatus}>{supportStatusLine(t, lang, chat, state)}</div>
             </div>
           </div>
           <div className="ar-chat-header-actions flex items-center">
+            {previous.length > 0 && <button type="button" className="ar-chat-header-btn" onClick={showHistory ? () => setTab("chat") : history}
+              aria-label={t("support.previous")} title={t("support.previous")} aria-pressed={showHistory}><Clock size={16} /></button>}
             <button type="button" className="ar-chat-header-btn" onClick={newThread} aria-label={t("support.newConversation")} title={t("support.newConversation")}><RotateCcw size={16} /></button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><button type="button" className="ar-chat-header-btn" aria-label={t("support.actions")} title={t("support.actions")}><MoreHorizontal size={16} /></button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="ar-support-menu" data-theme={theme}>
                 <DropdownMenuItem onSelect={newThread}><Plus />{t("support.newConversation")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={history}><Clock />{t("support.history")}</DropdownMenuItem>
                 <DropdownMenuItem disabled={!chat.activeThreadId || chat.threadStatus === "closed"}
                   onSelect={() => { if (chat.activeThreadId) void chat.closeThread(chat.activeThreadId); }}><XCircle />{t("support.closeThread")}</DropdownMenuItem>
               </DropdownMenuContent>
@@ -86,32 +90,38 @@ export function SupportPanel({ chat, onDismiss, place, state = null, runner = NO
               aria-label={t("support.dismiss")} title={t("support.dismiss")}><X size={16} /></button>}
           </div>
         </header>
-        <div className="ar-chat-tabs flex shrink-0 gap-1" role="group" aria-label={t("support.navigation")}>
-          <button type="button" aria-pressed={tab === "chat"} aria-controls={`${id}-chat`} onClick={() => setTab("chat")}><MessageCircle size={14} />{t("support.chat")}</button>
-          <button type="button" aria-pressed={tab === "history"} aria-controls={`${id}-history`} onClick={history}><Clock size={14} />{t("support.history")}</button>
-        </div>
         {chat.error && <div className="ar-support-error" role="alert"><span>{
           (chat.error === "Plan" || chat.error === "Server") && chat.errorDetail ? chat.errorDetail
             : interpolate(t(`support.error${chat.error}`), { seconds: chat.retryAfter ?? 60 })}</span>
           <button type="button" onClick={() => { void chat.refresh(); }}>{t("support.refresh")}</button></div>}
         {/* Keep the composer and scroll position alive when browsing history. */}
-        <div id={`${id}-chat`} className="ar-support-content" hidden={tab !== "chat"}>
+        <div id={`${id}-chat`} className="ar-support-content" hidden={showHistory}>
           <SupportChat key={threadView} messages={chat.messages} streamingText={chat.streamingText}
              sending={chat.sending} loading={chat.loading} threadStatus={chat.threadStatus}
              attachmentClient={chat.attachmentClient} proposedAction={chat.proposedAction}
              place={where} state={state} runner={runner}
             draft={draft} onDraftChange={setDraft} onSend={chat.sendMessage} onNewThread={newThread} />
         </div>
-        <div id={`${id}-history`} className="ar-thread-viewport ar-support-history" hidden={tab !== "history"}>
-          {chat.threadsLoading && !chat.threads.length ? <div className="ar-support-loading" role="status"><Loader2 className="size-4 animate-spin" />{t("support.loading")}</div>
-            : !chat.threads.length ? <ChatWelcome title={t("support.history")} subtitle={t("support.noThreads")} />
-              : chat.threads.map((thread) => <button type="button" key={thread.id} className="ar-support-thread" aria-pressed={thread.id === chat.activeThreadId}
-                onClick={() => { chat.selectThread(thread.id); setDraft(""); setThreadView(value => value + 1); setTab("chat"); }}>
-                <span className="ar-support-thread-title">{thread.title || `${t("support.conversation")} #${thread.id}`}</span>
-                <span className="ar-support-thread-meta">{t(`support.status${thread.status}`)}{thread.last_message_at ? ` · ${formatShortDate(thread.last_message_at)}, ${formatTime(thread.last_message_at)}` : ""}</span>
-              </button>)}
-          <button type="button" className="ar-starter-chip" onClick={newThread}><span>{t("support.newConversation")}</span><Plus size={14} /></button>
-        </div>
+        {showHistory && (
+          <div id={`${id}-history`} className="ar-thread-viewport ar-support-history">
+            <button type="button" className="ar-support-back" onClick={() => setTab("chat")} aria-label={t("support.backToChat")}>
+              <ArrowLeft size={16} aria-hidden="true" /><span>{t("support.previous")}</span>
+              {chat.threadsLoading && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+            </button>
+            <ul className="ar-support-threads">
+              {previous.map((thread) => <li key={thread.id}>
+                <button type="button" className="ar-support-thread"
+                  onClick={() => { chat.selectThread(thread.id); setDraft(""); setThreadView(value => value + 1); setTab("chat"); }}>
+                  <span className="ar-support-thread-title">{thread.title || `${t("support.conversation")} #${thread.id}`}</span>
+                  <span className="ar-support-thread-meta">
+                    <span data-status={thread.status}>{t(`support.status${thread.status}`)}</span>
+                    {thread.last_message_at && <time dateTime={thread.last_message_at}>{formatShortDate(thread.last_message_at)}, {formatTime(thread.last_message_at)}</time>}
+                  </span>
+                </button>
+              </li>)}
+            </ul>
+          </div>
+        )}
       </div>
     </section>
   );

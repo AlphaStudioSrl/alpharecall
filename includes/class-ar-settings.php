@@ -4,6 +4,9 @@ if (!defined("ABSPATH")) {
     exit;
 }
 
+// The shop nudge settings (0.5.0) are sanitized, stripped and read for the page here.
+require_once __DIR__ . "/class-ar-shop-nudge.php";
+
 class AlphaRecall_Settings
 {
     /** The chat button's shapes (Forma), as src/lib/launcher-style.ts in the widget lists them. */
@@ -999,6 +1002,7 @@ class AlphaRecall_Settings
         $output["chat_config"] = [
             ...$appearance,
             ...self::sanitize_widget_visibility($chat, $stored_chat),
+            ...AlphaRecall_Shop_Nudge::sanitize($chat, $stored_chat),
             "enabled" => !empty($chat["enabled"]),
             "position" => in_array(($chat["position"] ?? ($stored_chat["position"] ?? "right")), ["left", "right"], true)
                 ? ($chat["position"] ?? $stored_chat["position"] ?? "right")

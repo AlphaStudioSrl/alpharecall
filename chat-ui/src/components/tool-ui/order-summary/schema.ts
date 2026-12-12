@@ -45,6 +45,16 @@ export const PricingSchema = z.object({
 
 export type Pricing = z.infer<typeof PricingSchema>;
 
+/** One parcel as the store saved it: the link is the store's own, never built here. */
+export const OrderShipmentSchema = z.object({
+  number: z.string().min(1),
+  provider: z.string().optional(),
+  url: z.string().optional(),
+  shippedAt: z.string().optional(),
+});
+
+export type OrderShipment = z.infer<typeof OrderShipmentSchema>;
+
 export const OrderSummaryVariantSchema = z.enum(["summary", "receipt"]);
 export type OrderSummaryVariant = z.infer<typeof OrderSummaryVariantSchema>;
 
@@ -65,6 +75,7 @@ export const SerializableOrderSummarySchema = z
     items: OrderItemsSchema,
     pricing: PricingSchema,
     choice: OrderDecisionSchema.optional(),
+    tracking: z.array(OrderShipmentSchema).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {

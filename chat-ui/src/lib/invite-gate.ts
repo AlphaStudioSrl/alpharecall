@@ -18,18 +18,26 @@ export function inviteDelaySeconds(config: Record<string, any>): number {
   return Number.isFinite(delay) && delay > 0 ? delay : 0;
 }
 
-/** Whether the invite could still show on this page view (the app checks the rest: open chat, slot). */
+/**
+ * True while no proactive message may show: one (the invite or a shop nudge, lib/shop-nudge) already showed
+ * or the visitor opened the chat during this visit, or the last one showed or was closed under 24 hours ago.
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function inviteMayShow(config: Record<string, any>, now = Date.now()): boolean {
-  if (inviteDelaySeconds(config) <= 0) return false;
-  if (hasSessionChoice(TEASER_SESSION_KEY())) return false;
+export function proactiveQuiet(config: Record<string, any>, now = Date.now()): boolean {
+  if (hasSessionChoice(TEASER_SESSION_KEY())) return true;
   const dismissed = getGatedItem(TEASER_DISMISSED_KEY(), {
     strictlyNecessary: false,
     privacyNoticeConfigured: !!config.privacyNoticeUrl,
   });
   if (dismissed) {
     const ts = parseInt(dismissed, 10);
-    if (now - ts < TEASER_COOLDOWN_MS) return false;
+    if (now - ts < TEASER_COOLDOWN_MS) return true;
   }
-  return true;
+  return false;
+}
+
+/** Whether the invite could still show on this page view (the app checks the rest: open chat, slot). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function inviteMayShow(config: Record<string, any>, now = Date.now()): boolean {
+  return inviteDelaySeconds(config) > 0 && !proactiveQuiet(config, now);
 }

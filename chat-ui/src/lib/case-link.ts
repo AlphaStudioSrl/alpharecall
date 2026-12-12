@@ -14,7 +14,7 @@ import { chatSessionHeaders, fetchWithChatSession } from "@/lib/chat-session";
 import { setGatedItem } from "@/lib/consent-storage";
 import { restEndpoint } from "@/lib/rest-url";
 import { chatStateKey, stampedChatState } from "@/lib/storage-expiry";
-import { storeVisitorToken } from "@/hooks/use-visitor-identity";
+import { storedVisitorToken, storeVisitorToken } from "@/hooks/use-visitor-identity";
 import { widgetBoot } from "@/lib/widget-boot";
 
 export type CaseLinkProblem = "invalid" | "expired" | "failed";
@@ -51,12 +51,17 @@ function dropParam(): void {
 
 async function exchange(restBase: string, token: string): Promise<CaseLinkResult> {
   if (!caseLinkTokenValid(token)) return { ok: false, problem: "invalid" };
+  // The visitor this browser already is. With the conversation's own, the server changes
+  // nothing; with another or none, it moves the conversation to this browser under a new
+  // visitor token, and the browser that had it before starts over at its next message.
+  const held = storedVisitorToken();
+  const body = JSON.stringify(held ? { token, visitor_token: held } : { token });
   let response: Response;
   try {
     response = await fetchWithChatSession(restEndpoint(restBase, "/visitor/case-link"), (session) => ({
       method: "POST",
       headers: { "Content-Type": "application/json", ...chatSessionHeaders(session) },
-      body: JSON.stringify({ token }),
+      body,
     }));
   } catch {
     return { ok: false, problem: "failed" };

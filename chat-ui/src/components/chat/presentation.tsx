@@ -75,9 +75,10 @@ export const TOOL_STATUS_ICONS: Record<string, StatusIconKind> = {
   contact_form: "send", quote_request: "send", job_application: "send", property_inquiry: "send", feedback: "send",
   callback_request: "phone",
   knowledge_search: "search", faq_search: "search", product_search: "search", order_lookup: "search",
+  product_details: "search", shipping_quote: "search",
   business_info: "search",
   coupon_check: "tag", cart_link: "tag",
-  escalate: "person",
+  escalate: "person", order_request: "person",
   clarify: "spark", display: "spark",
 };
 

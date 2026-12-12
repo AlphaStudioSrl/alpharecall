@@ -135,6 +135,8 @@ const hasToolPrefix = (tool: string, prefix: string) => {
 };
 
 const isEcommerceTool = (tool: string) => {
+  // Product help answers with a table built by the server (variants, comparison), not product cards.
+  if (tool === "product_details") return false;
   return (
     hasToolPrefix(tool, "product_search") ||
     tool.includes("product") ||

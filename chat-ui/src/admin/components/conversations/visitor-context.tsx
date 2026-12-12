@@ -7,6 +7,7 @@ import { fetchVisitor, type Visitor } from "@/admin/hooks/use-visitors";
 import type { ChatMessage, ChatThread } from "@/admin/hooks/use-conversations";
 import { ArrowLeft, FileText, Globe, ShieldBan, Users, ExternalLink } from "@/components/icons";
 import { avatarName } from "./conversation-list";
+import { OrderPanel } from "./order-panel";
 import { chatOutcomes, chatSources, smartTime, sourceLabel, tf, useBotName, visitorEmail, visitorName } from "./inbox-format";
 
 interface VisitorContextProps {
@@ -104,6 +105,8 @@ function VisitorContextView({ thread, messages, onBlacklistVisitor, onClose }: V
           </ul>
         </section>
       )}
+
+      <OrderPanel threadId={thread.id} messages={messages} />
 
       {sources.length > 0 && (
         <section className="ar-ctx-section" aria-labelledby={`ctx-src-${thread.id}`}>

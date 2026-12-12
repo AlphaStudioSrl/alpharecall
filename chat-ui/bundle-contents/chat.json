@@ -128,6 +128,7 @@
         "src/lib/reply-errors.ts",
         "src/lib/request-draft-sender.ts",
         "src/lib/rest-url.ts",
+        "src/lib/shop-nudge.ts",
         "src/lib/storage-expiry.ts",
         "src/lib/thread-hooks.ts",
         "src/lib/turn-cancel.ts",

@@ -101,6 +101,11 @@ interface ChatStrings {
   humanHandlingLabel: string;
   copiedLabel: string;
   dismissLabel: string;
+  /** Shop nudges (lib/shop-nudge): the cart in a few words, and the bubble's two replies. */
+  nudgeCartTwo: string;
+  nudgeCartMore: string;
+  nudgeProductReply: string;
+  nudgeShippingReply: string;
   // Branded header + welcome state
   onlineStatus: string;
   personaStatus: string;

@@ -1,0 +1,295 @@
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
+import { useApp } from "@/admin/app-context";
+import { apiFetch } from "@/admin/lib/api";
+import { interpolate } from "@/admin/lib/i18n";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Loader2 } from "@/components/icons";
+import { Row, Status } from "@/admin/components/shared/kit";
+import { ConnectionActions, SELECT_CLASS, reason, usePoll } from "./integration-row-shared";
+import "./impostazioni.css";
+
+/** The connection as the API gives it (app/integrations/calendly_schemas.py); never the token. */
+export interface CalendlyConnection {
+  status: string;
+  connected: boolean;
+  auth_kind: "oauth" | "personal";
+  account_name?: string | null;
+  event_type_uri?: string | null;
+  event_type_name?: string | null;
+  event_type_duration_minutes?: number | null;
+  /** True when Calendly also tells us about bookings made on Calendly itself (paid Calendly plans). */
+  webhook_connected: boolean;
+  last_error?: string | null;
+}
+
+/** GET /integrations/calendly. */
+export interface CalendlyState {
+  /** False: the service has not switched Calendly on yet ("In arrivo"). */
+  available: boolean;
+  /** The service has our Calendly app, the one way to connect. False: still "In arrivo". */
+  oauth_available: boolean;
+  connected: boolean;
+  connection: CalendlyConnection | null;
+}
+
+interface EventType {
+  uri: string;
+  name: string;
+  duration_minutes: number;
+  active?: boolean;
+}
+
+/** Only Calendly's own consent page is opened. */
+const CONSENT_PAGE = /^https:\/\/(auth\.)?calendly\.com\//;
+
+/**
+ * Calendly in Avanzate > Integrazioni: one row that says whether bookings from
+ * the chat go to the business's Calendly, and a dialog to connect it. One way
+ * in: "Collega Calendly" opens Calendly's consent page for our Calendly app,
+ * and the dialog waits for the answer. Nothing is pasted, no token is seen.
+ * While the service keeps Calendly switched off, or has no Calendly app yet,
+ * the row only says "In arrivo".
+ */
+export function CalendlyRow() {
+  const { t } = useApp();
+  const [state, setState] = useState<CalendlyState | null>(null);
+  const [open, setOpen] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  // Read by the loader, which must stay the same function for the poll.
+  const live = useRef({ waiting, t });
+  live.current = { waiting, t };
+
+  const load = useCallback(
+    () => apiFetch<CalendlyState>("/integrations/calendly", { cache: "reload" }).then((next) => {
+      setState(next);
+      if (next.connected && live.current.waiting) {
+        setWaiting(false);
+        toast.success(live.current.t("calendly.connected"));
+      }
+    }),
+    [],
+  );
+  useEffect(() => {
+    load().catch(() => setState(null));
+  }, [load]);
+  usePoll(open && waiting, () => void load().catch(() => undefined));
+
+  if (!state) return null;
+
+  if (!state.available || (!state.oauth_available && !state.connected)) {
+    return (
+      <Row label="Calendly" description={t("calendly.soonBody")}>
+        <span className="ars-chip" data-testid="calendly-soon">{t("calendly.soon")}</span>
+      </Row>
+    );
+  }
+
+  const connection = state.connected ? state.connection : null;
+  const on = Boolean(connection && connection.status === "enabled");
+  const account = connection?.account_name || "Calendly";
+  const description = !connection
+    ? t("calendly.idle")
+    : on && connection.event_type_name
+      ? interpolate(t("calendly.connectedTo"), { account, event: connection.event_type_name })
+      : interpolate(t("calendly.paused"), { account });
+
+  return (
+    <>
+      <Row
+        label="Calendly"
+        description={
+          <>
+            {description}
+            {connection?.last_error && (
+              <span className="ars-row-problem" role="status">
+                {interpolate(t("calendly.lastError"), { error: connection.last_error })}
+              </span>
+            )}
+          </>
+        }
+      >
+        <div className="ars-ctl">
+          {on && <Status tone="accent">{t("advancedPage.active")}</Status>}
+          <Button variant="secondary" onClick={() => setOpen(true)}>
+            {connection ? t("calendly.manage") : t("calendly.connect")}
+          </Button>
+        </div>
+      </Row>
+      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setWaiting(false); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Calendly</DialogTitle>
+            <DialogDescription>{t("calendly.dialogDesc")}</DialogDescription>
+          </DialogHeader>
+          {connection ? (
+            <Connected
+              connection={connection}
+              onChange={(next) => setState({ ...state, connection: next })}
+              onDisconnected={() => {
+                setState({ ...state, connected: false, connection: null });
+                setOpen(false);
+              }}
+            />
+          ) : (
+            <Connect waiting={waiting} onWaiting={() => setWaiting(true)} />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function Connect({ waiting, onWaiting }: { waiting: boolean; onWaiting: () => void }) {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false);
+
+  async function startOauth() {
+    setBusy(true);
+    try {
+      const made = await apiFetch<{ authorization_url: string }>("/integrations/calendly/oauth/start", { method: "POST" });
+      if (!CONSENT_PAGE.test(made.authorization_url)) throw new Error("unexpected address");
+      window.open(made.authorization_url, "_blank", "noopener,noreferrer");
+      onWaiting();
+    } catch (error) {
+      toast.error(reason(error, t("calendly.oauthFailed")));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-4">
+      <p className="text-sm text-muted-foreground">{t("calendly.oauthIntro")}</p>
+      {waiting && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+          <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+          {t("calendly.oauthWaiting")}
+        </p>
+      )}
+      <div className="flex justify-end">
+        <Button disabled={busy} onClick={() => void startOauth()}>
+          {busy && <Loader2 className="size-4 animate-spin" />}
+          {t(waiting ? "calendly.oauthOpen" : "calendly.oauthButton")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Connected({
+  connection,
+  onChange,
+  onDisconnected,
+}: {
+  connection: CalendlyConnection;
+  onChange: (connection: CalendlyConnection) => void;
+  onDisconnected: () => void;
+}) {
+  const { t } = useApp();
+  const id = useId();
+  const [types, setTypes] = useState<EventType[] | null>(null);
+  const [typesFailed, setTypesFailed] = useState(false);
+  const [busy, setBusy] = useState<"save" | "test" | "disconnect" | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    apiFetch<{ event_types: EventType[] }>("/integrations/calendly/event-types", { cache: "reload" })
+      .then((result) => live && setTypes((result.event_types || []).filter((type) => type.active !== false)))
+      .catch(() => live && setTypesFailed(true));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function choose(uri: string) {
+    setBusy("save");
+    try {
+      onChange(await apiFetch<CalendlyConnection>("/integrations/calendly", {
+        method: "PUT", body: JSON.stringify({ enabled: true, event_type_uri: uri }),
+      }));
+      toast.success(t("calendly.saved"));
+    } catch (error) {
+      toast.error(reason(error, t("calendly.saveFailed")));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function test() {
+    setBusy("test");
+    try {
+      const result = await apiFetch<{ ok: boolean; message: string }>("/integrations/calendly/test", { method: "POST" });
+      if (!result.ok) throw new Error("not ok");
+      toast.success(result.message);
+    } catch (error) {
+      toast.error(reason(error, t("calendly.testFailed")));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function disconnect() {
+    setBusy("disconnect");
+    try {
+      await apiFetch("/integrations/calendly", { method: "DELETE" });
+      toast.success(t("calendly.disconnected"));
+      onDisconnected();
+    } catch (error) {
+      toast.error(reason(error, t("calendly.disconnectFailed")));
+      setBusy(null);
+    }
+  }
+
+  // The chosen type stays listed even when Calendly no longer returns it.
+  const current = connection.event_type_uri || "";
+  const options = types && current && !types.some((type) => type.uri === current)
+    ? [{ uri: current, name: connection.event_type_name || current, duration_minutes: connection.event_type_duration_minutes || 0 }, ...types]
+    : types;
+
+  return (
+    <div className="grid gap-4">
+      <dl className="grid gap-1 text-sm">
+        <dt className="text-muted-foreground">{t("calendly.account")}</dt>
+        <dd className="font-medium">{connection.account_name || "Calendly"}</dd>
+      </dl>
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${id}-type`}>{t("calendly.eventType")}</Label>
+        {typesFailed ? (
+          <p className="ars-alert" role="status">{t("calendly.eventTypesFailed")}</p>
+        ) : (
+          <select
+            id={`${id}-type`}
+            className={SELECT_CLASS}
+            value={current}
+            disabled={!options || busy !== null}
+            onChange={(event) => void choose(event.target.value)}
+          >
+            {(options || (current ? [{ uri: current, name: connection.event_type_name || "", duration_minutes: connection.event_type_duration_minutes || 0 }] : [])).map((type) => (
+              <option key={type.uri} value={type.uri}>
+                {type.duration_minutes
+                  ? interpolate(t("calendly.eventTypeOption"), { name: type.name, minutes: String(type.duration_minutes) })
+                  : type.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      <div className="grid gap-1 text-sm text-muted-foreground">
+        <p>{t(connection.webhook_connected ? "calendly.withWebhook" : "calendly.noWebhook")}</p>
+        <p>{t("calendly.googleNote")}</p>
+      </div>
+      <ConnectionActions
+        labels={{
+          test: t("calendly.test"), disconnect: t("calendly.disconnect"),
+          confirm: t("calendly.disconnectConfirm"), cancel: t("common.cancel"),
+        }}
+        busy={busy === "save" ? null : busy}
+        onTest={() => void test()}
+        onDisconnect={() => void disconnect()}
+      />
+    </div>
+  );
+}

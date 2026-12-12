@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.4.0
+Stable tag: 0.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -110,6 +110,16 @@ Not switched on yet in this version: the dashboard shows it as coming soon, and 
 
 Terms: https://slack.com/terms-of-service/user
 Privacy: https://slack.com/trust/privacy/privacy-policy
+
+= Calendly and Zendesk =
+
+Not switched on yet: shown as coming soon, nothing is sent. Then: only once an administrator connects one in Settings > Advanced. The AlphaRecall service, not your site, calls them and keeps the granted access token encrypted.
+
+* Calendly: reads free times; a booking sends its time, the visitor's name, e-mail and request.
+* Zendesk: a handoff opens a ticket with the request, name, e-mail and phone.
+
+Terms: https://calendly.com/terms https://www.zendesk.com/company/agreements-and-terms/
+Privacy: https://calendly.com/privacy https://www.zendesk.com/company/agreements-and-terms/privacy-notice/
 
 = Gravatar (avatars) =
 
@@ -380,14 +390,14 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.4.0 =
-* Support cases in Messaggi: a chat passed to the team becomes a case with a reference and a state. Your reply goes in the chat, or by e-mail when the visitor has left; their e-mail answer comes back into the same conversation. Internal notes stay apart and are never sent. On Business a case has an owner, with the filters I miei and Non assegnati.
-* Supporto opens as a side panel: it knows the page you are on, warns about a problem on your site and offers the button that fixes it, and says whether the assistant or a person is answering. A reply from our team shows in the bell and by e-mail.
-* While working, the chat has a true line for every tool, with a receipt when it is done. A booking says "Prenoto".
-* The brand colour and the light or dark look are read from what your pages really show, not from what their stylesheets declare.
-* Piano shows the yearly saving and what each plan adds to yours.
-* Prova chats stay out of Messaggi and never reach the team; their actions are a dry run.
-* Keyboard focus is a neutral ring, shown only when you use the keyboard. Headings follow one scale across the dashboard.
-* Team alerts on Telegram and Slack are listed in Notifiche as coming soon.
+= 0.5.0 =
+* WooCommerce orders in the chat: a shopper signed in to your shop sees their own orders; a guest gives the order number and the order's e-mail and types a 6-digit code sent to that address. Nothing is shown before.
+* Shipments are shown as your store saved them with Advanced Shipment Tracking (carrier, number, link). With nothing saved the assistant says so and gives the order status.
+* A return, a missing parcel or a damaged one becomes a case for your team with the order attached. It is a request: the assistant never approves it.
+* Messaggi shows the order beside the conversation, read-only.
+* Product help: the variants of a product with price and stock, a comparison of two or three products, and the shipping cost for a postcode from your own shipping zones and methods, carriers' rates included. A cost is never estimated.
+* Messaggi per il negozio (Personalizzazione > Pulsante): an optional sentence on a product page or when the cart has something in it, off by default.
+* Supporto panel: opens under the top bar; earlier conversations show only when there are some.
+* Calendly and Zendesk are listed in Integrazioni as coming soon.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

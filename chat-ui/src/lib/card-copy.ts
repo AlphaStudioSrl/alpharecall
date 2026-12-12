@@ -210,6 +210,10 @@ const IT = {
   orderTotal: "Totale",
   orderShow: "Vedi dettagli",
   orderHide: "Nascondi dettagli",
+  orderShipment: "Spedizione",
+  orderShipments: "Spedizioni",
+  orderShipped: (day: string) => `Spedito il ${day}`,
+  orderTrack: "Segui la spedizione",
 
   // Generic
   toolError: "Non sono riuscito a mostrare questo contenuto.",
@@ -417,6 +421,10 @@ const EN: CardCopy = {
   orderTotal: "Total",
   orderShow: "See details",
   orderHide: "Hide details",
+  orderShipment: "Shipment",
+  orderShipments: "Shipments",
+  orderShipped: (day) => `Shipped on ${day}`,
+  orderTrack: "Track the shipment",
 
   toolError: "I couldn't show this content.",
   close: "Close",

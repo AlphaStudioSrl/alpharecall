@@ -23,14 +23,15 @@
   min-width: 0;
 }
 
-/* ─── Support side panel: the page narrows beside it (support-panel.css draws the panel) ─── */
-#alpharecall-admin-app .ar-frame { position: relative; }
+/* ─── Support side panel (support-panel.css draws it): the stage holds the page and the panel under the
+   top bar, so the bar keeps its width and nothing in it moves; only the page narrows beside the panel. ─── */
+#alpharecall-admin-app .ar-stage { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 @media (min-width: 1200px) {
-  #alpharecall-admin-app .ar-frame { transition: padding-right 240ms cubic-bezier(0.2, 0.7, 0.2, 1); }
-  #alpharecall-admin-app .ar-frame[data-support="open"] { padding-right: calc(8px + var(--ar-support-w, 400px) + 8px); }
+  #alpharecall-admin-app .ar-stage { transition: padding-right 240ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  #alpharecall-admin-app .ar-stage[data-support="open"] { padding-right: calc(var(--ar-support-w, 400px) + 8px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  #alpharecall-admin-app .ar-frame { transition: none; }
+  #alpharecall-admin-app .ar-stage { transition: none; }
 }
 
 /* "Supporto" in the top bar (support-button.tsx): the search pill's shape, a dot when something needs the owner.
@@ -43,7 +44,8 @@
 /* ─── Top bar ─── */
 #alpharecall-admin-app .ar-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* The right side never shrinks under its buttons: when room runs out the tabs scroll. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   grid-template-areas: "ws tabs rt";
   align-items: center;
   column-gap: 16px;
@@ -407,7 +409,10 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-hint { color: var(--ar-ink-3); font-size: 12px; }
 
 /* ─── Narrow frame: tabs on their own scrolling row ─── */
-@container ar-frame (max-width: 1179px) {
+/* Seven tabs leave each side about (frame - 740) / 2: under 1440 the two labelled
+   buttons, the bell and the account no longer fit, and a squeezed label was cut
+   under the bell's count (WordPress at 1440 gives a frame of 1264). */
+@container ar-frame (max-width: 1439px) {
   #alpharecall-admin-app .ar-find-label { display: none; }
   #alpharecall-admin-app .ar-find kbd { margin-left: 0; }
 }

@@ -4,6 +4,9 @@ if (!defined("ABSPATH")) {
     exit;
 }
 
+// The shop nudge settings (0.5.0) are sanitized, stripped and read for the page here.
+require_once __DIR__ . "/class-ar-shop-nudge.php";
+
 class AlphaRecall_Admin_UI
 {
     private static ?AlphaRecall_Admin_UI $instance = null;
@@ -460,6 +463,8 @@ class AlphaRecall_Admin_UI
                     : "",
                 "upgradeUrl" => esc_url_raw(apply_filters("alpharecall_upgrade_url", "https://alpharecall.com/pricing/")),
                 "pluginVersion" => ALPHARECALL_PLUGIN_VERSION,
+                // WooCommerce is running here: the widget editor offers the shop nudges.
+                "storeActive" => AlphaRecall_Shop_Nudge::store_active(),
                 "navMode" => "wp",
                 "licenseTier" => $license_tier,
                 "initialTab" => $initial_tab,

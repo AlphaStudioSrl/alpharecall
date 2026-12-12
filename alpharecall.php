@@ -3,7 +3,7 @@
  * Plugin Name:       AlphaRecall – AI Chatbot for Customer Support & WooCommerce
  * Plugin URI:        https://alpharecall.com/
  * Description:       Site assistant that answers from your content, takes requests and bookings, and works with your WooCommerce store (products, order status, coupons). Answers as cards, training in wp-admin. Requires an AlphaRecall account (starts with a free trial).
- * Version:           0.4.0
+ * Version:           0.5.0
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            ALPHA STUDIO SRLS
@@ -18,7 +18,7 @@ if (!defined("ABSPATH")) {
     exit;
 }
 
-define("ALPHARECALL_PLUGIN_VERSION", "0.4.0");
+define("ALPHARECALL_PLUGIN_VERSION", "0.5.0");
 define("ALPHARECALL_PLUGIN_PATH", plugin_dir_path(__FILE__));
 define("ALPHARECALL_PLUGIN_URL", plugin_dir_url(__FILE__));
 
@@ -37,6 +37,8 @@ require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-branding.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-settings.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-support-role.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-woocommerce.php";
+require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-woocommerce-help.php";
+require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-shop-nudge.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-rest.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-report.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-admin-ui.php";

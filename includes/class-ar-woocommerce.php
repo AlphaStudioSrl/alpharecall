@@ -10,8 +10,11 @@ if (!defined("ABSPATH")) {
  * WooCommerce remains the source of truth. Product changes are sent to the
  * AlphaRecall index through a durable local queue. Order events contain no
  * customer identity, address, payment data, or order key. Live order details
- * are returned only after the supplied checkout email matches exactly.
+ * are returned only after the supplied checkout email matches exactly, or to
+ * the signed-in customer who placed the order (class-ar-woocommerce-orders.php).
  */
+require_once __DIR__ . "/class-ar-woocommerce-orders.php";
+
 class AlphaRecall_WooCommerce
 {
     private static ?AlphaRecall_WooCommerce $instance = null;
@@ -167,6 +170,8 @@ class AlphaRecall_WooCommerce
             "currency" => $available ? get_woocommerce_currency() : null,
             "hpos_enabled" => $available ? $this->hpos_enabled() : false,
             "product_count" => $available ? $this->product_count() : 0,
+            // Shipment data is read only from Advanced Shipment Tracking (free).
+            "tracking_plugin" => $available && AlphaRecall_WooCommerce_Orders::tracking_available(),
             "config" => $config,
             "queue_count" => count($this->get_queue()),
             "last_delivery_at" => $stats["last_delivery_at"] ?? null,
@@ -575,64 +580,16 @@ class AlphaRecall_WooCommerce
         if (!$this->is_feature_enabled("order_lookup") || !$this->is_available()) {
             return new WP_Error("alpharecall_woocommerce_order", "Order lookup is unavailable.", ["status" => 404]);
         }
-        // The number the customer sees ("#1042"). A store with a sequential
-        // order-number plugin shows 1042 for order id 58231; those plugins map
-        // it through WooCommerce's own order-tracking filter, as the
-        // [woocommerce_order_tracking] form does. Without one it is the id.
-        $order_number = ltrim(sanitize_text_field(is_scalar($input["order_id"] ?? null) ? (string) $input["order_id"] : ""), "#");
-        $order_id = absint(apply_filters("woocommerce_shortcode_order_tracking_order_id", $order_number)); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook, applied as WooCommerce does.
-        $email = strtolower(sanitize_email((string) ($input["email"] ?? "")));
-        if (!$order_id || !$email || !is_email($email)) {
-            return new WP_Error("alpharecall_woocommerce_order", "Order not found or customer verification failed.", ["status" => 404]);
+        return AlphaRecall_WooCommerce_Orders::by_email($input);
+    }
+
+    /** A signed-in shopper's own orders (customer_id is the account of the chat request, set by this site). */
+    public function customer_orders(array $input): array|WP_Error
+    {
+        if (!$this->is_feature_enabled("order_lookup") || !$this->is_available()) {
+            return new WP_Error("alpharecall_woocommerce_order", "Order lookup is unavailable.", ["status" => 404]);
         }
-        $order = wc_get_order($order_id);
-        // A refund id returns a WC_Order_Refund, which has no billing email:
-        // calling it was a fatal Error and a 500 instead of "not found".
-        if (!($order instanceof WC_Order)) {
-            $order = null;
-        }
-        $billing_email = $order ? strtolower((string) $order->get_billing_email()) : "";
-        if (!$order || !$billing_email || !hash_equals($billing_email, $email)) {
-            return new WP_Error("alpharecall_woocommerce_order", "Order not found or customer verification failed.", ["status" => 404]);
-        }
-        $items = [];
-        foreach ($order->get_items("line_item") as $item_id => $item) {
-            $quantity = max(1, (int) $item->get_quantity());
-            $product = $item->get_product();
-            $image_url = "";
-            if ($product && $product->get_image_id()) {
-                $image_url = (string) wp_get_attachment_image_url($product->get_image_id(), "thumbnail");
-            }
-            $item_data = [
-                "id" => (string) $item_id,
-                "name" => sanitize_text_field((string) $item->get_name()),
-                "quantity" => $quantity,
-                "unitPrice" => (float) $order->get_item_subtotal($item, false, false),
-            ];
-            if ($image_url) {
-                $item_data["imageUrl"] = $image_url;
-            }
-            $items[] = $item_data;
-        }
-        $created = $order->get_date_created();
-        return [
-            "verified" => true,
-            "order_id" => $order->get_id(),
-            "order_number" => (string) $order->get_order_number(),
-            "status" => (string) $order->get_status(),
-            "status_label" => wc_get_order_status_name($order->get_status()),
-            "title" => "Order #" . $order->get_order_number() . " - " . wc_get_order_status_name($order->get_status()),
-            "created_at" => $created ? $created->date("c") : null,
-            "items" => $items,
-            "pricing" => [
-                "subtotal" => (float) $order->get_subtotal(),
-                "discount" => (float) $order->get_discount_total(),
-                "shipping" => (float) $order->get_shipping_total(),
-                "tax" => (float) $order->get_total_tax(),
-                "total" => (float) $order->get_total(),
-                "currency" => (string) $order->get_currency(),
-            ],
-        ];
+        return AlphaRecall_WooCommerce_Orders::for_customer($input);
     }
 
     public function cart_link(array $input): array|WP_Error

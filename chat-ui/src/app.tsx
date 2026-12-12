@@ -30,6 +30,7 @@ import { contrastColor } from "@/lib/brand-color";
 import { applyWidgetRootTheme } from "@/lib/widget-root-theme";
 import { bootElapsedMs, widgetBoot } from "@/lib/widget-boot";
 import { TEASER_DISMISSED_KEY, TEASER_SESSION_KEY } from "@/lib/invite-gate";
+import { resolveShopNudge, shopNudgeDelaySeconds, type ShopNudge } from "@/lib/shop-nudge";
 import {
   EMPTY_CHAT_SESSION,
   chatSessionHeaders,
@@ -438,6 +439,8 @@ type ChatShellProps = {
   requireVisitorInfo: boolean;
   showTeaser: boolean;
   setShowTeaser: (show: boolean) => void;
+  /** The shop nudge the invite bubble is showing (a product page, a left cart), instead of the greeting. */
+  nudge: ShopNudge | null;
   teaserDismissed: boolean;
   setTeaserDismissed: (dismissed: boolean) => void;
   helpdeskEntries: any[];
@@ -498,6 +501,7 @@ function ChatShell({
   requireVisitorInfo,
   showTeaser,
   setShowTeaser,
+  nudge,
   teaserDismissed,
   setTeaserDismissed,
   helpdeskEntries,
@@ -616,11 +620,12 @@ function ChatShell({
   // The dark avatar, when set, follows the theme on screen and swaps live (card h8dosik1g6ic).
   const avatarSrc = avatarImageUrl(config, resolvedTheme);
   const avatarUrl = isSafeImageUrl(avatarSrc) ? avatarSrc : null;
-  const greeting = config.autoOpenGreeting || config.auto_open_greeting;
+  // A shop nudge shows in the invite's bubble, with its own sentence and replies.
+  const greeting = nudge ? nudge.text : (config.autoOpenGreeting || config.auto_open_greeting);
   const teaserName = persona && config.headerTitle && persona !== config.headerTitle
     ? `${persona} · ${config.headerTitle}` : title;
   // Quick replies only from questions the tenant wrote, never invented ones.
-  const teaserReplies: string[] = (Array.isArray(config.starterQuestions) ? config.starterQuestions : [])
+  const teaserReplies: string[] = nudge ? nudge.replies : (Array.isArray(config.starterQuestions) ? config.starterQuestions : [])
     .filter((q: unknown): q is string => typeof q === "string" && q.trim() !== "")
     .slice(0, MAX_STARTER_QUESTIONS);
 
@@ -918,7 +923,7 @@ function ChatShell({
         hidden={docked && dock.inView}
       >
         {showTeaser && !isOpen && greeting ? (
-          <div className="ar-teaser-bubble ar-teaser" data-position={position} role="region" aria-label={teaserName}>
+          <div className="ar-teaser-bubble ar-teaser" data-position={position} data-nudge={nudge?.kind} role="region" aria-label={teaserName}>
             <div className="ar-teaser-row">
               <AssistantAvatar name={title} imageUrl={avatarUrl} size="sm" />
               <button
@@ -1461,6 +1466,7 @@ export function App() {
   }), [deviceId, ensureFreshPublicSignature, ensureVisitorToken, restBase, visitorHeaders]);
   const [followups, setFollowups] = React.useState<string[]>([]);
   const [showTeaser, setShowTeaser] = React.useState(false);
+  const [nudge, setNudge] = React.useState<ShopNudge | null>(null);
   const [teaserDismissed, setTeaserDismissed] = React.useState(false);
   const isMobile = useMediaQuery(PHONE_QUERY);
 
@@ -1478,9 +1484,11 @@ export function App() {
     }
   }, [isRestoringState]);
 
-  // Auto-open / teaser bubble timer
+  // Auto-open / teaser bubble timer. A shop nudge (lib/shop-nudge: a product page, a cart with something
+  // in it) takes the invite's place on its page, at its own delay, and shares its limits.
   React.useEffect(() => {
-    const delay = Number(config.autoOpenDelay || config.auto_open_delay || 0);
+    const nudgeDelay = shopNudgeDelaySeconds(config);
+    const delay = nudgeDelay || Number(config.autoOpenDelay || config.auto_open_delay || 0);
     if (delay <= 0 || isOpen || teaserDismissed || findVisibleDockSlot()) return;
     // Closed by hand, or the chat was opened, earlier in this visit: not again.
     if (hasSessionChoice(TEASER_SESSION_KEY())) return;
@@ -1495,7 +1503,8 @@ export function App() {
       if (Date.now() - ts < 24 * 60 * 60 * 1000) return; // 24h cooldown
     }
 
-    return scheduleVisibleTimeout(() => {
+    let stopped = false;
+    const show = (shopNudge: ShopNudge | null) => {
       // Set cooldown so auto-open doesn't re-arm after manual close.
       // For non-consenting users setGatedItem returns false silently: the
       // session flag (strictly necessary) keeps the invite from showing again
@@ -1507,16 +1516,28 @@ export function App() {
       rememberSessionChoice(TEASER_SESSION_KEY());
       setTeaserDismissed(true);
       const greeting = config.autoOpenGreeting || config.auto_open_greeting;
-      if (greeting) {
+      if (shopNudge) {
+        // A nudge is only ever the bubble: it never opens the chat by itself.
+        setNudge(shopNudge);
+        setShowTeaser(true);
+      } else if (greeting) {
         setShowTeaser(true);
       } else {
         setIsOpen(true);
       }
       playWidgetSound("attention");
+    };
+    const cancel = scheduleVisibleTimeout(() => {
+      if (!nudgeDelay) { show(null); return; }
+      // The cart is read now, when the nudge is due; a chat opened meanwhile (stopped) wins.
+      void resolveShopNudge(config, getChatStrings() as unknown as Record<string, string>).then((resolved) => {
+        if (!stopped && resolved) show(resolved);
+      });
     // The delay counts from the page's launcher start, not from when this bundle loaded.
     }, Math.max(0, delay * 1000 - bootElapsedMs()));
+    return () => { stopped = true; cancel(); };
 
-  }, [config.autoOpenDelay, config.auto_open_delay, config.autoOpenGreeting, config.auto_open_greeting, config.attentionSound, config.attention_sound, isOpen, teaserDismissed]);
+  }, [config.shopNudge, config.autoOpenDelay, config.auto_open_delay, config.autoOpenGreeting, config.auto_open_greeting, config.attentionSound, config.attention_sound, isOpen, teaserDismissed]);
 
   React.useEffect(() => {
     if (!hasWidgetSounds(config)) return;
@@ -1675,6 +1696,7 @@ export function App() {
           requireVisitorInfo={requireVisitorInfo}
           showTeaser={showTeaser}
           setShowTeaser={setShowTeaser}
+          nudge={nudge}
           teaserDismissed={teaserDismissed}
           setTeaserDismissed={setTeaserDismissed}
           helpdeskEntries={config.helpdeskEntries || []}

@@ -1,4 +1,14 @@
-AlphaRecall changelog: versions before 0.4.0. The current versions are in readme.txt.
+AlphaRecall changelog: versions before 0.5.0. The current versions are in readme.txt.
+
+= 0.4.0 =
+* Support cases in Messaggi: a chat passed to the team becomes a case with a reference and a state. Your reply goes in the chat, or by e-mail when the visitor has left; their e-mail answer comes back into the same conversation. Internal notes stay apart and are never sent. On Business a case has an owner, with the filters I miei and Non assegnati.
+* Supporto opens as a side panel: it knows the page you are on, warns about a problem on your site and offers the button that fixes it, and says whether the assistant or a person is answering. A reply from our team shows in the bell and by e-mail.
+* While working, the chat has a true line for every tool, with a receipt when it is done. A booking says "Prenoto".
+* The brand colour and the light or dark look are read from what your pages really show, not from what their stylesheets declare.
+* Piano shows the yearly saving and what each plan adds to yours.
+* Prova chats stay out of Messaggi and never reach the team; their actions are a dry run.
+* Keyboard focus is a neutral ring, shown only when you use the keyboard. Headings follow one scale across the dashboard.
+* Team alerts on Telegram and Slack are listed in Notifiche as coming soon.
 
 = 0.3.3 =
 * Four reply styles in Come parla, onboarding and the setup: Conciso, Amichevole, Professionale, Dettagliato, each a tone and an answer length. Personalizzato keeps your own description. Older tone values read as the nearest style.

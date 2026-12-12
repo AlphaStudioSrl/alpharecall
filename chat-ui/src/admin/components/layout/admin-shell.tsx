@@ -100,8 +100,10 @@ function Frame({ children }: { children: React.ReactNode }) {
     // Height comes from admin.css (.ar-shell-height): WordPress's admin bar is
     // 32px on desktop but 46px under 783px, so a hardcoded calc cuts off the
     // bottom of the app on narrow viewports.
-    <div className="ar-frame ar-shell-height" data-support={support === "open" ? "open" : undefined}>
+    <div className="ar-frame ar-shell-height">
       <TopBar inboxCount={inboxCount} />
+      {/* The page and the support panel share the space under the top bar: the bar never narrows. */}
+      <div className="ar-stage" data-support={support === "open" ? "open" : undefined}>
       {/* One tree for every layout: a page that switches to `panels` from
           its own effect must not be remounted by the switch. */}
       <div className={cn("ar-body", layout.panels ? "ar-body-panels" : "ar-panel")}>
@@ -139,6 +141,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           </Suspense>
         </SupportChunkBoundary>
       )}
+      </div>
       <PaletteLauncher />
     </div>
   );

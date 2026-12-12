@@ -224,11 +224,23 @@
       },
       "order_lookup": {
         "label": "Stato dell'ordine",
-        "desc": "Mostra lo stato solo dopo aver verificato l'email dell'acquisto"
+        "desc": "Mostra ordine e spedizione al cliente che ha fatto l'accesso, o a chi conferma il codice ricevuto all'email dell'acquisto"
+      },
+      "order_request": {
+        "label": "Resi e problemi di consegna",
+        "desc": "Passa al team una richiesta di reso o un pacco non arrivato o danneggiato, con l'ordine allegato. Decide sempre il team"
       },
       "cart_link": {
         "label": "Link al carrello",
         "desc": "Crea link sicuri che aggiungono prodotti al carrello"
+      },
+      "product_details": {
+        "label": "Varianti, disponibilità e confronto",
+        "desc": "Dice taglie e colori disponibili con il loro prezzo e confronta fino a tre prodotti"
+      },
+      "shipping_quote": {
+        "label": "Costo di spedizione",
+        "desc": "Calcola la spedizione per un CAP dalle zone e dai metodi del negozio"
       },
       "event_list": {
         "label": "Elenco eventi",
@@ -1569,6 +1581,7 @@
       "job": "Ha ricevuto una candidatura",
       "property": "Ha registrato una richiesta per un immobile",
       "order": "Ha cercato un ordine",
+      "orderRequest": "Ha passato al team una richiesta su un ordine",
       "products": "Ha mostrato dei prodotti",
       "failed": "Lo strumento non ha funzionato",
       "generic": "Ha usato uno strumento",
@@ -1578,7 +1591,9 @@
       "leadDeleted": "Ha cancellato il recapito",
       "cart": "Ha preparato il link al carrello",
       "events": "Ha cercato gli eventi in programma",
-      "coupon": "Ha verificato un codice sconto"
+      "coupon": "Ha verificato un codice sconto",
+      "productDetails": "Ha controllato varianti e disponibilità",
+      "shipping": "Ha calcolato la spedizione"
     },
     "context": {
       "label": "Dettagli del visitatore",
@@ -1599,6 +1614,37 @@
       "openContact": "Apri la scheda contatto",
       "openRequest": "Apri in Richieste",
       "anonymous": "Non ha lasciato un nome"
+    },
+    "orders": {
+      "title": "Ordine",
+      "titleMany": "Ordini",
+      "number": "Ordine #{number}",
+      "short": "#{number}",
+      "recent": "Altri ordini del cliente",
+      "request": {
+        "return": "Richiesta di reso",
+        "missing": "Pacco non arrivato",
+        "damaged": "Pacco danneggiato",
+        "pending": "Da valutare: la decisione spetta al team."
+      },
+      "date": "Data",
+      "total": "Totale",
+      "payment": "Pagamento",
+      "shipTo": "Consegna",
+      "items": "Articoli",
+      "shipped": "Spedito il {date}",
+      "track": "Tracciamento",
+      "noShipment": "Nessuna spedizione registrata per questo ordine.",
+      "noTracking": "Il negozio non registra i dati di spedizione.",
+      "registered": "Cliente registrato",
+      "guest": "Ospite",
+      "viaAccount": "ha fatto l'accesso al negozio",
+      "viaCode": "verificato con il codice via e-mail",
+      "open": "Apri in WooCommerce",
+      "gone": "Questo ordine non è più nel negozio.",
+      "storeOff": "WooCommerce non è attivo su questo sito: i dettagli dell'ordine non sono disponibili.",
+      "restricted": "Un ordine è collegato a questa conversazione. Per vederlo serve l'accesso agli ordini di WooCommerce.",
+      "restrictedMany": "Alcuni ordini sono collegati a questa conversazione. Per vederli serve l'accesso agli ordini di WooCommerce."
     },
     "cards": {
       "appointment": "Appuntamento",
@@ -2238,6 +2284,20 @@
       "inviteAfter": "Dopo {n} secondi sulla pagina",
       "inviteOpensAfter": "Senza saluto la chat si apre da sola dopo {n} secondi",
       "inviteOffShort": "Spento",
+      "groupNudges": "Messaggi per il negozio",
+      "nudgeCart": "Carrello lasciato",
+      "nudgeCartHelp": "Se il visitatore ha prodotti nel carrello e resta su una pagina, accanto al pulsante chat compare un messaggio che li nomina. Mai al pagamento, nelle pagine dell'ordine o nell'account.",
+      "nudgeCartOn": "Compare a chi ha prodotti nel carrello",
+      "nudgeCartText": "Testo per il carrello",
+      "nudgeCartTextHelp": "Scrivi {carrello} dove vuoi il contenuto del carrello, per esempio \"Felpa e un altro articolo\". Lascia vuoto per il testo predefinito.",
+      "nudgeProduct": "Pagina prodotto",
+      "nudgeProductHelp": "Su una pagina prodotto, dopo l'attesa, accanto al pulsante chat compare un messaggio con il nome del prodotto e due domande pronte.",
+      "nudgeProductOn": "Compare sulle pagine prodotto",
+      "nudgeProductText": "Testo per il prodotto",
+      "nudgeProductTextHelp": "Scrivi {prodotto} dove vuoi il nome del prodotto. Lascia vuoto per il testo predefinito.",
+      "nudgeDelay": "Attesa",
+      "nudgeLimits": "Un solo messaggio per visita, non più di uno ogni 24 ore, mai sopra una chat aperta. Sulle pagine dove compare prende il posto del messaggio di invito.",
+      "nudgeSampleProduct": "Felpa con cappuccio",
       "groupWindow": "Finestra",
       "size": "Dimensione",
       "sizePanelHelp": "Il pannello occupa tutta l'altezza: qui cambia la larghezza",
@@ -2484,9 +2544,8 @@
     "title": "Supporto",
     "assistantName": "Assistente AlphaRecall",
     "humanName": "Supporto AlphaRecall",
-    "chat": "Chat",
-    "history": "Cronologia",
-    "navigation": "Navigazione supporto",
+    "previous": "Conversazioni precedenti",
+    "backToChat": "Torna alla chat",
     "actions": "Azioni sulla conversazione",
     "dismiss": "Chiudi il supporto",
     "transcript": "Messaggi di supporto",
@@ -2511,7 +2570,6 @@
     "send": "Invia",
     "threadClosed": "Questa conversazione è chiusa",
     "closeThread": "Chiudi la conversazione",
-    "noThreads": "Ancora nessuna conversazione con il supporto",
     "emptyTitle": "Come possiamo aiutarti?",
     "startChat": "Scrivi al supporto AlphaRecall",
     "thinking": "Sto analizzando le informazioni...",
@@ -2533,12 +2591,6 @@
     "bellReply": "Il supporto ti ha risposto",
     "bellReplyFrom": "{name} ha risposto alla tua richiesta di assistenza.",
     "bellReplyText": "Una persona ha risposto alla tua richiesta di assistenza.",
-    "context": {
-      "title": "Sei in {section}",
-      "pages": "{n} pagine lette",
-      "plan": "piano {plan}",
-      "replies": "{used} di {limit} risposte usate"
-    },
     "issue": {
       "sync_failed": "L'ultima sincronizzazione del sito non è riuscita. L'assistente risponde ancora con i contenuti letti il {date}.",
       "sync_failed_first": "L'ultima sincronizzazione del sito non è riuscita.",
@@ -3603,5 +3655,77 @@
     "channelRefresh": "Aggiorna",
     "channelLoadFailed": "Non riesco a leggere i canali di Slack. Premi Aggiorna per riprovare.",
     "channelMissing": "Scegli il canale in cui ricevere gli avvisi."
+  },
+  "calendly": {
+    "idle": "Le prenotazioni dalla chat usano gli orari liberi del tuo Calendly e finiscono lì.",
+    "soon": "In arrivo",
+    "soonBody": "Presto l'assistente potrà prenotare negli orari liberi del tuo Calendly.",
+    "connectedTo": "Collegato a {account}. Tipo di evento: {event}.",
+    "paused": "Collegato a {account}, in pausa.",
+    "lastError": "Ultimo errore: {error}",
+    "connect": "Collega",
+    "manage": "Gestisci",
+    "dialogDesc": "L'assistente propone gli orari liberi del tipo di evento che scegli e registra la prenotazione su Calendly.",
+    "oauthButton": "Collega Calendly",
+    "oauthIntro": "Si apre Calendly in un'altra scheda: accedi e dai il consenso ad AlphaRecall. Poi torna qui.",
+    "oauthOpen": "Apri di nuovo Calendly",
+    "oauthWaiting": "In attesa del consenso su Calendly. Questa finestra si aggiorna da sola.",
+    "oauthFailed": "Non siamo riusciti ad aprire il collegamento con Calendly. Riprova.",
+    "connected": "Calendly collegato.",
+    "account": "Account",
+    "eventType": "Tipo di evento da prenotare",
+    "eventTypeOption": "{name}, {minutes} minuti",
+    "eventTypesFailed": "Non riesco a leggere i tipi di evento. Riprova tra poco.",
+    "saved": "Salvato.",
+    "saveFailed": "Non salvato: resta il tipo di evento di prima.",
+    "noWebhook": "Le prenotazioni fatte direttamente su Calendly non compaiono in Agenda: Calendly le comunica solo con un piano a pagamento.",
+    "withWebhook": "Anche le prenotazioni fatte direttamente su Calendly compaiono in Agenda.",
+    "googleNote": "Se è collegato anche Google Calendar, gli orari proposti sono quelli di Calendly.",
+    "test": "Prova il collegamento",
+    "testFailed": "Calendly non ha risposto come atteso. Riprova tra poco.",
+    "disconnect": "Scollega",
+    "disconnectConfirm": "Scollegare Calendly? Le prenotazioni dalla chat torneranno a essere richieste da confermare a mano.",
+    "disconnectFailed": "Non siamo riusciti a scollegare Calendly. Riprova.",
+    "disconnected": "Calendly scollegato."
+  },
+  "zendesk": {
+    "idle": "Quando un visitatore chiede una persona, la richiesta diventa un ticket nel tuo Zendesk.",
+    "soon": "In arrivo",
+    "soonBody": "Presto le richieste di una persona potranno diventare ticket nel tuo Zendesk.",
+    "connectedTo": "Collegato a {account}.",
+    "paused": "Collegato a {account}, in pausa.",
+    "lastError": "Ultimo errore: {error}",
+    "connect": "Collega",
+    "manage": "Gestisci",
+    "dialogDesc": "Ogni caso aperto in chat ha un solo ticket: se il visitatore chiede di nuovo una persona, la richiesta si aggiunge allo stesso ticket.",
+    "oauthButton": "Collega Zendesk",
+    "oauthIntro": "Scrivi il nome del tuo Zendesk: si apre in un'altra scheda, dove un amministratore dà il consenso ad AlphaRecall. Poi torna qui.",
+    "oauthOpen": "Apri di nuovo Zendesk",
+    "oauthWaiting": "In attesa del consenso su Zendesk. Questa finestra si aggiorna da sola.",
+    "oauthFailed": "Non siamo riusciti ad aprire il collegamento con Zendesk. Controlla il nome e riprova.",
+    "subdomainLabel": "Nome del tuo Zendesk",
+    "subdomainHelp": "La parte prima di .zendesk.com nell'indirizzo del tuo Zendesk.",
+    "subdomainMissing": "Scrivi il nome del tuo Zendesk.",
+    "connected": "Zendesk collegato.",
+    "account": "Account",
+    "contactToggle": "Apri un ticket anche per le richieste di contatto",
+    "contactToggleDesc": "Oltre a quando un visitatore chiede una persona.",
+    "priority": "Priorità dei nuovi ticket",
+    "priorities": {
+      "low": "Bassa",
+      "normal": "Normale",
+      "high": "Alta",
+      "urgent": "Urgente"
+    },
+    "saved": "Salvato.",
+    "saveFailed": "Non salvato: restano le impostazioni di prima.",
+    "noWebhook": "Le risposte e la chiusura del ticket restano in Zendesk.",
+    "withWebhook": "Le risposte pubbliche scritte in Zendesk compaiono nella conversazione, e un ticket risolto chiude il caso.",
+    "test": "Prova il collegamento",
+    "testFailed": "Zendesk non ha risposto come atteso. Riprova tra poco.",
+    "disconnect": "Scollega",
+    "disconnectConfirm": "Scollegare Zendesk? I ticket già aperti restano in Zendesk, le nuove richieste non ne apriranno altri.",
+    "disconnectFailed": "Non siamo riusciti a scollegare Zendesk. Riprova.",
+    "disconnected": "Zendesk scollegato."
   }
 }
