@@ -3222,6 +3222,11 @@
     "showHelp": "Riporta su Oggi l'elenco dei primi passi, con quello che resta da fare.",
     "showButton": "Mostra su Oggi",
     "shownAgain": "I primi passi sono di nuovo su Oggi",
+    "groups": {
+      "prepare": "Prepara l'assistente",
+      "publish": "Mettilo sul sito",
+      "follow": "Segui il lavoro"
+    },
     "read": {
       "title": "Il sito è stato letto",
       "todoTitle": "Fai leggere il sito a {name}",
@@ -3235,11 +3240,23 @@
       "detail": "Nome, tono e strumenti scelti dai tuoi contenuti",
       "help": "Puoi cambiare tutto in Addestramento: carattere, tono e strumenti."
     },
+    "business": {
+      "title": "Controlla orari e contatti",
+      "detail": "I dati che {name} dà ai visitatori quando chiedono dove e quando trovarti",
+      "action": "Apri Dati attività",
+      "help": "Orari, indirizzo e contatti sono quello che {name} usa per rispondere a chi chiede dove e quando trovarti: se sono sbagliati qui, li dice sbagliati. La riga si spunta quando apri Dati attività."
+    },
     "prova": {
       "title": "Fai una domanda a {name}",
       "detail": "Scrivi come farebbe un cliente e guarda da dove risponde",
       "action": "Apri Prova",
       "help": "È il modo più veloce per capire cosa sa già e cosa manca. La riga si spunta alla tua prima domanda."
+    },
+    "widget": {
+      "title": "Dai alla chat i tuoi colori",
+      "detail": "Colori, pulsante e messaggio di benvenuto, con l'anteprima accanto",
+      "action": "Personalizza",
+      "help": "Ogni modifica si vede subito nell'anteprima. La riga si spunta quando apri Personalizzazione."
     },
     "site": {
       "title": "Guarda la chat sul tuo sito",
@@ -3258,6 +3275,18 @@
       "title": "Rispondi a una chat",
       "detail": "Arriva con la prima conversazione passata a te",
       "help": "Quando un visitatore chiede di una persona, la chat compare in Messaggi e in cima a questa pagina. La riga si spunta alla prima risposta del team."
+    },
+    "requests": {
+      "title": "Guarda dove arrivano le richieste",
+      "detail": "Lead, prenotazioni e richieste di contatto raccolti da {name}",
+      "action": "Apri Richieste",
+      "help": "Quello che {name} raccoglie in chat finisce qui, con il suo stato e la conversazione da cui viene. La riga si spunta quando apri Richieste."
+    },
+    "stats": {
+      "title": "Leggi il resoconto della settimana",
+      "detail": "Quante chat, cosa chiedono i visitatori e cosa è rimasto senza risposta",
+      "action": "Apri Statistiche",
+      "help": "Il resoconto si scrive da solo con le conversazioni. Le domande rimaste senza risposta ti dicono cosa aggiungere al sito. La riga si spunta quando apri Statistiche."
     }
   },
   "notifRules": {

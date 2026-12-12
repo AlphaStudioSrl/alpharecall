@@ -114,7 +114,9 @@ type Baseline = { chat: Record<string, unknown>; tenant: Record<string, unknown>
  * is a separate publish step.
  */
 export function ChatCustomizer() {
-  const { t, settings } = useApp();
+  const { t, settings, markFirstStep } = useApp();
+  // Opening the editor is the first step "Dai alla chat i tuoi colori" (Oggi).
+  useEffect(() => markFirstStep?.("widget"), [markFirstStep]);
   // The save bar reports every autosave; a toast on top of it would say it twice.
   const { chatConfig, updateChatDraft, holdChatSaves, updateTenantDraft, saving, error, saveStatus, retryFailedSaves } = useSettings({ silent: true });
   // The fields read the hook's copy, which has each keystroke at once; the

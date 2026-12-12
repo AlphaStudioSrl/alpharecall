@@ -3222,6 +3222,11 @@
     "showHelp": "Brings the first steps back to Today, with what is left to do.",
     "showButton": "Show on Today",
     "shownAgain": "The first steps are back on Today",
+    "groups": {
+      "prepare": "Prepare the assistant",
+      "publish": "Put it on your site",
+      "follow": "Follow the work"
+    },
     "read": {
       "title": "Your site has been read",
       "todoTitle": "Let {name} read your site",
@@ -3235,11 +3240,23 @@
       "detail": "Name, tone and tools chosen from your content",
       "help": "You can change everything in Training: character, tone and tools."
     },
+    "business": {
+      "title": "Check hours and contacts",
+      "detail": "What {name} tells visitors who ask where and when to find you",
+      "action": "Open Business info",
+      "help": "Hours, address and contacts are what {name} uses to answer who asks where and when to find you: if they are wrong here, it says them wrong. The row is ticked when you open Business info."
+    },
     "prova": {
       "title": "Ask {name} a question",
       "detail": "Write as a customer would and see where the answer comes from",
       "action": "Open Try it",
       "help": "It is the quickest way to see what it already knows and what is missing. The row is ticked at your first question."
+    },
+    "widget": {
+      "title": "Give the chat your colours",
+      "detail": "Colours, button and welcome message, with the preview beside them",
+      "action": "Customize",
+      "help": "Every change shows at once in the preview. The row is ticked when you open Customization."
     },
     "site": {
       "title": "See the chat on your site",
@@ -3258,6 +3275,18 @@
       "title": "Reply to a chat",
       "detail": "It comes with the first conversation handed to you",
       "help": "When a visitor asks for a person, the chat appears in Messages and at the top of this page. The row is ticked at the team's first reply."
+    },
+    "requests": {
+      "title": "See where requests arrive",
+      "detail": "Leads, bookings and contact requests collected by {name}",
+      "action": "Open Requests",
+      "help": "What {name} collects in the chat lands here, with its state and the conversation it came from. The row is ticked when you open Requests."
+    },
+    "stats": {
+      "title": "Read the week's report",
+      "detail": "How many chats, what visitors ask and what went unanswered",
+      "action": "Open Statistics",
+      "help": "The report writes itself from the conversations. The unanswered questions tell you what to add to your site. The row is ticked when you open Statistics."
     }
   },
   "notifRules": {

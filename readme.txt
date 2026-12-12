@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.7.3
+Stable tag: 0.7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -391,9 +391,8 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.7.3 =
-* The guided tours of each section are gone. After the setup, Oggi shows "Primi passi": a short list that ticks itself as you do each thing (ask a question in Prova, open your site, check where requests arrive, reply to a chat), with the reason behind each "?". "Nascondi" removes it; Impostazioni > Avanzate brings it back.
-* Prova: after an answer, one line at a time shows where its sources are, how to correct it and how to keep it as a test question. Each line goes once used or closed.
-* Messaggi and Statistiche on a site with no conversation yet say what will arrive there and link to your site.
+= 0.7.4 =
+* Chat: the waiting line follows what the assistant is doing. A question shows the search of your pages and then the page it reads; a booking, a contact request or a shop question shows its own icon and line at once, and keeps the icon until the answer arrives. Thinking shows a brain.
+* Primi passi on Oggi has a step for every section (business details, the chat's look, requests, the report), in three short groups with one open at a time.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

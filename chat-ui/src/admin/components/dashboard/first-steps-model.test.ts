@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { firstRows, firstStepsShown, readFirstSteps } from "./first-steps-model";
+import { FIRST_GROUPS, FIRST_STEP_KEYS, firstGroups, firstRows, firstStepsShown, openGroup, readFirstSteps } from "./first-steps-model";
+import { NAV_SECTIONS } from "@/admin/lib/nav";
 
 const none = { done: {}, hidden: false };
 
@@ -20,7 +21,9 @@ describe("readFirstSteps", () => {
 describe("firstRows", () => {
   it("starts a new site with the two automatic rows done", () => {
     const rows = firstRows({ state: none, siteRead: true, hasSite: true });
-    expect(rows.map((r) => r.key)).toEqual(["read", "configured", "prova", "site", "notifications", "reply"]);
+    expect(rows.map((r) => r.key)).toEqual([
+      "read", "configured", "business", "prova", "widget", "site", "notifications", "reply", "requests", "stats",
+    ]);
     expect(rows.filter((r) => r.done).map((r) => r.key)).toEqual(["read", "configured"]);
     expect(rows.find((r) => r.key === "reply")?.waiting).toBe(true);
   });
@@ -45,11 +48,57 @@ describe("firstStepsShown", () => {
     expect(firstStepsShown({ ...base, rows: rows({ prova: 1, site: 1 }) })).toBe(true);
   });
   it("goes once only the waiting row is left: nothing more to do there", () => {
-    expect(firstStepsShown({ ...base, rows: rows({ prova: 1, site: 1, notifications: 1 }) })).toBe(false);
+    expect(firstStepsShown({ ...base, rows: rows({ business: 1, prova: 1, widget: 1, site: 1, notifications: 1, requests: 1, stats: 1 }) })).toBe(false);
+    expect(firstStepsShown({ ...base, rows: rows({ business: 1, prova: 1, widget: 1, site: 1, notifications: 1, requests: 1 }) })).toBe(true);
   });
   it("stays away when hidden, before the setup ends, and for staff", () => {
     expect(firstStepsShown({ ...base, hidden: true, rows: rows({}) })).toBe(false);
     expect(firstStepsShown({ ...base, onboardingCompleted: false, rows: rows({}) })).toBe(false);
     expect(firstStepsShown({ ...base, isAdmin: false, rows: rows({}) })).toBe(false);
+  });
+});
+
+describe("groups", () => {
+  const groups = (done: Record<string, number> = {}, siteRead = true, hasSite = true) =>
+    firstGroups(firstRows({ state: { done, hidden: false }, siteRead, hasSite }));
+
+  it("puts the rows in three groups, in order", () => {
+    expect(groups().map((g) => [g.key, g.rows.map((r) => r.key)])).toEqual([
+      ["prepare", ["read", "configured", "business", "prova"]],
+      ["publish", ["widget", "site"]],
+      ["follow", ["notifications", "reply", "requests", "stats"]],
+    ]);
+  });
+  it("counts each group and says when it is complete", () => {
+    const [prepare, publish, follow] = groups({ business: 1, prova: 1, notifications: 1 });
+    expect(prepare).toMatchObject({ done: 4, total: 4, complete: true });
+    expect(publish).toMatchObject({ done: 0, total: 2, complete: false });
+    expect(follow).toMatchObject({ done: 1, total: 4, complete: false });
+  });
+  it("keeps the second group without a site address", () => {
+    expect(groups({}, true, false)[1].rows.map((r) => r.key)).toEqual(["widget"]);
+  });
+  it("opens the first group with a step the owner can do", () => {
+    expect(openGroup(groups())).toBe("prepare");
+    expect(openGroup(groups({}, false))).toBe("prepare");
+    expect(openGroup(groups({ business: 1, prova: 1 }))).toBe("publish");
+    expect(openGroup(groups({ business: 1, prova: 1, widget: 1, site: 1 }))).toBe("follow");
+    // A later group done first does not move the open one.
+    expect(openGroup(groups({ widget: 1, site: 1 }))).toBe("prepare");
+  });
+  it("opens nothing when only the waiting row is left", () => {
+    expect(openGroup(groups({ business: 1, prova: 1, widget: 1, site: 1, notifications: 1, requests: 1, stats: 1 }))).toBeNull();
+  });
+  it("every step the owner ticks is in exactly one group", () => {
+    const grouped = FIRST_GROUPS.flatMap((g) => g.steps);
+    expect(new Set(grouped).size).toBe(grouped.length);
+    for (const key of FIRST_STEP_KEYS) expect(grouped).toContain(key);
+  });
+  it("has at least one step in every section of the dashboard", () => {
+    const sections = new Set(groups().flatMap((g) => g.rows.map((r) => r.section)));
+    for (const section of NAV_SECTIONS) {
+      // Oggi hosts the list itself.
+      if (section.id !== "oggi") expect(sections).toContain(section.id);
+    }
   });
 });

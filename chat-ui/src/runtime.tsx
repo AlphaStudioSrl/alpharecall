@@ -1369,10 +1369,14 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
                     }
 
                     if (parsed?.event === "thinking") {
+                      // A labelled line may name the icon it keeps (the search, the kind of request, the tool
+                      // that just ran); without a label it is the plain thinking line, with the brain.
+                      const thinkingLabel = streamStatusLabel(parsed?.label);
                       setThreadStage(
                         targetThreadId,
                         GenerationStage.STREAMING_RESPONSE,
-                        streamStatusLabel(parsed?.label) || getChatStrings().thinking
+                        thinkingLabel || getChatStrings().thinking,
+                        thinkingLabel && typeof parsed?.tool === "string" ? parsed.tool : ""
                       );
                       return false;
                     }

@@ -579,9 +579,13 @@ export function PlanUsage({ stats, leftOut = 0 }: { stats: PdfStats | null; left
  *   are tabs of this page.
  */
 export function ContentPage({ view }: { view?: "knowledge" | "business" } = {}) {
-  const { t } = useApp();
+  const { t, markFirstStep } = useApp();
   const [ownTab, setTab] = useState("knowledge");
   const tab = view ?? ownTab;
+  // Opening Dati attività is the first step "Controlla orari e contatti" (Oggi).
+  useEffect(() => {
+    if (tab === "business") markFirstStep?.("business");
+  }, [tab, markFirstStep]);
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="space-y-6">

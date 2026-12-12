@@ -11,7 +11,7 @@
  * otherwise from the /dashboard payload (see use-period-report.ts). The
  * questions (asked most, left unanswered) come from questions.ts.
  */
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -614,7 +614,9 @@ function rangeLabel(report: PeriodReport | null): string {
 }
 
 export function StatsPage() {
-  const { t, settings, isAdmin } = useApp();
+  const { t, settings, isAdmin, markFirstStep } = useApp();
+  // Opening Statistiche is the first step "Leggi il resoconto della settimana" (Oggi).
+  useEffect(() => markFirstStep?.("stats"), [markFirstStep]);
   const { data, loading, error, refresh } = useDashboard();
   const [view, setView] = useState<View>("report");
   const [days, setDays] = useState<PeriodDays>(7);

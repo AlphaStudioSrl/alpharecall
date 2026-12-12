@@ -1,9 +1,11 @@
 /**
  * "Primi passi" on Oggi: what a new owner does after the setup. Rows tick
  * from the real action (first-steps-model.ts says which and when); each has
- * one button and its "why" behind the "?". Replaces the section tours.
+ * one button and its "why" behind the "?". The rows come in three groups and
+ * only one is open at a time: the others are a title and a count.
  */
-import { Check } from "@/components/icons";
+import { useState } from "react";
+import { Check, ChevronDown } from "@/components/icons";
 import { useApp } from "@/admin/app-context";
 import { Button } from "@/components/ui/button";
 import { HelpTooltip } from "@/admin/components/shared/help-tooltip";
@@ -11,13 +13,17 @@ import { getConfig } from "@/admin/lib/config";
 import { interpolate } from "@/admin/lib/i18n";
 import { NavLink } from "@/admin/lib/nav-context";
 import { cn } from "@/lib/utils";
-import type { FirstRow, FirstRowKey } from "./first-steps-model";
+import { firstGroups, openGroup, type FirstGroupKey, type FirstRow, type FirstRowKey } from "./first-steps-model";
 
 /** Where each row's button goes; "site" opens the site itself, "configured" and "reply" have none. */
 const TARGETS: Partial<Record<FirstRowKey, { to: string; intent?: string }>> = {
   read: { to: "assistente/contenuti", intent: "sync" },
+  business: { to: "assistente/dati" },
   prova: { to: "assistente/prova" },
+  widget: { to: "widget/widget" },
   notifications: { to: "impostazioni/notifiche" },
+  requests: { to: "richieste/elenco" },
+  stats: { to: "statistiche/statistiche" },
 };
 
 export function FirstSteps({ rows, assistant, email, placement = "before" }: {
@@ -32,6 +38,10 @@ export function FirstSteps({ rows, assistant, email, placement = "before" }: {
   const siteUrl = getConfig().siteUrl;
   const done = rows.filter((row) => row.done).length;
   const text = (key: string) => interpolate(t(`firstSteps.${key}`), { name: assistant, email });
+  const groups = firstGroups(rows);
+  // The group the owner opened from its header, else the first with something to do.
+  const [picked, setPicked] = useState<FirstGroupKey | null>(null);
+  const open = picked ?? openGroup(groups) ?? groups[0]?.key;
 
   return (
     <section className={cn("ar-first", `is-${placement}`)} aria-labelledby="ar-first-title">
@@ -47,45 +57,71 @@ export function FirstSteps({ rows, assistant, email, placement = "before" }: {
           {t("firstSteps.hide")}
         </button>
       </div>
-      <ul className="ar-first-list" aria-label={text("listLabel")}>
-        {rows.map((row) => {
-          const todo = row.key === "read" && !row.done;
-          const title = text(todo ? "read.todoTitle" : `${row.key}.title`);
-          const detail = todo
-            ? text("read.todoDetail")
-            : row.key === "notifications" && !email
-              ? text("notifications.detailNone")
-              : text(`${row.key}.detail`);
-          const target = TARGETS[row.key];
+      <div className="ar-first-groups" role="group" aria-label={text("listLabel")}>
+        {groups.map((group) => {
+          const isOpen = group.key === open;
           return (
-            <li key={row.key} className={cn("ar-first-row", row.done && "is-done", row.waiting && "is-waiting")}>
-              <span className="ar-first-tick" aria-hidden="true">{row.done && <Check />}</span>
-              <div className="ar-first-text">
-                <span className="ar-first-title">
-                  <b>{title}</b>
-                  <span className="sr-only">{row.done ? t("firstSteps.doneLabel") : t("firstSteps.todoLabel")}</span>
-                  <HelpTooltip text={text(`${row.key}.help`)} label={title} />
-                </span>
-                <small>{detail}</small>
-              </div>
-              {!row.done && target && (
-                <Button asChild size="sm" variant="secondary" className="ar-first-act">
-                  <NavLink to={target.to} intent={target.intent}>{text(`${row.key}.action`)}</NavLink>
-                </Button>
+            <div key={group.key} className={cn("ar-first-group", isOpen && "is-open", group.complete && "is-complete")}>
+              <h3 className="ar-first-group-head">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={isOpen ? `ar-first-${group.key}` : undefined}
+                  onClick={() => setPicked(group.key)}
+                >
+                  <span className="ar-first-tick" aria-hidden="true">{group.complete && <Check />}</span>
+                  <b>{t(`firstSteps.groups.${group.key}`)}</b>
+                  <span className="ar-first-group-count">
+                    {interpolate(t("firstSteps.progress"), { done: group.done, total: group.total })}
+                  </span>
+                  <ChevronDown className="ar-first-chevron" aria-hidden="true" />
+                </button>
+              </h3>
+              {isOpen && (
+          <ul id={`ar-first-${group.key}`} className="ar-first-list" aria-label={t(`firstSteps.groups.${group.key}`)}>
+              {group.rows.map((row) => {
+                const todo = row.key === "read" && !row.done;
+                const title = text(todo ? "read.todoTitle" : `${row.key}.title`);
+                const detail = todo
+                  ? text("read.todoDetail")
+                  : row.key === "notifications" && !email
+                    ? text("notifications.detailNone")
+                    : text(`${row.key}.detail`);
+                const target = TARGETS[row.key];
+                return (
+                  <li key={row.key} className={cn("ar-first-row", row.done && "is-done", row.waiting && "is-waiting")}>
+                    <span className="ar-first-tick" aria-hidden="true">{row.done && <Check />}</span>
+                    <div className="ar-first-text">
+                      <span className="ar-first-title">
+                        <b>{title}</b>
+                        <span className="sr-only">{row.done ? t("firstSteps.doneLabel") : t("firstSteps.todoLabel")}</span>
+                        <HelpTooltip text={text(`${row.key}.help`)} label={title} />
+                      </span>
+                      <small>{detail}</small>
+                    </div>
+                    {!row.done && target && (
+                      <Button asChild size="sm" variant="secondary" className="ar-first-act">
+                        <NavLink to={target.to} intent={target.intent}>{text(`${row.key}.action`)}</NavLink>
+                      </Button>
+                    )}
+                    {!row.done && row.key === "site" && siteUrl && (
+                      <Button asChild size="sm" variant="secondary" className="ar-first-act">
+                        {/* Opening the site is the step: it is ticked as the tab opens. */}
+                        <a href={siteUrl} target="_blank" rel="noopener noreferrer" onClick={() => markFirstStep("site")}>
+                          {text("site.action")}
+                        </a>
+                      </Button>
+                    )}
+                    {row.waiting && <span className="ar-first-wait">{t("firstSteps.waiting")}</span>}
+                  </li>
+                );
+              })}
+            </ul>
               )}
-              {!row.done && row.key === "site" && siteUrl && (
-                <Button asChild size="sm" variant="secondary" className="ar-first-act">
-                  {/* Opening the site is the step: it is ticked as the tab opens. */}
-                  <a href={siteUrl} target="_blank" rel="noopener noreferrer" onClick={() => markFirstStep("site")}>
-                    {text("site.action")}
-                  </a>
-                </Button>
-              )}
-              {row.waiting && <span className="ar-first-wait">{t("firstSteps.waiting")}</span>}
-            </li>
+            </div>
           );
         })}
-      </ul>
+      </div>
     </section>
   );
 }

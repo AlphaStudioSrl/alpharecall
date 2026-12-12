@@ -1164,7 +1164,7 @@ class AlphaRecall_Settings
      * "assistant configured" are not here: the dashboard reads them from the
      * site's own state.
      */
-    public const FIRST_STEPS = ["prova", "site", "notifications", "reply"];
+    public const FIRST_STEPS = ["business", "prova", "widget", "site", "notifications", "reply", "requests", "stats"];
 
     /** The stored state, cleaned: {done: step => unix time, hidden}. */
     public static function sanitize_first_steps($value): array
@@ -1177,8 +1177,12 @@ class AlphaRecall_Settings
                 $done[$step] = (int) $at;
             }
         }
-        return ["done" => $done, "hidden" => !empty($value["hidden"])];
+        return ["done" => $done, "hidden" => !empty($value["hidden"]), "v" => self::FIRST_STEPS_VERSION];
     }
+
+    /** The list of 0.7.3: a site that finished it is not shown the longer one. */
+    private const FIRST_STEPS_OLD = ["prova", "site", "notifications", "reply"];
+    private const FIRST_STEPS_VERSION = 2;
 
     /**
      * The first steps of these options. A site with no state yet that saw one
@@ -1188,10 +1192,17 @@ class AlphaRecall_Settings
     public static function first_steps(array $options): array
     {
         if (isset($options["first_steps"]) && is_array($options["first_steps"])) {
-            return self::sanitize_first_steps($options["first_steps"]);
+            $state = self::sanitize_first_steps($options["first_steps"]);
+            // Written before the list grew to a step per section: an owner who
+            // finished the short one made their progress and is not asked again.
+            $before = (int) ($options["first_steps"]["v"] ?? 1) < self::FIRST_STEPS_VERSION;
+            if ($before && !array_diff(self::FIRST_STEPS_OLD, array_keys($state["done"]))) {
+                $state["hidden"] = true;
+            }
+            return $state;
         }
         $seen_tours = is_array($options["tutorial_sections"] ?? null) && $options["tutorial_sections"] !== [];
-        return ["done" => [], "hidden" => $seen_tours];
+        return ["done" => [], "hidden" => $seen_tours, "v" => self::FIRST_STEPS_VERSION];
     }
 
     /** A dashboard save: steps named in `done` are stamped once, never unset; `hidden` follows the payload. */

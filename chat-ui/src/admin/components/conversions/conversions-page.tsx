@@ -80,6 +80,9 @@ const DELETE_ALL_TARGETS: DeleteAllTarget[] = ["leads", "appointments", "submiss
 /** @param initialTab the collection a link asked for (Ctrl K results pass `tab`). */
 export function ConversionsPage({ initialTab }: { initialTab?: string } = {}) {
   const { view } = useView();
+  const { markFirstStep } = useApp();
+  // Opening Richieste is the first step "Guarda dove arrivano le richieste" (Oggi).
+  useEffect(() => markFirstStep?.("requests"), [markFirstStep]);
   return view === "agenda" ? <AgendaPage /> : <RequestsPage initialTab={initialTab} />;
 }
 
