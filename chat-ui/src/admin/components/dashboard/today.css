@@ -216,3 +216,87 @@
   #alpharecall-admin-app .ar-today-act { margin-left: 32px; }
   #alpharecall-admin-app .ar-today-week { padding: 18px; border-radius: 18px; }
 }
+
+/* ─── Primi passi (first-steps.tsx): rows that tick from real actions ─── */
+#alpharecall-admin-app .ar-first { margin: 0 0 26px; padding: 0 14px; }
+#alpharecall-admin-app .ar-first.is-alone { margin-bottom: 0; }
+#alpharecall-admin-app .ar-first.is-after { margin: 26px 0 0; }
+#alpharecall-admin-app .ar-first-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+#alpharecall-admin-app .ar-first-head .ark-section-title { margin: 0; }
+#alpharecall-admin-app .ar-first-meter { display: inline-flex; gap: 3px; }
+#alpharecall-admin-app .ar-first-meter i {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ar-fill-2);
+}
+#alpharecall-admin-app .ar-first-meter i.is-on { background: var(--ar-accent); }
+#alpharecall-admin-app .ar-first-count { font-size: 12.5px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-first-hide {
+  margin-left: auto;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ar-ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#alpharecall-admin-app .ar-first-hide:hover { color: var(--ar-ink); }
+#alpharecall-admin-app .ar-first-list { list-style: none; margin: 6px 0 0; padding: 0; }
+#alpharecall-admin-app .ar-first-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 11px 0;
+  border-top: 1px solid color-mix(in srgb, var(--ar-ink) 9%, transparent);
+}
+#alpharecall-admin-app .ar-first-row:first-child { border-top: 0; }
+#alpharecall-admin-app .ar-first-tick {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ar-ink-3);
+  display: grid;
+  place-items: center;
+}
+#alpharecall-admin-app .ar-first-tick svg { width: 12px; height: 12px; stroke-width: 3; color: var(--ar-panel); }
+#alpharecall-admin-app .ar-first-row.is-done .ar-first-tick { background: var(--ar-accent); border-color: var(--ar-accent); }
+#alpharecall-admin-app .ar-first-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+#alpharecall-admin-app .ar-first-title { display: flex; align-items: center; gap: 6px; }
+#alpharecall-admin-app .ar-first-title b { font-weight: 500; font-size: 14px; color: var(--ar-ink); }
+#alpharecall-admin-app .ar-first-row.is-done .ar-first-title b { font-weight: 400; color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-first-text small { font-size: 12.5px; color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-first-row.is-waiting .ar-first-title b,
+#alpharecall-admin-app .ar-first-row.is-waiting small { color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-first-act { flex: none; height: 32px; padding: 0 13px; font-size: 12.5px; }
+#alpharecall-admin-app .ar-first-wait {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--ar-fill-2);
+  color: var(--ar-ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+@container ar-page (max-width: 560px) {
+  #alpharecall-admin-app .ar-first { padding: 0 10px; }
+  #alpharecall-admin-app .ar-first-row { flex-wrap: wrap; align-items: flex-start; }
+  #alpharecall-admin-app .ar-first-text { flex-basis: calc(100% - 32px); }
+  #alpharecall-admin-app .ar-first-act, #alpharecall-admin-app .ar-first-wait { margin-left: 32px; }
+}

@@ -282,6 +282,15 @@
       "thinking": "{name} is writing",
       "selectAnswer": "Show what {name} used for this answer",
       "showTrace": "See details",
+      "hints": {
+        "sources": "Where did it get that? On the right, under \"What it used\", are the pages.",
+        "sourcesAction": "Show me",
+        "fix": "Not right, or something missing? Write the answer yourself: {name} will use yours.",
+        "fixAction": "Correct it",
+        "save": "Want to know if one day it stops finding it? Keep it as a test question.",
+        "saveAction": "Save",
+        "close": "Close the tip"
+      },
       "componentsShown": "Only visible in the widget: {list}.",
       "slowHint": "Long answers can take more than a minute.",
       "waitForAnswer": "You can send the next question once {name} has answered.",
@@ -530,7 +539,7 @@
         "themeLight": "Switch to light theme",
         "language": "Passa all'italiano",
         "support": "Chat with support",
-        "tour": "Replay this page's guide",
+        "tour": "Show the first steps on Today",
         "sync": "Sync content",
         "upload": "Upload a file for the assistant",
         "uploadNamed": "Upload a file for {name}",
@@ -1121,6 +1130,10 @@
     "feedbackText": "Average of {count} feedback entries in the period.",
     "readFeedback": "Read the feedback",
     "noInsights": "Not enough data to draw conclusions yet. The report fills up with the next conversations.",
+    "first": {
+      "title": "The first report comes with the first chats",
+      "body": "Here you will find how many conversations arrived, how many {name} closed alone and what came of them. For now there is nothing to count."
+    },
     "chartTitle": "Conversations and results per day",
     "chartTitleWeekly": "Conversations and results per week",
     "resultsLeads": "Email contacts",
@@ -1566,6 +1579,8 @@
       "hours": "{n} h",
       "days": "{n} d",
       "selectTitle": "Pick a conversation",
+      "firstTitle": "Your site's chats arrive here",
+      "firstBody": "{bot} answers on its own. When a person is needed, the conversation appears in the list and you can reply.",
       "selectBody": "Read the chat, reply yourself or leave it to {bot}.",
       "takeover": "Take over",
       "resumeAI": "Hand back to {bot}",
@@ -3195,128 +3210,54 @@
     "businessLabel": "Business inquiries",
     "partnershipLabel": "Partnerships"
   },
-  "tutorial": {
-    "replayTitle": "Guided tour",
-    "replayDesc": "Replay the guided tours: each section will show its tour again the first time you open it.",
-    "replayButton": "Replay tours",
-    "buttons": {
-      "next": "Next",
-      "prev": "Back",
-      "skip": "Skip",
-      "done": "Done"
+  "firstSteps": {
+    "title": "First steps",
+    "openSiteChat": "Write the first chat from your site",
+    "progress": "{done} of {total}",
+    "hide": "Hide",
+    "listLabel": "First steps with {name}",
+    "waiting": "Waiting",
+    "doneLabel": "Done",
+    "todoLabel": "To do",
+    "showHelp": "Brings the first steps back to Today, with what is left to do.",
+    "showButton": "Show on Today",
+    "shownAgain": "The first steps are back on Today",
+    "read": {
+      "title": "Your site has been read",
+      "todoTitle": "Let {name} read your site",
+      "detail": "{name} knows the pages of your site",
+      "todoDetail": "Without your pages {name} has nothing to answer from",
+      "action": "Read the site",
+      "help": "{name} answers only with what it reads from your site. When you change pages, it reads them again at the next sync."
     },
-    "replayReset": "Done! Each section will show its tour again when you open it.",
-    "sections": {
-      "dashboard": {
-        "intro": {
-          "title": "What is waiting for you",
-          "body": "Only what needs your decision: chats passed to the team, appointments to confirm, new requests and the setup steps still missing. Each row has the button that does the job."
-        },
-        "chart": {
-          "title": "How the week went",
-          "body": "Conversations, chats closed without you, contacts and visits for the last 7 or 30 days, with the day by day trend. The full report is in Statistics."
-        },
-        "usage": {
-          "title": "Replies used",
-          "body": "How many of the assistant's replies you have used this month out of your plan. If you get close to the limit, open the plan from here."
-        },
-        "recent": {
-          "title": "Recent activity",
-          "body": "The latest things that happened: visits booked, new contacts, requests, feedback and site syncs."
-        }
-      },
-      "conversations": {
-        "intro": {
-          "title": "Conversations and visitors",
-          "body": "Two views: Conversations lists every chat, Visitors shows the people behind them with their contact details."
-        },
-        "list": {
-          "title": "Chat list",
-          "body": "Every conversation lives here. Use search and the status filters to quickly find active or resolved chats."
-        },
-        "detail": {
-          "title": "The conversation",
-          "body": "Read the whole exchange between the visitor and {name}. You can step in and reply yourself, rename the chat or delete it."
-        }
-      },
-      "conversions": {
-        "intro": {
-          "title": "What {name} brings in",
-          "body": "Everything {name} brings to your business is here: leads, appointments, contact requests and feedback, each in its own tab."
-        },
-        "table": {
-          "title": "Check every result",
-          "body": "Open any entry to see the details, update its status as you work on it, or delete what you don't need anymore."
-        },
-        "export": {
-          "title": "Export your data",
-          "body": "Download the list as CSV or JSON to load it into your CRM or share it with your team."
-        }
-      },
-      "content": {
-        "sync": {
-          "title": "Sync your site content",
-          "body": "Bring your pages and posts into {name}'s knowledge base. The more useful content it knows, the better it answers about your business."
-        },
-        "indexed": {
-          "title": "What {name} knows",
-          "body": "Everything {name} has learned from. You can rename entries, keep certain pages out of answers or remove them completely."
-        },
-        "upload": {
-          "title": "Upload documents",
-          "body": "Add PDFs and other files (price lists, brochures, manuals) so {name} can answer questions about them too."
-        }
-      },
-      "helpdesk": {
-        "actions": {
-          "title": "Build your FAQs",
-          "body": "Add questions and answers by hand, let the AI create them from your site, or import them from a file."
-        },
-        "categories": {
-          "title": "Sort them into categories",
-          "body": "Group your FAQs by topic. Visitors find them neatly sorted in the widget's FAQ tab, and {name} uses them to give more precise answers."
-        },
-        "list": {
-          "title": "Manage your entries",
-          "body": "Turn individual FAQs on or off, edit them and drag them to reorder. FAQs you turn off stay saved but visitors won't see them."
-        }
-      },
-      "tools": {
-        "intro": {
-          "title": "What your tools collect",
-          "body": "The data {name}'s tools collect: appointments, email leads, chats handed off to a human and product searches, each in its own tab."
-        },
-        "table": {
-          "title": "Keep things tidy",
-          "body": "Check every entry and delete the ones you've already handled. The same data also shows up in the Activity Log."
-        }
-      },
-      "settings": {
-        "widget": {
-          "title": "Customization",
-          "body": "Choose how the chat looks on your site: colors, position, theme, chat button style and welcome message, with a live preview."
-        },
-        "agent": {
-          "title": "Training",
-          "body": "The content, business details and FAQs your assistant learns from, plus how it talks (name, tone, role) and which tools it can use, like booking appointments or collecting leads."
-        },
-        "team": {
-          "title": "Team and access",
-          "body": "Add the people who reply in chats, and choose who can get into this dashboard and with which role."
-        },
-        "privacy": {
-          "title": "Privacy and data",
-          "body": "Privacy notice and consent, visitor identification, maps and how long data is kept, all in one place."
-        },
-        "notifications": {
-          "title": "Notifications",
-          "body": "Choose which emails you get (appointments, requests, feedback) and where {name} should alert your team when a human is needed."
-        },
-        "advanced": {
-          "title": "Advanced",
-          "body": "Options for going deeper: custom widget CSS, plus shortcuts to run setup again or replay these tours."
-        }
-      }
+    "configured": {
+      "title": "{name} set itself up",
+      "detail": "Name, tone and tools chosen from your content",
+      "help": "You can change everything in Training: character, tone and tools."
+    },
+    "prova": {
+      "title": "Ask {name} a question",
+      "detail": "Write as a customer would and see where the answer comes from",
+      "action": "Open Try it",
+      "help": "It is the quickest way to see what it already knows and what is missing. The row is ticked at your first question."
+    },
+    "site": {
+      "title": "See the chat on your site",
+      "detail": "Check how visitors see it",
+      "action": "Open the site",
+      "help": "The site opens in a new tab. The chat's colours, shape and position are changed in Customisation."
+    },
+    "notifications": {
+      "title": "Choose where requests arrive",
+      "detail": "They now go to {email}",
+      "detailNone": "Say who to write to when a person is needed",
+      "action": "Check",
+      "help": "When {name} hands a chat to a person, it notifies this address. The row is ticked when you open the notifications."
+    },
+    "reply": {
+      "title": "Reply to a chat",
+      "detail": "It comes with the first conversation handed to you",
+      "help": "When a visitor asks for a person, the chat appears in Messages and at the top of this page. The row is ticked at the team's first reply."
     }
   },
   "notifRules": {
@@ -3424,7 +3365,6 @@
     "wooManage": "Manage",
     "wooDialogDesc": "Choose what the assistant can do with your store. Everything stays off until you turn it on.",
     "guidesGroup": "Guides",
-    "replayTitle": "Guided tours",
     "dangerGroup": "Danger zone",
     "restartDesc": "Start the guided setup again, your content stays",
     "restart": "Start over"

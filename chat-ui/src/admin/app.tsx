@@ -74,10 +74,6 @@ const UpgradePage = page(() => import("./components/upgrade/upgrade-page"), "Upg
 const OnboardingModal = lazy(async () => ({
   default: (await import("./components/onboarding/onboarding-modal")).OnboardingModal,
 }));
-// Only acts when a section's tour is due.
-const TutorialManager = lazy(async () => ({
-  default: (await import("./components/tutorial/tutorial-manager")).TutorialManager,
-}));
 
 /** The chunk behind each leaf (see LeafPage), for prefetching. */
 const LEAF_CHUNK: Record<string, { prefetch: () => Promise<unknown> }> = {
@@ -278,7 +274,7 @@ class PageChunkBoundary extends Component<{ children: ReactNode }, { failed: boo
   }
 }
 
-/** An optional chunk (setup, tours) that fails to load leaves the app as it is. */
+/** An optional chunk (the setup) that fails to load leaves the app as it is. */
 class QuietBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -315,7 +311,7 @@ export function SupportTeamPaused() {
 
 function AdminContent() {
   const { leaf, pageKey, params } = useNav();
-  const { isAdmin, onboardingCompleted, tutorialSections } = useAppStatic();
+  const { isAdmin, onboardingCompleted } = useAppStatic();
   const planRefused = useSupportTeamPlanRequired();
   usePageWarmup();
   // Contenuti and Dati aziendali are the two tabs of one page that keeps
@@ -326,10 +322,6 @@ function AdminContent() {
   // restarted): mounted there with the setup still complete, it knows a later
   // restart for what it is. Once mounted it stays, as it always did.
   const onboarding = useLatch(isAdmin && (!onboardingCompleted || leaf.id === "impostazioni/avanzate"));
-  // The tour manager from the first leaf whose tour has not run yet.
-  const tours = useLatch(
-    isAdmin && Boolean(onboardingCompleted) && Boolean(leaf.tour) && !(tutorialSections ?? []).includes(leaf.tour!)
-  );
 
   return (
     <>
@@ -344,13 +336,6 @@ function AdminContent() {
           </PageChunkBoundary>
         )}
       </AdminShell>
-      {tours && (
-        <QuietBoundary>
-          <Suspense fallback={null}>
-            <TutorialManager tour={leaf.tour} />
-          </Suspense>
-        </QuietBoundary>
-      )}
       {onboarding && (
         <QuietBoundary>
           <Suspense fallback={null}>

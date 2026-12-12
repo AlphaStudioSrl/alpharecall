@@ -502,10 +502,7 @@ class AlphaRecall_Admin_UI
                     "bootstrap_last_error" => (string) ($options["bootstrap_last_error"] ?? ""),
                     "onboarding_step" => (int) $options["onboarding_step"],
                     "onboarding_completed" => (bool) $options["onboarding_completed"],
-                    "tutorial_completed" => (bool) ($options["tutorial_completed"] ?? false),
-                    "tutorial_sections" => AlphaRecall_Settings::sanitize_tutorial_sections(
-                        $options["tutorial_sections"] ?? []
-                    ),
+                    "first_steps" => AlphaRecall_Settings::first_steps($options),
                     "exclude_page_ids" => $options["exclude_page_ids"],
                     "business_profile" => $options["business_profile"],
                     "tenant_settings" => $options["tenant_settings"] ?? [],

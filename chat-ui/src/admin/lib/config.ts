@@ -20,8 +20,8 @@ export interface AdminSettings {
   bootstrap_last_error?: string;
   onboarding_step: number;
   onboarding_completed: boolean;
-  tutorial_completed: boolean;
-  tutorial_sections: string[];
+  /** The first steps on Oggi: step => unix time it was done, and whether the list is hidden. */
+  first_steps?: { done?: Record<string, number>; hidden?: boolean };
   exclude_page_ids: string[];
   business_profile: Record<string, unknown>;
   tenant_settings: Record<string, unknown>;

@@ -26,6 +26,7 @@ import { useDashboard, type DashboardData } from "@/admin/hooks/use-dashboard";
 import { useCsatStats } from "@/admin/hooks/use-inbox-tools";
 import { Bones } from "@/admin/components/shared/bones";
 import { Empty, PageHead, Segmented, Toggle } from "@/admin/components/shared/kit";
+import { OpenSiteButton } from "@/admin/components/shared/open-site";
 import { cn } from "@/admin/lib/utils";
 import {
   DAY_MS, MIN_PERCENT_BASE, NEEDS_PERSON, afterHoursBookings, contacts, hoursSummary, openingGrid,
@@ -687,6 +688,22 @@ export function StatsPage() {
               </Button>
             ) : undefined
           }
+        />
+      </div>
+    );
+  }
+
+  // A site with no conversation yet has nothing to report: say what will be here and where the first one comes from.
+  if (report.current.conversations === 0 && visitorThreads(data).length === 0) {
+    return (
+      <div className="ar-stats">
+        {head}
+        {toolbar}
+        <Empty
+          className="ar-stats-first"
+          title={t("stats.first.title")}
+          description={interpolate(t("stats.first.body"), { name: assistant })}
+          action={<OpenSiteButton />}
         />
       </div>
     );

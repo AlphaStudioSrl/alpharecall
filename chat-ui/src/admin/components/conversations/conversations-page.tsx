@@ -307,6 +307,9 @@ function InboxPanes() {
         <ConversationDetail
           key={selectedThreadId}
           thread={selectedThread}
+          // Nothing ever arrived (no filter or search narrowing the list): the pane teaches instead of "Scegli una conversazione".
+          firstVisit={!loading && !error && !!counts && !counts.all && allThreads.length === 0 && !term
+            && !visitorFilter && !operatorFilter && !caseOwner && !tagFilter}
           messages={messages}
           loading={loadingMessages}
           previousThread={previousThread}

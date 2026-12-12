@@ -287,7 +287,7 @@ function useRemoteResults(query: string, enabled: boolean, canRequests: boolean)
 export { isPaletteShortcut };
 
 export function CommandPalette() {
-  const { t, theme, toggleTheme, toggleLang, isAdmin, resetTutorialSections, settings } = useApp();
+  const { t, theme, toggleTheme, toggleLang, isAdmin, setFirstStepsHidden, settings } = useApp();
   const botName = assistantName(settings, "");
   const leafDescription = useLeafDescription();
   const { navigate, access, sections } = useNav();
@@ -391,7 +391,7 @@ export function CommandPalette() {
       { id: "act-theme", group: "actions", icon: theme === "dark" ? Sun : Moon, label: theme === "dark" ? t("nav.palette.a.themeLight") : t("nav.palette.a.themeDark"), keywords: "tema scuro chiaro dark light theme", target: { kind: "action", action: "theme" } },
       { id: "act-lang", group: "actions", icon: Languages, label: t("nav.palette.a.language"), keywords: "lingua language english italiano", target: { kind: "action", action: "lang" } },
       { id: "act-support", group: "actions", icon: LifeBuoy, label: t("nav.palette.a.support"), keywords: "supporto aiuto help assistenza alpharecall", target: { kind: "action", action: "support" } },
-      { id: "act-tour", group: "actions", icon: RotateCcw, label: t("nav.palette.a.tour"), keywords: "guida tour tutorial aiuto", target: { kind: "action", action: "tour" }, adminOnly: true },
+      { id: "act-tour", group: "actions", icon: RotateCcw, label: t("nav.palette.a.tour"), keywords: "primi passi guida inizio aiuto tutorial", target: { kind: "action", action: "tour" }, adminOnly: true },
       ...(siteUrl ? [{ id: "act-site", group: "actions" as const, icon: ExternalLink, label: t("nav.palette.a.visitSite"), keywords: "sito apri visita website", target: { kind: "action" as const, action: "site" } }] : []),
     ];
     return list.filter((a) => {
@@ -498,14 +498,16 @@ export function CommandPalette() {
           window.dispatchEvent(new Event(OPEN_SUPPORT_EVENT));
           break;
         case "tour":
-          resetTutorialSections();
+          // The first steps live on Oggi: show them again and go there.
+          setFirstStepsHidden(false);
+          navigate("oggi/oggi");
           break;
         case "site":
           if (siteUrl) window.open(siteUrl, "_blank", "noopener");
           break;
       }
     },
-    [navigate, toggleTheme, toggleLang, resetTutorialSections, siteUrl]
+    [navigate, toggleTheme, toggleLang, setFirstStepsHidden, siteUrl]
   );
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {

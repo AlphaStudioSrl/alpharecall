@@ -109,7 +109,7 @@ function useSetupFocusTrap(rootRef: React.RefObject<HTMLDivElement | null>, acti
  * First-run setup, full screen: three steps on the left (business profile,
  * chat look, content), the real widget preview on the right updating as the
  * owner types. Finishing (or skipping) queues the site sync and marks the
- * onboarding complete, which starts the per-section guided tours.
+ * onboarding complete; the first steps on Oggi take over from there.
  *
  * It stays mounted for admins (app.tsx). Its fields are seeded once from the
  * settings, so a setup restarted from Avanzate opens a fresh one: the old
@@ -280,8 +280,7 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
         });
         setOnboardingCompleted(true);
         setOnboardingStep(3);
-        // The per-section guided tour starts automatically via TutorialManager
-        // once onboardingCompleted flips (dashboard section first).
+        // Oggi shows the first steps once onboardingCompleted flips.
         return;
       }
 

@@ -4,6 +4,7 @@ import { apiFetch } from "./lib/api";
 import { useTheme, type Theme } from "./hooks/use-theme";
 import { useLang } from "./hooks/use-lang";
 import { syncWpSidebarLang, type SupportedLang, type TFunction } from "./lib/i18n";
+import { readFirstSteps, type FirstStepKey, type FirstStepsState } from "./components/dashboard/first-steps-model";
 
 interface AppContextValue {
   // Settings
@@ -23,10 +24,10 @@ interface AppContextValue {
   setOnboardingStep: (step: number) => void;
   onboardingCompleted: boolean;
   setOnboardingCompleted: (v: boolean) => void;
-  // Per-section tutorial (guided tours)
-  tutorialSections: string[];
-  markTutorialSectionSeen: (section: string) => void;
-  resetTutorialSections: () => void;
+  // First steps (the rows on Oggi): what the owner has done, and whether the list is hidden
+  firstSteps: FirstStepsState;
+  markFirstStep: (step: FirstStepKey) => void;
+  setFirstStepsHidden: (hidden: boolean) => void;
   // License
   licenseTier: LicenseTier;
   refreshLicenseTier: () => Promise<LicenseTier>;
@@ -55,7 +56,7 @@ export type AppStaticValue = Omit<AppContextValue, "settings">;
  * move of Personalizzazione and Impostazioni (use-settings updates it before
  * the debounced save); in one context with the rest, that re-rendered the
  * app's root and with it every page and card. The static part (language,
- * theme, role, onboarding, tours, plan) changes rarely; the shell's root
+ * theme, role, onboarding, first steps, plan) changes rarely; the shell's root
  * components read only that (useAppStatic), so a settings change re-renders
  * just the components that call useApp().
  */
@@ -132,37 +133,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [onboardingCompleted, setOnboardingCompleted] = useState(
     config.settings?.onboarding_completed ?? false
   );
-  const [tutorialSections, setTutorialSections] = useState<string[]>(
-    Array.isArray(config.settings?.tutorial_sections)
-      ? config.settings.tutorial_sections
-      : []
+  const [firstSteps, setFirstSteps] = useState<FirstStepsState>(() =>
+    readFirstSteps(config.settings?.first_steps)
   );
-  // Ref mirrors state so mark/reset stay stable and never race each other.
-  const tutorialSectionsRef = useRef<string[]>(tutorialSections);
+  // Ref mirrors state so a mark and a hide never race each other.
+  const firstStepsRef = useRef<FirstStepsState>(firstSteps);
 
-  const persistTutorialSections = useCallback((sections: string[]) => {
-    tutorialSectionsRef.current = sections;
-    setTutorialSections(sections);
-    // Best-effort persistence — the tour must not re-fire this session even
-    // if the request fails. POST /settings is admin-only (tours are too).
+  // The server stamps the time and never unsets a step, so only what changed
+  // is sent. Best effort: a failed save still ticks the row for this session.
+  // POST /settings is for administrators, and so is the list.
+  const saveFirstSteps = useCallback((next: FirstStepsState, body: Record<string, unknown>) => {
+    firstStepsRef.current = next;
+    setFirstSteps(next);
     if (!isAdmin) return;
     apiFetch("/settings", {
       method: "POST",
-      body: JSON.stringify({ tutorial_sections: sections }),
+      body: JSON.stringify({ first_steps: body }),
     }).catch(() => {});
   }, [isAdmin]);
 
-  const markTutorialSectionSeen = useCallback(
-    (section: string) => {
-      if (tutorialSectionsRef.current.includes(section)) return;
-      persistTutorialSections([...tutorialSectionsRef.current, section]);
-    },
-    [persistTutorialSections]
-  );
+  const markFirstStep = useCallback((step: FirstStepKey) => {
+    const current = firstStepsRef.current;
+    if (!isAdmin || current.done[step]) return;
+    saveFirstSteps(
+      { ...current, done: { ...current.done, [step]: Math.floor(Date.now() / 1000) } },
+      { done: [step] }
+    );
+  }, [isAdmin, saveFirstSteps]);
 
-  const resetTutorialSections = useCallback(() => {
-    persistTutorialSections([]);
-  }, [persistTutorialSections]);
+  const setFirstStepsHidden = useCallback((hidden: boolean) => {
+    const current = firstStepsRef.current;
+    if (current.hidden === hidden) return;
+    saveFirstSteps({ ...current, hidden }, { hidden });
+  }, [saveFirstSteps]);
 
   const { theme, setTheme, toggleTheme } = useTheme();
   const { lang, setLang, toggleLang, t } = useLang();
@@ -235,9 +238,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setOnboardingStep,
       onboardingCompleted,
       setOnboardingCompleted,
-      tutorialSections,
-      markTutorialSectionSeen,
-      resetTutorialSections,
+      firstSteps,
+      markFirstStep,
+      setFirstStepsHidden,
       licenseTier,
       refreshLicenseTier,
       upgradeUrl,
@@ -254,8 +257,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       updateSettings, theme, setTheme, toggleTheme, lang, setLang, toggleLang, t,
-      onboardingStep, onboardingCompleted, tutorialSections, markTutorialSectionSeen,
-      resetTutorialSections, licenseTier, refreshLicenseTier, upgradeUrl, pluginVersion,
+      onboardingStep, onboardingCompleted, firstSteps, markFirstStep,
+      setFirstStepsHidden, licenseTier, refreshLicenseTier, upgradeUrl, pluginVersion,
       userRole, isAdmin, isWpAdmin, currentUser, linkedProfileId, setLinkedProfileId,
       role, permissions, can,
     ]

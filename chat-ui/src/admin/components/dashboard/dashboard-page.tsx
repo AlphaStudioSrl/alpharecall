@@ -23,6 +23,8 @@ import { formatNumber, toNumber } from "@/admin/lib/format";
 import { CHAT_INBOX_CHANGED } from "@/admin/lib/chat-inbox";
 import { usePoll } from "@/admin/lib/poll";
 import { NavLink, type NavTarget } from "@/admin/lib/nav-context";
+import { FirstSteps } from "./first-steps";
+import { firstRows, firstStepsShown } from "./first-steps-model";
 import { ingestionFinished, ingestionPages, ingestionStarted, useDashboard, type DashboardData, type DashboardThread, type ConversionRow } from "@/admin/hooks/use-dashboard";
 import { Bones } from "@/admin/components/shared/bones";
 import { Empty, PageHead, ProgressBar, Segmented, Feed, type Tone } from "@/admin/components/shared/kit";
@@ -119,6 +121,14 @@ interface Decision {
   count?: number;
   /** Announced to screen readers when it appears (the chat being off). */
   alert?: boolean;
+}
+
+/** A content sync ran and its latest run did not fail: the assistant has the site's pages. */
+export function siteWasRead(data: DashboardData | null | undefined): boolean {
+  const runs = Array.isArray(data?.ingestions) ? data!.ingestions! : [];
+  if (!runs.length) return false;
+  const latest = [...runs].sort((a, b) => (timeOf(ingestionStarted(b)) ?? 0) - (timeOf(ingestionStarted(a)) ?? 0))[0];
+  return !/fail|error/i.test(String(latest.status ?? ""));
 }
 
 /** The things waiting for the owner behind the rows; optional setup steps are not among them. */
@@ -686,7 +696,7 @@ function chatDisabledReason(data: DashboardData | null): "trial" | "quota" | nul
 }
 
 export function DashboardPage() {
-  const { t, settings, currentUser } = useApp();
+  const { t, settings, currentUser, isAdmin, onboardingCompleted, firstSteps } = useApp();
   const { data: payload, loading, error, stale, updatedAt, refresh } = useDashboard();
   const [liveNonce, setLiveNonce] = useState(0);
   const inboxThreads = useInboxThreads(liveNonce, Boolean(payload) && !payload?.chat_threads);
@@ -734,12 +744,24 @@ export function DashboardPage() {
   const gapList = useKnowledgeGaps((knowledgeGapCount(data)?.open ?? 0) > 0 ? 365 : null, 6, liveNonce);
   const gapQuestions = useMemo(() => answerableGapQuestions(gapList), [gapList]);
 
-  const decisions = useMemo(
+  // The first steps of a site just set up; their first row is the content sync,
+  // so the same step is not offered twice below.
+  const steps = useMemo(
+    () => firstRows({ state: firstSteps, siteRead: siteWasRead(data), hasSite: Boolean(getConfig().siteUrl) }),
+    [firstSteps, data]
+  );
+  const stepsShown = Boolean(data) && firstStepsShown({ isAdmin, onboardingCompleted, hidden: firstSteps.hidden, rows: steps });
+
+  const allDecisions = useMemo(
     () => (data ? buildDecisions({
       t, data, threads: waitingThreads?.items ?? inboxThreads, waitingTotal: waitingThreads?.total ?? null,
       gapQuestions, assistant, chatOff: chatDisabledReason(data), calendar, now, collections,
     }) : []),
     [t, data, waitingThreads, inboxThreads, gapQuestions, assistant, calendar, now, collections]
+  );
+  const decisions = useMemo(
+    () => (stepsShown ? allDecisions.filter((item) => item.key !== "sync-first") : allDecisions),
+    [allDecisions, stepsShown]
   );
 
   const today = new Date(now);
@@ -807,6 +829,16 @@ export function DashboardPage() {
     );
   }
 
+  const urgent = waiting > 0;
+  const firstSteps_ = stepsShown ? (
+    <FirstSteps
+      rows={steps}
+      assistant={assistant}
+      email={String(tenant.escalation_email ?? "").trim()}
+      placement={urgent ? "after" : decisions.length === 0 ? "alone" : "before"}
+    />
+  ) : null;
+
   // This is the tree `npm run bones` measures. The greeting sits outside it
   // so it is on screen, not boned, while the data loads.
   return (
@@ -819,9 +851,13 @@ export function DashboardPage() {
             <button type="button" onClick={() => refresh(true)}>{t("today.staleRetry")}</button>
           </p>
         )}
+        {/* Someone waiting comes before learning the product: the first steps go under the to-do then. */}
+        {firstSteps_ && !urgent && firstSteps_}
         <Bones name="dashboard" loading={false}>
-          <DecisionList items={decisions} t={t} assistant={assistant} />
+          {/* A new site with nothing waiting: the first steps say what to do, not "Tutto in ordine". */}
+          {stepsShown && decisions.length === 0 ? null : <DecisionList items={decisions} t={t} assistant={assistant} />}
         </Bones>
+        {firstSteps_ && urgent && firstSteps_}
       </div>
       <Bones name="dashboard-side" loading={false}>
         <aside className="ar-today-side">

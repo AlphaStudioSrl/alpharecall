@@ -16,6 +16,7 @@ import { isSendShortcut, sendShortcutLabel } from "@/admin/lib/platform";
 import { formatTime, toZonedDateKey, parseApiDate } from "@/admin/lib/datetime";
 import { localizedId } from "@/admin/lib/config";
 import { Empty, IconButton, SelectPill, Tag } from "@/admin/components/shared/kit";
+import { OpenSiteButton } from "@/admin/components/shared/open-site";
 import { useSupportProfiles } from "@/admin/hooks/use-support-profiles";
 import { useAgentProfile } from "@/admin/hooks/use-agent-profile";
 import { isAiOwned, isClosed as threadClosed, needsPerson, threadUpdateKey, type ChatThread, type ChatMessage, type ThreadUpdate } from "@/admin/hooks/use-conversations";
@@ -54,6 +55,8 @@ import { dayLabel, elapsed, isEscalation, tf, threadStatus, transcript, unanswer
 
 interface ConversationDetailProps {
   thread: ChatThread | null;
+  /** The site never had a conversation: the empty pane says what arrives here and where to start. */
+  firstVisit?: boolean;
   messages: ChatMessage[];
   loading: boolean;
   /**
@@ -121,6 +124,7 @@ export const ConversationDetail = memo(ConversationDetailView);
 
 function ConversationDetailView({
   thread,
+  firstVisit,
   messages,
   loading,
   previousThread = null,
@@ -413,11 +417,20 @@ function ConversationDetailView({
     return (
       <div className="ar-thread-empty">
         {error && <ErrorBanner message={error} />}
-        <Empty
-          icon={MessageSquare}
-          title={t("inboxPage.thread.selectTitle")}
-          description={tf(t, "inboxPage.thread.selectBody", { bot })}
-        />
+        {firstVisit ? (
+          <Empty
+            icon={MessageSquare}
+            title={t("inboxPage.thread.firstTitle")}
+            description={tf(t, "inboxPage.thread.firstBody", { bot })}
+            action={<OpenSiteButton />}
+          />
+        ) : (
+          <Empty
+            icon={MessageSquare}
+            title={t("inboxPage.thread.selectTitle")}
+            description={tf(t, "inboxPage.thread.selectBody", { bot })}
+          />
+        )}
       </div>
     );
   }

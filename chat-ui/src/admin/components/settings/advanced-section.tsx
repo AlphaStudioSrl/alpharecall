@@ -96,7 +96,7 @@ function EditableRow({
  * columns of groups; the destructive actions sit apart on a red-soft fill.
  */
 export function AdvancedSection({ footer }: { footer?: ReactNode }) {
-  const { t, setOnboardingStep, setOnboardingCompleted, resetTutorialSections, settings } = useApp();
+  const { t, setOnboardingStep, setOnboardingCompleted, setFirstStepsHidden, settings } = useApp();
   const { commitTenantSettings } = useSettings();
   const navigate = useNavigate();
   const [restarting, setRestarting] = useState(false);
@@ -169,21 +169,18 @@ export function AdvancedSection({ footer }: { footer?: ReactNode }) {
 
         <div className="ars-col">
           <Group label={t("advancedPage.guidesGroup")}>
-            <div data-tour="replay-tutorial">
-              <Row label={t("advancedPage.replayTitle")} help={t("tutorial.replayDesc")}>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    // Clears all seen sections: the settings tour restarts right
-                    // away (TutorialManager reacts), the others on next visit.
-                    resetTutorialSections();
-                    toast.success(t("tutorial.replayReset"));
-                  }}
-                >
-                  {t("tutorial.replayButton")}
-                </Button>
-              </Row>
-            </div>
+            <Row label={t("firstSteps.title")} help={t("firstSteps.showHelp")}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  // The list on Oggi comes back with what is still to do.
+                  setFirstStepsHidden(false);
+                  toast.success(t("firstSteps.shownAgain"));
+                }}
+              >
+                {t("firstSteps.showButton")}
+              </Button>
+            </Row>
           </Group>
 
           <Group label={t("advancedPage.dangerGroup")} className="ars-danger">

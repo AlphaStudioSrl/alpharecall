@@ -282,6 +282,15 @@
       "thinking": "{name} sta scrivendo",
       "selectAnswer": "Mostra cosa ha usato {name} per questa risposta",
       "showTrace": "Vedi i dettagli",
+      "hints": {
+        "sources": "Da dove l'ha preso? Qui a destra, in «Cosa ha usato», trovi le pagine.",
+        "sourcesAction": "Mostrami",
+        "fix": "Non è giusta o manca qualcosa? Scrivi tu la risposta: {name} userà la tua.",
+        "fixAction": "Correggi",
+        "save": "Vuoi sapere se un giorno smette di trovarla? Tienila come domanda di prova.",
+        "saveAction": "Salva",
+        "close": "Chiudi il suggerimento"
+      },
       "componentsShown": "Visibile solo nel widget: {list}.",
       "slowHint": "Le risposte lunghe possono richiedere più di un minuto.",
       "waitForAnswer": "Puoi inviare la prossima domanda quando {name} ha risposto.",
@@ -530,7 +539,7 @@
         "themeLight": "Passa al tema chiaro",
         "language": "Switch to English",
         "support": "Chatta con il supporto",
-        "tour": "Rivedi la guida di questa pagina",
+        "tour": "Mostra i primi passi su Oggi",
         "sync": "Sincronizza i contenuti",
         "upload": "Carica un file per l'assistente",
         "uploadNamed": "Carica un file per {name}",
@@ -1121,6 +1130,10 @@
     "feedbackText": "Media di {count} feedback nel periodo.",
     "readFeedback": "Leggi i feedback",
     "noInsights": "Ancora pochi dati per trarre conclusioni. Il report si riempie con le prossime conversazioni.",
+    "first": {
+      "title": "Il primo report arriva con le prime chat",
+      "body": "Qui troverai quante conversazioni sono arrivate, quante ne ha chiuse {name} da solo e cosa ne è nato. Per ora non c'è niente da contare."
+    },
     "chartTitle": "Conversazioni e risultati al giorno",
     "chartTitleWeekly": "Conversazioni e risultati per settimana",
     "resultsLeads": "Contatti email",
@@ -1566,6 +1579,8 @@
       "hours": "{n} h",
       "days": "{n} g",
       "selectTitle": "Scegli una conversazione",
+      "firstTitle": "Le chat del tuo sito arrivano qui",
+      "firstBody": "{bot} risponde da solo. Quando serve una persona, la conversazione compare nell'elenco e puoi rispondere tu.",
       "selectBody": "Leggi la chat, rispondi tu o lasciala a {bot}.",
       "takeover": "Prendi in carico",
       "resumeAI": "Ridai a {bot}",
@@ -3195,128 +3210,54 @@
     "businessLabel": "Collaborazioni commerciali",
     "partnershipLabel": "Partnership"
   },
-  "tutorial": {
-    "replayTitle": "Tour guidato",
-    "replayDesc": "Rivedi i tour guidati: ogni sezione ti rimostrerà il suo tour la prima volta che la apri.",
-    "replayButton": "Rivedi i tour",
-    "buttons": {
-      "next": "Avanti",
-      "prev": "Indietro",
-      "skip": "Salta",
-      "done": "Fatto"
+  "firstSteps": {
+    "title": "Primi passi",
+    "openSiteChat": "Scrivi la prima chat dal tuo sito",
+    "progress": "{done} di {total}",
+    "hide": "Nascondi",
+    "listLabel": "Primi passi con {name}",
+    "waiting": "In attesa",
+    "doneLabel": "Fatto",
+    "todoLabel": "Da fare",
+    "showHelp": "Riporta su Oggi l'elenco dei primi passi, con quello che resta da fare.",
+    "showButton": "Mostra su Oggi",
+    "shownAgain": "I primi passi sono di nuovo su Oggi",
+    "read": {
+      "title": "Il sito è stato letto",
+      "todoTitle": "Fai leggere il sito a {name}",
+      "detail": "{name} conosce le pagine del tuo sito",
+      "todoDetail": "Senza le tue pagine {name} non ha niente da cui rispondere",
+      "action": "Leggi il sito",
+      "help": "{name} risponde solo con quello che legge dal tuo sito. Quando cambi le pagine, le rilegge alla prossima sincronizzazione."
     },
-    "replayReset": "Fatto! Ogni sezione ti rimostrerà il suo tour quando la apri.",
-    "sections": {
-      "dashboard": {
-        "intro": {
-          "title": "Cosa aspetta te",
-          "body": "Qui trovi solo quello che chiede una tua decisione: chat passate al team, appuntamenti da confermare, richieste nuove e i passi di configurazione che mancano. Ogni riga ha il pulsante che fa il lavoro."
-        },
-        "chart": {
-          "title": "Com'è andata la settimana",
-          "body": "Conversazioni, chat chiuse senza di te, contatti e visite degli ultimi 7 o 30 giorni, con l'andamento giorno per giorno. Il report completo è in Statistiche."
-        },
-        "usage": {
-          "title": "Risposte usate",
-          "body": "Quante risposte dell'assistente hai usato questo mese rispetto a quelle del piano. Se ti avvicini al limite, apri il piano da qui."
-        },
-        "recent": {
-          "title": "Attività recente",
-          "body": "Le ultime cose successe: visite prenotate, nuovi contatti, richieste, feedback e sincronizzazioni del sito."
-        }
-      },
-      "conversations": {
-        "intro": {
-          "title": "Conversazioni e visitatori",
-          "body": "Due viste: Conversazioni elenca tutte le chat, Visitatori ti mostra chi c'è dietro, con i suoi contatti."
-        },
-        "list": {
-          "title": "Elenco delle chat",
-          "body": "Qui trovi tutte le conversazioni. Usa la ricerca e i filtri per stato per trovare al volo le chat attive o risolte."
-        },
-        "detail": {
-          "title": "La conversazione",
-          "body": "Leggi tutto lo scambio tra il visitatore e {name}. Puoi rispondere tu di persona, rinominare la chat o eliminarla."
-        }
-      },
-      "conversions": {
-        "intro": {
-          "title": "Cosa porta {name}",
-          "body": "Qui trovi tutto quello che {name} porta alla tua attività: lead, appuntamenti, richieste di contatto e feedback, ognuno nella sua scheda."
-        },
-        "table": {
-          "title": "Controlla ogni risultato",
-          "body": "Apri una voce per vedere i dettagli, aggiorna lo stato mentre la gestisci o elimina quello che non ti serve più."
-        },
-        "export": {
-          "title": "Esporta i tuoi dati",
-          "body": "Scarica la lista in CSV o JSON per caricarla nel tuo CRM o condividerla con il team."
-        }
-      },
-      "content": {
-        "sync": {
-          "title": "Sincronizza i contenuti del sito",
-          "body": "Porta pagine e articoli tra le cose che {name} conosce. Più contenuti utili conosce, meglio risponde sulla tua attività."
-        },
-        "indexed": {
-          "title": "Cosa sa {name}",
-          "body": "Tutto quello da cui {name} ha imparato. Puoi rinominare le voci, escludere alcune pagine dalle risposte o toglierle del tutto."
-        },
-        "upload": {
-          "title": "Carica documenti",
-          "body": "Aggiungi PDF e altri file (listini, brochure, manuali): così {name} saprà rispondere anche su quelli."
-        }
-      },
-      "helpdesk": {
-        "actions": {
-          "title": "Crea le tue FAQ",
-          "body": "Aggiungi domande e risposte a mano, falle creare all'AI partendo dal tuo sito oppure importale da un file."
-        },
-        "categories": {
-          "title": "Mettile in ordine con le categorie",
-          "body": "Raggruppa le FAQ per argomento. I visitatori le trovano in ordine nella scheda FAQ del widget e {name} le usa per rispondere con più precisione."
-        },
-        "list": {
-          "title": "Gestisci le voci",
-          "body": "Accendi o spegni le singole FAQ, modificale e trascinale per cambiare l'ordine. Quelle spente restano salvate ma i visitatori non le vedono."
-        }
-      },
-      "tools": {
-        "intro": {
-          "title": "Cosa raccolgono gli strumenti",
-          "body": "I dati raccolti dagli strumenti che {name} usa: appuntamenti, lead email, chat passate a un operatore e ricerche di prodotti, ognuno nella sua scheda."
-        },
-        "table": {
-          "title": "Tieni tutto in ordine",
-          "body": "Controlla ogni voce ed elimina quelle che hai già gestito. Gli stessi dati finiscono anche nel Registro attività."
-        }
-      },
-      "settings": {
-        "widget": {
-          "title": "Personalizzazione",
-          "body": "Scegli come appare la chat sul tuo sito: colori, posizione, tema, stile del pulsante e messaggio di benvenuto, con l'anteprima dal vivo."
-        },
-        "agent": {
-          "title": "Addestramento",
-          "body": "Contenuti, dati dell'attività e domande frequenti da cui l'assistente impara, più come parla (nome, tono, ruolo) e quali strumenti può usare, per esempio prenotare appuntamenti o raccogliere lead."
-        },
-        "team": {
-          "title": "Team e accessi",
-          "body": "Aggiungi le persone che rispondono in chat e scegli chi può entrare in questa dashboard e con quale ruolo."
-        },
-        "privacy": {
-          "title": "Privacy e dati",
-          "body": "Informativa privacy e consenso, riconoscimento dei visitatori, mappe e tempi di conservazione dei dati, tutto in un posto."
-        },
-        "notifications": {
-          "title": "Notifiche",
-          "body": "Scegli quali email ricevere (appuntamenti, richieste, feedback) e dove {name} deve avvisare il tuo team quando serve una persona."
-        },
-        "advanced": {
-          "title": "Avanzate",
-          "body": "Opzioni per chi vuole andare più a fondo: CSS personalizzato del widget e scorciatoie per rifare la configurazione o rivedere questi tour."
-        }
-      }
+    "configured": {
+      "title": "{name} si è configurato",
+      "detail": "Nome, tono e strumenti scelti dai tuoi contenuti",
+      "help": "Puoi cambiare tutto in Addestramento: carattere, tono e strumenti."
+    },
+    "prova": {
+      "title": "Fai una domanda a {name}",
+      "detail": "Scrivi come farebbe un cliente e guarda da dove risponde",
+      "action": "Apri Prova",
+      "help": "È il modo più veloce per capire cosa sa già e cosa manca. La riga si spunta alla tua prima domanda."
+    },
+    "site": {
+      "title": "Guarda la chat sul tuo sito",
+      "detail": "Controlla come la vedono i visitatori",
+      "action": "Apri il sito",
+      "help": "Il sito si apre in una nuova scheda. Colori, forma e posizione della chat si cambiano in Personalizzazione."
+    },
+    "notifications": {
+      "title": "Scegli dove arrivano le richieste",
+      "detail": "Ora arrivano a {email}",
+      "detailNone": "Indica a chi scrivere quando serve una persona",
+      "action": "Controlla",
+      "help": "Quando {name} passa una chat a una persona, avvisa questo indirizzo. La riga si spunta quando apri le notifiche."
+    },
+    "reply": {
+      "title": "Rispondi a una chat",
+      "detail": "Arriva con la prima conversazione passata a te",
+      "help": "Quando un visitatore chiede di una persona, la chat compare in Messaggi e in cima a questa pagina. La riga si spunta alla prima risposta del team."
     }
   },
   "notifRules": {
@@ -3424,7 +3365,6 @@
     "wooManage": "Gestisci",
     "wooDialogDesc": "Scegli cosa può fare l'assistente con il tuo negozio. Resta tutto spento finché non lo attivi.",
     "guidesGroup": "Guide",
-    "replayTitle": "Tour guidati",
     "dangerGroup": "Zona pericolosa",
     "restartDesc": "Riparti dalla procedura guidata, i contenuti restano",
     "restart": "Ricomincia"

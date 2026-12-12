@@ -1,4 +1,11 @@
-AlphaRecall changelog: versions before 0.7.2. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.7.3. The current version is in readme.txt.
+
+= 0.7.2 =
+* Statistiche is a written report beside one panel of figures (conversations per day by who closed them, results, satisfaction, the hours people write), and a Dati view with the period in numbers. Column charts only.
+* Prova: the right panel has two tabs, "Cosa ha usato" and "Controlli". Controlli holds the test questions and the state of the pages read (it was the page "Qualità delle risposte"); any answer of the test chat can be kept as a test question. The details of an answer show the reply time, the sources and whether a tool was used.
+* Explanations of settings are behind a "?" next to each one, across the dashboard.
+* New fonts: Lexend for titles, Manrope for text, in the dashboard and the chat.
+* Chat: the waiting line reads "Sto pensando..." ("Thinking..."); a message sent while your team is handling the conversation no longer shows the assistant at work.
 
 = 0.7.1 =
 * Statistiche uses the whole width of the page, like the other sections: on a wide screen the report shows its boxes side by side.

@@ -527,8 +527,6 @@ class AlphaRecall_Settings
             "auto_create_secret_enc" => "",
             "onboarding_step" => 1,
             "onboarding_completed" => false,
-            "tutorial_completed" => false,
-            "tutorial_sections" => [],
             "integrations" => [],
             "pending_bootstrap" => false,
             "bootstrap_last_attempt" => 0,
@@ -952,10 +950,10 @@ class AlphaRecall_Settings
         $output["pending_ingestion"] = AlphaRecall_Sanitize::pending_ingestion($input["pending_ingestion"] ?? null);
         $output["onboarding_step"] = max(1, (int) ($input["onboarding_step"] ?? $output["onboarding_step"]));
         $output["onboarding_completed"] = !empty($input["onboarding_completed"]);
-        $output["tutorial_completed"] = !empty($input["tutorial_completed"] ?? $output["tutorial_completed"]);
-        $output["tutorial_sections"] = self::sanitize_tutorial_sections(
-            $input["tutorial_sections"] ?? ($output["tutorial_sections"] ?? [])
-        );
+        // The section tours are gone: their keys decide once whether the first
+        // steps start hidden (first_steps), then leave the option.
+        $output["first_steps"] = self::first_steps($output);
+        unset($output["tutorial_completed"], $output["tutorial_sections"]);
         $output["integrations"] = self::sanitize_integrations(
             $input["integrations"] ?? ($output["integrations"] ?? [])
         );
@@ -1162,19 +1160,73 @@ class AlphaRecall_Settings
     }
 
     /**
-     * Admin sections that have a guided tutorial. Persisted values are
-     * whitelisted against this list (see tutorial_sections setting).
+     * The first steps an owner ticks on Oggi by doing them. "Site read" and
+     * "assistant configured" are not here: the dashboard reads them from the
+     * site's own state.
      */
-    public const TUTORIAL_SECTIONS = [
-        "dashboard",
-        "conversations",
-        "conversions",
-        "content",
-        "helpdesk",
-        "tools",
-        "settings",
-        "upgrade",
-    ];
+    public const FIRST_STEPS = ["prova", "site", "notifications", "reply"];
+
+    /** The stored state, cleaned: {done: step => unix time, hidden}. */
+    public static function sanitize_first_steps($value): array
+    {
+        $value = is_array($value) ? $value : [];
+        $done = [];
+        foreach (self::FIRST_STEPS as $step) {
+            $at = $value["done"][$step] ?? null;
+            if (is_scalar($at) && (int) $at > 0) {
+                $done[$step] = (int) $at;
+            }
+        }
+        return ["done" => $done, "hidden" => !empty($value["hidden"])];
+    }
+
+    /**
+     * The first steps of these options. A site with no state yet that saw one
+     * of the old section tours starts with the list hidden: its owner already
+     * knows the dashboard and is not asked to start over.
+     */
+    public static function first_steps(array $options): array
+    {
+        if (isset($options["first_steps"]) && is_array($options["first_steps"])) {
+            return self::sanitize_first_steps($options["first_steps"]);
+        }
+        $seen_tours = is_array($options["tutorial_sections"] ?? null) && $options["tutorial_sections"] !== [];
+        return ["done" => [], "hidden" => $seen_tours];
+    }
+
+    /** A dashboard save: steps named in `done` are stamped once, never unset; `hidden` follows the payload. */
+    public static function merge_first_steps(array $current, $payload, int $now): array
+    {
+        $state = self::sanitize_first_steps($current);
+        if (!is_array($payload)) {
+            return $state;
+        }
+        foreach ((array) ($payload["done"] ?? []) as $step) {
+            if (is_string($step) && in_array($step, self::FIRST_STEPS, true) && !isset($state["done"][$step])) {
+                $state["done"][$step] = $now;
+            }
+        }
+        if (array_key_exists("hidden", $payload)) {
+            $state["hidden"] = !empty($payload["hidden"]);
+        }
+        return $state;
+    }
+
+    /** Stamps a step done from the server (a staff reply), once. */
+    public static function mark_first_step(string $step): void
+    {
+        if (!in_array($step, self::FIRST_STEPS, true)) {
+            return;
+        }
+        $options = self::get_options();
+        $state = self::first_steps($options);
+        if (isset($state["done"][$step])) {
+            return;
+        }
+        $state["done"][$step] = time();
+        $options["first_steps"] = $state;
+        self::persist($options);
+    }
 
     public static function sanitize_integrations($value): array
     {
@@ -1190,24 +1242,6 @@ class AlphaRecall_Settings
             $out[$key] = (bool) $enabled;
         }
         return $out;
-    }
-
-    public static function sanitize_tutorial_sections($value): array
-    {
-        if (!is_array($value)) {
-            return [];
-        }
-        $sections = [];
-        foreach ($value as $item) {
-            if (!is_scalar($item)) {
-                continue;
-            }
-            $section = sanitize_key((string) $item);
-            if (in_array($section, self::TUTORIAL_SECTIONS, true)) {
-                $sections[$section] = true;
-            }
-        }
-        return array_keys($sections);
     }
 
     public function maybe_bootstrap(): void

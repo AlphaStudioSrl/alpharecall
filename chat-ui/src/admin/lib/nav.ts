@@ -37,7 +37,6 @@ import {
   type LucideIcon,
 } from "@/components/icons";
 import type { AdminTab } from "./config";
-import type { TourSection } from "@/admin/components/tutorial/tour-steps";
 
 export type SectionId =
   | "oggi"
@@ -90,8 +89,6 @@ export interface NavLeaf {
   unlisted?: boolean;
   /** Extra space above the item in the sub nav (before "Prova Sofia"). */
   gapBefore?: boolean;
-  /** Guided tour that auto-starts the first time this leaf is opened. */
-  tour?: TourSection;
   /** data-tour value put on this leaf's sub nav item (keeps old tour anchors alive). */
   anchor?: string;
   /** Extra search terms for Ctrl K (Italian and English). */
@@ -165,7 +162,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       key: "oggi",
       icon: LayoutDashboard,
       tab: "dashboard",
-      tour: "dashboard",
       keywords: "oggi home dashboard panoramica overview kpi attività recente today",
     },
   ]),
@@ -175,7 +171,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       icon: MessageSquare,
       tab: "conversations",
       adminOnly: false,
-      tour: "conversations",
       anchor: "conversations-tabs",
       keywords: "conversazioni chat messaggi risposte inbox thread conversations replies",
       // What the page asks for itself (useFrameLayout), declared here so the
@@ -197,7 +192,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       tab: "conversions",
       // The support role handles requests here (view, change status).
       adminOnly: false,
-      tour: "conversions",
       keywords: "richieste lead contatti moduli feedback preventivi esporta registro attività requests leads submissions",
     },
     {
@@ -211,7 +205,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       icon: Wrench,
       tab: "tools",
       gapBefore: true,
-      tour: "tools",
       keywords: "registro strumenti escalation prodotti ricerche tools log products",
     },
   ]),
@@ -228,7 +221,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       key: "contenuti",
       icon: FileText,
       tab: "content",
-      tour: "content",
       keywords: "contenuti addestramento assistente training knowledge base sincronizza sync pagine articoli file carica upload indicizzati documenti",
     },
     {
@@ -248,7 +240,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       key: "faq",
       icon: HelpCircle,
       tab: "helpdesk",
-      tour: "helpdesk",
       keywords: "domande frequenti faq helpdesk risposte categorie genera importa questions answers",
       // One scrolling column.
     },
@@ -277,7 +268,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       key: "team",
       icon: Users,
       tab: "settings",
-      tour: "settings",
       anchor: "settings-team-tab",
       keywords: "team accessi membri operatori ruoli invita profili permessi members roles invite",
     },
@@ -306,7 +296,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       icon: Settings,
       tab: "settings",
       anchor: "settings-advanced-tab",
-      keywords: "avanzate guida tutorial configurazione iniziale webhook woocommerce negozio google calendar calendly zendesk ticket integrazioni advanced",
+      keywords: "avanzate primi passi configurazione iniziale webhook woocommerce negozio google calendar calendly zendesk ticket integrazioni advanced",
     },
   ]),
 ];
@@ -545,7 +535,7 @@ export function routeFromUrl(url: string, mode: NavMode = navMode()): NavRoute |
 /** URL parameters that belong to the router, never forwarded as page params. */
 export const ROUTER_PARAMS = ["page", "view", "settingsTab"] as const;
 /** Dev-harness switches kept on every URL the dev server pushes. */
-const DEV_STICKY_PARAMS = ["demo", "slow", "quota", "tour"];
+const DEV_STICKY_PARAMS = ["demo", "slow", "quota", "firststeps"];
 
 /**
  * The URL of a route, in the form the current host expects. `params` are

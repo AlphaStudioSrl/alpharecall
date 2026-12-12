@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.7.2
+Stable tag: 0.7.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -391,11 +391,9 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.7.2 =
-* Statistiche is a written report beside one panel of figures (conversations per day by who closed them, results, satisfaction, the hours people write), and a Dati view with the period in numbers. Column charts only.
-* Prova: the right panel has two tabs, "Cosa ha usato" and "Controlli". Controlli holds the test questions and the state of the pages read (it was the page "Qualità delle risposte"); any answer of the test chat can be kept as a test question. The details of an answer show the reply time, the sources and whether a tool was used.
-* Explanations of settings are behind a "?" next to each one, across the dashboard.
-* New fonts: Lexend for titles, Manrope for text, in the dashboard and the chat.
-* Chat: the waiting line reads "Sto pensando..." ("Thinking..."); a message sent while your team is handling the conversation no longer shows the assistant at work.
+= 0.7.3 =
+* The guided tours of each section are gone. After the setup, Oggi shows "Primi passi": a short list that ticks itself as you do each thing (ask a question in Prova, open your site, check where requests arrive, reply to a chat), with the reason behind each "?". "Nascondi" removes it; Impostazioni > Avanzate brings it back.
+* Prova: after an answer, one line at a time shows where its sources are, how to correct it and how to keep it as a test question. Each line goes once used or closed.
+* Messaggi and Statistiche on a site with no conversation yet say what will arrive there and link to your site.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

@@ -108,7 +108,7 @@ function MoneySettingInput({
  * on and off; the switch on the right turns the whole rule on or off.
  */
 export function NotificationsSection() {
-  const { t, settings, updateSettings } = useApp();
+  const { t, settings, updateSettings, markFirstStep } = useApp();
   // An e-mail switch or report value whose save failed goes back to the
   // stored one (card o6zjpvqxb2zl); the panel switches already do.
   const { updateTenantDraft } = useSettings({ revertOnFailure: true });
@@ -120,6 +120,8 @@ export function NotificationsSection() {
 
   const notificationEmails = String(tenant.notification_emails ?? "");
   const escalationEmail = String(tenant.escalation_email ?? "");
+  // Opening this page is the first step "Scegli dove arrivano le richieste" (Oggi).
+  useEffect(() => markFirstStep("notifications"), [markFirstStep]);
   const escalationWebhook = String(tenant.escalation_webhook ?? "");
   const appointmentAlerts = Boolean(tenant.appointment_alerts_enabled);
   const weeklyReportEnabled = Boolean(tenant.weekly_report_enabled);
