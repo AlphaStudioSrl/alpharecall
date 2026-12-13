@@ -4,7 +4,7 @@
       "name": "dashboard",
       "viewportWidth": 331,
       "width": 331,
-      "height": 891,
+      "height": 857,
       "bones": [
         [
           0,
@@ -52,7 +52,7 @@
           0,
           765,
           100,
-          126,
+          91,
           16
         ]
       ]
@@ -61,7 +61,7 @@
       "name": "dashboard",
       "viewportWidth": 692,
       "width": 692,
-      "height": 466,
+      "height": 459,
       "bones": [
         [
           0,
@@ -109,7 +109,7 @@
           0,
           403,
           100,
-          63,
+          56,
           16
         ]
       ]
@@ -118,7 +118,7 @@
       "name": "dashboard",
       "viewportWidth": 658,
       "width": 658,
-      "height": 466,
+      "height": 459,
       "bones": [
         [
           0,
@@ -166,11 +166,11 @@
           0,
           403,
           100,
-          63,
+          56,
           16
         ]
       ]
     }
   },
-  "_hash": "a419fd5bd52b761d74a0c229e82a399d"
+  "_hash": "66d79ea2d6c43cbb283f5388f8a1192c"
 }

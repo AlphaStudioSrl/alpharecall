@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useRef } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
@@ -9,10 +9,11 @@ import { interpolate, named } from "@/admin/lib/i18n";
 import { assistantName } from "@/admin/components/assistant/shared";
 import { useNavigate } from "@/admin/lib/nav-context";
 import { getConfig } from "@/admin/lib/config";
+import { useSaveNote, SaveNote } from "@/admin/lib/save-note";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AlertCircle, Check, Clock, Loader2 } from "@/components/icons";
-import { PageHead, Group, Row, Toggle, SelectPill, Segmented } from "@/admin/components/shared/kit";
+import { AlertCircle } from "@/components/icons";
+import { PageHead, Group, Row, Toggle, SelectPill } from "@/admin/components/shared/kit";
 import { PrivacyPolicyTextGroup } from "./privacy-policy-text";
 import "./impostazioni.css";
 
@@ -87,17 +88,17 @@ function retentionSpan(t: (key: string) => string, days: number): string {
   return interpolate(t(days === 1 ? "privacyPage.dayOne" : "privacyPage.days"), { n: days });
 }
 
-type CheckItem = { key: string; ok: boolean; title: string; detail: string; fix?: { label: string; target: string } };
-
 /**
- * Privacy e dati: a short automatic checklist ("Quasi a posto: 3 su 4") with
- * a fix button per gap, then every privacy setting as rows.
+ * Privacy e dati: every privacy setting as rows, each group saying what is set now (layout B).
+ * Everything saves at once: a switch when flipped, a field when it is left or on Enter (owner
+ * pick 15); explanations sit behind the "?" (owner: "use tooltips for descriptions").
  */
 export function GdprSettingsSection() {
   const { t, settings, updateSettings } = useApp();
   // A switch whose save failed goes back to the stored value (card o6zjpvqxb2zl).
   const { updateTenantDraft, commitTenantSettings } = useSettings({ revertOnFailure: true });
   const navigate = useNavigate();
+  const note = useSaveNote();
   const rootRef = useRef<HTMLDivElement>(null);
 
   const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
@@ -131,7 +132,7 @@ export function GdprSettingsSection() {
 
   // Only an http(s) page is saved: the widget links to it from the consent
   // card. Both fields save on Enter or when left, and keep the typed text
-  // with the reason when the save fails; the checklist reads stored values.
+  // with the reason when the save fails; the group's state reads stored values.
   const notSaved = (error: unknown) => saveErrorText(error, t("advancedPage.notSaved"));
   const privacyUrl = useCheckedField(
     privacyNoticeUrl,
@@ -149,141 +150,82 @@ export function GdprSettingsSection() {
     if (e.key === "Enter") void field.save();
   };
 
-  // Retention inputs use local state — writes go to the dedicated /tenant-retention
-  // endpoint (not through updateTenantDraft which strips these fields).
+  // Retention inputs use local state: writes go to the dedicated /tenant-retention
+  // endpoint (not through updateTenantDraft which strips these fields). Each field
+  // saves on its own when it is left or on Enter.
   const [retentionDraft, setRetentionDraft] = useState<Record<RetentionKey, string>>(
     () => retentionDraftFromSettings(tenant)
   );
   const [savedRetention, setSavedRetention] = useState<Record<RetentionKey, string>>(
     () => retentionDraftFromSettings(tenant)
   );
-  const [retentionSaving, setRetentionSaving] = useState(false);
+  const [shownInvalid, setShownInvalid] = useState<Set<RetentionKey>>(() => new Set());
   const invalidRetentionKeys = RETENTION_FIELDS
-    .filter(({ key }) => !validFor(key, retentionDraft[key]))
+    .filter(({ key }) => shownInvalid.has(key) && !validFor(key, retentionDraft[key]))
     .map(({ key }) => key);
   const hasInvalidRetention = invalidRetentionKeys.length > 0;
-  const retentionDirty = RETENTION_FIELDS.some(({ key }) => retentionDraft[key].trim() !== savedRetention[key].trim());
 
-  const handleRetentionInput = useCallback((key: RetentionKey, raw: string) => {
-    setRetentionDraft((prev) => ({ ...prev, [key]: raw }));
-  }, []);
-
-  const saveRetention = useCallback(async () => {
-    // The reason is already under the fields (role="alert"); a toast per
-    // press stacked copies of it. Send the owner to the field instead.
-    const firstInvalid = RETENTION_FIELDS.find(({ key }) => !validFor(key, retentionDraft[key]));
-    if (firstInvalid) {
-      rootRef.current?.querySelector<HTMLInputElement>(`#ar-retention-${firstInvalid.key}`)?.focus();
+  const saveRetentionField = async (key: RetentionKey) => {
+    const raw = retentionDraft[key];
+    if (!validFor(key, raw)) {
+      // The reason is under the fields (role="alert"); no toast, however many times.
+      setShownInvalid((prev) => new Set(prev).add(key));
+      rootRef.current?.querySelector<HTMLInputElement>(`#ar-retention-${key}`)?.focus();
       return;
     }
-    const body = buildRetentionPayload(retentionDraft);
-    setRetentionSaving(true);
+    setShownInvalid((prev) => { const next = new Set(prev); next.delete(key); return next; });
+    if (raw.trim() === savedRetention[key].trim()) return;
+    const body = buildRetentionPayload({ [key]: raw });
+    const job = apiFetch<Record<string, unknown>>("/tenant-retention", { method: "PATCH", body: JSON.stringify(body) });
     try {
-      const saved = await apiFetch<Record<string, unknown>>("/tenant-retention", {
-        method: "PATCH",
-        body: JSON.stringify(body),
-      });
-      const next = retentionDraftFromSettings({ ...body, ...(saved || {}) });
-      setRetentionDraft(next);
-      setSavedRetention(next);
+      const saved = await (note ? note.track(job) : job);
+      const stored = retentionDraftFromSettings({ ...tenant, ...body, ...(saved || {}) });
+      setRetentionDraft((prev) => ({ ...prev, [key]: stored[key] }));
+      setSavedRetention((prev) => ({ ...prev, [key]: stored[key] }));
       updateSettings({ tenant_settings: { ...settings.tenant_settings, ...body, ...(saved || {}) } });
-      toast.success(t("toast.settingsSaved"));
+      if (!note) toast.success(t("toast.settingsSaved"));
     } catch (e) {
       toast.error(saveErrorText(e, t("toast.settingsFailed")));
-    } finally {
-      setRetentionSaving(false);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [retentionDraft, t, settings.tenant_settings, updateSettings, conversationMax]);
-
-  /** Scrolls a field into view and focuses it (the checklist's fix buttons). */
-  const focusField = (id: string) => {
-    const el = rootRef.current?.querySelector<HTMLElement>(`#${id}`);
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.focus({ preventScroll: true });
   };
 
   // Empty means the platform maximum: chats are never kept without a limit.
   const chatDays = Math.min(Number(savedRetention.retention_chat_messages_days || conversationMax), conversationMax);
-  const noticeHost = privacyNoticeUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const checks: CheckItem[] = [
-    {
-      key: "consent",
-      ok: true,
-      title: t("privacyPage.checkConsent"),
-      detail: interpolate(t(requireVisitorInfo ? "privacyPage.checkConsentPreChat" : "privacyPage.checkConsentJit"), { name: chatbotName }),
-    },
-    privacyNoticeUrl.trim()
-      ? { key: "notice", ok: true, title: t("privacyPage.checkNotice"), detail: noticeHost }
-      : { key: "notice", ok: false, title: t("privacyPage.checkNoticeMissing"), detail: t("privacyPage.checkNoticeMissingDetail"), fix: { label: t("privacyPage.add"), target: "ar-privacy-url" } },
-    privacyPolicyVersion.trim()
-      ? { key: "version", ok: true, title: t("privacyPage.checkVersion"), detail: interpolate(t("privacyPage.checkVersionDetail"), { version: privacyPolicyVersion }) }
-      : { key: "version", ok: false, title: t("privacyPage.checkVersionMissing"), detail: t("privacyPage.checkVersionMissingDetail"), fix: { label: t("privacyPage.add"), target: "ar-privacy-version" } },
-    chatDays > 0 && retentionEnabled
-      ? { key: "retention", ok: true, title: t("privacyPage.checkRetention"), detail: interpolate(t("privacyPage.checkRetentionDetail"), { span: retentionSpan(t, chatDays) }) }
-      : chatDays > 0
-      ? { key: "retention", ok: false, title: t("privacyPage.checkRetention"), detail: t("settings.gdpr.retentionDisabledWarning") }
-      : { key: "retention", ok: false, title: t("privacyPage.checkRetentionMissing"), detail: t("privacyPage.checkRetentionMissingDetail"), fix: { label: t("privacyPage.set"), target: "ar-retention-retention_chat_messages_days" } },
-  ];
-  const done = checks.filter((c) => c.ok).length;
-  const headline = interpolate(
-    t(done === checks.length ? "privacyPage.allSet" : done >= checks.length - 1 ? "privacyPage.almost" : "privacyPage.todo"),
-    { done, total: checks.length },
-  );
 
-  const consentOptions = [
-    { value: "just_in_time" as const, label: t("settings.consentModeJit") },
-    { value: "pre_chat" as const, label: t("settings.consentModePreChat") },
-  ];
+  const consentState = !privacyNoticeUrl.trim()
+    ? t("privacyPage.stateNoNotice")
+    : privacyPolicyVersion.trim()
+    ? interpolate(t("privacyPage.stateNoticeVersion"), { version: privacyPolicyVersion.trim() })
+    : t("privacyPage.stateNoticeNoVersion");
+  const retentionState = retentionEnabled
+    ? interpolate(t("privacyPage.stateRetention"), { span: retentionSpan(t, chatDays) })
+    : t("privacyPage.stateRetentionOff");
+
   const botOptions = [
     { value: "standard" as const, label: t("settings.botShieldStandard"), description: t("settings.botShieldStandardDescription") },
     { value: "strict" as const, label: t("settings.botShieldStrict"), description: t("settings.botShieldStrictDescription") },
     { value: "off" as const, label: t("settings.botShieldOff"), description: t("settings.botShieldOffDescription") },
   ];
+  const botHelp = botOptions.map((option) => `${option.label}: ${option.description}`).join(" ");
 
   return (
-    <div className="ars-page" ref={rootRef}>
+    <div className="ars-page ark-split" ref={rootRef}>
       <PageHead
         title={t("nav.leaves.impostazioni.privacy")}
-        help={interpolate(t("privacyPage.subtitle"), { name: chatbotName })}
+        help={`${interpolate(t("privacyPage.subtitle"), { name: chatbotName })}. ${t("privacyPage.disclaimer")}.`}
+        actions={<SaveNote />}
       />
 
-      <section className="ars-check" aria-labelledby="ar-privacy-check">
-        <div className="ars-check-head">
-          <h2 id="ar-privacy-check">{headline}</h2>
-          <span className="ars-faint">{t("privacyPage.disclaimer")}</span>
-        </div>
-        <ul className="contents" role="list">
-          {checks.map((item) => (
-            <li key={item.key} className="ars-check-item" data-ok={item.ok || undefined}>
-              {item.ok
-                ? <Check className="ars-check-mark ark-c-accent" role="img" aria-label={t("privacyPage.ok")} />
-                : <Clock className="ars-check-mark ark-c-warn" role="img" aria-label={t("privacyPage.missing")} />}
-              <div className="ars-check-text">
-                <b>{item.title}</b>
-                <span>{item.detail}</span>
-              </div>
-              {item.fix && (
-                <Button size="sm" onClick={() => focusField(item.fix!.target)}>{item.fix.label}</Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <Group label={t("privacyPage.consentGroup")}>
+      <Group label={t("privacyPage.consentGroup")} state={consentState}>
+        {/* Set in Personalizzazione (owner 2026-12-13: one place); here only what is set, and the way there. */}
         <Row
           label={t("settings.consentModeTitle")}
-          description={requireVisitorInfo ? t("settings.consentModePreChatDescription") : named(t, "settings.consentModeJitDescription", configuredName)}
+          description={requireVisitorInfo ? t("settings.consentModePreChat") : t("settings.consentModeJitShort")}
+          help={requireVisitorInfo ? t("settings.consentModePreChatDescription") : named(t, "settings.consentModeJitDescription", configuredName)}
         >
-          <Segmented
-            aria-label={t("settings.consentModeTitle")}
-            size="sm"
-            value={requireVisitorInfo ? "pre_chat" : "just_in_time"}
-            onValueChange={(v) => updateTenantDraft({ require_visitor_info: v === "pre_chat" })}
-            options={consentOptions}
-          />
+          <Button variant="secondary" size="sm" onClick={() => navigate("widget/widget", { intent: "ask-contact" })}>
+            {t("settings.consentModeChange")}
+          </Button>
         </Row>
         <Row label={t("settings.gdpr.privacyNoticeUrl")} help={t("settings.gdpr.privacyNoticeUrlHelp")} htmlFor="ar-privacy-url">
           <span className="ars-field ars-checked">
@@ -323,12 +265,8 @@ export function GdprSettingsSection() {
 
       <Group
         label={t("privacyPage.retentionGroup")}
-        action={
-          <Button size="sm" onClick={() => void saveRetention()} disabled={retentionSaving || !retentionDirty}>
-            {retentionSaving && <Loader2 className="size-3.5 animate-spin" />}
-            {t("settings.gdpr.retentionSave")}
-          </Button>
-        }
+        state={retentionState}
+        help={`${interpolate(t("settings.gdpr.retentionHelp"), { max: conversationMax })} ${t("settings.gdpr.retentionAttachmentsNote")}`}
       >
         {!retentionEnabled && (
           <div className="ars-alert ars-alert-warn" role="note">
@@ -338,19 +276,18 @@ export function GdprSettingsSection() {
         )}
         {RETENTION_FIELDS.map(({ key, labelKey }) => {
           const invalid = invalidRetentionKeys.includes(key);
-          const days = Number(retentionDraft[key]);
           const max = retentionMaxFor(key, conversationMax);
           const capped = max < 3650;
+          const empty = !retentionDraft[key].trim();
           return (
             <Row
               key={key}
               label={t(labelKey)}
               htmlFor={`ar-retention-${key}`}
-              description={retentionDraft[key].trim() && !invalid && days > 0
-                ? retentionSpan(t, days)
-                : capped
-                  ? interpolate(t("settings.gdpr.retentionConversationEmpty"), { span: retentionSpan(t, max) })
-                  : t("settings.gdpr.retentionPlaceholder")}
+              // Only an empty capped field needs words (the maximum); an uncapped one reads "Per sempre" in the box.
+              description={empty && capped
+                ? interpolate(t("settings.gdpr.retentionConversationEmpty"), { span: retentionSpan(t, max) })
+                : undefined}
             >
               <span className="ars-days">
                 <Input
@@ -360,14 +297,15 @@ export function GdprSettingsSection() {
                   max={max}
                   className="ars-field-sm"
                   value={retentionDraft[key]}
-                  onChange={(e) => handleRetentionInput(key, e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") void saveRetention(); }}
+                  onChange={(e) => setRetentionDraft((prev) => ({ ...prev, [key]: e.target.value }))}
+                  onBlur={() => void saveRetentionField(key)}
+                  onKeyDown={(e) => { if (e.key === "Enter") void saveRetentionField(key); }}
                   placeholder={capped ? String(max) : t("privacyPage.forever")}
                   aria-invalid={invalid || undefined}
                   aria-describedby={invalid ? "retention-validation-error" : undefined}
                 />
                 {/* An empty field reads "Per sempre": no unit after it ("Per sempre giorni"). */}
-                <span style={retentionDraft[key].trim() || capped ? undefined : { visibility: "hidden" }} aria-hidden={retentionDraft[key].trim() || capped ? undefined : true}>
+                <span style={!empty || capped ? undefined : { visibility: "hidden" }} aria-hidden={!empty || capped ? undefined : true}>
                   {t(Number(retentionDraft[key]) === 1 ? "privacyPage.dayUnit" : "privacyPage.daysUnit")}
                 </span>
               </span>
@@ -381,37 +319,19 @@ export function GdprSettingsSection() {
               : t("settings.gdpr.retentionInvalid")}
           </p>
         )}
-        <p className="ars-role-empty">{interpolate(t("settings.gdpr.retentionHelp"), { max: conversationMax })}</p>
-        <p className="ars-role-empty" id="ar-retention-attachments-note">{t("settings.gdpr.retentionAttachmentsNote")}</p>
       </Group>
 
       <PrivacyPolicyTextGroup days={chatDays > 0 ? chatDays : conversationMax} />
 
-      <Group label={t("privacyPage.securityGroup")}>
-        {/* Each mode trades privacy for protection differently, so all three
-            descriptions stay readable before picking. Native radios: one tab
-            stop, arrows move and select. */}
-        <div className="ark-row ars-row-stack">
-          <span id="ar-bot-shield-label" className="ark-row-label">{t("settings.botShieldTitle")}</span>
-          <div role="radiogroup" aria-labelledby="ar-bot-shield-label" className="ars-choices">
-            {botOptions.map((option) => (
-              <label key={option.value} className="ars-choice">
-                <input
-                  type="radio"
-                  name="ar-bot-shield-mode"
-                  value={option.value}
-                  checked={botShieldMode === option.value}
-                  onChange={() => updateTenantDraft({ bot_shield_mode: option.value })}
-                  aria-describedby={`ar-bot-shield-${option.value}`}
-                />
-                <span>
-                  <b>{option.label}</b>
-                  <small id={`ar-bot-shield-${option.value}`}>{option.description}</small>
-                </span>
-              </label>
-            ))}
-          </div>
-        </div>
+      <Group label={t("privacyPage.securityGroup")} state={interpolate(t("privacyPage.stateBotShield"), { mode: botOptions.find((o) => o.value === botShieldMode)!.label })}>
+        <Row label={t("settings.botShieldTitle")} help={botHelp}>
+          <SelectPill
+            aria-label={t("settings.botShieldTitle")}
+            value={botShieldMode}
+            onValueChange={(v) => updateTenantDraft({ bot_shield_mode: v })}
+            options={botOptions.map(({ value, label }) => ({ value, label }))}
+          />
+        </Row>
         <Row label={t("settings.gdpr.mapTileProvider")} help={t("settings.gdpr.mapTileProviderHelp")}>
           <SelectPill
             aria-label={t("settings.gdpr.mapTileProvider")}

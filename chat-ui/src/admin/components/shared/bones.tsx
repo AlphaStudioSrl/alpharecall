@@ -27,10 +27,6 @@ import conversionsAgenda from "@/admin/bones/conversions-agenda.bones.json";
 import contentDocuments from "@/admin/bones/content-documents.bones.json";
 import helpdeskList from "@/admin/bones/helpdesk-list.bones.json";
 import conversionsList from "@/admin/bones/conversions-list.bones.json";
-import toolsAppointments from "@/admin/bones/tools-appointments.bones.json";
-import toolsLeads from "@/admin/bones/tools-leads.bones.json";
-import toolsEscalations from "@/admin/bones/tools-escalations.bones.json";
-import toolsProducts from "@/admin/bones/tools-products.bones.json";
 
 /**
  * Bone colours, because boneyard cannot work out which theme is on.
@@ -127,10 +123,6 @@ const CAPTURED: Record<string, BonesFile> = {
   "helpdesk-list": helpdeskList,
   "conversions-list": conversionsList,
   "conversions-agenda": conversionsAgenda,
-  "tools-appointments": toolsAppointments,
-  "tools-leads": toolsLeads,
-  "tools-escalations": toolsEscalations,
-  "tools-products": toolsProducts,
 };
 
 /** Captured height for `name` at the widest breakpoint the viewport clears. */

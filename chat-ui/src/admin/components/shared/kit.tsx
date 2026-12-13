@@ -136,6 +136,8 @@ export interface GroupProps {
   label?: React.ReactNode;
   /** What the group's settings do, behind a "?" after the caption. */
   help?: React.ReactNode;
+  /** What is set now, in a few words under the caption ("Disattivata", "Sempre"). Never an explanation. */
+  state?: React.ReactNode;
   /** Something aligned right of the caption (a link, a count). */
   action?: React.ReactNode;
   children: React.ReactNode;
@@ -143,15 +145,20 @@ export interface GroupProps {
 }
 
 /** Rows on one soft fill, with an optional caption (x-group + x-rows). */
-export function Group({ label, help, action, children, className }: GroupProps) {
+export function Group({ label, help, state, action, children, className }: GroupProps) {
   const id = useId();
   return (
     <section className={cn("ark-group", className)} aria-labelledby={label ? id : undefined}>
       {(label || action) && (
         <div className="ark-group-head">
-          {label && (help
-            ? <span className="ark-help-line"><h2 id={id} className="ark-section-title">{label}</h2><HelpTooltip text={help} label={plain(label)} /></span>
-            : <h2 id={id} className="ark-section-title">{label}</h2>)}
+          {label && (
+            <div className="ark-group-title">
+              {help
+                ? <span className="ark-help-line"><h2 id={id} className="ark-section-title">{label}</h2><HelpTooltip text={help} label={plain(label)} /></span>
+                : <h2 id={id} className="ark-section-title">{label}</h2>}
+              {state != null && state !== "" && <span className="ark-group-state" data-testid="group-state">{state}</span>}
+            </div>
+          )}
           {action}
         </div>
       )}

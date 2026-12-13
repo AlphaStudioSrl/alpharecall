@@ -1,6 +1,7 @@
 import { Fragment, useState, useEffect, useCallback, useRef } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
+import { handoffState } from "./team-handoff";
 import { useSettings } from "@/admin/hooks/use-settings";
 import { Button } from "@/components/ui/button";
 import { apiFetch, errorText } from "@/admin/lib/api";
@@ -242,7 +243,7 @@ function useShopNeed(): "plugin" | "setup" | null {
 /**
  * Addestramento > Strumenti: what the assistant can do for visitors. One quiet
  * block per kind of help with how many are on, one row per tool (icon, name,
- * one short line, switch). A tool's own options show under it only while it is
+ * switch; what it does behind its "?"). A tool's own options show under it only while it is
  * on; what a tool needs first (Google Calendar, WooCommerce) is a line with a
  * link to Integrazioni, never a card. A tool counts as enabled unless it is
  * explicitly `false`.
@@ -267,13 +268,6 @@ export function ToolSettingsSection() {
       enabled_tools: { ...enabledTools, [toolKey]: newValue },
     });
   }
-
-  /** A tool's line: the short one where the full explanation is long (that one goes behind the "?"). */
-  const lines = (key: string) => {
-    const short = t(`assistant.tools.${key}.short`);
-    const desc = t(`assistant.tools.${key}.desc`);
-    return short && short !== `assistant.tools.${key}.short` ? { line: short, help: desc } : { line: desc, help: undefined };
-  };
 
   return (
     <div className="as-tools">
@@ -300,7 +294,6 @@ export function ToolSettingsSection() {
                 const active = isOn(tool.key);
                 const id = `ar-tool-${tool.key}`;
                 const label = t(`assistant.tools.${tool.key}.label`);
-                const { line, help } = lines(tool.key);
                 const Icon = tool.icon;
                 return (
                   <Fragment key={tool.key}>
@@ -308,8 +301,7 @@ export function ToolSettingsSection() {
                       className="as-tool"
                       leading={<Icon className="as-tool-icon" data-on={active || undefined} aria-hidden="true" />}
                       label={label}
-                      description={line}
-                      help={help}
+                      help={t(`assistant.tools.${tool.key}.desc`)}
                       htmlFor={id}
                     >
                       <Toggle id={id} checked={active} onCheckedChange={(v) => handleToggle(tool.key, v)} aria-label={label} />
@@ -328,6 +320,13 @@ export function ToolSettingsSection() {
                         <CalendarLine t={t} />
                       </>
                     )}
+                    {/* Where a handoff goes is set in Impostazioni > Team (owner pick 9): its state and the way there. */}
+                    {tool.key === "escalate" && active && (
+                      <div className="ark-row as-tool-sub" data-testid="tool-escalate-team">
+                        <span className="as-tool-sub-text">{handoffState(t, tenant)}</span>
+                        <NavLink to="impostazioni/team" className="as-tool-link">{t("teamHandoff.openTeam")}</NavLink>
+                      </div>
+                    )}
                     {tool.key === "product_search" && active && (
                       <div className="ark-row as-tool-sub"><ProductSyncButton t={t} /></div>
                     )}
@@ -342,8 +341,7 @@ export function ToolSettingsSection() {
             className="as-tool"
             leading={<MessageSquareText className="as-tool-icon" data-on={followupsEnabled || undefined} aria-hidden="true" />}
             label={t("settings.followupSuggestions")}
-            description={t("settings.followupDesc")}
-            help={t("settings.followupPlan")}
+            help={`${t("settings.followupDesc")} ${t("settings.followupPlan")}`}
             htmlFor="ar-followups"
           >
             <Toggle

@@ -467,6 +467,8 @@ export function ChatCustomizer() {
   useNavIntent("starters", () => { setTopic("welcome"); setStartersOpen(true); });
   // Links that used to open Addestramento > Carattere: the persona is this page's Assistente tab.
   useNavIntent("persona", () => setTopic("identity"));
+  // Privacy e dati shows when name and e-mail are asked and sends here to change it.
+  useNavIntent("ask-contact", () => setTopic("behaviour"));
 
   const saveBar = (
     <SaveBar
@@ -753,7 +755,6 @@ export function ChatCustomizer() {
           <Toggle id="widget-ask-contact" checked={!!tenantSettings.require_visitor_info} onCheckedChange={(on) => updateTenant({ require_visitor_info: on })} />
         </SettingRow>
       )}
-      <WidgetVisibilityControls chat={chat} onChange={update} />
       {attribution && (
         <SettingRow label={t("widget.editor.attribution")} help={t("widget.editor.attributionHelp")} htmlFor="widget-attribution">
           <Toggle id="widget-attribution" checked={attribution.shown} disabled={savingAttribution}
@@ -805,7 +806,15 @@ export function ChatCustomizer() {
     <div className="we-page">
       <div className="we-settings">
         <CustomizerTabs active={topic} onSelect={selectTopic} topics={topics}
-          head={<PageHead title={t("nav.leaves.widget.widget")} help={t("nav.leaves.widget.widgetDescription")} />} />
+          head={(
+            <>
+              <PageHead title={t("nav.leaves.widget.widget")} help={t("nav.leaves.widget.widgetDescription")} />
+              {/* Who sees the chat is true whatever tab is open: it is said here, with its switch. */}
+              <div className="ark-rows ark-on-fill we-visibility-top">
+                <WidgetVisibilityControls chat={chat} onChange={update} />
+              </div>
+            </>
+          )} />
       </div>
 
       <LiveWidgetPreview {...preview} overlay={saveBar} className="we-preview" />

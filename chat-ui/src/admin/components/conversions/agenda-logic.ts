@@ -6,6 +6,27 @@
  * zone the browser happens to be in.
  */
 import { ApiRequestError } from "@/admin/lib/api";
+import { statusLabel } from "@/admin/lib/record-fields";
+import type { Tone } from "@/admin/components/shared/kit";
+
+/**
+ * An appointment's state as Agenda names it, also in Richieste (owner's pick 5): a booking
+ * not confirmed is "Da confermare" until its time, then "Non confermato"; a completed one
+ * is "Svolto" (the button says "Segna come svolto"); the others keep their status word.
+ */
+export function appointmentLabel(status: string, past: boolean, t: (key: string) => string): string {
+  if (status === "scheduled") return t(past ? "conversions.agenda.notConfirmed" : "conversions.agenda.toConfirm");
+  if (status === "completed") return t("conversions.agenda.completed");
+  return statusLabel(t, status);
+}
+
+/** The colour of a booking: waiting (warn), confirmed (accent), done (mute), cancelled (red). */
+export function appointmentTone(status: string, past: boolean): Tone {
+  if (status === "cancelled") return "red";
+  if (status === "confirmed") return "accent";
+  if (status === "completed") return "mute";
+  return past ? "mute" : "warn";
+}
 
 /**
  * Wall-clock date ("2026-10-16") + time ("14:00") in `zone`, as a UTC instant.

@@ -41,6 +41,22 @@ class AlphaRecall_WooCommerce
     private const RESYNC_NEEDED_OPTION = "alpharecall_woocommerce_resync_needed";
     private const RESYNC_DELAY = 600;
     private const RESYNC_RETRY_DELAY = 1800;
+    /**
+     * What the assistant may do with the store is chosen in Addestramento >
+     * Strumenti (owner, 2026-12-13): each store feature the WooCommerce dialog
+     * used to switch, and the assistant tools it served. The features stay in
+     * the stored config (the API reads them too) and are kept on.
+     */
+    private const ABILITY_TOOLS = [
+        "order_lookup" => ["order_lookup", "order_request"],
+        "coupon_validation" => ["coupon_check"],
+        "cart_links" => ["cart_link"],
+    ];
+    /** Tools the bridge serves that hang on the connection alone. */
+    private const CONNECTION_TOOLS = ["product_search", "product_details", "shipping_quote"];
+    /** "done", or ["off" => tools] while the one-time move to the tool switches waits for the API. */
+    private const ABILITIES_OPTION = "alpharecall_woocommerce_abilities";
+    private const ABILITIES_RETRY = "alpharecall_woocommerce_abilities_retry";
 
     public static function get_instance(): AlphaRecall_WooCommerce
     {
@@ -71,6 +87,7 @@ class AlphaRecall_WooCommerce
         add_action("deactivated_plugin", [$this, "woocommerce_deactivated"]);
         add_action("activated_plugin", [$this, "woocommerce_activated"]);
         add_action(self::RESYNC_HOOK, [$this, "resync_after_pause"]);
+        add_action("admin_init", [$this, "migrate_abilities"]);
     }
 
     public static function deactivate(): void
@@ -279,6 +296,126 @@ class AlphaRecall_WooCommerce
     {
         $config = $this->get_config();
         return !empty($config["enabled"]) && !empty($config[$feature]);
+    }
+
+    /**
+     * The bridge's own check before it answers the API for a tool: the store is
+     * connected (with the tool's feature, kept on since the move below) and the
+     * tool is not switched off in Strumenti (tenant_settings.enabled_tools, the
+     * local copy of the API's settings; a missing key means on, as in the API).
+     */
+    public function ability_enabled(string $tool): bool
+    {
+        $feature = null;
+        foreach (self::ABILITY_TOOLS as $name => $tools) {
+            if (in_array($tool, $tools, true)) {
+                $feature = $name;
+            }
+        }
+        if ($feature === null && !in_array($tool, self::CONNECTION_TOOLS, true)) {
+            return false;
+        }
+        $connected = $feature !== null ? $this->is_feature_enabled($feature) : !empty($this->get_config()["enabled"]);
+        return $connected && self::tool_switched_on($tool);
+    }
+
+    /** The tool's switch in Addestramento > Strumenti: on unless it is explicitly false. */
+    public static function tool_switched_on(string $tool): bool
+    {
+        if (!class_exists("AlphaRecall_Settings")) {
+            return true;
+        }
+        $settings = (array) (AlphaRecall_Settings::get_options()["tenant_settings"] ?? []);
+        $tools = $settings["enabled_tools"] ?? null;
+        if (!is_array($tools) || !array_key_exists($tool, $tools)) {
+            return true;
+        }
+        return filter_var($tools[$tool], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) !== false;
+    }
+
+    /**
+     * Once (admin_init): the WooCommerce dialog no longer switches the order,
+     * coupon and cart abilities, the tools of Strumenti do. An ability that was
+     * off in the dialog stays off: its feature goes on (the bridge and the API
+     * then follow the tool alone) and the tools it served go off, through the
+     * API's tenant settings, which is where the tool switches live. Features
+     * first: the API switches a feature's tools on when the feature is ticked.
+     * A failed call leaves it pending, retried 15 minutes later.
+     */
+    public function migrate_abilities(): bool
+    {
+        $state = get_option(self::ABILITIES_OPTION, null);
+        if ($state === "done") {
+            return true;
+        }
+        if (get_transient(self::ABILITIES_RETRY)) {
+            return false;
+        }
+        if (!is_array($state) || !is_array($state["off"] ?? null)) {
+            $stored = get_option(self::CONFIG_OPTION, null);
+            $config = $this->get_config();
+            $off = [];
+            if (is_array($stored)) {
+                foreach (self::ABILITY_TOOLS as $feature => $tools) {
+                    if (empty($config[$feature])) {
+                        array_push($off, ...$tools);
+                    }
+                }
+            }
+            if (!$off) {
+                update_option(self::ABILITIES_OPTION, "done", false);
+                return true;
+            }
+            $state = ["off" => $off];
+            update_option(self::ABILITIES_OPTION, $state, false);
+        }
+        $tenant_id = $this->tenant_id();
+        if (!$tenant_id) {
+            return false;
+        }
+        $client = AlphaRecall_Client::get_instance();
+        $config = $this->get_config();
+        $features_off = array_filter(array_keys(self::ABILITY_TOOLS), static fn(string $feature): bool => empty($config[$feature]));
+        if ($features_off) {
+            foreach (array_keys(self::ABILITY_TOOLS) as $feature) {
+                $config[$feature] = true;
+            }
+            // A store that is not connected has no API connection to update
+            // (a save would create one); connecting later sends these.
+            if (!empty($config["enabled"])) {
+                $result = $client->update_woocommerce_integration($tenant_id, $this->backend_payload($config));
+                if (is_wp_error($result)) {
+                    return $this->retry_abilities_later();
+                }
+            }
+            $this->write_option(self::CONFIG_OPTION, $config);
+        }
+        $current = $client->get_tenant_settings($tenant_id);
+        if (is_wp_error($current)) {
+            return $this->retry_abilities_later();
+        }
+        $tools = is_array($current["enabled_tools"] ?? null) ? $current["enabled_tools"] : [];
+        foreach ($state["off"] as $tool) {
+            $tools[(string) $tool] = false;
+        }
+        $result = $client->update_tenant_settings($tenant_id, ["enabled_tools" => $tools]);
+        if (is_wp_error($result)) {
+            return $this->retry_abilities_later();
+        }
+        // The copy the bridge reads, at once (the dashboard refreshes it on its next read).
+        $options = AlphaRecall_Settings::get_options();
+        $local = (array) ($options["tenant_settings"] ?? []);
+        $local["enabled_tools"] = is_array($result["enabled_tools"] ?? null) ? $result["enabled_tools"] : $tools;
+        $options["tenant_settings"] = $local;
+        AlphaRecall_Settings::persist($options);
+        update_option(self::ABILITIES_OPTION, "done", false);
+        return true;
+    }
+
+    private function retry_abilities_later(): bool
+    {
+        set_transient(self::ABILITIES_RETRY, 1, 15 * MINUTE_IN_SECONDS);
+        return false;
     }
 
     public function product_created(int $product_id): void
@@ -577,7 +714,7 @@ class AlphaRecall_WooCommerce
 
     public function lookup_order(array $input): array|WP_Error
     {
-        if (!$this->is_feature_enabled("order_lookup") || !$this->is_available()) {
+        if (!$this->ability_enabled("order_lookup") || !$this->is_available()) {
             return new WP_Error("alpharecall_woocommerce_order", "Order lookup is unavailable.", ["status" => 404]);
         }
         return AlphaRecall_WooCommerce_Orders::by_email($input);
@@ -586,7 +723,7 @@ class AlphaRecall_WooCommerce
     /** A signed-in shopper's own orders (customer_id is the account of the chat request, set by this site). */
     public function customer_orders(array $input): array|WP_Error
     {
-        if (!$this->is_feature_enabled("order_lookup") || !$this->is_available()) {
+        if (!$this->ability_enabled("order_lookup") || !$this->is_available()) {
             return new WP_Error("alpharecall_woocommerce_order", "Order lookup is unavailable.", ["status" => 404]);
         }
         return AlphaRecall_WooCommerce_Orders::for_customer($input);
@@ -594,7 +731,7 @@ class AlphaRecall_WooCommerce
 
     public function cart_link(array $input): array|WP_Error
     {
-        if (!$this->is_feature_enabled("cart_links") || !$this->is_available()) {
+        if (!$this->ability_enabled("cart_link") || !$this->is_available()) {
             return new WP_Error("alpharecall_woocommerce_cart", "Cart links are unavailable.", ["status" => 404]);
         }
         $product_id = absint($input["product_id"] ?? 0);

@@ -466,7 +466,6 @@ function ConversationDetailView({
           <Empty
             icon={MessageSquare}
             title={t("inboxPage.thread.selectTitle")}
-            description={tf(t, "inboxPage.thread.selectBody", { bot })}
           />
         )}
       </div>

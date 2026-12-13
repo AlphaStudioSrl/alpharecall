@@ -3,7 +3,7 @@
  * Plugin Name:       AlphaRecall – AI Chatbot for Customer Support & WooCommerce
  * Plugin URI:        https://alpharecall.com/
  * Description:       Site assistant that answers from your content, takes requests and bookings, and works with your WooCommerce store (products, order status, coupons). Answers as cards, training in wp-admin. Requires an AlphaRecall account (starts with a free trial).
- * Version:           0.8.2
+ * Version:           0.8.3
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            ALPHA STUDIO SRLS
@@ -18,7 +18,7 @@ if (!defined("ABSPATH")) {
     exit;
 }
 
-define("ALPHARECALL_PLUGIN_VERSION", "0.8.2");
+define("ALPHARECALL_PLUGIN_VERSION", "0.8.3");
 define("ALPHARECALL_PLUGIN_PATH", plugin_dir_path(__FILE__));
 define("ALPHARECALL_PLUGIN_URL", plugin_dir_url(__FILE__));
 
@@ -30,6 +30,7 @@ if (file_exists(ALPHARECALL_PLUGIN_PATH . "config.php")) {
 }
 
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-sanitize.php";
+require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-activation.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-log.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-storage.php";
 require_once ALPHARECALL_PLUGIN_PATH . "includes/class-ar-client.php";
@@ -115,7 +116,10 @@ add_action("init", function () {
 }, 99);
 add_action("upgrader_process_complete", [AlphaRecall_Settings::class, "purge_page_caches_on_upgrade"], 10, 2);
 
-register_activation_hook(__FILE__, function () {
+AlphaRecall_Activation::register(__FILE__);
+
+register_activation_hook(__FILE__, function ($network_wide = false) {
+    AlphaRecall_Activation::note_activation((bool) $network_wide);
     AlphaRecall_Settings::activate();
     AlphaRecall_Report::add_rewrite_rule();
     flush_rewrite_rules(false);

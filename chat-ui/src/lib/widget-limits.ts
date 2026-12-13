@@ -12,7 +12,7 @@ export const WIDGET_TITLE_MAX = 80;
 export const WELCOME_MESSAGE_MAX = 300;
 
 /**
- * Aspetto > Intestazione > Nome dell'attività (chat_config.headerTitle): one
+ * Aspetto > Intestazione > Titolo nell'intestazione (chat_config.headerTitle): one
  * line of the header next to the avatar; the widget cuts what does not fit
  * with an ellipsis (card 3xsmdn92aj09). AlphaRecall_Settings::HEADER_TITLE_MAX.
  */

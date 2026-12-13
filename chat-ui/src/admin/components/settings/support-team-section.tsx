@@ -11,11 +11,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AlertCircle, ArrowRight, Loader2, Plus, Trash2, Users } from "@/components/icons";
+import { AlertCircle, Loader2, Plus, Trash2 } from "@/components/icons";
 import { apiFetch, ApiRequestError } from "@/admin/lib/api";
 import { useApp } from "@/admin/app-context";
 import { interpolate } from "@/admin/lib/i18n";
-import { useNavigate } from "@/admin/lib/nav-context";
+import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { supportTeamAvailable } from "@/admin/lib/support-team";
 import { Avatar, Group, IconButton, SearchField, Segmented, Tag } from "@/admin/components/shared/kit";
 import "./impostazioni.css";
@@ -43,50 +43,12 @@ const statusOf = (error: unknown) => (error instanceof ApiRequestError ? error.s
 export { supportTeamAvailable } from "@/admin/lib/support-team";
 
 /**
- * Below Business: a note above the team (not a lock). Members can be added
- * now; Messaggi and Richieste open for them when the site moves to Business.
+ * Below Business: the plan lock above the team. Members can be added now;
+ * Messaggi and Richieste open for them when the site moves to Business.
  */
 export function SupportTeamPlanNote() {
-  const { t, refreshLicenseTier } = useApp();
-  const navigate = useNavigate();
-  const [refreshing, setRefreshing] = useState(false);
-  return (
-    <div className="ars-upsell" data-testid="support-team-plan-note">
-      <div>
-        <b className="flex items-center gap-2">
-          <Users className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
-          {t("supportTeam.lockedTitle")}
-        </b>
-        <p>{t("supportTeam.lockedBody")}</p>
-        <p>{t("supportTeam.lockedKept")}</p>
-      </div>
-      {/* A span: `.ars-upsell > div` would stretch the actions to half the row. */}
-      <span className="flex flex-col items-start gap-1">
-        <Button onClick={() => navigate("impostazioni/piano")}>
-          {t("supportTeam.lockedCta")}
-          <ArrowRight className="size-4" />
-        </Button>
-        {refreshLicenseTier && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={refreshing}
-            onClick={async () => {
-              setRefreshing(true);
-              try {
-                await refreshLicenseTier();
-              } finally {
-                setRefreshing(false);
-              }
-            }}
-          >
-            {refreshing && <Loader2 className="size-3 animate-spin" />}
-            {t("supportTeam.lockedRefresh")}
-          </Button>
-        )}
-      </span>
-    </div>
-  );
+  const { t } = useApp();
+  return <PlanLock plan="enterprise" text={t("planLock.supportTeam")} testId="support-team-plan-note" refresh />;
 }
 
 /**

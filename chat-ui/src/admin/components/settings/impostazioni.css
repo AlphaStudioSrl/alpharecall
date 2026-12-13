@@ -117,22 +117,10 @@
 #alpharecall-admin-app .ars-profile-text b > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #alpharecall-admin-app .ars-profile-text small { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Upsell block */
-#alpharecall-admin-app .ars-upsell {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 18px 20px;
-  border-radius: 16px;
-  background: var(--ar-fill);
-}
-#alpharecall-admin-app .ars-upsell > div { flex: 1 1 260px; display: flex; flex-direction: column; gap: 3px; }
-#alpharecall-admin-app .ars-upsell b { font-weight: 600; font-size: var(--ar-fs-lg); }
-#alpharecall-admin-app .ars-upsell p { margin: 0; color: var(--ar-ink-2); font-size: var(--ar-fs-sm); }
-
 /* ─── Notifiche: rules ─── */
 #alpharecall-admin-app .ars-rules { display: flex; flex-direction: column; gap: 8px; }
+/* The rules take the page's whole width under their group title (a sentence per row does not fit the right column). */
+#alpharecall-admin-app .ars-rules-group > .ark-rows { align-self: stretch; }
 #alpharecall-admin-app .ars-rule {
   display: flex;
   align-items: center;
@@ -201,48 +189,11 @@
   #alpharecall-admin-app .ars-rule-icon { margin-top: 6px; }
 }
 
-/* ─── Privacy: checklist ─── */
-#alpharecall-admin-app .ars-check {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 18px 20px;
-  border-radius: 20px;
-  background: var(--ar-fill);
-}
-#alpharecall-admin-app .ars-check-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-bottom: 6px;
-}
-#alpharecall-admin-app .ars-check-head h2 { font-size: var(--ar-fs-lg); font-weight: 600; letter-spacing: -0.02em; flex: 1 1 auto; color: var(--ar-ink); }
-#alpharecall-admin-app .ars-check-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 4px;
-  min-width: 0;
-}
-#alpharecall-admin-app .ars-check-mark { width: 15px; height: 15px; flex: none; margin-inline: 6px; }
-#alpharecall-admin-app .ars-check-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }
-#alpharecall-admin-app .ars-check-text b { font-weight: 500; font-size: var(--ar-fs-md); color: var(--ar-ink); }
-#alpharecall-admin-app .ars-check-text span { color: var(--ar-ink-2); font-size: var(--ar-fs-sm); overflow-wrap: anywhere; }
-@container ar-page (max-width: 560px) {
-  #alpharecall-admin-app .ars-check { padding: 14px; }
-  #alpharecall-admin-app .ars-check-item { flex-wrap: wrap; }
-  /* The text takes the line, so the button really drops under it (with a zero basis it stayed beside and squeezed the text to four words a line). */
-  #alpharecall-admin-app .ars-check-item > .ars-check-text { flex-basis: calc(100% - 41px); }
-  #alpharecall-admin-app .ars-check-item > button { margin-left: 41px; }
-}
-
 /* Inline fields inside rows (white on the fill). */
 /* Doubled class: the scoped Tailwind .w-full on Input has the same weight and loads later. */
 #alpharecall-admin-app .ars-field.ars-field { width: 300px; max-width: 100%; flex: none; }
 #alpharecall-admin-app .ars-field-sm.ars-field-sm { width: 116px; flex: none; }
 #alpharecall-admin-app .ars-days { display: inline-flex; align-items: center; gap: 8px; color: var(--ar-ink-3); font-size: var(--ar-fs-sm); }
-#alpharecall-admin-app .ars-row-stack { align-items: flex-start; flex-direction: column; }
 #alpharecall-admin-app .ars-error { color: var(--ar-red); font-size: var(--ar-fs-xs); padding: 0 14px 10px; }
 /* A field with its reason under it (use-checked-field). */
 #alpharecall-admin-app .ars-checked { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -252,28 +203,7 @@
   #alpharecall-admin-app .ars-field.ars-field { width: 100%; flex: 1 1 100%; }
 }
 
-/* Radio cards inside a row (consent mode, bot protection). */
-#alpharecall-admin-app .ars-choices { display: grid; gap: 6px; width: 100%; }
-#alpharecall-admin-app .ars-choice {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 11px;
-  background: transparent;
-  cursor: pointer;
-  font-size: var(--ar-fs-sm);
-  line-height: 1.4;
-}
-#alpharecall-admin-app .ars-choice:hover { background: color-mix(in srgb, var(--ar-panel) 55%, transparent); }
-#alpharecall-admin-app .ars-choice:has(input:checked) { background: var(--ar-panel); }
-#alpharecall-admin-app .ars-choice input { margin-top: 2px; accent-color: var(--ar-ink); flex: none; }
-#alpharecall-admin-app .ars-choice b { display: block; font-weight: 500; color: var(--ar-ink); }
-/* ui-surfaces makes a label with a checked radio 650 weight; keep the description regular. */
-#alpharecall-admin-app .ars-choice small { display: block; color: var(--ar-ink-2); font-size: var(--ar-fs-xs); font-weight: 400; }
-#alpharecall-admin-app .ars-row-stack > .ark-row-label { align-self: stretch; text-align: left; }
-
-/* ─── Avanzate: two columns, danger zone ─── */
+/* ─── Two columns (Integrazioni), danger zone (Avanzate) ─── */
 #alpharecall-admin-app .ars-cols {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -615,9 +545,6 @@ body.wp-admin.folded #alpharecall-admin-app .ars-setup { left: 36px; }
 
 /* ─── Privacy: ready-made text for the customer's privacy and cookie policy ─── */
 #alpharecall-admin-app .ars-policy { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; min-width: 0; }
-#alpharecall-admin-app .ars-policy-note { margin: 0; font-size: var(--ar-fs-sm); line-height: 1.5; color: var(--ar-ink-2); }
-#alpharecall-admin-app .ars-policy-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
-#alpharecall-admin-app .ars-policy-label { font-size: var(--ar-fs-sm); font-weight: 600; color: var(--ar-ink); }
 #alpharecall-admin-app .ars-policy-text {
   max-height: 300px;
   overflow-y: auto;

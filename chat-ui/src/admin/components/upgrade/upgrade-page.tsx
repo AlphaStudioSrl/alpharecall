@@ -21,8 +21,9 @@ import { interpolate, plural } from "@/admin/lib/i18n";
 import { toast } from "sonner";
 import { PageHead, Tag, Group, Row } from "@/admin/components/shared/kit";
 import { pricingQuotaCopy } from "./pricing-copy";
-import { bestYearlySavingPercent, money, planAdvantage, yearlySaving } from "./plan-advantage";
+import { bestYearlySavingPercent, money, planAdvantage, yearlySaving, projectedReplies } from "./plan-advantage";
 import "../settings/impostazioni.css";
+import "../shared/plan-lock.css"; // the plan a lock asked for
 
 function isSafeUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;
@@ -187,6 +188,11 @@ export function UpgradePage() {
     }
     return checkoutRequests.current[key];
   }, [requestScope]);
+
+  // A plan lock's button (shared/plan-lock.tsx) opens the page with its plan: ?plan=<tier>.
+  const [askedPlan] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get("plan"); } catch { return null; }
+  });
 
   // Fallback form state (when Polar is not configured)
   const [showForm, setShowForm] = useState(false);
@@ -444,6 +450,13 @@ export function UpgradePage() {
   const activeTier = sub?.effective_tier ?? null;
   const activeTierIndex = activeTier ? TIER_ORDER.indexOf(activeTier) : -1;
   const isFreeTier = activeTier === "free";
+  // The plan a lock asked for, once the plan in use is known: a paid plan other than that one.
+  const selectedTier = askedPlan && activeTier && askedPlan !== "free" && askedPlan !== activeTier && TIER_ORDER.includes(askedPlan)
+    ? askedPlan : null;
+  useEffect(() => {
+    if (!selectedTier) return;
+    document.querySelector(`.ars-plan[data-plan-tier="${selectedTier}"]`)?.scrollIntoView?.({ block: "center" });
+  }, [selectedTier]);
   // Legacy responses predate the explicit flags. A paid billing period was
   // their subscription signal; an explicit backend false always wins.
   const hasSubscription = Boolean(sub && (sub.has_subscription ??
@@ -526,6 +539,10 @@ export function UpgradePage() {
 
   // Usage meter: the messages counted against the plan (GET /quota).
   const [quota, setQuota] = useState<QuotaUsage | null>(null);
+  // What the month will use at this pace: a smaller plan is judged by it, never by its price (plan-advantage.ts).
+  const projected = quota
+    ? projectedReplies({ used: Math.max(0, quota.monthly_used || 0), lifetime: quota.quota?.message_period === "lifetime" || quota.license_tier === "free" })
+    : null;
   useEffect(() => {
     let cancelled = false;
     apiFetch<QuotaUsage>("/quota", { cache: "no-store" })
@@ -559,7 +576,7 @@ export function UpgradePage() {
   const isAnyLoading = checkoutLoading !== null || changePlanLoading !== null || cancelLoading || reactivateLoading;
 
   return (
-    <div className="ars-page">
+    <div className="ars-page ark-split">
       <PageHead title={t("nav.leaves.impostazioni.piano")} subtitle={headSubtitle} actions={sub?.environment === "sandbox" ? <Tag tone="warn">{t("billing.sandbox")}</Tag> : undefined} />
 
       {(confirmingCheckout || checkoutNotice) && (
@@ -621,7 +638,7 @@ export function UpgradePage() {
         <div className="ars-skel" style={{ height: 116, borderRadius: 20 }} aria-hidden="true" />
       ) : null}
 
-      <section className="ark-group" aria-labelledby="ar-plans-title">
+      <section className="ark-group ark-group-full" aria-labelledby="ar-plans-title">
         <div className="ars-plans-head">
           <h2 id="ar-plans-title" className="ark-section-title">{t("planPage.plans")}</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -683,7 +700,7 @@ export function UpgradePage() {
             // What this plan gives compared with the one in use, and what yearly billing saves: computed
             // from the API's figures (plan-advantage.ts), so a price change needs no new text.
             const advantage = planAdvantage(t, { current: activeTier, target: plan.tier, interval: billingInterval,
-              currentInterval: sub?.billing_interval, plans: billingPlans, lang });
+              currentInterval: sub?.billing_interval, plans: billingPlans, lang, projected });
             const saving = billingInterval === "year" && !isCurrentTier ? yearlySaving(billingPlans, plan.tier) : null;
             const gains = [advantage, saving && t("planPage.savesPerYear").replace("{amount}", money(saving.cents, saving.currency, lang))].filter(Boolean);
 
@@ -693,6 +710,8 @@ export function UpgradePage() {
                 role="region"
                 aria-label={plan.name}
                 data-current-plan={isCurrentTier ? "true" : undefined}
+                data-selected={plan.tier === selectedTier ? "true" : undefined}
+                data-plan-tier={plan.tier}
                 className="ars-plan"
               >
                 <div className="ars-plan-text">
@@ -741,7 +760,8 @@ export function UpgradePage() {
                 </span>
                 <div className="ars-plan-cta">
                   <Button
-                    variant={isFeatured || (isCurrentTier && dunningEnded) ? "default" : "secondary"}
+                    // The plan a lock asked for leads; otherwise the recommended upgrade does.
+                    variant={(selectedTier ? plan.tier === selectedTier : isFeatured) || (isCurrentTier && dunningEnded) ? "default" : "secondary"}
                     // A redeemed trial is a disabled button like the other plans' buttons (same
                     // box, same line), not loose text; only the current plan's label stays quiet.
                     className={cn(quiet && !trialRedeemed && "ars-plan-cta-quiet", trialRedeemed && "ars-plan-cta-used")}

@@ -1,21 +1,21 @@
 /**
- * Impostazioni > Notifiche: the satisfaction question asked after a resolved case (inbox tools,
+ * Impostazioni > Messaggi: the satisfaction question asked after a resolved case (inbox tools,
  * every paid plan). On by default; the question's text is the site's own. Saved on its own
- * route, not with the page's settings: the switch acts at once, the text on "Salva".
+ * route, not with the page's settings: the switch at once, the text when it is left or on Enter.
  */
 import { useEffect, useId, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2 } from "@/components/icons";
 import { useApp } from "@/admin/app-context";
 import { Group, Row, Toggle } from "@/admin/components/shared/kit";
 import { useInboxTools } from "@/admin/hooks/use-inbox-tools";
+import { useSaveNote } from "@/admin/lib/save-note";
 import { InboxToolsUpsell } from "@/admin/components/conversations/inbox-tools";
 import { LIMITS } from "@/admin/components/conversations/inbox-tools-model";
 
 export function CsatSettings() {
   const { t, isAdmin } = useApp();
   const { state, busy, saveCsat } = useInboxTools();
+  const note = useSaveNote();
   const [question, setQuestion] = useState("");
   const toggleId = useId();
   const questionId = useId();
@@ -31,41 +31,38 @@ export function CsatSettings() {
     );
   }
   const { enabled, default_question: fallback } = state.csat;
-  const changed = question.trim() !== saved.trim();
+  /** The hook toasts a refusal; the page's note says "Non salvato" too. */
+  const save = (next: { enabled: boolean; question: string }) => {
+    const job = saveCsat(next).then((ok) => { if (!ok) throw new Error("not saved"); });
+    void (note ? note.track(job) : job).catch(() => undefined);
+  };
+  const saveQuestion = () => {
+    if (question.trim() !== saved.trim() && !busy) save({ enabled, question: question.trim() });
+  };
   return (
-    <Group label={t("inboxPage.csat.settingsGroup")}>
+    <Group label={t("inboxPage.csat.settingsGroup")} state={t(enabled ? "messagesSettings.csatOn" : "messagesSettings.csatOff")}>
       <Row label={t("inboxPage.csat.settingsToggle")} help={t("inboxPage.csat.settingsToggleHint")} htmlFor={toggleId}>
         <Toggle
           id={toggleId}
           data-testid="csat-enabled"
           checked={enabled}
           disabled={busy !== null}
-          onCheckedChange={(value) => void saveCsat({ enabled: value, question: saved })}
+          onCheckedChange={(value) => save({ enabled: value, question: saved })}
         />
       </Row>
       {enabled && (
         <Row label={t("inboxPage.csat.settingsQuestion")} help={t("inboxPage.csat.settingsQuestionHint")} htmlFor={questionId}>
-          <form
-            className="ars-ctl"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (changed && !busy) void saveCsat({ enabled, question: question.trim() });
-            }}
-          >
-            <Input
-              id={questionId}
-              className="ars-field"
-              data-testid="csat-question"
-              value={question}
-              maxLength={state.limits?.csat_question ?? LIMITS.csatQuestion}
-              placeholder={fallback}
-              onChange={(event) => setQuestion(event.target.value)}
-            />
-            <Button type="submit" variant="secondary" size="sm" disabled={!changed || busy !== null} aria-busy={busy === "csat" || undefined}>
-              {busy === "csat" && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
-              {t("common.save")}
-            </Button>
-          </form>
+          <Input
+            id={questionId}
+            className="ars-field"
+            data-testid="csat-question"
+            value={question}
+            maxLength={state.limits?.csat_question ?? LIMITS.csatQuestion}
+            placeholder={fallback}
+            onChange={(event) => setQuestion(event.target.value)}
+            onBlur={saveQuestion}
+            onKeyDown={(event) => { if (event.key === "Enter") saveQuestion(); }}
+          />
         </Row>
       )}
     </Group>

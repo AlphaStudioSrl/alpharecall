@@ -33,7 +33,6 @@ import { Plug,
   Sun,
   BarChart3,
   Users,
-  Wrench,
   Zap,
   type LucideIcon,
 } from "@/components/icons";
@@ -194,14 +193,10 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       key: "agenda",
       icon: CalendarDays,
       tab: "conversions",
+      // Owner's pick 5: the support role opens the Agenda too (status changes; moving and
+      // deleting a booking stay with admins: require_admin / status_only_for_support).
+      adminOnly: false,
       keywords: "agenda appuntamenti prenotazioni visite calendario appointments bookings",
-    },
-    {
-      key: "registro",
-      icon: Wrench,
-      tab: "tools",
-      gapBefore: true,
-      keywords: "registro strumenti escalation prodotti ricerche tools log products",
     },
   ]),
   section("statistiche", "alpharecall-stats", BarChart3, [
@@ -272,7 +267,14 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       key: "team",
       icon: Users,
       tab: "settings",
-      keywords: "team accessi membri operatori ruoli invita profili permessi members roles invite",
+      keywords: "team accessi membri operatori ruoli invita profili permessi passa al team passaggio persona email webhook assegnazione orari obiettivi members roles invite handoff routing",
+    },
+    {
+      // Owner's pick 13 (2026-12-13): the inbox's settings in one place.
+      key: "messaggi",
+      icon: MessageSquare,
+      tab: "settings",
+      keywords: "messaggi risposte salvate risposte pronte etichette tag soddisfazione voto domanda csat saved replies tags satisfaction",
     },
     {
       key: "notifiche",
@@ -296,7 +298,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       key: "avanzate",
       icon: Settings,
       tab: "settings",
-      keywords: "avanzate primi passi guida configurazione iniziale passaggio al team advanced",
+      keywords: "avanzate primi passi guida configurazione iniziale advanced",
     },
   ]),
 ];
@@ -378,10 +380,11 @@ const LEGACY_TAB_ROUTES: Record<string, NavRoute> = {
   conversations: { section: "inbox", view: "conversazioni" },
   visitors: { section: "inbox", view: "contatti" },
   conversions: { section: "richieste", view: "elenco" },
-  appointments: { section: "richieste", view: "registro" },
-  leads: { section: "richieste", view: "registro" },
-  escalations: { section: "richieste", view: "registro" },
-  tools: { section: "richieste", view: "registro" },
+  // Registro strumenti's tables (removed 2026-12-13): the same records are in Richieste.
+  appointments: { section: "richieste", view: "agenda" },
+  leads: { section: "richieste", view: "elenco" },
+  escalations: { section: "richieste", view: "elenco" },
+  tools: { section: "richieste", view: "elenco" },
   content: { section: "assistente", view: "contenuti" },
   helpdesk: { section: "assistente", view: "faq" },
   settings: { section: "impostazioni", view: "" },
@@ -410,6 +413,8 @@ const MOVED_VIEWS: Record<string, { view: string; params: Record<string, string>
   "assistente/qualita": { view: "prova", params: { panel: "controlli" } },
   // "Carattere e strumenti" until the persona moved to Personalizzazione > Assistente: the tools kept the page.
   "assistente/carattere": { view: "strumenti", params: {} },
+  // Registro strumenti repeated Richieste; its product searches are in Statistiche > Dati.
+  "richieste/registro": { view: "elenco", params: {} },
 };
 
 /** The section a URL names, whatever its view. */
@@ -456,7 +461,8 @@ export function deepLinkView(sectionId: SectionId, params: Record<string, string
       if (params.visitor) return "contatti";
       return null;
     case "richieste":
-      if (params.toolsTab) return "registro";
+      // An old Registro link: its table's records, where they live now.
+      if (params.toolsTab) return params.toolsTab === "appointments" ? "agenda" : "elenco";
       if (AGENDA_TABS.has(params.tab)) return "agenda";
       if (params.tab || params.item) return "elenco";
       return null;
@@ -465,6 +471,10 @@ export function deepLinkView(sectionId: SectionId, params: Record<string, string
       if (params.gap || params.q) return "faq";
       // Prova's right panel (`panel=controlli`: the bell's item for test questions).
       if (params.panel) return "prova";
+      return null;
+    case "impostazioni":
+      // A plan lock's button (shared/plan-lock.tsx): the plan page with that plan selected.
+      if (params.plan) return "piano";
       return null;
     default:
       return null;

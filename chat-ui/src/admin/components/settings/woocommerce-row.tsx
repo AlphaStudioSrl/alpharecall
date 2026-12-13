@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavIntent } from "@/admin/lib/nav-context";
+import { NavLink, useNavIntent } from "@/admin/lib/nav-context";
 import { useApp } from "@/admin/app-context";
 import { apiFetch } from "@/admin/lib/api";
 import { Button } from "@/components/ui/button";
@@ -15,8 +15,9 @@ import { WooCommerceSetup, type WooCommerceConnection } from "@/admin/components
 import { IntegrationLogo } from "./integration-logos";
 
 /**
- * WooCommerce in Avanzate: one row that says whether the store is connected
- * and opens the switches (catalogue, order status, coupons, cart links).
+ * WooCommerce in Integrazioni e canali: one row that says whether the store is
+ * connected and opens the connection and the catalogue. What the assistant does
+ * with the store (orders, coupons, cart links) is chosen in Strumenti.
  * The row is not shown on a site without WooCommerce, unless the connection
  * was left on there and has to be switched off.
  */
@@ -59,7 +60,10 @@ export function WooCommerceRow() {
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>WooCommerce</DialogTitle>
-            <DialogDescription>{t("advancedPage.wooDialogDesc")}</DialogDescription>
+            <DialogDescription>
+              {t("advancedPage.wooDialogDesc")}{" "}
+              <NavLink to="assistente/strumenti" className="font-medium text-ink underline underline-offset-4">{t("advancedPage.wooTools")}</NavLink>
+            </DialogDescription>
           </DialogHeader>
           <WooCommerceSetup
             locale={lang === "en" ? "en" : "it"}

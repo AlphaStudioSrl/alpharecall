@@ -78,8 +78,9 @@ const RequestRow = memo(function RequestRow({
   selected: boolean;
   onToggle?: (key: string) => void;
 }) {
-  // The stage (Nuova, In corso, Fatta), as on the board; a lead keeps its email state.
-  const status = stageLabel(item.kind, item.status, t);
+  // The stage (Da gestire, In carico, Fatta), as on the board; a lead keeps its email state and a
+  // booking says what Agenda says (Da confermare, Confermato ...).
+  const status = stageLabel(item.kind, item.status, t, item.when);
   const label = item.kind === "lead" ? item.email || `#${item.id}` : item.name || item.email || `#${Math.abs(item.id)}`;
   const rowClass = [busy && "a3-row-busy", selected && "ar-bulk-on"].filter(Boolean).join(" ") || undefined;
   return (
@@ -109,7 +110,7 @@ const RequestRow = memo(function RequestRow({
             onSet={onSetStatus}
             trigger={
               <button type="button" className="a3-status-btn" aria-label={`${t("conversions.board.changeStatus")}: ${label}, ${status}`}>
-                <Status tone={stageTone(item.kind, item.status)}>{status}</Status>
+                <Status tone={stageTone(item.kind, item.status, item.when)}>{status}</Status>
                 <ChevronDown aria-hidden="true" />
               </button>
             }

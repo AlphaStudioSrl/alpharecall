@@ -144,7 +144,7 @@
 }
 #alpharecall-admin-app .ar-copilot-sources a :is(svg, .ar-aicon) { width: 11px; height: 11px; flex: none; }
 #alpharecall-admin-app .ar-copilot-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
-#alpharecall-admin-app .ar-composer .ars-upsell.ar-copilot-upsell { background: var(--ar-canvas); padding: 14px 16px; border-radius: 12px; }
+#alpharecall-admin-app .ar-composer .ark-lock.ar-copilot-upsell { background: var(--ar-canvas); border-radius: 12px; }
 
 @media (max-width: 640px) {
   #alpharecall-admin-app .ar-copilot-summary-text[data-open] { max-height: 120px; }

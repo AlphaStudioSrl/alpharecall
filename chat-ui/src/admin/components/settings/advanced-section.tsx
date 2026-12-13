@@ -1,105 +1,18 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
-import { useSettings } from "@/admin/hooks/use-settings";
-import { useCheckedField } from "@/admin/hooks/use-checked-field";
-import { isEmail, webhookUrlProblem } from "@/admin/lib/validate";
-import { apiFetch, saveErrorText } from "@/admin/lib/api";
-import { interpolate } from "@/admin/lib/i18n";
-import { useNavigate } from "@/admin/lib/nav-context";
-import { useUnsavedChanges } from "@/admin/lib/leave-guard";
+import { apiFetch } from "@/admin/lib/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Pencil, Check, Loader2 } from "@/components/icons";
-import { PageHead, Group, Row, Status, IconButton } from "@/admin/components/shared/kit";
+import { PageHead, Group, Row } from "@/admin/components/shared/kit";
 import "./impostazioni.css";
-import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 
 /**
- * A row that shows a value and turns into a field when its pencil is pressed.
- * Fatto and Enter save; the row shows the new value (and "Attivo") only once
- * the server has it. A value that fails `check`, or a save that fails, keeps
- * the field open with the reason; Escape goes back to the saved value.
- */
-function EditableRow({
-  id,
-  label,
-  value,
-  empty,
-  status,
-  type,
-  placeholder,
-  help,
-  check,
-  onSave,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  empty: string;
-  status?: ReactNode;
-  type: "email" | "url";
-  placeholder: string;
-  help: string;
-  check: (value: string) => string | null;
-  onSave: (value: string) => Promise<unknown>;
-}) {
-  const { t } = useApp();
-  const [editing, setEditing] = useState(false);
-  const field = useCheckedField(value, check, onSave, (error) => saveErrorText(error, t("advancedPage.notSaved")));
-  // Saved only on Fatto/Enter: leaving with typed text asks first.
-  useUnsavedChanges({ unsaved: editing && field.draft.trim() !== value.trim(), pending: field.saving });
-  const done = async () => {
-    if (field.saving) return;
-    if (await field.save()) setEditing(false);
-  };
-  if (editing) {
-    return (
-      <div className="ark-row ars-row-stack">
-        <LabelWithHelp help={help} label={label}><label htmlFor={id} className="ark-row-label">{label}</label></LabelWithHelp>
-        <div className="flex w-full items-center gap-2">
-          <Input
-            id={id}
-            type={type}
-            autoFocus
-            {...field.inputProps}
-            readOnly={field.saving}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void done();
-              if (e.key === "Escape" && !field.saving) { field.reset(); setEditing(false); }
-            }}
-            placeholder={placeholder}
-          />
-          <IconButton icon={field.saving ? Loader2 : Check} label={t("notifRules.done")} disabled={field.saving} onClick={() => void done()} />
-        </div>
-        {field.visibleError && <small id={field.errorId} className="ar-field-error" role="alert">{field.visibleError}</small>}
-      </div>
-    );
-  }
-  return (
-    <Row label={label} help={help} description={value || empty}>
-      <div className="ars-ctl">
-        {status}
-        <IconButton icon={Pencil} size="sm" label={interpolate(t("advancedPage.edit"), { what: label })} onClick={() => setEditing(true)} />
-      </div>
-    </Row>
-  );
-}
-
-/**
- * Avanzate: what only whoever runs the site or its integrations needs. Two
- * columns of groups; the destructive actions sit apart on a red-soft fill.
+ * Avanzate: the guide on Oggi and the initial setup. Where a handoff is sent moved to
+ * Impostazioni > Team (owner pick 9). Layout B; the destructive action sits on a red-soft fill.
  */
 export function AdvancedSection({ footer }: { footer?: ReactNode }) {
-  const { t, setOnboardingStep, setOnboardingCompleted, setFirstStepsHidden, settings, markFirstStep } = useApp();
-  // The first step "Scegli a chi arrivano gli avvisi" is done here, where the address is edited.
-  useEffect(() => markFirstStep("notifications"), [markFirstStep]);
-  const { commitTenantSettings } = useSettings();
-  const navigate = useNavigate();
+  const { t, setOnboardingStep, setOnboardingCompleted, setFirstStepsHidden } = useApp();
   const [restarting, setRestarting] = useState(false);
-  const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
-  const escalationEmail = String(tenant.escalation_email ?? "");
-  const escalationWebhook = String(tenant.escalation_webhook ?? "");
 
   const restartOnboarding = async () => {
     setRestarting(true);
@@ -119,66 +32,31 @@ export function AdvancedSection({ footer }: { footer?: ReactNode }) {
   };
 
   return (
-    <div className="ars-page">
+    <div className="ars-page ark-split">
       <PageHead title={t("nav.leaves.impostazioni.avanzate")} help={t("advancedPage.subtitle")} />
 
-      <div className="ars-cols">
-        <div className="ars-col">
-          <Group label={t("advancedPage.handoffGroup")}>
-            <EditableRow
-              id="ar-escalation-email"
-              label={t("labels.escalationEmail")}
-              value={escalationEmail}
-              empty={t("advancedPage.notSet")}
-              type="email"
-              placeholder={t("placeholders.escalationEmail")}
-              help={t("advanced.helpEscalationEmail")}
-              check={(v) => (!v.trim() || isEmail(v) ? null : t("validation.email"))}
-              onSave={(v) => commitTenantSettings({ escalation_email: v })}
-            />
-            <EditableRow
-              id="ar-escalation-webhook"
-              label={t("labels.escalationWebhook")}
-              value={escalationWebhook}
-              empty={t("advancedPage.notSet")}
-              status={escalationWebhook.trim() ? <Status tone="accent">{t("advancedPage.active")}</Status> : undefined}
-              type="url"
-              placeholder="https://hooks.example.com/..."
-              help={t("advanced.helpEscalationWebhook")}
-              check={(v) => {
-                const problem = v.trim() ? webhookUrlProblem(v) : null;
-                return problem === "private" ? t("validation.webhookPrivate") : problem ? t("validation.webhookFormat") : null;
-              }}
-              onSave={(v) => commitTenantSettings({ escalation_webhook: v })}
-            />
-          </Group>
-        </div>
+      <Group label={t("advancedPage.guidesGroup")}>
+        <Row label={t("firstSteps.title")} help={t("firstSteps.showHelp")}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              // The list on Oggi comes back with what is still to do.
+              setFirstStepsHidden(false);
+              toast.success(t("firstSteps.shownAgain"));
+            }}
+          >
+            {t("firstSteps.showButton")}
+          </Button>
+        </Row>
+      </Group>
 
-        <div className="ars-col">
-          <Group label={t("advancedPage.guidesGroup")}>
-            <Row label={t("firstSteps.title")} help={t("firstSteps.showHelp")}>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  // The list on Oggi comes back with what is still to do.
-                  setFirstStepsHidden(false);
-                  toast.success(t("firstSteps.shownAgain"));
-                }}
-              >
-                {t("firstSteps.showButton")}
-              </Button>
-            </Row>
-          </Group>
-
-          <Group label={t("advancedPage.dangerGroup")} className="ars-danger">
-            <Row label={t("advanced.restartOnboarding")} description={t("advancedPage.restartDesc")}>
-              <Button variant="secondary" disabled={restarting} onClick={() => void restartOnboarding()}>
-                {restarting ? t("common.saving") : t("advancedPage.restart")}
-              </Button>
-            </Row>
-          </Group>
-        </div>
-      </div>
+      <Group label={t("advancedPage.dangerGroup")} className="ars-danger">
+        <Row label={t("advanced.restartOnboarding")} help={t("advancedPage.restartDesc")}>
+          <Button variant="secondary" disabled={restarting} onClick={() => void restartOnboarding()}>
+            {restarting ? t("common.saving") : t("advancedPage.restart")}
+          </Button>
+        </Row>
+      </Group>
 
       {footer}
     </div>

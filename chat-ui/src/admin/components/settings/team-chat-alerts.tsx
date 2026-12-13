@@ -4,7 +4,7 @@ import { useApp } from "@/admin/app-context";
 import { apiFetch } from "@/admin/lib/api";
 import { ApiRequestError } from "@/admin/lib/rate-limit";
 import { interpolate } from "@/admin/lib/i18n";
-import { useNavigate } from "@/admin/lib/nav-context";
+import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ArrowRight, Loader2 } from "@/components/icons";
+import { Loader2 } from "@/components/icons";
 import { Group, Row, Toggle } from "@/admin/components/shared/kit";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import "./impostazioni.css";
@@ -148,7 +148,6 @@ function statusLine(t: T, state: ChannelState, planAllowed: boolean, waiting: bo
  */
 export function TeamChatAlerts() {
   const { t } = useApp();
-  const navigate = useNavigate();
   const [data, setData] = useState<StaffAlerts | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<ChannelName | null>(null);
@@ -351,19 +350,7 @@ export function TeamChatAlerts() {
 
   return (
     <>
-      {!data.plan_allowed && (
-        <div className="ars-upsell" data-testid="team-alerts-plan-note">
-          <div>
-            <b>{t("teamAlerts.planTitle")}</b>
-            <p>{t("teamAlerts.planBody")}</p>
-            <p>{t("teamAlerts.planKept")}</p>
-          </div>
-          <Button onClick={() => navigate("impostazioni/piano")}>
-            {t("teamAlerts.planCta")}
-            <ArrowRight className="size-4" />
-          </Button>
-        </div>
-      )}
+      {!data.plan_allowed && <PlanLock plan="enterprise" text={t("planLock.teamAlerts")} testId="team-alerts-plan-note" />}
       <Group label={t("teamAlerts.group")}>
         {[data.telegram, data.slack].map((state) => {
           const line = statusLine(t, state, data.plan_allowed, state.channel === waiting);

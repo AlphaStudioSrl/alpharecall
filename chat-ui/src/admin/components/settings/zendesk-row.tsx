@@ -86,7 +86,7 @@ export function ZendeskRow() {
 
   if (!state.available || (!state.oauth_available && !state.connected)) {
     return (
-      <Row leading={<IntegrationLogo name="zendesk" />} label="Zendesk" description={t("zendesk.soonBody")}>
+      <Row leading={<IntegrationLogo name="zendesk" />} label="Zendesk" help={t("zendesk.soonBody")}>
         <span className="ars-chip" data-testid="zendesk-soon">{t("zendesk.soon")}</span>
       </Row>
     );

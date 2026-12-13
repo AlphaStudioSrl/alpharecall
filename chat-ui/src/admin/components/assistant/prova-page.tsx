@@ -6,9 +6,10 @@ import { formatNumber } from "@/admin/lib/format";
 import { interpolate, named } from "@/admin/lib/i18n";
 import { useMessageLimit } from "@/lib/message-limit";
 import { useLiveParams, useNavigate } from "@/admin/lib/nav-context";
+import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { PageHead, Tag, ProgressBar, Empty, Segmented } from "@/admin/components/shared/kit";
 import { Button } from "@/components/ui/button";
-import { RotateCcw, Sparkles, ShieldCheck, Wrench, LayoutGrid, Pencil, Loader2, AlertCircle, Lock, Headset, RefreshCw, Check, X } from "@/components/icons";
+import { RotateCcw, Sparkles, Wrench, LayoutGrid, Pencil, Loader2, AlertCircle, Lock, Headset, RefreshCw, Check, X } from "@/components/icons";
 import { assistantName, hostOf, pathOf, sourceKind } from "./shared";
 import { askAssistant, ProvaError, type ProvaErrorKind, type ProvaReply } from "./prova-client";
 import { ProvaComponentPreview, widgetCard } from "./prova-components";
@@ -214,7 +215,7 @@ export function ProvaPage() {
     <div className="as-prova">
       <PageHead
         title={interpolate(t("assistant.prova.title"), { name })}
-        help={t("assistant.prova.subtitle")}
+        help={interpolate(t("assistant.prova.help"), { name })}
         actions={
           <Button variant="secondary" onClick={restart} disabled={turns.length === 0}>
             <RotateCcw className="size-4" />
@@ -247,7 +248,6 @@ export function ProvaPage() {
                 />
               ) : turns.length === 0 ? (
                 <div className="flex flex-col gap-3">
-                  <p className="text-[length:var(--ar-fs-sm)] text-ink-2">{interpolate(t("assistant.prova.emptyBody"), { name })}</p>
                   {starters.length > 0 && (
                     <div className="as-suggestions" aria-label={t("assistant.prova.suggestions")} role="group">
                       {starters.map((q) => (
@@ -396,7 +396,6 @@ export function ProvaPage() {
                     turn={current}
                     name={name}
                     canWriteFaq={canWriteFaq}
-                    onUnlock={() => navigate("impostazioni/piano")}
                     onFix={fixAnswer}
                   />
                 ) : (
@@ -468,10 +467,6 @@ export function ProvaPage() {
               {interpolate(t("assistant.prova.waitForAnswer"), { name })}
             </p>
           )}
-          <div className="as-note">
-            <ShieldCheck aria-hidden="true" />
-            <p>{t("assistant.prova.disclosure")}</p>
-          </div>
         </>
       )}
     </div>
@@ -483,13 +478,11 @@ function Trace({
   name,
   canWriteFaq,
   onFix,
-  onUnlock,
 }: {
   turn: Turn | null;
   name: string;
   canWriteFaq: boolean;
   onFix: (question: string) => void;
-  onUnlock: () => void;
 }) {
   const { t, settings } = useApp();
   const configuredName = assistantName(settings, "");
@@ -507,7 +500,7 @@ function Trace({
   }, [turn]);
 
   if (!turn) {
-    return <p className="text-[length:var(--ar-fs-sm)] text-ink-3">{interpolate(t("assistant.prova.traceEmpty"), { name })}</p>;
+    return <p className="text-[length:var(--ar-fs-sm)] text-ink-3">{t("assistant.prova.traceNone")}</p>;
   }
   if (turn.pending) {
     return (
@@ -637,12 +630,7 @@ function Trace({
         </div>
       ) : (
         // A plan note stays in sight.
-        <div className="flex flex-col gap-2">
-          <p className="text-[length:var(--ar-fs-sm)] text-ink-2">{t("assistant.prova.fixLocked")}</p>
-          <Button variant="secondary" size="sm" className="self-start" onClick={onUnlock}>
-            {t("assistant.gaps.unlock")}
-          </Button>
-        </div>
+        <PlanLock plan="business" text={t("planLock.fixAnswer")} testId="prova-fix-lock" />
       )}
     </div>
   );

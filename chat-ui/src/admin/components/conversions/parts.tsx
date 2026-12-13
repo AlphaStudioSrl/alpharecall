@@ -19,6 +19,7 @@ import { errorText } from "@/admin/lib/api";
 import { formatNumber } from "@/admin/lib/format";
 import { RefreshCw } from "@/components/icons";
 import { columnFor, kindInfo, statusTone, type Column, type RequestItem, type RequestKind, statusOptions } from "./request-model";
+import { appointmentLabel, appointmentTone } from "./agenda-logic";
 
 type T = (key: string) => string;
 
@@ -47,20 +48,28 @@ export function columnLabel(column: Column, t: T): string {
  * booking is done without having happened, and an escalation that could not
  * be delivered needs someone: both keep their own word.
  */
-export function stageLabel(kind: RequestKind, status: string, t: T): string {
+export function stageLabel(kind: RequestKind, status: string, t: T, when?: Date | null): string {
+  // A booking speaks Agenda's words (owner's pick 5): Da confermare, Confermato, Svolto ...
+  if (kind === "appointment") return appointmentLabel(status, isOver(when), t);
   const column = columnFor(kind, status);
   if (!column || ownWord(kind, status)) return statusLabel(t, status);
   return t(`conversions.board.stage.${column}`);
 }
 
 function ownWord(kind: RequestKind, status: string): boolean {
-  return (kind === "appointment" && status === "cancelled") || (kind === "escalation" && status === "failed");
+  return kind === "escalation" && status === "failed";
+}
+
+/** A booking whose time is over (unknown: not over). */
+function isOver(when: Date | null | undefined): boolean {
+  return !!when && when.getTime() < Date.now();
 }
 
 const STAGE_TONE: Record<Column, Tone> = { new: "warn", doing: "info", done: "accent" };
 
 /** The colour that goes with stageLabel: one per stage, red for the own words. */
-export function stageTone(kind: RequestKind, status: string): Tone {
+export function stageTone(kind: RequestKind, status: string, when?: Date | null): Tone {
+  if (kind === "appointment") return appointmentTone(status, isOver(when));
   const column = columnFor(kind, status);
   if (!column) return statusTone(status);
   return ownWord(kind, status) ? "red" : STAGE_TONE[column];
@@ -87,9 +96,8 @@ export function StatusMenu({ item, t, onSet, trigger, align = "end" }: {
         <DropdownMenuRadioGroup value={item.status} onValueChange={(status) => status !== item.status && onSet(item, status)}>
           {options.map((o) => (
             <DropdownMenuRadioItem key={o.status} value={o.status} className="a3-menu-item">
-              <span>{columnLabel(o.column, t)}</span>
-              {/* Only where two statuses share a column (a booking done or cancelled). */}
-              {options.some((other) => other !== o && other.column === o.column) && <small>{statusLabel(t, o.status)}</small>}
+              {/* A booking moves between Agenda's states, not the board's columns. */}
+              <span>{item.kind === "appointment" ? stageLabel(item.kind, o.status, t, item.when) : columnLabel(o.column, t)}</span>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

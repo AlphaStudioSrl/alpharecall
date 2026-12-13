@@ -189,7 +189,7 @@ function SheetBody({ item, t, botName, onClose, onSetStatus, onDelete }: {
     <>
       <div className="a3-sheet-top">
         <KindTag kind={item.kind} t={t} />
-        <Status tone={stageTone(item.kind, item.status)}>{stageLabel(item.kind, item.status, t)}</Status>
+        <Status tone={stageTone(item.kind, item.status, item.when)}>{stageLabel(item.kind, item.status, t, item.when)}</Status>
         <span className="a3-sp" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -250,7 +250,7 @@ function SheetBody({ item, t, botName, onClose, onSetStatus, onDelete }: {
               aria-label={t("labels.status")}
               value={item.status}
               onValueChange={(status) => status !== item.status && onSetStatus(item, status)}
-              options={options.map((o) => ({ value: o.status, label: stageLabel(item.kind, o.status, t) }))}
+              options={options.map((o) => ({ value: o.status, label: stageLabel(item.kind, o.status, t, item.when) }))}
             />
           </div>
         ) : item.kind === "lead" ? (

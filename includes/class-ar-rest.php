@@ -4590,7 +4590,8 @@ class AlphaRecall_Rest
      */
     public function wc_validate_coupon(WP_REST_Request $request): WP_REST_Response
     {
-        if (!AlphaRecall_WooCommerce::get_instance()->is_feature_enabled("coupon_validation")) {
+        // The store connected and "Verifica coupon" on in Addestramento > Strumenti.
+        if (!AlphaRecall_WooCommerce::get_instance()->ability_enabled("coupon_check")) {
             return new WP_REST_Response(["valid" => false, "message" => "Coupon validation is disabled."], 404);
         }
         if (!class_exists("WooCommerce")) {

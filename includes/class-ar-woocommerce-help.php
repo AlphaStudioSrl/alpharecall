@@ -28,13 +28,17 @@ class AlphaRecall_WooCommerce_Help
     /** Shipping methods whose cost WooCommerce itself defines and this code can work out. */
     private const COMPUTED_METHODS = ["flat_rate", "free_shipping", "local_pickup"];
 
-    private static function available(): bool
+    /** The store connected, and the tool not switched off in Addestramento > Strumenti. */
+    private static function available(string $tool): bool
     {
         if (!class_exists("WooCommerce") || !function_exists("wc_get_product")) {
             return false;
         }
         $config = get_option("alpharecall_woocommerce", []);
-        return is_array($config) && !empty($config["enabled"]);
+        if (!is_array($config) || empty($config["enabled"])) {
+            return false;
+        }
+        return !class_exists("AlphaRecall_WooCommerce") || AlphaRecall_WooCommerce::tool_switched_on($tool);
     }
 
     private static function unavailable(): WP_Error
@@ -211,7 +215,7 @@ class AlphaRecall_WooCommerce_Help
     /** Variants, stock and prices of up to three products. */
     public static function product_details(array $input): array|WP_Error
     {
-        if (!self::available()) {
+        if (!self::available("product_details")) {
             return self::unavailable();
         }
         $ids = $input["product_ids"] ?? [];
@@ -388,7 +392,7 @@ class AlphaRecall_WooCommerce_Help
      */
     public static function shipping_quote(array $input): array|WP_Error
     {
-        if (!self::available() || !class_exists("WC_Shipping_Zones")) {
+        if (!self::available("shipping_quote") || !class_exists("WC_Shipping_Zones")) {
             return self::unavailable();
         }
         if (!wc_shipping_enabled()) {

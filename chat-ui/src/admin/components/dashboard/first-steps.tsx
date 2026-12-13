@@ -22,7 +22,7 @@ const TARGETS: Partial<Record<FirstRowKey, { to: string; intent?: string }>> = {
   business: { to: "assistente/dati" },
   prova: { to: "assistente/prova" },
   widget: { to: "widget/widget" },
-  notifications: { to: "impostazioni/avanzate" },
+  notifications: { to: "impostazioni/team" },
   requests: { to: "richieste/elenco" },
   stats: { to: "statistiche/statistiche" },
 };
@@ -91,11 +91,17 @@ export function FirstSteps({ rows, assistant, email, placement = "before" }: {
               {group.rows.map((row) => {
                 const todo = (row.key === "read" || row.key === "configured") && !row.done;
                 const title = text(todo ? `${row.key}.todoTitle` : `${row.key}.title`);
-                const detail = todo
-                  ? text(`${row.key}.todoDetail`)
-                  : row.key === "notifications" && !email
-                    ? text("notifications.detailNone")
-                    : text(`${row.key}.detail`);
+                // One line under a title only on the group's next step, or where it
+                // says what is set (the alerts' address); the why is behind "?".
+                const next = group.rows.find((r) => !r.done)?.key === row.key;
+                const showsSetting = row.key === "notifications" && Boolean(email);
+                const detail = !next && !showsSetting
+                  ? null
+                  : todo
+                    ? text(`${row.key}.todoDetail`)
+                    : row.key === "notifications" && !email
+                      ? text("notifications.detailNone")
+                      : text(`${row.key}.detail`);
                 const target = TARGETS[row.key];
                 return (
                   <li key={row.key} className={cn("ar-first-row", row.done && "is-done", row.waiting && "is-waiting")}>
@@ -106,7 +112,7 @@ export function FirstSteps({ rows, assistant, email, placement = "before" }: {
                         <span className="sr-only">{row.done ? t("firstSteps.doneLabel") : t("firstSteps.todoLabel")}</span>
                         <HelpTooltip text={text(`${row.key}.help`)} label={title} />
                       </span>
-                      <small>{detail}</small>
+                      {detail && <small>{detail}</small>}
                     </div>
                     {!row.done && target && (
                       <Button asChild size="sm" variant="secondary" className="ar-first-act">

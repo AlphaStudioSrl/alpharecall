@@ -64,6 +64,8 @@ import {
 import { SupportTeamSection } from "./support-team-section";
 import { LegacyAccessSection } from "./legacy-access-section";
 import { TeamScaleSection } from "@/admin/components/team/team-scale-section";
+import { TeamHandoffGroup } from "./team-handoff";
+import { SaveNote } from "@/admin/lib/save-note";
 import "./impostazioni.css";
 
 type WpUser = { id: number; name: string; email: string; avatar_url: string; linked_profile_id: number };
@@ -259,12 +261,17 @@ export function TeamSection() {
       <PageHead
         title={t("nav.leaves.impostazioni.team")}
         subtitle={subtitle}
-        actions={canInvite ? (
-          <Button onClick={() => setInviteOpen(true)}>
-            <Plus className="size-4" />
-            {t("team.page.invite")}
-          </Button>
-        ) : undefined}
+        actions={(
+          <>
+            <SaveNote />
+            {canInvite && (
+              <Button onClick={() => setInviteOpen(true)}>
+                <Plus className="size-4" />
+                {t("team.page.invite")}
+              </Button>
+            )}
+          </>
+        )}
       />
 
       {/* Error banner (profiles) */}
@@ -276,6 +283,9 @@ export function TeamSection() {
         </div>
       )}
 
+      {/* ─── When a visitor asks for a person (owner pick 9: first on the page) ─── */}
+      {isAdmin && <TeamHandoffGroup />}
+
       {/* ─── Team di supporto: the only role this page grants ─── */}
       {isAdmin && <SupportTeamSection addOpen={inviteOpen} onAddOpenChange={setInviteOpen} onCountChange={setMemberCount} />}
 
@@ -286,7 +296,7 @@ export function TeamSection() {
       <TeamScaleSection />
 
       {/* ─── Operator profiles: how the team appears in the chat ─── */}
-      <Group label={t("team.page.profilesGroup")}>
+      <Group label={t("team.page.profilesGroup")} state={interpolate(t(profiles.length === 1 ? "team.page.profilesStateOne" : "team.page.profilesStateMany"), { n: profiles.length })}>
         <Row
           leading={profiles.length > 0 ? <AvatarStack people={profiles.map((p) => ({ name: p.name, src: p.avatar_url }))} max={4} /> : undefined}
           label={loading && profiles.length === 0 ? t("messages.loading") : profileSummary}

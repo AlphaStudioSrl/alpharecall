@@ -286,7 +286,8 @@ export function PersonaFields({ tenant, updateTenant: updateTenantDraft, updateC
                 <span className="we-style-text">
                   <b>{t(`persona.${preset.key}`)}</b>
                   <span className="we-style-desc">{t(`persona.${preset.key}Desc`)}</span>
-                  <span className="we-style-quote">"{t(`assistant.carattere.example.${preset.key}`)}"</span>
+                  {/* The example reply only under the chosen style: long text only on the item that is open. */}
+                  {on && <span className="we-style-quote">"{t(`assistant.carattere.example.${preset.key}`)}"</span>}
                 </span>
               </button>
             );

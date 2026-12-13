@@ -53,7 +53,7 @@
 #alpharecall-admin-app .ar-replies-foot > span { flex: 1; min-width: 0; }
 #alpharecall-admin-app .ar-composer .ar-replies-btn { flex: none; width: 30px; height: 30px; border-radius: 9px; }
 #alpharecall-admin-app .ar-composer .ar-replies-btn[aria-expanded="true"] { background: hsl(var(--ar-control)); color: var(--ar-ink); }
-#alpharecall-admin-app .ar-composer .ars-upsell.ar-tools-upsell { background: var(--ar-fill); padding: 14px 16px; border-radius: 12px; }
+#alpharecall-admin-app .ar-composer .ark-lock.ar-tools-upsell { border-radius: 12px; }
 
 /* ─── A conversation's tags, under its head ─── */
 #alpharecall-admin-app .ar-tags {

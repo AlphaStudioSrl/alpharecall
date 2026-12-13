@@ -55,6 +55,7 @@ import { getConfig } from "@/admin/lib/config";
 import { formatNumber, formatRelativeTime } from "@/admin/lib/format";
 import { interpolate, named, plural } from "@/admin/lib/i18n";
 import { NavLink, useNavIntent } from "@/admin/lib/nav-context";
+import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { Bones } from "@/admin/components/shared/bones";
 import {
   BULK_COL,
@@ -90,7 +91,7 @@ import {
 } from "@/admin/components/shared/kit";
 import { ScrollRow } from "@/admin/components/shared/scroll-row";
 import { Ring, Tile, assistantName, hostOf, pathOf, sourceKind, wpPostId, type SourceKind } from "@/admin/components/assistant/shared";
-import { UnansweredQuestions } from "@/admin/components/assistant/unanswered-questions";
+import { UnansweredLink } from "@/admin/components/assistant/unanswered-questions";
 import { BusinessInfoSection } from "./business-info-section";
 import { SyncErrorNotice } from "./sync-error-details";
 
@@ -560,10 +561,7 @@ export function PlanUsage({ stats, leftOut = 0 }: { stats: PdfStats | null; left
         ) : (
           // Every current tier ships PDF import; this only renders if a future
           // plan sets pdf_cap_mb to 0 again (that is the switch, not a flag).
-          <p className="flex items-center gap-2 text-xs text-ink-2">
-            <Lock className="size-3.5 text-tone-warn" />
-            {t("assistant.contenuti.pdfLocked")}
-          </p>
+          <PlanLock plan="business" text={t("planLock.files")} />
         )}
       </div>
     </div>
@@ -649,7 +647,7 @@ function latestUpload(docs: IndexedDocument[]): string | null {
 }
 
 function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
-  const { t, settings, updateSettings, licenseTier } = useApp();
+  const { t, settings, updateSettings } = useApp();
   const ingestion = useIngestion();
   const { documents, loading: docsLoading, remove, removeMany, refresh } = useDocuments();
   const { bumpIngestion } = useBackgroundJobs();
@@ -1031,8 +1029,8 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
       </div>
       )}
 
-      {/* Needs the router (Scrivi risposta opens the FAQ page), so only when routed. */}
-      {routed && <UnansweredQuestions canWrite={licenseTier === "business" || licenseTier === "enterprise"} />}
+      {/* Answered in Domande frequenti (owner's pick 14): here the count and the way there, only when routed. */}
+      {routed && <UnansweredLink />}
 
       <SyncProgress status={ingestion.status} currentRun={ingestion.currentRun ?? null} error={ingestion.error ?? null} />
 

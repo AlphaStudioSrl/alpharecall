@@ -61,6 +61,8 @@ export function planAdvantage(t: T, input: {
   currentInterval: string | null | undefined;
   plans: AdvantagePlan[];
   lang?: string;
+  /** Replies the month will use at the current pace (projectedReplies); null or absent when unknown. */
+  projected?: number | null;
 }): string {
   const { current, target, interval, plans, lang } = input;
   if (!current || target === "free") return "";
@@ -82,16 +84,31 @@ export function planAdvantage(t: T, input: {
     const now = (find(plans, current, "month") ?? find(plans, current, "year"))?.messages ?? 0;
     const ratio = now > 0 ? shown.messages / now : 0;
     if (ratio <= 1) return "";
+    // The month's use is past what the plan in use includes: that is the reason to move, said plainly.
+    if (input.projected != null && input.projected > now) {
+      return fill(t("planPage.advantage.outgrown"), { now: number(now, lang), replies: number(shown.messages, lang) });
+    }
     return fill(t("planPage.advantage.timesReplies"), { times: number(ratio, lang, Number.isInteger(ratio) ? 0 : 1) });
   }
 
-  // A smaller plan: what it saves, only when both prices are for the same period.
-  const currentInterval: Interval = isYear(input.currentInterval) ? "year" : "month";
-  const paying = find(plans, current, currentInterval);
-  const target_ = find(plans, target, interval);
-  if (!paying || !target_ || currentInterval !== interval) return "";
-  const less = cents(paying) - cents(target_);
-  if (less <= 0) return "";
-  return fill(t(interval === "year" ? "planPage.advantage.lessPerYear" : "planPage.advantage.lessPerMonth"),
-    { amount: money(less, target_.currency, lang) });
+  // A smaller plan is never sold as a saving (owner 2026-12-13): it is enough for the month's use, or it is not.
+  const projected = input.projected;
+  if (projected == null || !(shown.messages > 0)) return "";
+  return fill(t(projected > shown.messages ? "planPage.advantage.tooSmall" : "planPage.advantage.enough"),
+    { n: number(projected, lang), limit: number(shown.messages, lang) });
+}
+
+/**
+ * The replies the month will have used at its end, at the pace so far (the paid allowance is a UTC calendar
+ * month, app.main._monthly_window). Null when there is nothing to project: the trial's allowance is for its
+ * whole life, and an unused month has no pace.
+ */
+export function projectedReplies(input: { used: number; lifetime: boolean; now?: Date }): number | null {
+  if (input.lifetime || !(input.used > 0)) return null;
+  const now = input.now ?? new Date();
+  const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  const dayMs = 86_400_000;
+  const elapsed = Math.max(0.5, (now.getTime() - start) / dayMs);
+  return Math.round((input.used / elapsed) * ((end - start) / dayMs));
 }

@@ -1,0 +1,25 @@
+/* PlanLock (plan-lock.tsx): one line and the plan's button, on the soft fill. No tile behind the icon. */
+#alpharecall-admin-app .ark-lock {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 14px;
+  background: var(--ar-fill);
+  min-width: 0;
+}
+#alpharecall-admin-app .ark-lock-icon { width: 16px; height: 16px; flex: none; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ark-lock-text {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  color: var(--ar-ink-2);
+  font-size: var(--ar-fs-md);
+  line-height: 1.45;
+}
+#alpharecall-admin-app .ark-lock-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+
+/* Impostazioni > Piano: the plan a lock asked for (?plan=<tier>) stands out like the current one. */
+#alpharecall-admin-app .ars-plan[data-selected="true"] { background: var(--ar-panel); box-shadow: none; }
+#alpharecall-admin-app .ars-plan[data-selected="true"] + .ars-plan { box-shadow: none; }

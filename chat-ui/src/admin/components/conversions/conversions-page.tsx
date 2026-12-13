@@ -265,8 +265,8 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
       return;
     }
     link.done = true;
-    if (found) setOpenKey(found.key);
     clearParams(["item"]);
+    if (found) openRequest(found);
     // `items` is read once the list has loaded; a later change must not reopen anything.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, itemParam, visit]);
@@ -306,7 +306,12 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
     }
   }, [t]);
 
-  const openRequest = useCallback((item: RequestItem) => setOpenKey(item.key), []);
+  // A booking opens in Agenda, its home (owner's pick 5); the other requests in the sheet.
+  const { navigate } = useView();
+  const openRequest = useCallback((item: RequestItem) => {
+    if (item.kind === "appointment") navigate("richieste/agenda", { params: { item: String(item.id) } });
+    else setOpenKey(item.key);
+  }, [navigate]);
 
   // The support role changes a request's status; deleting stays with admins
   // (as the REST routes do), for every kind, feedback and escalations included.

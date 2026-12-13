@@ -16,10 +16,8 @@ import {
   CheckCircle2,
   GripVertical,
   Pencil,
-  Lock,
-  ArrowRight,
-  ChevronDown,
-  Wand2,
+  ArrowLeft,
+  MoreHorizontal,
   Globe,
   Check,
   Eye,
@@ -27,7 +25,8 @@ import {
 } from "@/components/icons";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
-import { useNav, useNavIntent, useNavigate, useNavBadge, useView } from "@/admin/lib/nav-context";
+import { useNav, useNavIntent, useNavBadge, useView } from "@/admin/lib/nav-context";
+import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { filteredOnly, gapKey as questionKey, useKnowledgeGaps, type KnowledgeGap } from "@/admin/components/assistant/use-knowledge-gaps";
 import { gapMeta } from "@/admin/components/assistant/unanswered-questions";
 import { faqErrorText } from "./faq-errors";
@@ -36,8 +35,8 @@ import { useHelpdesk, type HelpdeskItem } from "@/admin/hooks/use-helpdesk";
 import { useBackgroundJobs } from "@/admin/hooks/use-background-jobs";
 import { InlineSelect } from "@/admin/components/shared/inline-select";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
-import { PageHead, Chips, SearchField, IconButton, Tag, Toggle, Empty } from "@/admin/components/shared/kit";
-import { ScrollRow } from "@/admin/components/shared/scroll-row";
+import { PageHead, Segmented, SearchField, IconButton, Tag, Toggle, Empty } from "@/admin/components/shared/kit";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { assistantName } from "@/admin/components/assistant/shared";
 import { interpolate, named, plural } from "@/admin/lib/i18n";
 import { formatNumber } from "@/admin/lib/format";
@@ -71,7 +70,6 @@ import {
   BulkButton,
   HeaderCheck,
   RowCheck,
-  SelectAllBanner,
   bulkError,
   bulkToast,
   selectedText,
@@ -178,29 +176,24 @@ export function findDuplicateFaq(items: HelpdeskItem[], question: string, except
   return items.find((item) => item.id !== exceptId && normalizeQuestion(item.question) === key) ?? null;
 }
 
-/* ─── One FAQ in the grouped accordion ─── */
+/* ─── One question in the list: a single line, the question only ─── */
 
-function SortableFaqItem({
+function FaqRow({
   item,
-  open,
-  onOpenChange,
-  onEdit,
-  onToggle,
-  onRemove,
+  current,
+  onPick,
   sortable,
   selected,
   onSelect,
 }: {
   item: HelpdeskItem;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onEdit: () => void;
-  onToggle: (enabled: boolean) => void;
-  onRemove: () => void;
+  /** The one shown in the right pane. */
+  current: boolean;
+  onPick: () => void;
   sortable: boolean;
-  /** Bulk actions: the row's checkbox (style a). */
-  selected?: boolean;
-  onSelect?: () => void;
+  /** Bulk actions: the row's checkbox. */
+  selected: boolean;
+  onSelect: () => void;
 }) {
   const { t } = useApp();
   const {
@@ -219,285 +212,40 @@ function SortableFaqItem({
     opacity: isDragging ? 0.5 : 1,
   };
   const isEnabled = item.enabled !== false;
-  const bodyId = `as-faq-${item.id}`;
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className={cn("as-faq-item", !isEnabled && "as-faq-off", onSelect && "ar-bulk-row", selected && "ar-bulk-on")}
+      className={cn("as-fq-row ar-bulk-row", current && "as-fq-on", !isEnabled && "as-fq-off", selected && "ar-bulk-on")}
       data-dragging={isDragging || undefined}
     >
-      <div className="as-faq-head">
-        {sortable ? (
-          <button
-            type="button"
-            className="as-faq-grip"
-            aria-label={`${t("assistant.faq.reorder")}: ${item.question}`}
-            {...attributes}
-            {...listeners}
-          >
-            <GripVertical aria-hidden="true" />
-          </button>
-        ) : (
-          <span className="as-faq-grip" aria-hidden="true" style={{ cursor: "default", opacity: 0 }} />
-        )}
-        {onSelect && (
-          <RowCheck checked={!!selected} onToggle={onSelect} label={interpolate(t("bulk.selectRow"), { name: item.question })} />
-        )}
+      <span className="as-fq-lead">
+        {item.source === "generated" && <i className="as-fq-dot" aria-hidden="true" />}
+        <RowCheck checked={selected} onToggle={onSelect} label={interpolate(t("bulk.selectRow"), { name: item.question })} />
+      </span>
+      <button type="button" className="as-fq-pick" aria-current={current ? "true" : undefined} onClick={onPick}>
+        {item.question}
+      </button>
+      {!isEnabled && <Tag tone="mute">{t("assistant.faq.off")}</Tag>}
+      {sortable && (
         <button
           type="button"
-          className="as-faq-toggle"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => onOpenChange(!open)}
+          className="as-fq-grip"
+          aria-label={`${t("assistant.faq.reorder")}: ${item.question}`}
+          {...attributes}
+          {...listeners}
         >
-          <span>
-            <b>{item.question}</b>
-            {!open && <small>{item.answer}</small>}
-          </span>
-          {!isEnabled && <Tag tone="mute">{t("assistant.faq.off")}</Tag>}
-          <ChevronDown aria-hidden="true" />
+          <GripVertical aria-hidden="true" />
         </button>
-      </div>
-      {open && (
-        <div id={bodyId} className="as-faq-body">
-          <p className="as-faq-answer">{item.answer}</p>
-          <div className="as-faq-controls">
-            <label className="flex items-center gap-2 text-[length:var(--ar-fs-sm)] text-ink-2">
-              <Toggle checked={isEnabled} aria-label={item.question} onCheckedChange={onToggle} />
-              {isEnabled ? t("assistant.faq.onLabel") : t("assistant.faq.offLabel")}
-            </label>
-            <span className="as-spacer" />
-            <Button type="button" variant="secondary" size="sm" onClick={onEdit}>
-              <Pencil className="size-3.5" />
-              {t("common.edit")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-tone-red"
-              onClick={onRemove}
-              aria-label={`${t("buttons.delete")}: ${item.question}`}
-            >
-              <Trash2 className="size-3.5" />
-              {t("buttons.delete")}
-            </Button>
-          </div>
-        </div>
       )}
     </div>
   );
 }
 
-/* ─── Answers the assistant drafted, waiting for a review ─── */
-
-type Suggestion = { kind: "draft"; item: HelpdeskItem } | { kind: "gap"; gap: KnowledgeGap };
-
-function Suggestions({
-  drafts,
-  gaps,
-  name,
-  generating,
-  onGenerate,
-  onApprove,
-  onEdit,
-  onDiscard,
-  onWriteGap,
-  onDismissGap,
-  busyId,
-  onBulkDrafts,
-  clearNonce,
-  onSelectStart,
-}: {
-  /** Bumped when the FAQ list starts a selection: one bar at a time. */
-  clearNonce: number;
-  /** A draft was ticked: the FAQ list drops its selection. */
-  onSelectStart: () => void;
-  /** Bulk Approva / Scarta of the drafted answers (the ids picked). */
-  onBulkDrafts: (action: "approve" | "delete", ids: Array<number | string>) => Promise<Array<number | string>>;
-  drafts: HelpdeskItem[];
-  /** Questions the assistant could not answer: they need an answer written. */
-  gaps: KnowledgeGap[];
-  name: string;
-  generating: boolean;
-  onGenerate: () => void;
-  onApprove: (item: HelpdeskItem) => void;
-  onEdit: (item: HelpdeskItem) => void;
-  onDiscard: (item: HelpdeskItem) => void;
-  onWriteGap: (gap: KnowledgeGap) => void;
-  onDismissGap: (gap: KnowledgeGap) => void;
-  busyId: number | string | null;
-}) {
-  const { t } = useApp();
-  const [showAll, setShowAll] = useState(false);
-  const all: Suggestion[] = [
-    ...drafts.map((item) => ({ kind: "draft" as const, item })),
-    ...gaps.map((gap) => ({ kind: "gap" as const, gap })),
-  ];
-  // The preview keeps one unanswered question in view next to the drafts.
-  const preview = drafts.length >= 3 && gaps.length ? [...all.slice(0, 2), all[drafts.length]] : all.slice(0, 3);
-  const shown = showAll ? all : preview;
-
-  /* ----- Bulk Approva / Scarta of the drafts (shared/bulk-select.tsx, style a) ----- */
-  const shownDraftKeys = useMemo(
-    () => shown.flatMap((e) => (e.kind === "draft" ? [String(e.item.id)] : [])),
-    [shown]
-  );
-  const draftSel = useBulkSelection(shownDraftKeys, drafts.length, "drafts");
-  const clearDrafts = draftSel.clear;
-  useEffect(() => {
-    if (clearNonce) clearDrafts();
-  }, [clearNonce, clearDrafts]);
-  const draftsSelecting = draftSel.count > 0;
-  useEffect(() => {
-    if (draftsSelecting) onSelectStart();
-  }, [draftsSelecting]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
-  const pickedDrafts = () => (draftSel.allMatching ? drafts : drafts.filter((d) => draftSel.isSelected(String(d.id))));
-  const runDrafts = async (action: "approve" | "delete") => {
-    const ids = pickedDrafts().map((d) => d.id);
-    if (!ids.length) return;
-    setBulkBusy(true);
-    try {
-      const failed = await onBulkDrafts(action, ids);
-      if (failed.length) draftSel.selectOnly(new Set(failed.map(String)));
-      else draftSel.clear();
-    } finally {
-      setBulkBusy(false);
-    }
-  };
-  const askDiscard = () => {
-    const n = pickedDrafts().length;
-    setConfirm({
-      title: interpolate(t(n === 1 ? "bulk.drafts.discardTitleOne" : "bulk.drafts.discardTitle"), { n: formatNumber(n) }),
-      description: t("bulk.cannotUndo"),
-      confirmLabel: t("bulk.drafts.discard"),
-      failed: t("bulk.failed"),
-      run: () => runDrafts("delete"),
-    });
-  };
-
-  if (!all.length) {
-    return (
-      <section className="as-suggest" aria-labelledby="as-suggest-title">
-        <div className="as-suggest-head">
-          <Wand2 aria-hidden="true" />
-          <LabelWithHelp help={t("assistant.faq.emptySuggestBody")} label={interpolate(t("assistant.faq.emptySuggestTitle"), { name })}>
-            <h2 id="as-suggest-title" className="font-semibold">{interpolate(t("assistant.faq.emptySuggestTitle"), { name })}</h2>
-          </LabelWithHelp>
-          <span className="as-spacer" />
-          <Button variant="secondary" size="sm" onClick={onGenerate} disabled={generating}>
-            {generating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-            {generating ? t("helpdesk.generating") : t("assistant.faq.prepare")}
-          </Button>
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section className="as-suggest" aria-labelledby="as-suggest-title">
-      {/* The words wrap; the buttons keep the title's line. */}
-      <div className="as-suggest-head as-suggest-head-split">
-        <Wand2 aria-hidden="true" />
-        <div className="as-suggest-words">
-          <h2 id="as-suggest-title" className="font-semibold">
-            {drafts.length > 0
-              ? interpolate(t(drafts.length === 1 ? "assistant.faq.suggestTitleOne" : "assistant.faq.suggestTitle"), { name, n: drafts.length })
-              : interpolate(t(gaps.length === 1 ? "assistant.gaps.faqTitleOne" : "assistant.gaps.faqTitle"), { n: gaps.length })}
-          </h2>
-          <span className="as-muted as-small">
-            {drafts.length > 0
-              ? `${t("assistant.faq.suggestBody")}${gaps.length ? ` ${interpolate(t(gaps.length === 1 ? "assistant.gaps.plusOne" : "assistant.gaps.plus"), { n: gaps.length })}` : ""}`
-              : interpolate(t("assistant.gaps.faqBody"), { name })}
-          </span>
-        </div>
-        <div className="as-suggest-actions">
-          <Button variant="ghost" size="sm" onClick={onGenerate} disabled={generating}>
-            {generating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-            {generating ? t("helpdesk.generating") : t(drafts.length ? "assistant.faq.prepareMore" : "assistant.faq.prepare")}
-          </Button>
-          {all.length > 3 && (
-            <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
-              {showAll ? t("assistant.faq.showFewer") : interpolate(t("assistant.faq.showAll"), { n: all.length })}
-            </Button>
-          )}
-        </div>
-      </div>
-      <div className="as-grid3">
-        {shown.map((entry) => entry.kind === "gap" ? (
-          <article key={`gap-${entry.gap.key}`} className="as-draft as-draft-gap" aria-label={entry.gap.question}>
-            <b className="as-draft-q">{entry.gap.question}</b>
-            <p className="as-draft-a">{interpolate(t("assistant.gaps.cardBody"), { name })}</p>
-            <span className="flex flex-wrap items-center gap-2">
-              <Tag tone="warn">{t("assistant.gaps.needsAnswer")}</Tag>
-              <span className="as-faint text-xs">{gapMeta(t, entry.gap)}</span>
-            </span>
-            <div className="as-draft-actions">
-              <Button size="sm" className="as-btn-sm" onClick={() => onWriteGap(entry.gap)}>
-                <Pencil className="size-3.5" />
-                {t("assistant.gaps.writeShort")}
-              </Button>
-              <span className="as-spacer" />
-              <IconButton icon={X} size="sm" label={`${t("assistant.gaps.dismiss")}: ${entry.gap.question}`} onClick={() => onDismissGap(entry.gap)} />
-            </div>
-          </article>
-        ) : (() => { const item = entry.item; return (
-          <article key={item.id} className={cn("as-draft ar-bulk-row", draftSel.isSelected(String(item.id)) && "ar-bulk-on")} aria-label={item.question}>
-            <span className="as-draft-top">
-              <b className="as-draft-q">{item.question}</b>
-              <RowCheck
-                checked={draftSel.isSelected(String(item.id))}
-                onToggle={() => draftSel.toggle(String(item.id))}
-                label={interpolate(t("bulk.selectRow"), { name: item.question })}
-              />
-            </span>
-            <p className="as-draft-a">{item.answer}</p>
-            <span className="as-src self-start"><Globe aria-hidden="true" /><span>{t("assistant.faq.fromSite")}</span></span>
-            <div className="as-draft-actions">
-              <Button size="sm" className="as-btn-sm" onClick={() => onApprove(item)} disabled={busyId === item.id}>
-                {busyId === item.id ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
-                {t("assistant.faq.approve")}
-              </Button>
-              <Button size="sm" variant="secondary" className="as-btn-sm" onClick={() => onEdit(item)}>
-                {t("common.edit")}
-              </Button>
-              <span className="as-spacer" />
-              <IconButton icon={X} size="sm" label={`${t("assistant.faq.discard")}: ${item.question}`} onClick={() => onDiscard(item)} />
-            </div>
-          </article>
-        ); })())}
-      </div>
-      {drafts.length > 1 && (
-        <SelectAllBanner
-          selection={draftSel}
-          className="mt-3"
-          loadedText={interpolate(t("bulk.drafts.loaded"), { n: formatNumber(draftSel.loadedCount) })}
-          allText={interpolate(t("bulk.drafts.all"), { n: formatNumber(draftSel.total) })}
-          selectAllLabel={interpolate(t("bulk.drafts.selectAllN"), { n: formatNumber(draftSel.total) })}
-          clearLabel={t("bulk.clear")}
-        />
-      )}
-      <BulkBar
-        visible={draftSel.count > 0}
-        busy={bulkBusy}
-        countText={selectedText(t, "bulk.drafts", draftSel.count)}
-        onClear={draftSel.clear}
-        clearLabel={t("bulk.clear")}
-        actions={
-          <>
-            <BulkButton disabled={bulkBusy} onClick={() => void runDrafts("approve")} icon={<Check aria-hidden="true" />} label={t("bulk.drafts.approve")} />
-            <BulkButton danger disabled={bulkBusy} onClick={askDiscard} icon={<Trash2 aria-hidden="true" />} label={t("bulk.drafts.discard")} />
-          </>
-        }
-      />
-      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={t} />
-    </section>
-  );
-}
+/** What the list holds: a FAQ (a draft or an approved one) or a question nobody answered yet. */
+type Entry = { key: string; kind: "faq"; item: HelpdeskItem } | { key: string; kind: "gap"; gap: KnowledgeGap };
+const faqKey = (id: number | string) => `faq-${id}`;
 
 /** The page parameters of an "Aggiungi FAQ" link: the question and the knowledge gap it answers. */
 export const FAQ_LINK_PARAMS = ["q", "gap"] as const;
@@ -530,14 +278,12 @@ function FaqIntents({ onAdd }: { onAdd: (question?: string, gapKey?: string) => 
 
 /* ─── Main Page ─── */
 
-const GROUP_PREVIEW = 4;
+type Tab = "review" | "all";
 type Filter = number | "all" | "uncategorized";
 
 export function HelpdeskPage() {
   const { t, licenseTier, refreshLicenseTier, settings } = useApp();
-  const navigate = useNavigate();
   const hasHelpdeskAccess = licenseTier === "business" || licenseTier === "enterprise";
-  const [refreshing, setRefreshing] = useState(false);
   const name = assistantName(settings, t("assistant.common.fallbackName"));
 
   // Auto-refresh license on mount when locked: catches stale transient cache
@@ -599,8 +345,12 @@ export function HelpdeskPage() {
   const [importing, setImporting] = useState(false);
   const [activeFilter, setActiveFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const [openIds, setOpenIds] = useState<Set<number | string>>(new Set());
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  // The tab the owner chose; until then "Da controllare" while it has something.
+  const [tabPick, setTabPick] = useState<Tab | null>(null);
+  // The question in the right pane (an Entry key); none means the first of the list.
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  // A narrow page shows one pane: a picked question takes the list's place.
+  const [opened, setOpened] = useState(false);
   const [busyId, setBusyId] = useState<number | string | null>(null);
 
   // Drag state (dnd-kit)
@@ -638,8 +388,8 @@ export function HelpdeskPage() {
   // A question the safety filter refused every time never reached the
   // assistant: an FAQ would not answer it, so it is not proposed here.
   const openGaps = hasHelpdeskAccess && gapsAvailable ? gaps.filter((gap) => !filteredOnly(gap)) : [];
-  // The sidebar counts what the "Tutti" chip counts: every FAQ, drafted ones
-  // included (card zn0uu3d2vh8t). What is left to review is on the page.
+  // The sidebar counts what the "Tutte" tab counts: every FAQ, drafted ones
+  // included (card zn0uu3d2vh8t). What is left to review is the other tab.
   useNavBadge("assistente/faq", hasHelpdeskAccess && items.length ? items.length : null);
   // The gap a new FAQ answers; saved FAQs mark it resolved.
   const [pendingGap, setPendingGap] = useState<KnowledgeGap | null>(null);
@@ -647,16 +397,25 @@ export function HelpdeskPage() {
   // the gap being looked up from the question (Prova's "Correggi").
   const [gapNamed, setGapNamed] = useState(false);
 
+  const reviewTotal = drafts.length + openGaps.length;
+  const tab: Tab = tabPick ?? (reviewTotal > 0 ? "review" : "all");
+
   // Filter items
   const filteredItems = useMemo(() => {
-    let list = items;
+    let list = tab === "review" ? drafts : items;
     if (activeFilter === "uncategorized") list = list.filter((i) => i.category_id == null);
     else if (activeFilter !== "all") list = list.filter((i) => i.category_id === activeFilter);
     const q = query.trim().toLowerCase();
     if (q) list = list.filter((i) => `${i.question}\n${i.answer}`.toLowerCase().includes(q));
     return list;
-  }, [items, activeFilter, query]);
+  }, [items, drafts, tab, activeFilter, query]);
   const searching = query.trim().length > 0;
+  // Unanswered questions have no category: a category filter leaves them out.
+  const listedGaps = useMemo(() => {
+    if (tab !== "review" || activeFilter !== "all") return [];
+    const q = query.trim().toLowerCase();
+    return q ? openGaps.filter((gap) => gap.question.toLowerCase().includes(q)) : openGaps;
+  }, [tab, activeFilter, query, openGaps]);
 
   // Group filtered items by category_id
   const groupedItems = useMemo(() => {
@@ -697,24 +456,32 @@ export function HelpdeskPage() {
     return groups;
   }, [filteredItems, categoryMap, items, t]);
 
-  /* ----- Bulk actions on the FAQ list (shared/bulk-select.tsx, style a) ----- */
-  // The rows on screen (a folded group shows its first few); "all N" is every
-  // FAQ the chip and the search match.
-  const visibleFaqKeys = useMemo(
-    () => groupedItems.flatMap((g) => {
-      const expanded = searching || expandedGroups.has(g.key) || g.items.length <= GROUP_PREVIEW + 1;
-      return (expanded ? g.items : g.items.slice(0, GROUP_PREVIEW)).map((i) => String(i.id));
-    }),
-    [groupedItems, searching, expandedGroups]
+  // The list top to bottom, as the right pane's Precedente / Successiva walk it.
+  const entries = useMemo<Entry[]>(
+    () => [
+      ...groupedItems.flatMap((g) => g.items.map((item) => ({ key: faqKey(item.id), kind: "faq" as const, item }))),
+      ...listedGaps.map((gap) => ({ key: `gap-${gap.key}`, kind: "gap" as const, gap })),
+    ],
+    [groupedItems, listedGaps]
   );
-  const faqSel = useBulkSelection(visibleFaqKeys, filteredItems.length, `${activeFilter}|${query.trim()}`);
+  const currentIndex = Math.max(0, entries.findIndex((e) => e.key === selectedKey));
+  const current: Entry | null = entries[currentIndex] ?? null;
+  /** Shows a question in the right pane; `open` also brings the pane forward on a narrow page. */
+  const pick = (key: string | null, open = true) => {
+    setSelectedKey(key);
+    setTabPick(tab);
+    if (open && key) setOpened(true);
+  };
+  /** The question to show once this one has left the list: the next, else the one before. */
+  const neighbor = (key: string) => {
+    const at = entries.findIndex((e) => e.key === key);
+    return at < 0 ? selectedKey : entries[at + 1]?.key ?? entries[at - 1]?.key ?? null;
+  };
+
+  /* ----- Bulk actions on the list (shared/bulk-select.tsx): drafts are approved or discarded, the rest switched or deleted ----- */
+  const visibleFaqKeys = useMemo(() => groupedItems.flatMap((g) => g.items.map((i) => String(i.id))), [groupedItems]);
+  const faqSel = useBulkSelection(visibleFaqKeys, filteredItems.length, `${tab}|${activeFilter}|${query.trim()}`);
   const [faqBulkBusy, setFaqBulkBusy] = useState(false);
-  // One bar at a time: ticking an FAQ drops the drafts' selection (and the other way round).
-  const [draftsClearNonce, setDraftsClearNonce] = useState(0);
-  const faqSelecting = faqSel.count > 0;
-  useEffect(() => {
-    if (faqSelecting) setDraftsClearNonce((n) => n + 1);
-  }, [faqSelecting]);
   const [bulkConfirm, setBulkConfirm] = useState<ConfirmRequest | null>(null);
   const [catConfirm, setCatConfirm] = useState<ConfirmRequest | null>(null);
   const pickedFaqs = () => (faqSel.allMatching ? filteredItems : filteredItems.filter((i) => faqSel.isSelected(String(i.id))));
@@ -731,12 +498,14 @@ export function HelpdeskPage() {
       return ids;
     }
   };
-  const faqBulk = async (action: "enable" | "disable" | "delete") => {
+  const faqBulk = async (action: "enable" | "disable" | "delete" | "approve" | "discard") => {
     const ids = pickedFaqs().map((i) => i.id);
     if (!ids.length) return;
     setFaqBulkBusy(true);
     try {
-      const failed = await runFaqBulk(action, ids, action === "enable" ? "bulk.faq.enabled" : action === "disable" ? "bulk.faq.disabled" : "bulk.faq.deleted");
+      const failed = action === "approve" || action === "discard"
+        ? await runFaqBulk(action === "approve" ? "approve" : "delete", ids, action === "approve" ? "bulk.drafts.approved" : "bulk.drafts.discarded")
+        : await runFaqBulk(action, ids, action === "enable" ? "bulk.faq.enabled" : action === "disable" ? "bulk.faq.disabled" : "bulk.faq.deleted");
       if (failed.length) faqSel.selectOnly(new Set(failed.map(String)));
       else faqSel.clear();
     } finally {
@@ -754,13 +523,26 @@ export function HelpdeskPage() {
     });
   };
 
+  const askDraftDiscard = () => {
+    const n = pickedFaqs().length;
+    setBulkConfirm({
+      title: interpolate(t(n === 1 ? "bulk.drafts.discardTitleOne" : "bulk.drafts.discardTitle"), { n: formatNumber(n) }),
+      description: t("bulk.cannotUndo"),
+      confirmLabel: t("bulk.drafts.discard"),
+      failed: t("bulk.failed"),
+      run: () => faqBulk("discard"),
+    });
+  };
+
   const flash = (msg: string) => {
     toast.success(msg);
   };
 
   const handleDismissGap = async (gap: KnowledgeGap) => {
+    const next = neighbor(`gap-${gap.key}`);
     try {
       await setGapStatus(gap, "dismissed");
+      pick(next, false);
       toast(t("assistant.gaps.dismissed"), {
         action: { label: t("assistant.faq.undo"), onClick: () => void setGapStatus(gap, "open").catch(() => toast.error(t("assistant.gaps.failed"))) },
       });
@@ -955,8 +737,10 @@ export function HelpdeskPage() {
   };
 
   const handleRemove = async (id: number | string) => {
+    const next = neighbor(faqKey(id));
     try {
       await remove(id);
+      pick(next, false);
     } catch {
       // error is set in the hook
     }
@@ -972,9 +756,12 @@ export function HelpdeskPage() {
 
   const handleApprove = async (item: HelpdeskItem) => {
     setBusyId(item.id);
+    // Approved, it leaves "Da controllare": the next one takes its place.
+    const next = tab === "review" ? neighbor(faqKey(item.id)) : faqKey(item.id);
     try {
       await update(item.id, { source: "reviewed" });
       toast.success(t("assistant.faq.approved"));
+      pick(next, false);
     } catch {
       // error is set in the hook
     } finally {
@@ -984,8 +771,10 @@ export function HelpdeskPage() {
 
   // Discarding deletes the drafted answer; the toast can put it back.
   const handleDiscard = async (item: HelpdeskItem) => {
+    const next = neighbor(faqKey(item.id));
     try {
       await remove(item.id);
+      pick(next, false);
       toast(t("assistant.faq.discarded"), {
         action: {
           label: t("assistant.faq.undo"),
@@ -995,6 +784,15 @@ export function HelpdeskPage() {
           },
         },
       });
+    } catch {
+      // error is set in the hook
+    }
+  };
+
+  const handleCategory = async (item: HelpdeskItem, categoryId: number | null) => {
+    if ((item.category_id ?? null) === categoryId) return;
+    try {
+      await update(item.id, faqCategoryPatch(categoryId, categoryMap));
     } catch {
       // error is set in the hook
     }
@@ -1072,53 +870,147 @@ export function HelpdeskPage() {
     return (
       <div className="as-page">
         <PageHead title={t("nav.leaves.assistente.faq")} help={interpolate(t("assistant.faq.subtitle"), { name })} />
-        <div className="as-suggest">
-          <Empty
-            icon={Lock}
-            title={t("messages.helpdeskLocked")}
-            description={<>{t("messages.helpdeskLockedDesc")}<br /><span className="text-xs text-ink-3">{t("messages.helpdeskAuto")}</span></>}
-            action={
-              <div className="flex flex-col items-center gap-2">
-                <Button onClick={() => navigate("impostazioni/piano")}>
-                  {t("messages.helpdeskLockedCta")}
-                  <ArrowRight className="size-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={refreshing}
-                  onClick={async () => {
-                    setRefreshing(true);
-                    await refreshLicenseTier();
-                    setRefreshing(false);
-                  }}
-                >
-                  {refreshing && <Loader2 className="size-3 animate-spin" />}
-                  {t("messages.helpdeskRefreshLicense")}
-                </Button>
-              </div>
-            }
-          />
-        </div>
+        <PlanLock plan="business" text={t("planLock.faq")} testId="faq-plan-lock" refresh />
       </div>
     );
   }
 
-  const chipOptions: { value: string; label: string; count: number }[] = [
-    { value: "all", label: t("filters.all"), count: items.length },
-    ...categories.map((c) => ({ value: String(c.id), label: c.name, count: categoryCounts.counts.get(c.id) || 0 })),
-    ...(categoryCounts.uncategorized > 0
-      ? [{ value: "uncategorized", label: t("filters.uncategorized"), count: categoryCounts.uncategorized }]
-      : []),
+  const categoryOptions = [
+    { value: "all", label: t("assistant.faq.allCategories") },
+    ...categories.map((c) => ({ value: String(c.id), label: c.name })),
+    ...(categoryCounts.uncategorized > 0 ? [{ value: "uncategorized", label: t("filters.uncategorized") }] : []),
   ];
   const activeCategory = typeof activeFilter === "number" ? categoryMap.get(activeFilter) : undefined;
-  const toggleOpen = (id: number | string, open: boolean) =>
-    setOpenIds((prev) => {
-      const next = new Set(prev);
-      if (open) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  const sortable = tab === "all" && !searching;
+  const showAll = () => {
+    setActiveFilter("all");
+    setQuery("");
+  };
+
+  const detail = () => {
+    if (!current) {
+      const filtered = searching || activeFilter !== "all";
+      return (
+        <Empty
+          icon={tab === "review" && !filtered ? CheckCircle2 : HelpCircle}
+          title={searching ? t("assistant.faq.noMatch") : activeFilter !== "all" ? t("helpdesk.noFaqsInCategory") : tab === "review" ? t("assistant.faq.reviewDone") : t("messages.noData")}
+          action={filtered ? (
+            <Button variant="ghost" size="sm" onClick={showAll}>
+              {t("helpdesk.showAllFaqs")}
+            </Button>
+          ) : undefined}
+        />
+      );
+    }
+    const top = (
+      <div className={cn("as-fqp-top", tab !== "review" && "as-fqp-top-bare")}>
+        <Button variant="ghost" size="sm" className="as-fqp-back" onClick={() => setOpened(false)}>
+          <ArrowLeft className="size-3.5" />
+          {t("assistant.faq.backToList")}
+        </Button>
+        {tab === "review" && (
+          <>
+            <span className="as-fqp-step as-num">
+              {interpolate(t("assistant.faq.step"), { n: formatNumber(currentIndex + 1), m: formatNumber(entries.length) })}
+            </span>
+            <span className="as-spacer" />
+            <Button variant="ghost" size="sm" disabled={currentIndex <= 0} onClick={() => pick(entries[currentIndex - 1].key, false)}>
+              {t("assistant.faq.prev")}
+            </Button>
+            <Button variant="ghost" size="sm" disabled={currentIndex >= entries.length - 1} onClick={() => pick(entries[currentIndex + 1].key, false)}>
+              {t("assistant.faq.next")}
+            </Button>
+          </>
+        )}
+      </div>
+    );
+    if (current.kind === "gap") {
+      const gap = current.gap;
+      return (
+        <>
+          {top}
+          <h2 className="as-fqp-q">{gap.question}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <Tag tone="warn">{t("assistant.gaps.needsAnswer")}</Tag>
+            <span className="as-faint as-small">{gapMeta(t, gap)}</span>
+          </div>
+          <div className="as-fqp-actions">
+            <Button onClick={() => openAddModal(gap.question, gap.key)}>
+              <Pencil className="size-4" />
+              {t("assistant.faq.writeAnswer")}
+            </Button>
+            <Button variant="ghost" onClick={() => void handleDismissGap(gap)}>
+              {t("assistant.gaps.dismiss")}
+            </Button>
+          </div>
+        </>
+      );
+    }
+    const item = current.item;
+    const isDraft = item.source === "generated";
+    const isEnabled = item.enabled !== false;
+    return (
+      <>
+        {top}
+        <h2 className="as-fqp-q">{item.question}</h2>
+        <p className="as-fqp-a">{item.answer}</p>
+        <dl className="as-fqp-meta">
+          <dt id="as-fq-category">{t("helpdesk.categoryLabel")}</dt>
+          <dd>
+            <InlineSelect
+              ariaLabelledby="as-fq-category"
+              className="as-fqp-select"
+              value={item.category_id != null ? String(item.category_id) : ""}
+              onChange={(value) => void handleCategory(item, value ? Number(value) : null)}
+              placeholder={t("helpdesk.noneUncategorized")}
+              options={[
+                { value: "", label: t("helpdesk.noneUncategorized") },
+                ...categories.map((cat) => ({ value: String(cat.id), label: cat.name })),
+              ]}
+            />
+          </dd>
+          {isDraft && (
+            <>
+              <dt>{t("assistant.faq.source")}</dt>
+              <dd>
+                <span className="as-src"><Globe aria-hidden="true" /><span>{t("assistant.faq.fromSite")}</span></span>
+              </dd>
+            </>
+          )}
+        </dl>
+        {isDraft ? (
+          <div className="as-fqp-actions">
+            <Button onClick={() => void handleApprove(item)} disabled={busyId === item.id}>
+              {busyId === item.id ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+              {t("assistant.faq.approve")}
+            </Button>
+            <Button variant="secondary" onClick={() => openEditModal(item)}>
+              <Pencil className="size-4" />
+              {t("common.edit")}
+            </Button>
+            <Button variant="ghost" onClick={() => void handleDiscard(item)}>
+              {t("assistant.faq.discard")}
+            </Button>
+          </div>
+        ) : (
+          <div className="as-fqp-actions">
+            <label className="as-fqp-switch">
+              <Toggle checked={isEnabled} aria-label={item.question} onCheckedChange={(enabled) => void handleToggle(item.id, enabled)} />
+              {isEnabled ? t("assistant.faq.onLabel") : t("assistant.faq.offLabel")}
+            </label>
+            <Button variant="secondary" onClick={() => openEditModal(item)}>
+              <Pencil className="size-4" />
+              {t("common.edit")}
+            </Button>
+            <Button variant="ghost" className="text-tone-red" onClick={() => setConfirmDelete(item)} aria-label={`${t("buttons.delete")}: ${item.question}`}>
+              <Trash2 className="size-4" />
+              {t("buttons.delete")}
+            </Button>
+          </div>
+        )}
+      </>
+    );
+  };
 
   return (
     <div className="as-page">
@@ -1128,9 +1020,9 @@ export function HelpdeskPage() {
         help={interpolate(t("assistant.faq.subtitle"), { name })}
         actions={
           <div className="flex flex-wrap items-center gap-2" data-testid="helpdesk-actions">
-            <Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={importing}>
-              {importing ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-              {importing ? t("helpdesk.importing") : t("assistant.faq.import")}
+            <Button variant="secondary" onClick={() => setConfirmGenerate(true)} disabled={generating}>
+              {generating ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+              {generating ? t("helpdesk.generating") : t(items.length ? "assistant.faq.prepareMore" : "assistant.faq.prepare")}
             </Button>
             <Button onClick={() => openAddModal()} disabled={saving}>
               <Plus className="size-4" />
@@ -1164,170 +1056,180 @@ export function HelpdeskPage() {
         </div>
       )}
 
-      {/* Until the list has loaded, "no drafts" would read as an empty FAQ. */}
-      {(!loading || items.length > 0) && (
-      <Suggestions
-        drafts={drafts}
-        gaps={openGaps}
-        onWriteGap={(gap) => openAddModal(gap.question, gap.key)}
-        onDismissGap={(gap) => void handleDismissGap(gap)}
-        name={name}
-        generating={generating}
-        onGenerate={() => setConfirmGenerate(true)}
-        onApprove={(item) => void handleApprove(item)}
-        onEdit={openEditModal}
-        onDiscard={(item) => void handleDiscard(item)}
-        busyId={busyId}
-        clearNonce={draftsClearNonce}
-        onSelectStart={faqSel.clear}
-        onBulkDrafts={(action, ids) => runFaqBulk(action, ids, action === "approve" ? "bulk.drafts.approved" : "bulk.drafts.discarded")}
-      />
-      )}
-
-      <div className="as-toolbar" data-testid="helpdesk-categories">
-        <ScrollRow className="as-chip-scroll">
-          <Chips
-            value={String(activeFilter)}
-            onValueChange={(v) => setActiveFilter(v === "all" || v === "uncategorized" ? v : Number(v))}
-            aria-label={t("helpdesk.categories")}
-            options={chipOptions}
-          />
-        </ScrollRow>
-        {activeCategory && (
-          <IconButton icon={Pencil} size="sm" label={`${t("common.editCategory")}: ${activeCategory.name}`} onClick={() => openEditCatModal(activeCategory)} />
-        )}
-        <Button variant="ghost" size="sm" onClick={openAddCatModal}>
-          <Plus className="size-3.5" />
-          {t("helpdesk.addCategory")}
-        </Button>
-        <span className="as-spacer" />
-        <SearchField
-          value={query}
-          onChange={setQuery}
-          placeholder={plural(t, "assistant.faq.searchOne", "assistant.faq.search", items.length)}
-        />
-      </div>
-
-      <section data-testid="helpdesk-list" aria-label={t("helpdesk.faqTitle")} className="flex min-w-0 flex-col gap-5">
-        <Bones name="helpdesk-list" loading={loading || (catsLoading && categories.length === 0 && items.length === 0)}>
-          {items.length === 0 ? (
-            <div className="as-suggest">
-              <Empty
-                icon={HelpCircle}
-                title={t("messages.noData")}
-                description={interpolate(t("helpdesk.addFaqHint"), { name })}
-                action={
+      <Bones name="helpdesk-list" loading={loading || (catsLoading && categories.length === 0 && items.length === 0)}>
+        {items.length === 0 && reviewTotal === 0 ? (
+          <div className="as-fqp-blank" data-testid="helpdesk-list">
+            <Empty
+              icon={HelpCircle}
+              title={t("messages.noData")}
+              description={interpolate(t("helpdesk.addFaqHint"), { name })}
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
                   <Button variant="secondary" onClick={() => openAddModal()}>
                     <Plus className="size-4" />
                     {t("helpdesk.addFirstFaq")}
                   </Button>
-                }
-              />
-            </div>
-          ) : filteredItems.length === 0 ? (
-            <Empty
-              icon={HelpCircle}
-              title={searching ? t("assistant.faq.noMatch") : t("helpdesk.noFaqsInCategory")}
-              action={
-                <Button variant="ghost" size="sm" onClick={() => { setActiveFilter("all"); setQuery(""); }}>
-                  {t("helpdesk.showAllFaqs")}
-                </Button>
+                  <Button variant="ghost" onClick={() => fileRef.current?.click()} disabled={importing}>
+                    {importing ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+                    {importing ? t("helpdesk.importing") : t("buttons.importHelpdesk")}
+                  </Button>
+                </div>
               }
             />
-          ) : (
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              onDragStart={handleDragStart}
-              onDragEnd={handleDragEnd}
+          </div>
+        ) : (
+          <div className="as-fqp" data-testid="helpdesk-panes" data-opened={(opened && !!current) || undefined} data-empty={!current || undefined}>
+            <section
+              className="as-fqp-list ark-on-fill"
+              data-testid="helpdesk-list"
+              aria-label={t("helpdesk.faqTitle")}
+              data-bulk-selecting={faqSel.count > 0 || undefined}
             >
-              <SortableContext
-                items={filteredItems.map((i) => i.id)}
-                strategy={verticalListSortingStrategy}
-              >
-                <div className="flex min-w-0 flex-col gap-5">
-                  <SelectAllBanner
-                    selection={faqSel}
-                    loadedText={interpolate(t("bulk.faq.loaded"), { n: formatNumber(faqSel.loadedCount) })}
-                    allText={interpolate(t("bulk.faq.all"), { n: formatNumber(faqSel.total) })}
-                    selectAllLabel={interpolate(t("bulk.faq.selectAllN"), { n: formatNumber(faqSel.total) })}
-                    clearLabel={t("bulk.clear")}
+              <div className="as-fqp-tools">
+                <Segmented
+                  size="sm"
+                  value={tab}
+                  onValueChange={(value) => {
+                    setTabPick(value);
+                    setOpened(false);
+                  }}
+                  aria-label={t("assistant.faq.tabs")}
+                  options={[
+                    { value: "review", label: t("assistant.faq.tabReview"), count: formatNumber(reviewTotal) },
+                    { value: "all", label: t("assistant.faq.tabAll"), count: formatNumber(items.length) },
+                  ]}
+                />
+                <SearchField
+                  value={query}
+                  onChange={setQuery}
+                  placeholder={plural(t, "assistant.faq.searchOne", "assistant.faq.search", items.length)}
+                />
+                <div className="as-fqp-filter" data-testid="helpdesk-categories">
+                  <InlineSelect
+                    ariaLabel={t("assistant.faq.categoryFilter")}
+                    className="as-fqp-select"
+                    value={String(activeFilter)}
+                    onChange={(v) => setActiveFilter(v === "all" || v === "uncategorized" ? v : Number(v))}
+                    options={categoryOptions}
                   />
-                  <div className="ar-bulk-listhead as-faq-listhead">
-                    <HeaderCheck selection={faqSel} label={t("bulk.faq.selectAllLoaded")} />
-                    <span>{faqSel.count > 0 ? selectedText(t, "bulk.faq", faqSel.count) : t("bulk.faq.selectHint")}</span>
-                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <IconButton icon={MoreHorizontal} label={t("assistant.faq.moreMenu")} />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={openAddCatModal}>
+                        <Plus className="size-4" />
+                        {t("helpdesk.addCategory")}
+                      </DropdownMenuItem>
+                      {activeCategory && (
+                        <DropdownMenuItem onSelect={() => openEditCatModal(activeCategory)}>
+                          <Pencil className="size-4" />
+                          {t("helpdesk.editCategory")}
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem disabled={importing} onSelect={() => fileRef.current?.click()}>
+                        <Upload className="size-4" />
+                        {t("buttons.importHelpdesk")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+
+              {faqSel.count > 0 && (
+                <div className="ar-bulk-listhead as-fq-listhead">
+                  <HeaderCheck selection={faqSel} label={t("bulk.faq.selectAllLoaded")} />
+                  <span>{selectedText(t, tab === "review" ? "bulk.drafts" : "bulk.faq", faqSel.count)}</span>
+                </div>
+              )}
+
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragStart={handleDragStart}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext items={filteredItems.map((i) => i.id)} strategy={verticalListSortingStrategy}>
                   {groupedItems.map((group) => {
-                    const expanded = searching || expandedGroups.has(group.key) || group.items.length <= GROUP_PREVIEW + 1;
-                    const visible = expanded ? group.items : group.items.slice(0, GROUP_PREVIEW);
                     const cat = group.categoryId != null ? categoryMap.get(group.categoryId) : undefined;
-                    const headId = `as-faq-group-${group.key}`;
+                    const headId = `as-fq-group-${group.key}`;
                     return (
-                      <section key={group.key} className="ark-group" aria-labelledby={headId}>
-                        <div className="ark-group-head">
-                          <h2 id={headId} className="ark-lbl">{group.categoryName} · {group.items.length}</h2>
+                      <section key={group.key} className="as-fq-group" aria-labelledby={headId}>
+                        <div className="as-fq-cat">
+                          <h2 id={headId}>{group.categoryName} <em>{group.items.length}</em></h2>
                           {cat && (
                             <IconButton icon={Pencil} size="sm" label={`${t("common.editCategory")}: ${cat.name}`} onClick={() => openEditCatModal(cat)} />
                           )}
                         </div>
-                        <div className="ark-rows ark-on-fill">
-                          {visible.map((item) => (
-                            <SortableFaqItem
-                              key={item.id}
-                              item={item}
-                              sortable={!searching}
-                              open={openIds.has(item.id)}
-                              onOpenChange={(open) => toggleOpen(item.id, open)}
-                              onEdit={() => openEditModal(item)}
-                              onToggle={(enabled) => handleToggle(item.id, enabled)}
-                              onRemove={() => setConfirmDelete(item)}
-                              selected={faqSel.isSelected(String(item.id))}
-                              onSelect={() => faqSel.toggle(String(item.id))}
-                            />
-                          ))}
-                          {!expanded && (
-                            <button
-                              type="button"
-                              className="as-faq-more"
-                              onClick={() => setExpandedGroups((prev) => new Set(prev).add(group.key))}
-                            >
-                              {plural(t, "assistant.faq.moreOne", "assistant.faq.more", group.items.length - GROUP_PREVIEW)}
-                            </button>
-                          )}
-                        </div>
+                        {group.items.map((item) => (
+                          <FaqRow
+                            key={item.id}
+                            item={item}
+                            sortable={sortable}
+                            current={current?.key === faqKey(item.id)}
+                            onPick={() => pick(faqKey(item.id))}
+                            selected={faqSel.isSelected(String(item.id))}
+                            onSelect={() => faqSel.toggle(String(item.id))}
+                          />
+                        ))}
                       </section>
                     );
                   })}
-                </div>
-              </SortableContext>
+                </SortableContext>
 
-              {/* Drag overlay: a floating copy of the dragged item */}
-              <DragOverlay>
-                {activeDragItem && (
-                  <div className="rounded-group bg-panel p-3 shadow-float">
-                    <p className="text-sm font-medium">{activeDragItem.question}</p>
-                    <p className="mt-1 line-clamp-1 text-xs text-ink-2">{activeDragItem.answer}</p>
+                {/* Drag overlay: a floating copy of the dragged question */}
+                <DragOverlay>
+                  {activeDragItem && (
+                    <div className="as-fq-drag">{activeDragItem.question}</div>
+                  )}
+                </DragOverlay>
+              </DndContext>
+
+              {listedGaps.length > 0 && (
+                <section className="as-fq-group" aria-labelledby="as-fq-group-gaps">
+                  <div className="as-fq-cat">
+                    <h2 id="as-fq-group-gaps">{t("assistant.faq.unanswered")} <em>{listedGaps.length}</em></h2>
                   </div>
-                )}
-              </DragOverlay>
-            </DndContext>
-          )}
-        </Bones>
-      </section>
+                  {listedGaps.map((gap) => {
+                    const key = `gap-${gap.key}`;
+                    return (
+                      <div key={key} className={cn("as-fq-row", current?.key === key && "as-fq-on")}>
+                        <span className="as-fq-lead"><i className="as-fq-dot" aria-hidden="true" /></span>
+                        <button type="button" className="as-fq-pick" aria-current={current?.key === key ? "true" : undefined} onClick={() => pick(key)}>
+                          {gap.question}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+            </section>
+
+            <section className="as-fqp-detail" data-testid="helpdesk-detail" aria-label={t("assistant.faq.detail")}>
+              {detail()}
+            </section>
+          </div>
+        )}
+      </Bones>
 
       <BulkBar
         visible={faqSel.count > 0}
         busy={faqBulkBusy}
-        countText={selectedText(t, "bulk.faq", faqSel.count)}
+        countText={selectedText(t, tab === "review" ? "bulk.drafts" : "bulk.faq", faqSel.count)}
         onClear={faqSel.clear}
         clearLabel={t("bulk.clear")}
-        actions={
+        actions={tab === "review" ? (
+          <>
+            <BulkButton disabled={faqBulkBusy} onClick={() => void faqBulk("approve")} icon={<Check aria-hidden="true" />} label={t("bulk.drafts.approve")} />
+            <BulkButton danger disabled={faqBulkBusy} onClick={askDraftDiscard} icon={<Trash2 aria-hidden="true" />} label={t("bulk.drafts.discard")} />
+          </>
+        ) : (
           <>
             {anyOff && <BulkButton disabled={faqBulkBusy} onClick={() => void faqBulk("enable")} icon={<Eye aria-hidden="true" />} label={t("bulk.faq.enable")} />}
             {anyOn && <BulkButton disabled={faqBulkBusy} onClick={() => void faqBulk("disable")} icon={<EyeOff aria-hidden="true" />} label={t("bulk.faq.disable")} />}
             <BulkButton danger disabled={faqBulkBusy} onClick={askFaqDelete} icon={<Trash2 aria-hidden="true" />} label={t("bulk.delete")} />
           </>
-        }
+        )}
       />
       <ConfirmDialog request={bulkConfirm} onClose={() => setBulkConfirm(null)} t={t} />
       <ConfirmDialog request={catConfirm} onClose={() => setCatConfirm(null)} t={t} />

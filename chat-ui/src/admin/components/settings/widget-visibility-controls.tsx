@@ -38,8 +38,9 @@ export function WidgetVisibilityControls({ chat, onChange }: {
     <>
       <div className="ark-row we-visibility" role="group" aria-label={t("widget.visibility")}>
         <span className="ark-row-text">
-          <span className="ark-row-label">{t("widget.visibility")}</span>
-          <small id={descriptionId} className="ark-row-desc">{t(mode === "demo" ? "widget.demoHelp" : "widget.productionHelp")}</small>
+          <span className="ark-row-label">{t(mode === "demo" ? "widget.stateTest" : "widget.statePublic")}</span>
+          {/* "La chat è pubblica" already says it: the sentence is kept for screen readers only. */}
+          <small id={descriptionId} className={mode === "demo" ? "ark-row-desc" : "sr-only"}>{t(mode === "demo" ? "widget.demoHelp" : "widget.productionHelp")}</small>
         </span>
         <div className="we-visibility-switch">
           <LabelWithHelp help={t("widget.productionHelp")}>

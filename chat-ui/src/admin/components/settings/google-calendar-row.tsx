@@ -60,7 +60,7 @@ export function GoogleCalendarRow() {
   // AlphaRecall has no Google OAuth client yet: nothing the owner can do here.
   if (!connection?.connected && connection?.oauth_ready === false) {
     return (
-      <Row leading={<IntegrationLogo name="google-calendar" />} label="Google Calendar" description={t("gcalRow.soonBody")}>
+      <Row leading={<IntegrationLogo name="google-calendar" />} label="Google Calendar" help={t("gcalRow.soonBody")}>
         <span className="ars-chip" data-testid="gcal-soon">{t("gcalRow.soon")}</span>
       </Row>
     );

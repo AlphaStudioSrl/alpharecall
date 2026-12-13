@@ -10,7 +10,6 @@ export type AdminTab =
   | "settings"
   | "upgrade";
 
-export type ToolsTab = "appointments" | "leads" | "escalations" | "products";
 
 export interface AdminSettings {
   tenant_domain: string;
@@ -129,20 +128,3 @@ export function isTabHidden(tab: string): boolean {
   return hiddenTabs().has(tab as AdminTab);
 }
 
-const TOOL_TAB_KEYS: ToolsTab[] = ["appointments", "leads", "escalations", "products"];
-
-const LEGACY_TOOL_TAB_BY_MAIN_TAB: Record<string, ToolsTab> = {
-  appointments: "appointments",
-  leads: "leads",
-  escalations: "escalations",
-};
-
-export function getInitialToolsTab(): ToolsTab {
-  const raw = getConfig().initialToolsTab;
-  const mainTab = getConfig().initialTab || "dashboard";
-  const fromMain = LEGACY_TOOL_TAB_BY_MAIN_TAB[mainTab];
-  const candidate = raw || fromMain || "appointments";
-  return TOOL_TAB_KEYS.includes(candidate as ToolsTab)
-    ? (candidate as ToolsTab)
-    : "appointments";
-}

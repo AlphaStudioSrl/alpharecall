@@ -1,0 +1,119 @@
+/**
+ * A form that saves by itself (owner pick 15, 2026-12-13: "everything saves at once"): a switch,
+ * a select or a button that changes the values saves right away; a text field saves when it is
+ * left (focus goes outside the form's text fields) or on Enter. Nothing is sent while `blocked`
+ * (a value the server would refuse: the form shows why), and a save that failed is not tried
+ * again until the values change. The page's save note (lib/save-note) says "Salvato".
+ *
+ * The form keeps its own draft; `snapshot` names what a save would send now and `dirty` says
+ * whether it differs from what the server holds. `save` sends the draft and throws on failure.
+ */
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { useSaveNote } from "@/admin/lib/save-note";
+import { useUnsavedChanges } from "@/admin/lib/leave-guard";
+
+const NOT_TYPED = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"]);
+
+/** Somewhere the owner types: saving waits until they leave it. */
+export function isTextField(target: EventTarget | null): boolean {
+  if (target instanceof HTMLTextAreaElement) return true;
+  if (target instanceof HTMLInputElement) return !NOT_TYPED.has(target.type);
+  return target instanceof HTMLElement && target.isContentEditable;
+}
+
+export interface AutosaveOptions {
+  /** The element holding the form's fields. */
+  ref: RefObject<HTMLElement | null>;
+  snapshot: string;
+  dirty: boolean;
+  blocked?: boolean;
+  save: () => Promise<unknown>;
+}
+
+export interface Autosave {
+  saving: boolean;
+  /** Focus is in one of the form's text fields: a save waits for it to be left. */
+  typing: boolean;
+  /** The newest save of these values failed. */
+  failed: boolean;
+  /** Try the failed values again. */
+  retry: () => void;
+}
+
+export function useAutosave({ ref, snapshot, dirty, blocked = false, save }: AutosaveOptions): Autosave {
+  const note = useSaveNote();
+  const [typing, setTyping] = useState(false);
+  const [enter, setEnter] = useState(0);
+  const [settled, setSettled] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const usedEnter = useRef(0);
+  const inFlight = useRef(false);
+  const failed = useRef<string | null>(null);
+  const latest = useRef({ save, dirty, blocked });
+  latest.current = { save, dirty, blocked };
+
+  // Heard on the document: the form may appear after the hook (a page that loads first).
+  useEffect(() => {
+    const inside = (target: EventTarget | null) => target instanceof Node && !!ref.current?.contains(target);
+    const onIn = (event: FocusEvent) => { if (inside(event.target)) setTyping(isTextField(event.target)); };
+    const onOut = (event: FocusEvent) => {
+      if (!inside(event.target)) return;
+      const next = event.relatedTarget;
+      setTyping(inside(next) && isTextField(next));
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || !inside(event.target)) return;
+      if (isTextField(event.target) && !(event.target instanceof HTMLTextAreaElement)) setEnter((n) => n + 1);
+    };
+    document.addEventListener("focusin", onIn);
+    document.addEventListener("focusout", onOut);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("focusin", onIn);
+      document.removeEventListener("focusout", onOut);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [ref]);
+
+  useEffect(() => {
+    const entered = enter !== usedEnter.current;
+    usedEnter.current = enter;
+    if (!dirty || blocked || inFlight.current) return;
+    if (typing && !entered) return;
+    if (failed.current === snapshot) return;
+    inFlight.current = true;
+    setSaving(true);
+    const job = Promise.resolve().then(() => latest.current.save());
+    (note ? note.track(job) : job).then(
+      () => { failed.current = null; },
+      () => { failed.current = snapshot; },
+    ).finally(() => {
+      inFlight.current = false;
+      setSaving(false);
+      // Values changed while the request was out: their turn now.
+      setSettled((n) => n + 1);
+    });
+  }, [dirty, blocked, typing, enter, snapshot, settled, note]);
+
+  // Leaving the page while a text field still holds an edit: it goes out now.
+  useEffect(() => () => {
+    const { dirty: unsaved, blocked: refused, save: send } = latest.current;
+    if (unsaved && !refused && !inFlight.current) void Promise.resolve().then(send).catch(() => undefined);
+  }, []);
+
+  const hasFailed = dirty && failed.current === snapshot;
+  useUnsavedChanges({
+    unsaved: dirty && (blocked || hasFailed),
+    pending: dirty && !blocked && !hasFailed,
+  });
+
+  return {
+    saving,
+    typing,
+    failed: hasFailed,
+    retry: () => {
+      failed.current = null;
+      setSettled((n) => n + 1);
+    },
+  };
+}

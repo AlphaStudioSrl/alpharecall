@@ -7,6 +7,7 @@ import { ApiRequestError } from "@/admin/lib/rate-limit";
 import { parseEmailList } from "@/admin/lib/validate";
 import { interpolate } from "@/admin/lib/i18n";
 import { NavLink } from "@/admin/lib/nav-context";
+import { SaveNote, useSaveNote } from "@/admin/lib/save-note";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,7 +41,7 @@ import {
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { PageHead, Group, Row, Toggle, SelectPill, IconButton, type Tone } from "@/admin/components/shared/kit";
 import { saveNotificationPreferences, useNotificationPreferences, type NotificationType } from "@/admin/lib/notification-preferences";
-import { CsatSettings } from "./csat-settings";
+import { handoffState } from "./team-handoff";
 import "./impostazioni.css";
 
 type EmailFlag = "email_notify_appointments" | "email_notify_submissions" | "email_notify_feedback";
@@ -111,6 +112,7 @@ export function NotificationsSection() {
   // An e-mail switch or report value whose save failed goes back to the
   // stored one (card o6zjpvqxb2zl); the panel switches already do.
   const { updateTenantDraft } = useSettings({ revertOnFailure: true });
+  const note = useSaveNote();
   const preferences = useNotificationPreferences();
   const [savingPrefs, setSavingPrefs] = useState(false);
 
@@ -118,9 +120,6 @@ export function NotificationsSection() {
   const chatbotName = String(tenant.chatbot_name || "").trim() || t("notifRules.assistant");
 
   const notificationEmails = String(tenant.notification_emails ?? "");
-  const escalationEmail = String(tenant.escalation_email ?? "");
-  // Opening this page is the first step "Scegli dove arrivano le richieste" (Oggi).
-  const escalationWebhook = String(tenant.escalation_webhook ?? "");
   const weeklyReportEnabled = Boolean(tenant.weekly_report_enabled);
   const configuredWeeklyRecipients = String(tenant.weekly_report_recipients ?? "");
   const weeklyReportCurrency = String(tenant.weekly_report_currency ?? "EUR");
@@ -143,8 +142,9 @@ export function NotificationsSection() {
   async function setPanel(type: NotificationType, enabled: boolean) {
     setSavingPrefs(true);
     try {
-      await saveNotificationPreferences({ [type]: enabled });
-      toast.success(t("toast.settingsSaved"));
+      const job = saveNotificationPreferences({ [type]: enabled });
+      await (note ? note.track(job) : job);
+      if (!note) toast.success(t("toast.settingsSaved"));
     } catch {
       toast.error(t("toast.settingsFailed"));
     } finally {
@@ -203,7 +203,8 @@ export function NotificationsSection() {
       });
       // Only this field: a full copy would overwrite edits still waiting in the autosave.
       updateSettings({ tenant_settings: { ...settings.tenant_settings, notification_emails: String(saved?.notification_emails ?? clean) } });
-      toast.success(t("toast.settingsSaved"));
+      if (note) void note.track(Promise.resolve());
+      else toast.success(t("toast.settingsSaved"));
       setRecipientsOpen(false);
     } catch (error) {
       // A 400 is the plugin naming the address it refused (in the admin's language).
@@ -221,6 +222,11 @@ export function NotificationsSection() {
     ? emails[0]
     : `${emails[0]} +${emails.length - 1}`;
   const weeklyList = splitEmails(configuredWeeklyRecipients);
+  const rulesState = emails.length === 0
+    ? t("notifRules.stateAdmin")
+    : emails.length === 1
+    ? interpolate(t("notifRules.stateOne"), { email: emails[0] })
+    : interpolate(t("notifRules.stateMany"), { n: emails.length });
 
   const openRecipients = () => {
     setRecipientsDraft(notificationEmails);
@@ -230,20 +236,40 @@ export function NotificationsSection() {
   };
 
   return (
-    <div className="ars-page">
+    <div className="ars-page ark-split">
       <PageHead
         title={t("nav.leaves.impostazioni.notifiche")}
         help={`${t("notifRules.subtitle")}. ${t("notifRules.scopeNote")}`}
         actions={
-          <Button variant="secondary" onClick={openRecipients}>
-            <Mail className="size-4" />
-            {t("notifRules.recipientsButton")}
-          </Button>
+          <>
+            <SaveNote />
+            <Button variant="secondary" onClick={openRecipients}>
+              <Mail className="size-4" />
+              {t("notifRules.recipientsButton")}
+            </Button>
+          </>
         }
       />
 
+      <Group label={t("notifRules.rulesGroup")} state={rulesState} className="ark-group-full ars-rules-group">
       <div className="ars-rules" aria-busy={savingPrefs || undefined}>
         {RULES.map(({ type, icon: Icon, tone, email }) => {
+          if (type === "escalation") {
+            // Owner pick 9: what happens on a handoff is set in Impostazioni > Team; here its state and the way there.
+            return (
+              <div key={type} className="ars-rule" data-rule={type}>
+                <Icon className={`ars-rule-icon ark-c-${tone}`} aria-hidden="true" />
+                <p className="ars-rule-text">
+                  <span>{t("notifRules.when")}</span>
+                  <span className="ars-chip">{t("notifRules.events.escalation")}</span>
+                  <span>{handoffState(t, tenant, "inline")}</span>
+                </p>
+                <div className="ars-rule-end">
+                  <NavLink to="impostazioni/team" className="ars-rule-link">{t("teamHandoff.openTeam")}</NavLink>
+                </div>
+              </div>
+            );
+          }
           const panelOn = preferences[type];
           const emailOn = email ? Boolean(tenant[email]) : false;
           const on = panelOn || emailOn;
@@ -283,13 +309,6 @@ export function NotificationsSection() {
                     </button>
                   </>
                 )}
-                {type === "escalation" && (
-                  <NavLink to="impostazioni/avanzate" className="ars-rule-link">
-                    {escalationEmail || escalationWebhook
-                      ? interpolate(t("notifRules.escalationAlso"), { target: escalationEmail || t("notifRules.webhook") })
-                      : t("notifRules.escalationSetup")}
-                  </NavLink>
-                )}
               </p>
               <div className="ars-rule-end">
                 <Toggle
@@ -318,8 +337,9 @@ export function NotificationsSection() {
           );
         })}
       </div>
+      </Group>
 
-      <Group label={t("notifRules.reportsGroup")}>
+      <Group label={t("notifRules.reportsGroup")} state={weeklyReportEnabled && weeklyList.length ? t("notifRules.reportsOn") : t("notifRules.reportsOff")}>
         <Row
           label={t("settings.weeklyReportTitle")}
           htmlFor="ar-weekly-report"
@@ -338,8 +358,6 @@ export function NotificationsSection() {
           </div>
         </Row>
       </Group>
-
-      <CsatSettings />
 
       {/* Email recipients (tenant-wide) */}
       <Dialog open={recipientsOpen} onOpenChange={(open) => { if (!recipientsSaving) setRecipientsOpen(open); }}>

@@ -8,15 +8,14 @@
  */
 import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Loader2, Lock, Mail, Users } from "@/components/icons";
+import { Loader2, Lock, Mail } from "@/components/icons";
 import { isSendShortcut } from "@/admin/lib/platform";
 import { useApp } from "@/admin/app-context";
-import { useNavigate } from "@/admin/lib/nav-context";
+import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { formatTime } from "@/admin/lib/datetime";
 import type { CaseAction, CaseAssignee } from "@/admin/hooks/use-case";
 import { tf } from "./inbox-format";
 import type { CaseEmail, CaseNote as Note, CaseState, SupportCase } from "./case-model";
-import "../settings/impostazioni.css"; // .ars-upsell
 import "./case.css";
 
 const STATE_TONE: Record<CaseState, "warn" | "info" | "mute" | "accent"> = {
@@ -27,24 +26,7 @@ export const NOTE_MAX = 5000;
 /** The plan note where the owner control would be (Business: Feature.support_team). */
 export function CaseOwnershipUpsell({ testId = "case-ownership-plan-note" }: { testId?: string }) {
   const { t } = useApp();
-  const navigate = useNavigate();
-  return (
-    <div className="ars-upsell" data-testid={testId}>
-      <div>
-        <b className="flex items-center gap-2">
-          <Users className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
-          {t("inboxPage.case.upsellTitle")}
-        </b>
-        <p>{t("inboxPage.case.upsellBody")}</p>
-      </div>
-      <span>
-        <Button size="sm" onClick={() => navigate("impostazioni/piano")}>
-          {t("inboxPage.case.upsellCta")}
-          <ArrowRight className="size-4" />
-        </Button>
-      </span>
-    </div>
-  );
+  return <PlanLock plan="enterprise" text={t("planLock.caseOwnership")} testId={testId} />;
 }
 
 /** The people a case can go to: the team, plus an owner who has since left it (under the name the case kept). */

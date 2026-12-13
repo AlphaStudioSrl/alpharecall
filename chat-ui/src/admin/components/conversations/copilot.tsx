@@ -8,8 +8,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/admin/app-context";
-import { useNavigate } from "@/admin/lib/nav-context";
-import { ArrowRight, ExternalLink, Languages, Loader2, MoreHorizontal, Pencil, RefreshCw, Sparkles } from "@/components/icons";
+import { PlanLock } from "@/admin/components/shared/plan-lock";
+import { ExternalLink, Languages, Loader2, MoreHorizontal, Pencil, RefreshCw, Sparkles } from "@/components/icons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/admin/components/shared/kit";
 import { tf } from "./inbox-format";
@@ -128,24 +128,7 @@ export function CopilotSummaryBlock({ summary, busy, capReached, onWrite, onSave
 /** Shown to an administrator on a plan without the copilot, when they ask for it. */
 export function CopilotUpsell() {
   const { t } = useApp();
-  const navigate = useNavigate();
-  return (
-    <div className="ars-upsell ar-copilot-upsell" data-testid="copilot-plan-note">
-      <div>
-        <b className="flex items-center gap-2">
-          <Sparkles className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
-          {t("inboxPage.copilot.upsellTitle")}
-        </b>
-        <p>{t("inboxPage.copilot.upsellBody")}</p>
-      </div>
-      <span>
-        <Button size="sm" onClick={() => navigate("impostazioni/piano")}>
-          {t("inboxPage.copilot.upsellCta")}
-          <ArrowRight className="size-4" />
-        </Button>
-      </span>
-    </div>
-  );
+  return <PlanLock plan="business" text={t("planLock.copilot")} testId="copilot-plan-note" className="ar-copilot-upsell" />;
 }
 
 /** The copilot's line at the top of the composer: what it is doing for this thread, and its two actions. */

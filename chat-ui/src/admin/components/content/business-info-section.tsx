@@ -1,11 +1,12 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { hhmm, nowIn, parseHours, type Range } from "@/lib/opening-hours";
 import { dayProblem, readDay, writeDay, type DayHours } from "@/admin/lib/week-hours";
 import { HoursEditor, hoursProblemKey } from "@/admin/components/content/hours-editor";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { MapPin, Phone, Mail, Loader2, Copy } from "@/components/icons";
+import { MapPin, Phone, Mail, Copy } from "@/components/icons";
 import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
 import { InlineSelect } from "@/admin/components/shared/inline-select";
@@ -15,17 +16,22 @@ import { FALLBACK_TIMEZONE, getLocale, resetTimezoneCache } from "@/admin/lib/da
 import { timezoneOptions } from "@/admin/lib/timezones";
 import { getConfig } from "@/admin/lib/config";
 import { interpolate, named } from "@/admin/lib/i18n";
-import { useUnsavedChanges } from "@/admin/lib/leave-guard";
+import { useAutosave } from "@/admin/hooks/use-autosave";
+import { SaveNote, SaveNoteScope } from "@/admin/lib/save-note";
 import { assistantName } from "@/admin/components/assistant/shared";
+import { apiFetch } from "@/admin/lib/api";
 import { isEmail, isPhone, publicLinkProblem } from "@/admin/lib/validate";
 
 /**
- * Assistente > Dati attività: address, hours, contacts and social links.
+ * Assistente > Dati attività: the business's name and description, address,
+ * hours, contacts and social links.
  *
  * Structured content used by the business_info tool, saved independently
  * from site ingestion and the agent's persona. The left card shows the facts
  * the way a visitor gets them in chat; every value is edited in place on the
- * right and nothing is saved until "Salva".
+ * right and saves by itself (owner pick 15): a switch or the time zone at once, a
+ * text field when it is left or on Enter. A value the server would refuse is not
+ * sent; the field says why.
  */
 
 const WEEKDAY_KEYS = [
@@ -123,9 +129,28 @@ export function businessFieldErrors(
   return errors;
 }
 
-export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {}) {
-  const { t, settings } = useApp();
-  const { saveTenantSettings, saving, error } = useSettings();
+/** The longest business name the API keeps (tenant setting business_name). */
+const BUSINESS_NAME_MAX = 80;
+
+/** The page with its own "Salvato" in the head. */
+export function BusinessInfoSection(props: { routed?: boolean } = {}) {
+  return <SaveNoteScope><BusinessInfoForm {...props} /></SaveNoteScope>;
+}
+
+function BusinessInfoForm({ routed = false }: { routed?: boolean }) {
+  const { t, settings, updateSettings } = useApp();
+  const { saveTenantSettings, error } = useSettings();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // The business's name and description (owner's pick 3): business_profile, saved with
+  // POST /business-profile, which also gives the API the name e-mails go out under. The
+  // widget's header has a title of its own (Personalizzazione, "Titolo nell'intestazione").
+  const storedProfile = (settings.business_profile || {}) as Record<string, unknown>;
+  const [bizName, setBizName] = useState(String(storedProfile.name || ""));
+  const [bizDesc, setBizDesc] = useState(String(storedProfile.description || ""));
+  const identity = useMemo(() => ({ name: bizName.trim(), description: bizDesc.trim() }), [bizName, bizDesc]);
+  const [savedIdentity, setSavedIdentity] = useState(() => JSON.stringify(identity));
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const ts = (settings.tenant_settings || {}) as Record<string, any>;
   const [address, setAddress] = useState(ts.business_address || "");
@@ -173,14 +198,13 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
   const updateSocial = (key: string, val: string) => setSocialMap((prev) => ({ ...prev, [key]: val }));
 
   // What a save would send. Comparing it with the last saved one tells
-  // whether there are unsaved changes (the save bar only floats then).
+  // whether there are changes the server does not have yet.
   const payload = useMemo(() => businessPayload({ address, phone, email, mapUrl, timezone, hours: hoursMap, social: socialMap }),
     [address, phone, email, hoursMap, socialMap, mapUrl, timezone]);
   const snapshot = JSON.stringify(payload);
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
-  const dirty = snapshot !== savedSnapshot;
-  // Leaving with edits not saved asks first (top bar, menu, reload).
-  useUnsavedChanges({ unsaved: dirty });
+  const identityDirty = JSON.stringify(identity) !== savedIdentity;
+  const dirty = snapshot !== savedSnapshot || identityDirty;
 
   // What cannot be saved, by input id. A field shows its reason once it was
   // left, or after a save was tried; the server refuses the same values.
@@ -194,9 +218,8 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
     return errors;
   }, [phone, email, mapUrl, socialMap, week, t]);
   const [touched, setTouched] = useState<Set<string>>(() => new Set());
-  const [attempted, setAttempted] = useState(false);
   const invalidCount = Object.keys(fieldErrors).length;
-  const errorFor = (id: string) => (attempted || touched.has(id) ? fieldErrors[id] : undefined);
+  const errorFor = (id: string) => (touched.has(id) ? fieldErrors[id] : undefined);
   const checked = (id: string) => {
     const message = errorFor(id);
     return {
@@ -210,31 +233,47 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
     return message ? <small id={`${id}-error`} className="ar-field-error">{message}</small> : null;
   };
 
-  const handleSave = useCallback(async () => {
-    const invalid = Object.keys(fieldErrors);
-    if (invalid.length) {
-      setAttempted(true);
-      // The first wrong field in page order, so the owner lands on it.
-      const first = FIELD_ORDER.find((id) => invalid.includes(id));
-      if (first) document.getElementById(first)?.focus();
-      return;
-    }
-    const saved = await saveTenantSettings(payload, t("conversions.businessSaved") || "Business info saved.");
-    // Formatters memoise the zone; drop it so the dashboard re-renders in the
-    // one that was just saved instead of waiting for a reload.
-    if (saved) {
-      setSavedSnapshot(JSON.stringify(payload));
-      // Date formatters read the boot config, while the editor reads React
-      // state. Keep the persisted timezone in both until the next page load.
+  const autosave = useAutosave({
+    ref: formRef,
+    // The name and description (business_profile) save with the rest of the page.
+    snapshot: `${snapshot}\n${JSON.stringify(identity)}`,
+    dirty,
+    // A value the server refuses is never sent: its field says why once it is left.
+    blocked: invalidCount > 0,
+    save: async () => {
+      if (identityDirty) {
+        // The whole stored profile goes back: the route replaces it (tone, policies ... stay).
+        const profile = { ...(settings.business_profile || {}), ...identity };
+        setProfileError(null);
+        try {
+          await apiFetch("/business-profile", { method: "POST", body: JSON.stringify(profile) });
+        } catch (e) {
+          setProfileError(t("assistant.dati.identityFailed"));
+          throw e;
+        }
+        updateSettings({ business_profile: profile });
+        setSavedIdentity(JSON.stringify(identity));
+      }
+      // Only the name or the description changed: the tenant settings are not sent again.
+      if (snapshot === savedSnapshot) return;
+      const sent = payload;
+      if (!(await saveTenantSettings(sent))) throw new Error("not saved");
+      setSavedSnapshot(JSON.stringify(sent));
+      // Formatters memoise the zone; drop it so the dashboard re-renders in the
+      // one that was just saved instead of waiting for a reload. Date formatters
+      // read the boot config, while the editor reads React state: keep the
+      // persisted timezone in both until the next page load.
       const config = getConfig();
-      if (config?.settings?.tenant_settings) config.settings.tenant_settings.timezone = timezone;
+      if (config?.settings?.tenant_settings) config.settings.tenant_settings.timezone = sent.timezone;
       resetTimezoneCache();
-    }
-  }, [payload, timezone, saveTenantSettings, t, fieldErrors]);
+    },
+  });
+  // Something cannot be saved and the owner has left the fields: say so once, above the fields' own reasons.
+  const touchedInvalid = Object.keys(fieldErrors).some((id) => touched.has(id) || id.startsWith("business-hours-"));
+  const showFix = dirty && invalidCount > 0 && touchedInvalid && !autosave.typing;
 
   /* ─── What the visitor's card shows, from the draft ─── */
-  const profile = (settings.business_profile || {}) as Record<string, unknown>;
-  const businessName = String(profile.name || profile.business_name || getConfig()?.siteName || settings.tenant_domain || "").trim();
+  const businessName = String(identity.name || storedProfile.business_name || getConfig()?.siteName || settings.tenant_domain || "").trim();
   const name = assistantName(settings, t("assistant.common.fallbackName"));
   const parsed = useMemo(() => {
     const out: Record<string, Range[]> = {};
@@ -268,14 +307,16 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
   const directions = mapUrl.trim() || address.trim();
 
   return (
-    <form id="as-business-form" className="as-page" noValidate onSubmit={(event) => { event.preventDefault(); void handleSave(); }}>
+    // Enter in a field saves (hooks/use-autosave): the form itself never submits.
+    <form id="as-business-form" ref={formRef} className="as-page" noValidate onSubmit={(event) => event.preventDefault()}>
       {routed && (
         <PageHead
           title={t("nav.leaves.assistente.dati")}
           help={`${interpolate(t("assistant.dati.subtitle"), { name, business: businessName || t("assistant.dati.theBusiness") })} ${t("assistant.dati.previewHint")}`}
+          actions={<SaveNote />}
         />
       )}
-      <fieldset disabled={saving} className="as-dati min-w-0">
+      <fieldset className="as-dati min-w-0">
         {/* The business card as the visitor gets it in chat */}
         <aside className="as-card-preview" aria-label={t("assistant.dati.previewLabel")}>
           <MapSketch label={businessName} />
@@ -304,6 +345,27 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
         </aside>
 
         <div className="flex min-w-0 flex-col gap-7">
+          {/* Who the business is: its name and what it does */}
+          <section className="as-section" aria-labelledby="as-identity-title">
+            <h2 id="as-identity-title" className="as-section-title">{t("assistant.dati.identityTitle")}</h2>
+            <div className="as-grid2">
+              <div className="as-field-card" style={{ gridColumn: "1 / -1" }}>
+                <LabelWithHelp help={t("assistant.dati.nameHint")} label={t("labels.businessName")}>
+                  <Label htmlFor="business-name" className="as-field-label">{t("labels.businessName")}</Label>
+                </LabelWithHelp>
+                <Input id="business-name" value={bizName} maxLength={BUSINESS_NAME_MAX} onChange={(e) => setBizName(e.target.value)}
+                  placeholder={t("onboarding.businessNamePlaceholder")} />
+              </div>
+              <div className="as-field-card" style={{ gridColumn: "1 / -1" }}>
+                <LabelWithHelp help={t("assistant.dati.descriptionHint")} label={t("labels.description")}>
+                  <Label htmlFor="business-description" className="as-field-label">{t("labels.description")}</Label>
+                </LabelWithHelp>
+                <Textarea id="business-description" value={bizDesc} rows={3} className="resize-none" onChange={(e) => setBizDesc(e.target.value)}
+                  placeholder={t("onboarding.businessDescPlaceholder")} />
+              </div>
+            </div>
+          </section>
+
           {/* Hours as a visual week, each day edited in place */}
           <section className="as-section" aria-labelledby="as-hours-title">
             <div className="as-section-head">
@@ -407,18 +469,15 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
             </div>
           </section>
 
-          {/* In the flow while nothing changed; floats at the bottom with unsaved changes. */}
-          <div className="as-savebar" data-dirty={dirty || undefined}>
-            {attempted && invalidCount > 0 ? (
-              <p role="alert" className="mr-auto text-sm text-tone-red">{t("validation.fixFields")}</p>
-            ) : error ? (
-              <p role="alert" className="mr-auto text-sm text-tone-red">{error}</p>
-            ) : null}
-            <Button type="submit" disabled={saving}>
-              {saving && <Loader2 className="size-4 animate-spin" />}
-              {saving ? (t("common.saving") || "Saving...") : (t("conversions.saveBusinessInfo") || "Save Business Info")}
-            </Button>
-          </div>
+          {/* No save bar: only what went wrong, with the way to try again. */}
+          {showFix ? (
+            <p role="alert" className="text-sm text-tone-red">{t("validation.fixFields")}</p>
+          ) : (error || profileError) && autosave.failed ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p role="alert" className="text-sm text-tone-red">{error || profileError}</p>
+              <Button type="button" variant="secondary" size="sm" onClick={autosave.retry}>{t("common.retry")}</Button>
+            </div>
+          ) : null}
         </div>
       </fieldset>
     </form>

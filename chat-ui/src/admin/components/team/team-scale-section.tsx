@@ -1,19 +1,20 @@
 /**
  * Impostazioni > Team, the Business part (team scale, 0.7.0): who gets a case when it opens
  * (the routing switch, the site's topics, what each person speaks and handles), the hours the
- * team works and its closed days, and the two targets with their warning. One save for the
- * settings; a person's ticks are saved as they are made.
+ * team works and its closed days, and the two targets with their warning. Everything saves at
+ * once (owner pick 15): a switch or a select when changed, a text field when it is left or on
+ * Enter (hooks/use-autosave); a person's ticks are saved as they are made.
  *
  * On another plan an administrator sees one note with what Business adds; nothing is asked.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Loader2, Plus, Trash2, Users, X } from "@/components/icons";
+import { Plus, Trash2, X } from "@/components/icons";
 import { useApp } from "@/admin/app-context";
 import { errorText, saveErrorText } from "@/admin/lib/api";
 import { interpolate } from "@/admin/lib/i18n";
-import { useNavigate } from "@/admin/lib/nav-context";
+import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { getLocale } from "@/admin/lib/datetime";
 import { supportTeamAvailable } from "@/admin/lib/support-team";
 import { dayProblem, readDay, writeDay, type DayHours } from "@/admin/lib/week-hours";
@@ -21,6 +22,7 @@ import { HoursEditor, hoursProblemKey } from "@/admin/components/content/hours-e
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { Group, IconButton, Row, SelectPill, Status, Toggle } from "@/admin/components/shared/kit";
 import { useTeamState, type MemberPatch } from "@/admin/hooks/use-team";
+import { useAutosave } from "@/admin/hooks/use-autosave";
 import {
   EMPTY_SETTINGS, WEEKDAYS, cleanHolidays, joinMinutes, languageName, languageOptions, settingsProblem, splitKeywords,
   splitMinutes, teamRows, type HoursMode, type SpanUnit, type TeamSettings, type TeamTopic, type TopicTargets, type Weekday,
@@ -38,23 +40,11 @@ const WARNINGS = [50, 60, 70, 75, 80, 90];
 /** What Business adds, for an administrator of a site on another plan. */
 export function TeamScalePlanNote() {
   const { t } = useApp();
-  const navigate = useNavigate();
+  // A band of the page like the others (title at the left), so the lock does not stretch across it.
   return (
-    <div className="ars-upsell" data-testid="team-scale-plan-note">
-      <div>
-        <b className="flex items-center gap-2">
-          <Users className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
-          {t("teamScale.upsell.title")}
-        </b>
-        <p>{t("teamScale.upsell.body")}</p>
-      </div>
-      <span>
-        <Button onClick={() => navigate("impostazioni/piano")}>
-          {t("teamScale.upsell.cta")}
-          <ArrowRight className="size-4" />
-        </Button>
-      </span>
-    </div>
+    <Group label={t("teamScale.routing.title")}>
+      <PlanLock plan="enterprise" text={t("planLock.teamScale")} testId="team-scale-plan-note" />
+    </Group>
   );
 }
 
@@ -139,7 +129,11 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
   const [draft, setDraft] = useState<TeamSettings>(EMPTY_SETTINGS);
   const [week, setWeek] = useState<Record<Weekday, DayHours>>(() => weekOf(EMPTY_SETTINGS));
   const [saved, setSaved] = useState("");
-  const [saving, setSaving] = useState(false);
+  // Bumped when the settings are read again from the server: the topics' word fields (uncontrolled) follow.
+  const [reads, setReads] = useState(0);
+  // The answer to our own save is not a reload: the draft keeps what was typed meanwhile.
+  const ownSave = useRef(false);
+  const root = useRef<HTMLDivElement>(null);
   const [busyMember, setBusyMember] = useState<number | null>(null);
   const [holiday, setHoliday] = useState("");
   const [shownLanguages, setShownLanguages] = useState<number | null>(null);
@@ -151,24 +145,50 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
   const settings = state?.settings;
   useEffect(() => {
     if (!settings) return;
+    if (ownSave.current) {
+      ownSave.current = false;
+      return;
+    }
     setDraft(settings);
     setWeek(weekOf(settings));
-    setSaved(JSON.stringify(settings));
+    setSaved(JSON.stringify(bodyOf(settings, weekOf(settings))));
+    setReads((n) => n + 1);
   }, [settings]);
 
-  const body = useMemo<TeamSettings>(() => ({
-    ...draft,
-    hours: {
-      ...draft.hours,
-      week: Object.fromEntries(WEEKDAYS.map((day) => [day, writeDay(week[day])])) as Record<Weekday, string>,
-      holidays: cleanHolidays(draft.hours.holidays),
-    },
-  }), [draft, week]);
-  const dirty = !!settings && JSON.stringify(body) !== saved;
+  const body = useMemo<TeamSettings>(() => bodyOf(draft, week), [draft, week]);
+  const snapshot = JSON.stringify(body);
+  // Nothing is "changed" before the settings were read into the draft: in the render that brings them
+  // the draft is still empty, and saving it would wipe the server's topics and hours.
+  const dirty = !!settings && saved !== "" && snapshot !== saved;
   const hoursProblem = draft.hours.mode === "custom"
     ? WEEKDAYS.map((day) => dayProblem(week[day])).find(Boolean) ?? (WEEKDAYS.every((day) => !week[day].open) ? "empty" : null)
     : null;
   const problem = settingsProblem(draft) ?? (hoursProblem ? hoursProblemKey(hoursProblem) : null);
+
+  useAutosave({
+    ref: root,
+    snapshot,
+    dirty,
+    blocked: !!problem,
+    save: async () => {
+      const sent = body;
+      ownSave.current = true;
+      try {
+        const res = await saveSettings(sent);
+        // New topics got their ids: the draft takes them, and what is saved is the body with them.
+        const topics = res?.settings?.topics ?? [];
+        const withIds = (list: TeamTopic[]) => list.map((topic) => topic.id ? topic
+          : { ...topic, id: topics.find((own) => own.name.trim().toLowerCase() === topic.name.trim().toLowerCase())?.id ?? topic.id });
+        if (!res?.settings) ownSave.current = false;
+        setDraft((prev) => ({ ...prev, topics: withIds(prev.topics) }));
+        setSaved(JSON.stringify({ ...sent, topics: withIds(sent.topics) }));
+      } catch (err) {
+        ownSave.current = false;
+        toast.error(saveErrorText(err, t("teamScale.errors.save")));
+        throw err;
+      }
+    },
+  });
 
   if (state && state.available === false) return <TeamScalePlanNote />;
   if (loading && !state) {
@@ -191,19 +211,6 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
   const setTopicTarget = (id: string, next: Partial<TopicTargets>) => {
     const before = draft.targets.by_topic[id] ?? { first_reply_minutes: null, resolution_minutes: null };
     setTargets({ by_topic: { ...draft.targets.by_topic, [id]: { ...before, ...next } } });
-  };
-
-  const save = async () => {
-    if (problem || saving) return;
-    setSaving(true);
-    try {
-      await saveSettings(body);
-      toast.success(t("teamScale.saved"));
-    } catch (err) {
-      toast.error(saveErrorText(err, t("teamScale.errors.save")));
-    } finally {
-      setSaving(false);
-    }
   };
 
   const rows = teamRows(state);
@@ -230,10 +237,13 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
     { value: "custom", label: t("teamScale.hours.custom") },
   ];
 
+  const targetsSet = [draft.targets.first_reply_minutes, draft.targets.resolution_minutes].filter((m) => m != null && m > 0).length;
+  const targetsState = t(["teamScale.targets.stateNone", "teamScale.targets.stateOne", "teamScale.targets.stateTwo"][targetsSet]);
+
   return (
-    <div className="flex flex-col gap-6" data-testid="team-scale-settings">
+    <div className="ark-split-groups" data-testid="team-scale-settings" ref={root}>
       {/* ─── Routing ─── */}
-      <Group label={t("teamScale.routing.title")}>
+      <Group label={t("teamScale.routing.title")} state={t(draft.routing_enabled ? "teamScale.routing.stateOn" : "teamScale.routing.stateOff")}>
         <Row label={t("teamScale.routing.switch")} help={t("teamScale.routing.switchDesc")} htmlFor="team-routing-switch">
           <Toggle id="team-routing-switch" checked={draft.routing_enabled} onCheckedChange={(routing_enabled) => patch({ routing_enabled })} />
         </Row>
@@ -242,14 +252,14 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
           {draft.topics.length > 0 && (
             <ul className="ar-team-topics" data-testid="team-topics">
               {draft.topics.map((topic, index) => (
-                <li key={topic.id ?? `new-${index}-${removals}`}>
+                <li key={`${index}-${removals}`}>
                   <input className="ar-team-input" type="text" maxLength={40} value={topic.name}
                     aria-label={interpolate(t("teamScale.topics.nameOf"), { n: index + 1 })}
                     placeholder={t("teamScale.topics.namePlaceholder")}
                     aria-invalid={!topic.name.trim() || undefined}
                     onChange={(e) => setTopic(index, { name: e.target.value })} />
                   <input className="ar-team-input" type="text" defaultValue={topic.keywords.join(", ")}
-                    key={`${topic.id ?? index}-${saved.length}`}
+                    key={`${index}-${removals}-${reads}`}
                     aria-label={interpolate(t("teamScale.topics.wordsOf"), { name: topic.name || index + 1 })}
                     placeholder={t("teamScale.topics.wordsPlaceholder")}
                     onChange={(e) => setTopic(index, { keywords: splitKeywords(e.target.value) })} />
@@ -322,7 +332,7 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
       </Group>
 
       {/* ─── Hours ─── */}
-      <Group label={t("teamScale.hours.title")}>
+      <Group label={t("teamScale.hours.title")} state={t(`teamScale.hours.${draft.hours.mode}`)}>
         <Row label={t("teamScale.hours.mode")}
           help={interpolate(t(`teamScale.hours.${draft.hours.mode}Desc`), { timezone: state.timezone ?? "" })}>
           <SelectPill aria-label={t("teamScale.hours.mode")} value={draft.hours.mode} options={modes}
@@ -372,7 +382,7 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
       </Group>
 
       {/* ─── Targets ─── */}
-      <Group label={t("teamScale.targets.title")}>
+      <Group label={t("teamScale.targets.title")} state={targetsState}>
         <Row label={t("teamScale.targets.firstReply")} help={t("teamScale.targets.firstReplyDesc")} htmlFor="team-target-first">
           <SpanField id="team-target-first" label={t("teamScale.targets.firstReply")} minutes={draft.targets.first_reply_minutes}
             onChange={(first_reply_minutes) => setTargets({ first_reply_minutes })} />
@@ -420,16 +430,25 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
         )}
       </Group>
 
-      <div className="ar-team-save">
-        {problem ? <span role="alert">{t(problem)}</span>
-          : <span>{dirty ? t("teamScale.unsaved") : state.open_now === false ? t("teamScale.hours.closedNow") : ""}</span>}
-        <Button onClick={() => void save()} disabled={!dirty || saving || !!problem} data-testid="team-scale-save">
-          {saving && <Loader2 className="size-4 animate-spin" />}
-          {t("teamScale.save")}
-        </Button>
-      </div>
+      {(problem || state.open_now === false) && (
+        <div className="ar-team-save">
+          {problem ? <span role="alert">{t(problem)}</span> : <span>{t("teamScale.hours.closedNow")}</span>}
+        </div>
+      )}
     </div>
   );
+}
+
+/** What a save sends: the settings with the week as the editor writes it and the closed days cleaned. */
+function bodyOf(draft: TeamSettings, week: Record<Weekday, DayHours>): TeamSettings {
+  return {
+    ...draft,
+    hours: {
+      ...draft.hours,
+      week: Object.fromEntries(WEEKDAYS.map((day) => [day, writeDay(week[day])])) as Record<Weekday, string>,
+      holidays: cleanHolidays(draft.hours.holidays),
+    },
+  };
 }
 
 function weekOf(settings: TeamSettings): Record<Weekday, DayHours> {

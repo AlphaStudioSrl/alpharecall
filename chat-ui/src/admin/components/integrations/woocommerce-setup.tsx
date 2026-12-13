@@ -234,13 +234,12 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
     );
   }
 
+  // The connection and the catalogue only: what the assistant does with the
+  // store (orders, coupons, cart links) is switched in Addestramento > Strumenti.
+  // The other features stay as stored and are sent back unchanged.
   const switches: Array<[keyof WooCommerceConfig, string, string]> = [
     ["enabled", en ? "Enable WooCommerce" : "Abilita WooCommerce", en ? "Turns on the connector, with automatic retries." : "Attiva il collegamento con il negozio."],
     ["sync_products", en ? "Product catalog sync" : "Sincronizzazione catalogo", en ? "Indexes your public products and keeps them up to date." : "Legge i prodotti pubblicati e li tiene aggiornati."],
-    ["sync_order_events", en ? "Privacy-safe order events" : "Eventi ordine senza dati personali", en ? "Only sends the order status and summary totals." : "Invia solo lo stato dell'ordine e i totali riepilogativi."],
-    ["order_lookup", en ? "Order status with verification" : "Stato ordine con verifica", en ? "Shows the order and its shipment to a signed-in customer, or to anyone who confirms the code sent to the e-mail of the purchase." : "Mostra ordine e spedizione al cliente che ha fatto l'accesso, o a chi conferma il codice ricevuto all'e-mail dell'acquisto."],
-    ["coupon_validation", en ? "Coupon validation" : "Verifica coupon", en ? "Checks in WooCommerce, in real time, whether a coupon is valid." : "Controlla in tempo reale su WooCommerce se un coupon è valido."],
-    ["cart_links", en ? "Safe cart links" : "Link sicuri al carrello", en ? "Creates links the customer confirms, without touching anyone's cart on the server." : "Il visitatore conferma prima di aggiungere i prodotti al carrello."],
   ];
 
   return (

@@ -6,6 +6,9 @@ import { CalendlyRow } from "./calendly-row";
 import { ZendeskRow } from "./zendesk-row";
 import { ZapierRow } from "./zapier-row";
 import { GoogleCalendarRow } from "./google-calendar-row";
+import { handoffState } from "./team-handoff";
+import { NavLink } from "@/admin/lib/nav-context";
+import { interpolate } from "@/admin/lib/i18n";
 import "./impostazioni.css";
 
 /**
@@ -14,13 +17,19 @@ import "./impostazioni.css";
  * works with. Each row keeps its own state, dialog and dev fixture (`?alerts=`, `?gcal=`, `?calendly=`, `?zendesk=`, `?zapier=`).
  */
 export function IntegrationsSection() {
-  const { t } = useApp();
+  const { t, settings } = useApp();
+  const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
   return (
     <div className="ars-page">
       <PageHead title={t("nav.leaves.integrazioni.integrazioni")} help={t("integrationsPage.subtitle")} />
       <div className="ars-cols">
         <div className="ars-col">
           <TeamChatAlerts />
+          {/* The rest of a handoff (the tool, the address, the bell) is set in Impostazioni > Team (owner pick 9). */}
+          <p className="ars-note" data-testid="integrations-handoff-line">
+            {interpolate(t("teamHandoff.line"), { state: handoffState(t, tenant) })}.{" "}
+            <NavLink to="impostazioni/team" className="ars-rule-link">{t("teamHandoff.openTeam")}</NavLink>
+          </p>
         </div>
         <div className="ars-col">
           <Group label={t("advancedPage.integrationsGroup")}>

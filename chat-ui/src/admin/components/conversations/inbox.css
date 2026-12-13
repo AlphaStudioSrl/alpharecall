@@ -213,7 +213,7 @@
 /* The plan note the menu's "Assegna" opens, and the thread's details when no details pane hosts them. */
 #alpharecall-admin-app .ar-thread-note,
 #alpharecall-admin-app .ar-thread-extras { width: calc(100% - 40px); max-width: 760px; margin: 0 auto 10px; }
-#alpharecall-admin-app .ar-thread-note .ars-upsell { background: var(--ar-fill); padding: 14px 16px; border-radius: 12px; }
+#alpharecall-admin-app .ar-thread-note .ark-lock { border-radius: 12px; }
 #alpharecall-admin-app .ar-thread-extras { display: flex; flex-direction: column; gap: 10px; }
 #alpharecall-admin-app .ar-thread-actions .ar-thread-details { display: none; }
 #alpharecall-admin-app .ar-inbox-alert {

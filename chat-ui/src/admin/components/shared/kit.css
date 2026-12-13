@@ -48,6 +48,17 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+/* "Salvato" in the page head (lib/save-note.tsx): quiet text, never a badge. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-save-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--ar-fs-sm);
+  color: var(--ar-ink-3);
+  white-space: nowrap;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-save-note:empty { display: none; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-save-note[data-state="failed"] { color: var(--ar-red); }
 
 /* ─── Panels and boxes ─── */
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-panel {
@@ -83,6 +94,52 @@
   gap: 8px;
   padding-inline: 4px;
 }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-group-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-group-state {
+  font-size: var(--ar-fs-sm);
+  color: var(--ar-ink-2);
+}
+/* Layout B (owner 2026-12-13: a label at the left edge and its switch at the right edge, 1,100 px apart, "really
+   sucks"). On a page marked .ark-split each group is a band: its title and what is set now at the left, its rows in
+   a panel beside it, and the page stops near 1,010 px so a row is never wider than ~700 px. Below 900 px of page
+   width the band stacks again. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-split {
+  max-width: 1010px;
+  container-type: inline-size;
+}
+@container (min-width: 820px) {
+  :is(#alpharecall-admin-app, [data-ar-portal]) .ark-split .ark-group {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    column-gap: 28px;
+    row-gap: 8px;
+    align-items: start;
+  }
+  :is(#alpharecall-admin-app, [data-ar-portal]) .ark-split .ark-group > .ark-group-head {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding-top: 14px;
+  }
+  /* A group with no title keeps its rows in the right column, in line with the others. */
+  :is(#alpharecall-admin-app, [data-ar-portal]) .ark-split .ark-group > :not(.ark-group-head) { grid-column: 2; }
+  :is(#alpharecall-admin-app, [data-ar-portal]) .ark-split .ark-group {
+    border-top: 1px solid var(--ar-fill);
+    padding-top: 18px;
+  }
+}
+/* A group that is one wide thing (the plan picker): it keeps the page's whole width, title above. */
+@container (min-width: 820px) {
+  :is(#alpharecall-admin-app, [data-ar-portal]) .ark-split .ark-group.ark-group-full { display: flex; }
+  :is(#alpharecall-admin-app, [data-ar-portal]) .ark-split .ark-group.ark-group-full > * { grid-column: auto; }
+}
+/* A component that draws several groups inside a split page: its groups are the page's own. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-split-groups { display: contents; }
 /* Heading scale (owner 2026-12-11: grouping headings read as body text). Four steps, used everywhere:
    page title (.ark-head-title, 24px) > section heading (.ark-section-title, 16px ink) > group label
    (.ark-lbl, 13px semibold, secondary ink) > eyebrow / meta (.ark-eyebrow, 12px muted). Card titles are

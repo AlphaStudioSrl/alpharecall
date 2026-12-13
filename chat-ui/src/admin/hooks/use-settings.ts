@@ -1,9 +1,10 @@
-import { useState, useCallback, useRef, useEffect, startTransition } from "react";
+import { useState, useCallback, useRef, useEffect, useId, startTransition } from "react";
 import { toast } from "sonner";
 import { useApp } from "../app-context";
 import { apiFetch, saveErrorText, saveSettings } from "../lib/api";
 import { useUnsavedChanges } from "../lib/leave-guard";
 import { useDebouncedCallback } from "use-debounce";
+import { useSaveNote } from "../lib/save-note";
 
 type ChatConfig = Record<string, unknown>;
 type TenantSettings = Record<string, unknown>;
@@ -29,6 +30,11 @@ export function useSettings(options: UseSettingsOptions = {}) {
   silent.current = options.silent === true;
   const revertOnFailure = useRef(options.revertOnFailure === true);
   revertOnFailure.current = options.revertOnFailure === true;
+  // A page with a save note says "Salvato" in its head: no success toast per change there.
+  const note = useSaveNote();
+  const noteRef = useRef(note);
+  noteRef.current = note;
+  const tenantNoteKey = `tenant:${useId()}`;
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -170,6 +176,7 @@ export function useSettings(options: UseSettingsOptions = {}) {
       const revision = ++tenantRevision.current;
       setSaving(true);
       setSaveStatus("tenant", "pending");
+      noteRef.current?.begin(tenantNoteKey);
       // Counted now, not when the queue gets to it: an edit made while an
       // older save is in flight is newer than this save.
       const queuedEdits = Object.fromEntries(Object.keys(patch).map((key) => [key, tenantFieldEdits.current[key] ?? 0]));
@@ -211,7 +218,8 @@ export function useSettings(options: UseSettingsOptions = {}) {
             settingsRef.current = { ...settingsRef.current, tenant_settings: resolved };
           }
           if (revision === tenantRevision.current) setSaveStatus("tenant", "idle");
-          if (!silent.current || successMessage) toast.success(successMessage || t("toast.settingsSaved"));
+          if (revision === tenantRevision.current) noteRef.current?.end(tenantNoteKey, true);
+          if (successMessage || (!silent.current && !noteRef.current)) toast.success(successMessage || t("toast.settingsSaved"));
           return true;
         } catch (e) {
           setError(saveErrorText(e, t("toast.settingsFailed")));
@@ -230,6 +238,7 @@ export function useSettings(options: UseSettingsOptions = {}) {
               updateSettings({ tenant_settings: reverted });
             }
             if (revision === tenantRevision.current) setSaveStatus("tenant", "idle");
+            noteRef.current?.end(tenantNoteKey, false);
             toast.error(t("toast.settingsReverted"), { duration: 8000 });
             return false;
           }
@@ -237,6 +246,7 @@ export function useSettings(options: UseSettingsOptions = {}) {
           // edit; otherwise the full server response silently erases them.
           failedTenantPatch.current = pendingPatch;
           if (revision === tenantRevision.current) setSaveStatus("tenant", "failed");
+          noteRef.current?.end(tenantNoteKey, false);
           toast.error(t("toast.settingsFailed"));
           return false;
         } finally {
@@ -246,7 +256,7 @@ export function useSettings(options: UseSettingsOptions = {}) {
       tenantSaveQueue.current = tenantSaveQueue.current.then(save, save);
       return tenantSaveQueue.current;
     },
-    [updateSettings, t, setSaveStatus]
+    [updateSettings, t, setSaveStatus, tenantNoteKey]
   );
 
   const debouncedSaveTenantSettings = useDebouncedCallback(
@@ -289,10 +299,11 @@ export function useSettings(options: UseSettingsOptions = {}) {
       const merged = { ...settingsRef.current.tenant_settings, ...patch };
       settingsRef.current = { ...settingsRef.current, tenant_settings: merged };
       setSaveStatus("tenant", "pending");
+      noteRef.current?.begin(tenantNoteKey);
       updateSettings({ tenant_settings: merged });
       debouncedSaveTenantSettings(patch);
     },
-    [updateSettings, debouncedSaveTenantSettings, setSaveStatus]
+    [updateSettings, debouncedSaveTenantSettings, setSaveStatus, tenantNoteKey]
   );
 
   /**
@@ -320,7 +331,7 @@ export function useSettings(options: UseSettingsOptions = {}) {
       // would otherwise put the old value back (here, and in WordPress's copy).
       const job = tenantSaveQueue.current.then(commit, commit);
       tenantSaveQueue.current = job.then(() => true, () => false);
-      return job;
+      return noteRef.current ? noteRef.current.track(job) : job;
     },
     [updateSettings]
   );

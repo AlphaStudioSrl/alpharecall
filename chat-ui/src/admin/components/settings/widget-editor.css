@@ -212,6 +212,9 @@
 
 /* ─── Visibility ─── */
 #alpharecall-admin-app .we-settings .ark-row.we-visibility > .ark-row-text { flex-basis: 100%; }
+/* Above the tabs the state and its switch share one line; the test-mode sentence wraps under them. */
+#alpharecall-admin-app .we-settings .we-visibility-top .ark-row.we-visibility > .ark-row-text { flex-basis: auto; flex: 1 1 12ch; }
+#alpharecall-admin-app .we-settings .we-visibility-top { margin-bottom: 4px; }
 #alpharecall-admin-app .we-visibility-switch {
   display: inline-flex;
   align-items: center;

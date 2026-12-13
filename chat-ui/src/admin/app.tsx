@@ -60,9 +60,8 @@ const StatsPage = page(() => import("./components/dashboard/stats-page"), "Stats
 const ConversationsPage = page<{ view?: "conversations" | "visitors" }>(() => import("./components/conversations/conversations-page"), "ConversationsPage");
 const ContentPage = page<{ view?: "knowledge" | "business" }>(() => import("./components/content/content-page"), "ContentPage");
 const HelpdeskPage = page(() => import("./components/helpdesk/helpdesk-page"), "HelpdeskPage");
-const ToolsPage = page(() => import("./components/tools/tools-page"), "ToolsPage");
 const ConversionsPage = page<{ initialTab?: string }>(() => import("./components/conversions/conversions-page"), "ConversionsPage");
-const SettingsView = page<{ view: "widget" | "team" | "notifications" | "privacy" | "advanced" | "integrations" }>(
+const SettingsView = page<{ view: "widget" | "team" | "messages" | "notifications" | "privacy" | "advanced" | "integrations" }>(
   () => import("./components/settings/settings-page"), "SettingsView",
 );
 const StrumentiPage = page(() => import("./components/assistant/strumenti-page"), "StrumentiPage");
@@ -81,7 +80,6 @@ const LEAF_CHUNK: Record<string, { prefetch: () => Promise<unknown> }> = {
   "inbox/contatti": ConversationsPage,
   "richieste/elenco": ConversionsPage,
   "richieste/agenda": ConversionsPage,
-  "richieste/registro": ToolsPage,
   "assistente/contenuti": ContentPage,
   "assistente/dati": ContentPage,
   "assistente/faq": HelpdeskPage,
@@ -90,6 +88,7 @@ const LEAF_CHUNK: Record<string, { prefetch: () => Promise<unknown> }> = {
   "widget/widget": SettingsView,
   "statistiche/statistiche": StatsPage,
   "impostazioni/team": SettingsView,
+  "impostazioni/messaggi": SettingsView,
   "impostazioni/notifiche": SettingsView,
   "impostazioni/privacy": SettingsView,
   "impostazioni/avanzate": SettingsView,
@@ -185,8 +184,6 @@ function LeafPage({ id, params }: { id: string; params: Record<string, string> }
       return <ConversionsPage initialTab={params.tab} />;
     case "richieste/agenda":
       return <ConversionsPage initialTab="appointments" />;
-    case "richieste/registro":
-      return <ToolsPage />;
     case "assistente/contenuti":
       return <ContentPage view="knowledge" />;
     case "assistente/dati":
@@ -203,6 +200,8 @@ function LeafPage({ id, params }: { id: string; params: Record<string, string> }
       return <StatsPage />;
     case "impostazioni/team":
       return <SettingsView view="team" />;
+    case "impostazioni/messaggi":
+      return <SettingsView view="messages" />;
     case "impostazioni/notifiche":
       return <SettingsView view="notifications" />;
     case "impostazioni/privacy":

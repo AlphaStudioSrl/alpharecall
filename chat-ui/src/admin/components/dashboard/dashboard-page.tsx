@@ -22,8 +22,10 @@ import { interpolate, numberArticle, plural } from "@/admin/lib/i18n";
 import { formatNumber, toNumber } from "@/admin/lib/format";
 import { CHAT_INBOX_CHANGED } from "@/admin/lib/chat-inbox";
 import { usePoll } from "@/admin/lib/poll";
+import { HelpTooltip } from "@/admin/components/shared/help-tooltip";
 import { NavLink, type NavTarget } from "@/admin/lib/nav-context";
 import { FirstSteps } from "./first-steps";
+import { ChatVisibilityLine } from "./chat-visibility-line";
 import { firstRows, firstStepsShown } from "./first-steps-model";
 import { ingestionFinished, ingestionPages, ingestionStarted, useDashboard, type DashboardData, type DashboardThread, type ConversionRow } from "@/admin/hooks/use-dashboard";
 import { Bones } from "@/admin/components/shared/bones";
@@ -110,6 +112,8 @@ interface Decision {
   tone: Tone;
   title: React.ReactNode;
   detail?: React.ReactNode;
+  /** Why the step matters, behind "?" next to the title (no line under it). */
+  help?: string;
   action: string;
   /** Where the button goes: every decision is solved on another page. */
   to: NavTarget;
@@ -321,11 +325,12 @@ export function buildDecisions({
       title: gaps.open === 1
         ? interpolate(t("today.gapsTitleOne"), { name: assistant })
         : interpolate(t("today.gapsTitleMany"), { name: assistant, count: gaps.open }),
+      // The questions asked, else how many; "Rispondi" says what to do.
       detail: asked.length
         ? asked.join(" · ")
         : gaps.questions > 1
           ? interpolate(t("today.gapsDetailMany"), { count: gaps.questions })
-          : t("today.gapsDetailOne"),
+          : undefined,
       action: t("today.gapsAction"),
       to: "assistente/faq",
       count: Math.max(1, gaps.questions),
@@ -369,7 +374,7 @@ export function buildDecisions({
       icon: Plus,
       tone: "mute",
       title: t("today.syncFirstTitle"),
-      detail: interpolate(t("today.syncFirstDetail"), { name: assistant }),
+      help: interpolate(t("today.syncFirstDetail"), { name: assistant }),
       action: t("today.sync"),
       ...sync,
       setup: true,
@@ -387,7 +392,7 @@ export function buildDecisions({
         icon: Plus,
         tone: "mute",
         title: t("today.calendarTitle"),
-        detail: t("today.calendarDetail"),
+        help: t("today.calendarDetail"),
         action: t("today.connect"),
         ...openCalendar,
         setup: true,
@@ -509,7 +514,10 @@ function DecisionList({ items, t, assistant }: { items: Decision[]; t: T; assist
           <li key={item.key} className={cn("ar-today-item", on && "is-on ark-on-fill", item.setup && "is-setup")}>
             <Icon className={cn("ar-today-icon", `ark-c-${item.tone}`)} aria-hidden="true" />
             <div className="ar-today-text" role={item.alert ? "alert" : undefined}>
-              <b>{item.title}</b>
+              <b>
+                {item.title}
+                {item.help && <HelpTooltip text={item.help} label={typeof item.title === "string" ? item.title : item.action} />}
+              </b>
               {item.detail && <small>{item.detail}</small>}
             </div>
             <Button asChild size="sm" variant={on ? "default" : item.setup ? "ghost" : "secondary"} className="ar-today-act">
@@ -862,6 +870,7 @@ export function DashboardPage() {
       <Bones name="dashboard-side" loading={false}>
         <aside className="ar-today-side">
           <WeekBox t={t} report={report} range={range} setRange={setRange} />
+          <ChatVisibilityLine t={t} chat={settings.chat_config as Record<string, unknown> | undefined} />
           <UsageLine t={t} data={data} />
           <RecentActivity t={t} data={data} assistant={assistant} now={now} collections={collections} />
         </aside>

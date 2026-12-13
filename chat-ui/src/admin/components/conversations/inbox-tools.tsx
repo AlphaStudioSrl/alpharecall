@@ -9,9 +9,9 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ArrowRight, Check, Loader2, Pencil, Plus, Star, Tag as TagIcon, Trash2, X, Zap } from "@/components/icons";
+import { Check, Loader2, Pencil, Plus, Star, Tag as TagIcon, Trash2, X, Zap } from "@/components/icons";
 import { useApp } from "@/admin/app-context";
-import { useNavigate } from "@/admin/lib/nav-context";
+import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { formatDateTime } from "@/admin/lib/datetime";
 import { IconButton, SearchField, Segmented } from "@/admin/components/shared/kit";
 import {
@@ -22,30 +22,12 @@ import {
   LIMITS, PLACEHOLDERS, fillPlaceholders, filterReplies, greetingName, insertReply, isNewTag, rowMatchParts, slashQuery, tagChoices,
   type ConversationTag, type CsatAnswer, type FilledReply, type Placeholder, type SavedReply, type SearchMatch,
 } from "./inbox-tools-model";
-import "../settings/impostazioni.css"; // .ars-upsell
 import "./inbox-tools.css";
 
 /** The plan note for an administrator on the free trial; the team sees nothing. */
 export function InboxToolsUpsell({ testId = "inbox-tools-plan-note" }: { testId?: string }) {
   const { t } = useApp();
-  const navigate = useNavigate();
-  return (
-    <div className="ars-upsell ar-tools-upsell" data-testid={testId}>
-      <div>
-        <b className="flex items-center gap-2">
-          <Zap className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
-          {t("inboxPage.inboxTools.upsellTitle")}
-        </b>
-        <p>{t("inboxPage.inboxTools.upsellBody")}</p>
-      </div>
-      <span>
-        <Button size="sm" onClick={() => navigate("impostazioni/piano")}>
-          {t("inboxPage.inboxTools.upsellCta")}
-          <ArrowRight className="size-4" />
-        </Button>
-      </span>
-    </div>
-  );
+  return <PlanLock plan="pro" text={t("planLock.inboxTools")} testId={testId} className="ar-tools-upsell" />;
 }
 
 /* ---------- Saved replies in the composer ---------- */
@@ -411,7 +393,8 @@ export function InboxToolsManager() {
   );
 }
 
-function RepliesManager() {
+/** The saved replies of the site: in the manager dialog and on Impostazioni > Messaggi. */
+export function RepliesManager() {
   const { t } = useApp();
   const { state, busy, saveReply, deleteReply } = useInboxTools();
   const replies = state?.saved_replies ?? [];
@@ -508,7 +491,8 @@ function RepliesManager() {
   );
 }
 
-function TagsManager() {
+/** The tags of the site: in the manager dialog and on Impostazioni > Messaggi. */
+export function TagsManager() {
   const { t } = useApp();
   const { state, busy, createTag, renameTag, deleteTag } = useInboxTools();
   const tags = state?.tags ?? [];

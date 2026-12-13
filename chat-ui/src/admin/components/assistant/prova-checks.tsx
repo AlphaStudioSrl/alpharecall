@@ -15,6 +15,7 @@ import { errorText } from "@/admin/lib/api";
 import { formatDate, formatNumber, formatRelativeTime } from "@/admin/lib/format";
 import { interpolate } from "@/admin/lib/i18n";
 import { useNavigate } from "@/admin/lib/nav-context";
+import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { cn } from "@/admin/lib/utils";
 import { IconButton, SearchField, Tag } from "@/admin/components/shared/kit";
 import { HelpTooltip } from "@/admin/components/shared/help-tooltip";
@@ -106,7 +107,6 @@ function More({ total, open, onToggle, t }: { total: number; open: boolean; onTo
 /* ------------------------------------------------------------------ */
 
 function TestsGroup({ tests, quality, t }: { tests: TestsBlock; quality: Quality; t: T }) {
-  const navigate = useNavigate();
   const keep = useKeepQuestions(quality);
   const [running, setRunning] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -119,13 +119,7 @@ function TestsGroup({ tests, quality, t }: { tests: TestsBlock; quality: Quality
     return (
       <section className="as-ctl-group" aria-labelledby="as-ctl-tests" data-testid="prova-checks-upsell">
         <h2 id="as-ctl-tests" className="ark-lbl">{t("quality.tests.title")}</h2>
-        <p className="as-ctl-text">
-          {t("quality.tests.upsellShort")}{" "}
-          <button type="button" className="as-ctl-inline" onClick={() => navigate("impostazioni/piano")}>
-            {t("quality.tests.upsellCta")}
-            <ArrowRight aria-hidden="true" />
-          </button>
-        </p>
+        <PlanLock plan="pro" text={t("planLock.testQuestions")} />
       </section>
     );
   }

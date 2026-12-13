@@ -4,7 +4,8 @@ import { useApp } from "@/admin/app-context";
 import { getConfig } from "@/admin/lib/config";
 import { Button } from "@/components/ui/button";
 import { Check, Copy } from "@/components/icons";
-import { Group } from "@/admin/components/shared/kit";
+import { Group, Row } from "@/admin/components/shared/kit";
+import { interpolate } from "@/admin/lib/i18n";
 
 /*
  * The ready-made text a customer adds to their own privacy policy and cookie policy
@@ -142,43 +143,67 @@ function CopyButton({ text, label, doneLabel, id }: { text: string; label: strin
   );
 }
 
-/** Impostazioni > Privacy: "Testo per la tua privacy policy", after the retention settings. */
+/**
+ * Impostazioni > Privacy: "Testo per la tua privacy policy", after the retention settings. The
+ * group says what is left to fill in; each text is a row with its copy button, and is read only
+ * when opened (owner: long text only on the item that is open).
+ */
 export function PrivacyPolicyTextGroup({ days }: { days: number | null }) {
   const { t, settings } = useApp();
+  const [open, setOpen] = useState<"text" | "line" | null>(null);
   const config = (() => { try { return getConfig() || null; } catch { return null; } })();
   const facts = policyFactsFromSettings(settings as never, days, config);
   const paragraphs = privacyPolicyParagraphs(facts);
   const line = cookiePolicyLine(facts);
+  const gaps = [...new Set(privacyPolicyText(facts).match(/\[[^\]]+\]/g) ?? [])];
+  const toggle = (which: "text" | "line") => setOpen((current) => (current === which ? null : which));
   return (
-    <Group label={t("privacyPage.policyText.group")}>
-      <div className="ars-policy" id="ar-privacy-policy-text">
-        <p className="ars-policy-note">{t("privacyPage.policyText.note")}</p>
-        <div className="ars-policy-head">
-          <span className="ars-policy-label" id="ar-policy-text-label">{t("privacyPage.policyText.textLabel")}</span>
-          <CopyButton
-            id="ar-copy-policy-text"
-            text={privacyPolicyText(facts)}
-            label={t("privacyPage.policyText.copyText")}
-            doneLabel={t("privacyPage.policyText.copied")}
-          />
-        </div>
-        <div className="ars-policy-text" role="region" aria-labelledby="ar-policy-text-label" tabIndex={0} lang="it">
-          <h3>{paragraphs[0]}</h3>
-          {paragraphs.slice(1).map((p, i) => <p key={i}><Marked text={p} /></p>)}
-        </div>
-        <div className="ars-policy-head">
-          <span className="ars-policy-label" id="ar-policy-cookie-label">{t("privacyPage.policyText.cookieLabel")}</span>
-          <CopyButton
-            id="ar-copy-cookie-line"
-            text={line}
-            label={t("privacyPage.policyText.copyLine")}
-            doneLabel={t("privacyPage.policyText.copied")}
-          />
-        </div>
-        <div className="ars-policy-text ars-policy-line" role="region" aria-labelledby="ar-policy-cookie-label" lang="it">
-          <p><Marked text={line} /></p>
-        </div>
-      </div>
+    <Group
+      label={t("privacyPage.policyText.group")}
+      help={t("privacyPage.policyText.note")}
+      state={gaps.length ? interpolate(t("privacyPage.policyText.stateGaps"), { gaps: gaps.join(", ") }) : t("privacyPage.policyText.stateReady")}
+    >
+        <Row label={<span id="ar-policy-text-label">{t("privacyPage.policyText.textLabel")}</span>}>
+          <span className="ars-ctl">
+            <Button size="sm" variant="ghost" aria-expanded={open === "text"} aria-controls="ar-policy-text" onClick={() => toggle("text")}>
+              {open === "text" ? t("privacyPage.policyText.hide") : t("privacyPage.policyText.show")}
+            </Button>
+            <CopyButton
+              id="ar-copy-policy-text"
+              text={privacyPolicyText(facts)}
+              label={t("privacyPage.policyText.copyText")}
+              doneLabel={t("privacyPage.policyText.copied")}
+            />
+          </span>
+        </Row>
+        {open === "text" && (
+          <div className="ars-policy">
+            <div id="ar-policy-text" className="ars-policy-text" role="region" aria-labelledby="ar-policy-text-label" tabIndex={0} lang="it">
+              <h3>{paragraphs[0]}</h3>
+              {paragraphs.slice(1).map((p, i) => <p key={i}><Marked text={p} /></p>)}
+            </div>
+          </div>
+        )}
+        <Row label={<span id="ar-policy-cookie-label">{t("privacyPage.policyText.cookieLabel")}</span>}>
+          <span className="ars-ctl">
+            <Button size="sm" variant="ghost" aria-expanded={open === "line"} aria-controls="ar-policy-line" onClick={() => toggle("line")}>
+              {open === "line" ? t("privacyPage.policyText.hide") : t("privacyPage.policyText.show")}
+            </Button>
+            <CopyButton
+              id="ar-copy-cookie-line"
+              text={line}
+              label={t("privacyPage.policyText.copyLine")}
+              doneLabel={t("privacyPage.policyText.copied")}
+            />
+          </span>
+        </Row>
+        {open === "line" && (
+          <div className="ars-policy">
+            <div id="ar-policy-line" className="ars-policy-text ars-policy-line" role="region" aria-labelledby="ar-policy-cookie-label" lang="it">
+              <p><Marked text={line} /></p>
+            </div>
+          </div>
+        )}
     </Group>
   );
 }

@@ -34,8 +34,8 @@ import { Bones } from "@/admin/components/shared/bones";
 import { NavLink, useNav, useNavBadge, useNavIntent, useView } from "@/admin/lib/nav-context";
 import { cn } from "@/admin/lib/utils";
 import { formatDateKey, getTimezone, toZonedDateKey } from "@/admin/lib/datetime";
-import { moveErrorKey, moveWindow, pickerDate, pickerKey, zonedParts } from "./agenda-logic";
-import { appointmentEmail, appointmentName, appointmentPhone, statusLabel } from "@/admin/lib/record-fields";
+import { appointmentLabel, appointmentTone, moveErrorKey, moveWindow, pickerDate, pickerKey, zonedParts } from "./agenda-logic";
+import { appointmentEmail, appointmentName, appointmentPhone } from "@/admin/lib/record-fields";
 import type { GoogleCalendarConnection } from "@/admin/components/integrations/google-calendar-setup";
 import { googleCalendarErrorCopy, useGoogleCalendarReturn } from "@/admin/components/integrations/use-google-calendar-connect";
 import { Calendar, CalendarDays, Check, Clock, Download, List, Mail, MoreHorizontal, RefreshCw, Trash2, X } from "@/components/icons";
@@ -72,18 +72,12 @@ function isPast(e: Entry, now: number): boolean {
   return !!e.when && e.when.getTime() < now;
 }
 
-/** The colour of a booking: waiting (warn), confirmed (accent), done/cancelled (mute/red). */
 function entryTone(e: Entry, past: boolean): Tone {
-  if (e.status === "cancelled") return "red";
-  if (e.status === "confirmed") return "accent";
-  if (e.status === "completed") return "mute";
-  return past ? "mute" : "warn";
+  return appointmentTone(e.status, past);
 }
 
 function entryLabel(e: Entry, past: boolean, t: T): string {
-  if (e.status === "scheduled" && !past) return t("conversions.agenda.toConfirm");
-  if (e.status === "scheduled") return t("conversions.agenda.notConfirmed");
-  return statusLabel(t, e.status);
+  return appointmentLabel(e.status, past, t);
 }
 
 function capitalize(s: string): string {
@@ -147,7 +141,7 @@ function useWidth(ref: React.RefObject<HTMLElement>): number {
 }
 
 export function AgendaPage() {
-  const { t, lang, settings } = useApp();
+  const { t, lang, settings, isAdmin } = useApp();
   const { params } = useView();
   const { clearParams } = useNav();
   const visible = useVisibleCollections();
@@ -178,12 +172,14 @@ export function AgendaPage() {
   /* ----- Google Calendar ----- */
   const [gcal, setGcal] = useState<GoogleCalendarConnection | null | undefined>(undefined);
   useEffect(() => {
+    // The calendar's connection is an administrator's (the support role cannot read it).
+    if (!isAdmin) return;
     let alive = true;
     apiFetch<GoogleCalendarConnection>("/integrations/google-calendar")
       .then((c) => alive && setGcal(c && typeof c === "object" ? c : null))
       .catch(() => alive && setGcal(null));
     return () => { alive = false; };
-  }, []);
+  }, [isAdmin]);
   // Back from Google in this tab (popup blocked): ?google_calendar=connected|error.
   useGoogleCalendarReturn({ en: lang === "en", onConnected: setGcal });
 
@@ -248,7 +244,7 @@ export function AgendaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, itemParam]);
 
-  useNavIntent("export", () => void exportAll(EXPORT_PATHS.appointments, t, exportWriter("appointments", "csv", t)));
+  useNavIntent("export", () => isAdmin && void exportAll(EXPORT_PATHS.appointments, t, exportWriter("appointments", "csv", t)));
 
   const select = useCallback((e: Entry) => {
     setSelectedId(e.a.id);
@@ -392,8 +388,9 @@ export function AgendaPage() {
       busy={busy.has(selected.a.id)}
       onStatus={setStatus}
       onCancel={askCancel}
-      onMove={setMoving}
-      onDelete={askDelete}
+      // The support role changes the status only (status_only_for_support); moving and deleting are an admin's.
+      onMove={isAdmin ? setMoving : undefined}
+      onDelete={isAdmin ? askDelete : undefined}
       onClose={docked ? undefined : () => setSheetOpen(false)}
     />
   );
@@ -428,9 +425,9 @@ export function AgendaPage() {
         subtitle={subtitle}
         actions={
           <>
-            <CalendarState connection={gcal} t={t} lang={lang} />
+            {isAdmin && <CalendarState connection={gcal} t={t} lang={lang} />}
             <IconButton icon={RefreshCw} label={t("common.refresh")} onClick={() => void reload()} disabled={loading} className={loading ? "a3-spin" : undefined} />
-            {!loading && appointmentsTotal > 0 && (
+            {isAdmin && !loading && appointmentsTotal > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <IconButton icon={MoreHorizontal} label={t("conversions.board.moreActions")} />
@@ -578,8 +575,9 @@ function AgendaDetail({ entry, now, t, busy, onStatus, onCancel, onMove, onDelet
   busy: boolean;
   onStatus: (a: AppointmentRecord, status: string) => void;
   onCancel: (a: AppointmentRecord) => void;
-  onMove: (a: AppointmentRecord) => void;
-  onDelete: (a: AppointmentRecord) => void;
+  /** Admins only, as onDelete. */
+  onMove?: (a: AppointmentRecord) => void;
+  onDelete?: (a: AppointmentRecord) => void;
   onClose?: () => void;
 }) {
   const { a, when } = entry;
@@ -604,10 +602,10 @@ function AgendaDetail({ entry, now, t, busy, onStatus, onCancel, onMove, onDelet
             <DropdownMenuLabel className="a3-menu-label">{t("labels.status")}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={entry.status} onValueChange={(s) => s !== entry.status && onStatus(a, s)}>
               {APPOINTMENT_STATUSES.map((s) => (
-                <DropdownMenuRadioItem key={s} value={s}>{statusLabel(t, s)}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem key={s} value={s}>{appointmentLabel(s, isPast(entry, now), t)}</DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
+            {(email || onDelete) && <DropdownMenuSeparator />}
             {email && (
               <DropdownMenuItem asChild>
                 <a href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Re: ${t("conversions.appointment")}`)}`}>
@@ -616,10 +614,12 @@ function AgendaDetail({ entry, now, t, busy, onStatus, onCancel, onMove, onDelet
                 </a>
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem className="a3-danger" onSelect={() => onDelete(a)}>
-              <Trash2 aria-hidden="true" />
-              {t("conversions.delete")}
-            </DropdownMenuItem>
+            {onDelete && (
+              <DropdownMenuItem className="a3-danger" onSelect={() => onDelete(a)}>
+                <Trash2 aria-hidden="true" />
+                {t("conversions.delete")}
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
         {onClose && <IconButton icon={X} label={t("common.close")} onClick={onClose} />}
@@ -675,7 +675,7 @@ function AgendaDetail({ entry, now, t, busy, onStatus, onCancel, onMove, onDelet
           </Button>
         )}
         <div className="a3-detail-pair">
-          <Button variant="secondary" onClick={() => onMove(a)}>{t("conversions.agenda.move")}</Button>
+          {onMove && <Button variant="secondary" onClick={() => onMove(a)}>{t("conversions.agenda.move")}</Button>}
           {entry.status !== "cancelled" && (
             <Button variant="secondary" className="a3-red" disabled={busy} onClick={() => onCancel(a)}>{t("conversions.agenda.cancel")}</Button>
           )}
