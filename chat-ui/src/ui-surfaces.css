@@ -40,7 +40,7 @@
 :is(#alpharecall-admin-app, .ar-chat-shell, .lp-root, [data-ar-portal]) :is(
   button, input, textarea, select, fieldset,
   .ar-ui-button, .ar-ui-input, .ar-ui-select, .ar-ui-check, .ar-ui-tab,
-  .ar-ui-card, .ar-ui-menu, .ar-ui-dialog, .ar-ui-input-group,
+  .ar-ui-card, .ar-ui-menu, .ar-ui-dialog,
   [role="button"], [role="tab"], [role="checkbox"], [role="radio"],
   a[class*="border"], label[class*="border"]
 ) { border-width: 0 !important; }
@@ -79,18 +79,6 @@
 :is(#alpharecall-admin-app, .ar-chat-shell, .lp-root, [data-ar-portal]) input[type="color"]::-webkit-color-swatch { border: 0; }
 :is(#alpharecall-admin-app, .ar-chat-shell, .lp-root, [data-ar-portal]) input[type="color"]::-moz-color-swatch { border: 0; }
 
-:is(#alpharecall-admin-app, .ar-chat-shell, .lp-root, [data-ar-portal]) .ar-ui-input-group {
-  background: hsl(var(--ar-control));
-  color: hsl(var(--ar-control-text));
-}
-:is(#alpharecall-admin-app, .ar-chat-shell, .lp-root, [data-ar-portal]) .ar-ui-input-group [data-slot="input-group-control"] {
-  background: transparent;
-  outline: none !important;
-}
-:is(#alpharecall-admin-app, .ar-chat-shell, .lp-root, [data-ar-portal]) .ar-ui-input-group:has([data-slot="input-group-control"]:focus) {
-  background: hsl(var(--ar-control-hover));
-}
-
 :is(#alpharecall-admin-app, .ar-chat-shell, .lp-root, [data-ar-portal]) :is(button, .ar-ui-button) {
   box-shadow: none !important;
   /* A transition outranks even !important. Never interpolate a host/tenant
@@ -121,7 +109,7 @@
 /* Cover focus-within/has on containers, not only :focus on the field. Clear
    rings at rest too: selected/invalid/expanded states can also paint them. */
 :is(#alpharecall-admin-app, .ar-chat-shell, .lp-root, [data-ar-portal]) :is(
-  [class*="ring-"], .ar-ui-input-group, .ar-chat-composer,
+  [class*="ring-"], .ar-chat-composer,
   [class*="focus-within:"], [class*="has-"]
 ) {
   --tw-ring-color: transparent !important;

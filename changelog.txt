@@ -1,4 +1,9 @@
-AlphaRecall changelog: versions before 0.8.5. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.6. The current version is in readme.txt.
+
+= 0.8.5 =
+* Settings: "Team" keeps what happens when a visitor asks for a person and the automatic assignment; the new "Access" page holds the support team, older access rules and the profiles visitors see in the chat.
+* "Invite a colleague" (Ctrl K) opens Access.
+* The help chat's guide lists each tool under its group in Tools.
 
 = 0.8.4 =
 * Fixed: clearing the business name in Business data also clears the name your case e-mails go out under.

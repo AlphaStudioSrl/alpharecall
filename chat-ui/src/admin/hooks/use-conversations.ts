@@ -809,6 +809,16 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
           method: "DELETE",
         });
         setThreads((prev) => prev.filter((t) => t.id !== threadId));
+        // A search answer holds its own copy of the row (as the bulk delete drops it there).
+        setFound((prev) => {
+          const gone = prev?.items.find((th) => th.id === threadId);
+          if (!prev || !gone) return prev;
+          // The tabs' counts during a search are the answer's own.
+          const byStatus = prev.byStatus && gone.status in prev.byStatus
+            ? { ...prev.byStatus, [gone.status]: Math.max(0, (Number(prev.byStatus[gone.status]) || 0) - 1) }
+            : prev.byStatus;
+          return { ...prev, items: prev.items.filter((th) => th.id !== threadId), total: Math.max(0, prev.total - 1), byStatus };
+        });
         transcripts.current.forget(threadId);
         // The server's pages close up over the deleted row.
         firstPageIds.current.delete(threadId);

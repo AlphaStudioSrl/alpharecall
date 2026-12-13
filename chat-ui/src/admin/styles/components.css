@@ -74,7 +74,7 @@
 }
 
 /* ─── Fields ─── fills come from --ar-control (ui-surfaces); shape here */
-:is(#alpharecall-admin-app, [data-ar-portal]) :is(.ar-ui-input, .ar-ui-select, .ar-ui-input-group):not(.ar-chat-shell *) {
+:is(#alpharecall-admin-app, [data-ar-portal]) :is(.ar-ui-input, .ar-ui-select):not(.ar-chat-shell *) {
   border-radius: var(--ar-r-control);
 }
 

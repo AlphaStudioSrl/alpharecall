@@ -124,6 +124,8 @@ export function GdprSettingsSection() {
 
   // The whole archive (app/data_export.py), for WordPress administrators only.
   const dataExportUrl = (() => { try { return getConfig()?.dataExportUrl || ""; } catch { return ""; } })();
+  // The API says whether its purge applies the other entries (RETENTION_ENABLED, not in dry run);
+  // chat messages and attachments are deleted either way. An older API says nothing: no warning.
   const retentionEnabled = tenant.retention_enabled !== false;
   const conversationMax = Number(tenant.conversation_retention_max_days) > 0
     ? Number(tenant.conversation_retention_max_days)
@@ -200,9 +202,8 @@ export function GdprSettingsSection() {
     : privacyPolicyVersion.trim()
     ? interpolate(t("privacyPage.stateNoticeVersion"), { version: privacyPolicyVersion.trim() })
     : t("privacyPage.stateNoticeNoVersion");
-  const retentionState = retentionEnabled
-    ? interpolate(t("privacyPage.stateRetention"), { span: retentionSpan(t, chatDays) })
-    : t("privacyPage.stateRetentionOff");
+  // Conversations are deleted whatever the server's purge does (app/conversation_retention.py).
+  const retentionState = interpolate(t("privacyPage.stateRetention"), { span: retentionSpan(t, chatDays) });
 
   const botOptions = [
     { value: "standard" as const, label: t("settings.botShieldStandard"), description: t("settings.botShieldStandardDescription") },

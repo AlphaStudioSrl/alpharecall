@@ -29,9 +29,9 @@ const ChartPlot = lazy(loadChartPlot);
 const drawnData = new WeakSet<object>();
 
 /**
- * Whether recharts should animate this mount: only the first time a data set
- * is shown, never under reduced motion or inside a widget whose motion style
- * is "none" (that setting only stops CSS animations; recharts animates in JS).
+ * Whether the plot should draw itself in on this mount: only the first time a
+ * data set is shown, never under reduced motion or inside a widget whose
+ * motion style is "none" (checked before paint, so no first frame shows).
  */
 function useChartAnimation(data: object, animate: boolean) {
   const sectionRef = useRef<HTMLElement>(null);

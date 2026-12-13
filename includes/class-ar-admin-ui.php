@@ -379,7 +379,9 @@ class AlphaRecall_Admin_UI
             // widget's plan uses the same hold-off), so a dashboard load during
             // an outage does not wait for its timeout every time.
             $held_off = !$billing_success && get_transient(AlphaRecall_Chat::PLAN_RETRY_TRANSIENT);
-            $domain = (string) ($options["tenant_domain"] ?? "");
+            // Only a connected site asks: before enrolment, /tenants/current could make an empty
+            // account for the domain, and enrolment then refused the real owner with 409.
+            $domain = empty($options["tenant_id"]) ? "" : (string) ($options["tenant_domain"] ?? "");
             try {
                 if ($domain && !$held_off) {
                     $client = AlphaRecall_Client::get_instance();
@@ -425,7 +427,6 @@ class AlphaRecall_Admin_UI
         }
 
         // Effective permissions — use role-based defaults (TTL 5 min per user).
-        // The frontend will refresh via /team/me which may return a member-row override.
         // The role is part of the key, so a demoted or promoted user gets the new list at once.
         $actor_permissions_key = "alpharecall_actor_perms_" . get_current_user_id() . "_" . ($options["tenant_id"] ?? "0") . "_" . $actor_role;
         $actor_permissions = get_transient($actor_permissions_key);

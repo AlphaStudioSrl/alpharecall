@@ -513,12 +513,12 @@ class AlphaRecall_Settings
 
     private static function defaults(): array
     {
-        $host = wp_parse_url(home_url(), PHP_URL_HOST);
+        $site = self::site_address();
         $api_base = self::env_setting("ALPHARECALL_API_BASE");
         $auto_secret = self::env_setting("ALPHARECALL_AUTO_CREATE_SECRET");
         return [
             "api_base_url" => $api_base ?: self::default_api_base(),
-            "tenant_domain" => $host ?: "",
+            "tenant_domain" => $site,
             "tenant_id" => "",
             "tenant_status" => "",
             "tenant_key" => "",
@@ -531,6 +531,7 @@ class AlphaRecall_Settings
             "pending_bootstrap" => false,
             "bootstrap_last_attempt" => 0,
             "pending_ingestion" => null,
+            "pending_tenant_settings" => [],
             "exclude_page_ids" => [],
             "business_profile" => [],
             "tenant_settings" => [
@@ -682,6 +683,47 @@ class AlphaRecall_Settings
             return $scheme . "://" . strtolower((string) ($p["host"] ?? "")) . ":" . $port;
         };
         return $scheme === "http" && $origin($parts) === $origin($site) ? $url : "";
+    }
+
+    /**
+     * This site's address as the API knows it (app/site_address.py): the host of
+     * home_url(), lower-cased, plus the folder WordPress is installed in, as
+     * home_url() gives it ("example.com", or "example.com/blog" for
+     * https://example.com/blog/). The folder keeps its case: the API's verify
+     * check compares it with rest_url(), which carries it as it is.
+     */
+    public static function site_address(): string
+    {
+        $home = (string) home_url();
+        $host = strtolower(rtrim((string) (wp_parse_url($home, PHP_URL_HOST) ?? ""), "."));
+        if ($host === "") {
+            return "";
+        }
+        $folder = trim((string) (wp_parse_url($home, PHP_URL_PATH) ?? ""), "/");
+        return $folder === "" ? $host : $host . "/" . $folder;
+    }
+
+    /**
+     * The address the bootstrap, the key fetch and the plan lookup send.
+     *
+     * A connected site keeps the address the API answered (a WordPress in a
+     * folder connected before as its host keeps that account). A site not
+     * connected yet sends site_address(): the host-only default an earlier
+     * version stored for a WordPress in a folder is replaced by the folder
+     * form; an address set on purpose (another host) is kept.
+     */
+    public static function tenant_site(array $options): string
+    {
+        $stored = trim((string) ($options["tenant_domain"] ?? ""));
+        $site = self::site_address();
+        if (!empty($options["tenant_id"])) {
+            return $stored !== "" ? $stored : $site;
+        }
+        $host = strtolower(rtrim((string) (wp_parse_url((string) home_url(), PHP_URL_HOST) ?? ""), "."));
+        if ($stored === "" || strtolower(rtrim($stored, ".")) === $host) {
+            return $site;
+        }
+        return $stored;
     }
 
     /** Whether the platform enrolment secret is configured (baked release, wp-config.php or environment). */
@@ -948,6 +990,7 @@ class AlphaRecall_Settings
         $output["pending_bootstrap"] = !empty($input["pending_bootstrap"]);
         $output["bootstrap_last_attempt"] = (int) ($input["bootstrap_last_attempt"] ?? 0);
         $output["pending_ingestion"] = AlphaRecall_Sanitize::pending_ingestion($input["pending_ingestion"] ?? null);
+        $output["pending_tenant_settings"] = AlphaRecall_Sanitize::pending_tenant_settings($output["pending_tenant_settings"] ?? []);
         $output["onboarding_step"] = max(1, (int) ($input["onboarding_step"] ?? $output["onboarding_step"]));
         $output["onboarding_completed"] = !empty($input["onboarding_completed"]);
         // The section tours are gone: their keys decide once whether the first
@@ -1265,6 +1308,7 @@ class AlphaRecall_Settings
             // Already provisioned -- but a sync queued before provisioning can
             // still be sitting in the queue on sites that bootstrapped through
             // the REST path back when it did not drain. Recover those here.
+            self::drain_pending_tenant_settings($options);
             self::drain_pending_ingestion($options);
             return;
         }
@@ -1282,7 +1326,7 @@ class AlphaRecall_Settings
         if (empty($options["api_base_url"])) {
             return;
         }
-        $domain = $options["tenant_domain"] ?: wp_parse_url(home_url(), PHP_URL_HOST);
+        $domain = self::tenant_site($options);
         if (!$domain) {
             return;
         }
@@ -1333,16 +1377,69 @@ class AlphaRecall_Settings
         self::persist($options);
 
         if (!empty($options["tenant_id"]) && !empty($pending_profile)) {
+            $client = AlphaRecall_Client::get_instance();
+            // "Nome dell'attività" saved (or read from the site) before the tenant
+            // existed is also the From name of the support-case e-mails: a profile
+            // save without a tenant could not send it. Best effort, like the prompt.
+            $business_name = sanitize_text_field((string) ($pending_profile["name"] ?? ""));
+            if ($business_name !== "") {
+                $client->update_tenant_settings((int) $options["tenant_id"], ["business_name" => mb_substr($business_name, 0, 80)]);
+            }
             $prompt = self::build_prompt_from_profile($pending_profile);
-            AlphaRecall_Client::get_instance()->update_prompt((int) $options["tenant_id"], [
+            $client->update_prompt((int) $options["tenant_id"], [
                 "prompt_text" => $prompt,
                 "notes" => "Synced after bootstrap",
             ]);
         }
 
+        // Before the sync: the persona drawn from the site never replaces a name the owner chose.
+        self::drain_pending_tenant_settings($options);
         self::drain_pending_ingestion($options);
 
         return $options;
+    }
+
+    /**
+     * Send the setup's choices saved while the site had no tenant yet (the
+     * assistant's name and style, the business name: pending_tenant_settings).
+     *
+     * Same rules as drain_pending_ingestion(): a no-op without a tenant or a
+     * queue, retried at most every 5 minutes, and the queue is cleared only once
+     * the API has accepted it.
+     */
+    public static function drain_pending_tenant_settings(array &$options): bool
+    {
+        $tenant_id = (int) ($options["tenant_id"] ?? 0);
+        $pending = AlphaRecall_Sanitize::pending_tenant_settings($options["pending_tenant_settings"] ?? []);
+        if (!$tenant_id || !$pending) {
+            return false;
+        }
+        $now = time();
+        $last = (int) ($options["tenant_settings_drain_last_attempt"] ?? 0);
+        if ($last && ($now - $last) < 300) {
+            return false;
+        }
+        $options["tenant_settings_drain_last_attempt"] = $now;
+        self::persist($options);
+
+        $result = AlphaRecall_Client::get_instance()->update_tenant_settings($tenant_id, $pending);
+        if (is_wp_error($result)) {
+            return false;
+        }
+        $options = self::reload_options();
+        if ((int) ($options["tenant_id"] ?? 0) !== $tenant_id) {
+            return false;
+        }
+        $settings = (array) ($options["tenant_settings"] ?? []);
+        foreach (["chatbot_name", "chatbot_tone"] as $key) {
+            if (isset($pending[$key])) {
+                $settings[$key] = $pending[$key];
+            }
+        }
+        $options["tenant_settings"] = $settings;
+        $options["pending_tenant_settings"] = [];
+        self::persist($options);
+        return true;
     }
 
     /**

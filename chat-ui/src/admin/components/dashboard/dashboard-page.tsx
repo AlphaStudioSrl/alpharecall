@@ -15,7 +15,7 @@ import {
 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/admin/lib/utils";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { useApp } from "@/admin/app-context";
 import { getConfig } from "@/admin/lib/config";
 import { interpolate, numberArticle, plural } from "@/admin/lib/i18n";
@@ -56,11 +56,18 @@ type T = (key: string) => string;
  * Shown while the site has no tenant yet. This used to fall through to the
  * bare "dashboard not ready" card, which gave the admin no cause and no way
  * forward -- the single most confusing thing a new client could land on.
+ *
+ * A failed attempt reads as one sentence in the admin's language. The reason
+ * the plugin or the server gave (`bootstrap_last_error`, the `error` of POST
+ * /bootstrap, a thrown request's message) is English and can carry transport
+ * details (a cURL error), so it is never printed; only a dropped connection or
+ * a rate limit adds its own localised line (`errorText`).
  */
-function ProvisioningCard() {
+export function ProvisioningCard() {
   const { t, settings, updateSettings } = useApp();
+  const failed = t("messages.provisioningFailed");
   const [retrying, setRetrying] = useState(false);
-  const [lastError, setLastError] = useState<string>(settings.bootstrap_last_error || "");
+  const [lastError, setLastError] = useState<string>(settings.bootstrap_last_error ? failed : "");
 
   const retry = async () => {
     setRetrying(true);
@@ -77,9 +84,9 @@ function ProvisioningCard() {
         window.location.reload();
         return;
       }
-      setLastError(res?.error || t("messages.provisioningFailed"));
+      setLastError(failed);
     } catch (e) {
-      setLastError(e instanceof Error ? e.message : t("messages.provisioningFailed"));
+      setLastError(errorText(e, failed));
     } finally {
       setRetrying(false);
     }

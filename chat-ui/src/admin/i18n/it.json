@@ -285,7 +285,8 @@
         "plugin": "Funzionano quando sul sito è attivo WooCommerce.",
         "setup": "WooCommerce non è ancora configurato.",
         "open": "Configura"
-      }
+      },
+      "planPerformance": "Incluso dal piano Performance."
     },
     "prova": {
       "title": "Prova {name}",
@@ -859,10 +860,7 @@
     "provisioningFailed": "Non siamo riusciti a collegare il sito. Riprova tra poco.",
     "dashboardError": "Non siamo riusciti a caricare la dashboard.",
     "noData": "Ancora nessun dato.",
-    "noProducts": "Nessun prodotto trovato.",
-    "loading": "Caricamento in corso…",
-    "confirmDeleteLead": "Vuoi eliminare questo contatto?",
-    "confirmDeleteAppointment": "Vuoi eliminare questo appuntamento?"
+    "loading": "Caricamento in corso…"
   },
   "today": {
     "morning": "Buongiorno",
@@ -930,7 +928,6 @@
     "kpiVisits": "appuntamenti presi",
     "lowerBound": "almeno {count}, calcolato sulle ultime conversazioni caricate",
     "sparkLabel": "Conversazioni al giorno negli ultimi {days} giorni: {total} in tutto",
-    "openStats": "Statistiche",
     "recent": "Attività recente",
     "recentEmpty": "Ancora nessuna attività da mostrare.",
     "yesterday": "Ieri",
@@ -1791,14 +1788,7 @@
     "blockTitle": "Bloccare questo visitatore?",
     "blockConfirm": "Blocca",
     "confirmDelete": "La conversazione e i suoi messaggi vengono eliminati e non potrai recuperarli. Il visitatore non viene bloccato e può scrivere ancora.",
-    "confirmBlacklist": "Il visitatore non potrà più aprire nuove conversazioni da questo sito. Le conversazioni già fatte restano e puoi sbloccarlo dall'elenco dei visitatori.",
-    "statusActive": "Attiva",
-    "statusPending": "In attesa",
-    "statusResolved": "Risolta",
-    "statusClosed": "Risolta",
-    "statusOpen": "Da gestire",
-    "statusEscalated": "Inoltrata",
-    "statusHandoff": "Con operatore"
+    "confirmBlacklist": "Il visitatore non potrà più aprire nuove conversazioni da questo sito. Le conversazioni già fatte restano e puoi sbloccarlo dall'elenco dei visitatori."
   },
   "visitors": {
     "title": "Visitatori",
@@ -1917,12 +1907,6 @@
     "assignToUserHint": "Collega questo profilo a un utente WordPress: le sue risposte useranno questo nome e questa foto.",
     "profileLimitReached": "Hai raggiunto il numero di profili operatore incluso nel tuo piano. Elimina un profilo o cambia piano per aggiungerne altri.",
     "mediaUnavailable": "La libreria media di WordPress non è disponibile.",
-    "roles": {
-      "owner": "Proprietario",
-      "admin": "Amministratore",
-      "agent": "Operatore",
-      "viewer": "Osservatore"
-    },
     "roleGroups": {
       "owner": "Proprietari",
       "admin": "Amministratori",
@@ -2394,7 +2378,7 @@
       "retentionHelp": "Vuoto: senza limiti. Messaggi e allegati restano al massimo {max} giorni.",
       "retentionConversationEmpty": "Massimo {span}",
       "retentionConversationInvalid": "Per messaggi chat e allegati scrivi un numero intero da 1 a {max}, oppure lascia vuoto. Per gli altri dati da 1 a 3650.",
-      "retentionDisabledWarning": "La cancellazione automatica non è attiva su questo server: i giorni vengono salvati ma non applicati.",
+      "retentionDisabledWarning": "Su questo server la cancellazione automatica di dati statistici, richieste di contatto, contatti raccolti, appuntamenti, feedback e iscrizioni agli eventi non è attiva: i giorni vengono salvati ma non applicati. Messaggi chat e allegati vengono cancellati comunque.",
       "retentionChatMessages": "Messaggi chat",
       "retentionAnalyticsEvents": "Dati statistici",
       "retentionContactSubmissions": "Richieste di contatto",
@@ -3111,7 +3095,6 @@
     "stateNoticeNoVersion": "Informativa collegata, senza versione",
     "stateNoticeVersion": "Informativa collegata, versione {version}",
     "stateRetention": "Conversazioni cancellate dopo {span}",
-    "stateRetentionOff": "Cancellazione automatica non attiva",
     "stateBotShield": "Protezione anti-bot: {mode}"
   },
   "integrationsPage": {
@@ -3332,31 +3315,6 @@
       "unbanned": "{n} persone sbloccate",
       "erasedOne": "Dati di 1 persona cancellati",
       "erased": "Dati di {n} persone cancellati"
-    },
-    "tools": {
-      "selectAllLoaded": "Seleziona le righe caricate",
-      "appointments": {
-        "selectedOne": "1 appuntamento selezionato",
-        "selectedMany": "{n} appuntamenti selezionati",
-        "loaded": "Sono selezionati i {n} appuntamenti mostrati.",
-        "all": "Sono selezionati tutti i {n} appuntamenti.",
-        "selectAllN": "Seleziona tutti i {n}",
-        "deleteTitleOne": "Eliminare 1 appuntamento?",
-        "deleteTitle": "Eliminare {n} appuntamenti?",
-        "deletedOne": "1 appuntamento eliminato",
-        "deleted": "{n} appuntamenti eliminati"
-      },
-      "leads": {
-        "selectedOne": "1 contatto selezionato",
-        "selectedMany": "{n} contatti selezionati",
-        "loaded": "Sono selezionati i {n} contatti mostrati.",
-        "all": "Sono selezionati tutti i {n} contatti.",
-        "selectAllN": "Seleziona tutti i {n}",
-        "deleteTitleOne": "Eliminare 1 contatto?",
-        "deleteTitle": "Eliminare {n} contatti?",
-        "deletedOne": "1 contatto eliminato",
-        "deleted": "{n} contatti eliminati"
-      }
     },
     "documents": {
       "selectedOne": "1 fonte selezionata",
@@ -3949,7 +3907,6 @@
     "intro": "Si apre Google in una finestra: scegli l'account e dai il consenso. AlphaRecall vede solo gli orari liberi e aggiunge gli appuntamenti, non riceve la tua password.",
     "after": "Dopo il consenso usiamo subito il tuo calendario principale, con orari prenotabili dal lunedì al venerdì, 9:00-18:00. Calendario e orari si cambiano qui.",
     "connectButton": "Collega Google Calendar",
-    "reconnectButton": "Ricollega Google Calendar",
     "waiting": "In attesa di Google...",
     "toolOff": "Lo strumento Prenota appuntamenti è spento: l'assistente non prenota finché non lo accendi.",
     "openTools": "Apri Strumenti",
@@ -3969,7 +3926,8 @@
     "faq": "Con Performance crei le domande frequenti dalle pagine del sito e le organizzi in categorie.",
     "fixAnswer": "Con Performance correggi una risposta scrivendo la domanda frequente giusta.",
     "testQuestions": "Con Base salvi le domande di prova: le riproviamo dopo ogni aggiornamento dei contenuti.",
-    "files": "Con Performance carichi file da far leggere all'assistente."
+    "files": "Con Performance carichi file da far leggere all'assistente.",
+    "tools": "Con Performance l'assistente prepara preventivi, cerca nelle domande frequenti, mostra lo stato degli ordini, raccoglie resi e problemi di consegna, verifica i coupon e prepara il link al carrello."
   },
   "teamHandoff": {
     "group": "Quando un visitatore chiede una persona",

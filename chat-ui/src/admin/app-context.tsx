@@ -116,7 +116,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [linkedProfileId, setLinkedProfileIdState] = useState<number>(() => localizedId(adminConfig.linkedProfileId));
   const setLinkedProfileId = useCallback((id: number) => setLinkedProfileIdState(localizedId(id)), []);
 
-  // Granular RBAC — role and permissions come from PHP localized config (refreshed by /team/me).
+  // Granular RBAC — role and permissions come from PHP localized config.
   // Fall back to deriving from userRole so existing sessions remain fully functional.
   const role = (adminConfig.role ||
     (isAdmin ? "admin" : "viewer")) as "owner" | "admin" | "agent" | "viewer";

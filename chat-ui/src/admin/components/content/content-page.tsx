@@ -686,34 +686,18 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
       .catch(() => setCounts(null));
   }, [loadStats]);
 
-  // A finished sync changes the documents and the plan usage.
+  // A finished sync changes the documents and the plan usage. The persona is not touched here: the server configures a
+  // new site after its first sync (once, never over the owner's edits, app/autoconfig.py), and only "Genera dal sito"
+  // in Personalizzazione replaces it.
   useEffect(() => {
     if (prevStatusRef.current !== "completed" && ingestion.status === "completed") {
       refresh?.();
       loadStats();
     }
+    prevStatusRef.current = ingestion.status;
   }, [ingestion.status, refresh, loadStats]);
 
   const pdfEnabled = (pdfStats?.pdf_cap_bytes ?? 0) > 0;
-
-  // Auto-generate persona on first successful sync
-  useEffect(() => {
-    if (prevStatusRef.current !== "completed" && ingestion.status === "completed") {
-      const tenantSettings = (settings.tenant_settings || {}) as Record<string, unknown>;
-      const hasCustomPersona = tenantSettings.chatbot_name && tenantSettings.chatbot_name !== "AlphaRecall";
-      if (!hasCustomPersona) {
-        void (async () => {
-          try {
-            await apiFetch("/persona/generate", { method: "POST" });
-            toast.success(t("toast.personaGenerated"));
-          } catch {
-            // silently fail: persona can be generated manually later
-          }
-        })();
-      }
-    }
-    prevStatusRef.current = ingestion.status;
-  }, [ingestion.status, settings.tenant_settings, t]);
 
   const handleSync = useCallback(() => {
     if (ingestion.isActive || !ingestion.startSync) return;

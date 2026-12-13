@@ -457,12 +457,6 @@ class AlphaRecall_Rest
             "callback" => [$this, "delete_support_profile"],
         ]);
 
-        // Team management routes (sub-project #15)
-        register_rest_route("alpharecall/v1", "/team/me", [
-            "methods"             => "GET",
-            "permission_callback" => [$this, "require_admin"],
-            "callback"            => [$this, "team_me"],
-        ]);
         // The old team panel's access rows (Impostazioni > Team, legacy-access-section.tsx):
         // listed and removed only; who is in the team is /support-team, the member's settings
         // are the PUT of class-ar-rest-team.php.
@@ -477,12 +471,6 @@ class AlphaRecall_Rest
             "methods"             => "DELETE",
             "permission_callback" => [$this, "require_wp_admin"],
             "callback"            => [$this, "team_delete_member"],
-        ]);
-
-        register_rest_route("alpharecall/v1", "/conversations", [
-            "methods" => "GET",
-            "permission_callback" => [$this, "require_support"],
-            "callback" => [$this, "list_conversations"],
         ]);
 
         register_rest_route("alpharecall/v1", "/chat-threads", [
@@ -783,12 +771,6 @@ class AlphaRecall_Rest
             "methods" => "POST",
             "permission_callback" => [$this, "require_admin"],
             "callback" => [$this, "upgrade_request"],
-        ]);
-
-        register_rest_route("alpharecall/v1", "/analytics", [
-            "methods" => "POST",
-            "permission_callback" => [$this, "verify_public_request"],
-            "callback" => [$this, "log_public_analytics"],
         ]);
 
         register_rest_route("alpharecall/v1", "/quota", [
@@ -1371,7 +1353,7 @@ class AlphaRecall_Rest
         if (empty($options["api_base_url"])) {
             return new WP_REST_Response(["status" => "pending", "error" => "API base URL is not configured."], 202);
         }
-        $domain = $options["tenant_domain"] ?: wp_parse_url(home_url(), PHP_URL_HOST);
+        $domain = AlphaRecall_Settings::tenant_site($options);
         if (!$domain) {
             return new WP_REST_Response(["error" => "Website domain missing."], 400);
         }
@@ -1606,10 +1588,8 @@ class AlphaRecall_Rest
         ["POST", "/support-profiles/(?P<id>\\d+)", "update_support_profile", "require_admin"],
         ["PUT", "/support-profiles/(?P<id>\\d+)", "update_support_profile", "require_admin"],
         ["DELETE", "/support-profiles/(?P<id>\\d+)", "delete_support_profile", "require_admin"],
-        ["GET", "/team/me", "team_me", "require_admin"],
         ["GET", "/team/members", "team_list_members", "require_admin"],
         ["DELETE", "/team/members/(?P<id>\\d+)", "team_delete_member", "require_wp_admin"],
-        ["GET", "/conversations", "list_conversations", "require_support"],
         ["GET", "/chat-threads", "list_chat_threads", "require_support"],
         ["GET", "/chat-threads/counts", "chat_thread_counts", "require_support"],
         ["GET", "/notifications/summary", "notifications_summary", "require_support"],
@@ -2005,6 +1985,14 @@ class AlphaRecall_Rest
         $options["business_profile"] = $profile;
         AlphaRecall_Settings::persist($options);
         if (!$tenant_id) {
+            // The name goes to the API with the setup's other choices once the site has its account.
+            if ($profile["name"] !== "" || $previous_name !== "") {
+                $options["pending_tenant_settings"] = AlphaRecall_Sanitize::pending_tenant_settings(array_merge(
+                    (array) ($options["pending_tenant_settings"] ?? []),
+                    ["business_name" => $profile["name"]]
+                ));
+                AlphaRecall_Settings::persist($options);
+            }
             return new WP_REST_Response(
                 ["status" => "pending", "message" => "Website not configured yet."],
                 202
@@ -2140,10 +2128,10 @@ class AlphaRecall_Rest
     {
         $options = AlphaRecall_Settings::get_options();
         $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
         $input = self::json_body($request);
+        if (!$tenant_id) {
+            return $this->queue_tenant_settings($options, $input);
+        }
         // Refuse an address the sanitizer would otherwise blank or keep as is
         // ("javascript:", "non-una-email", a webhook to 127.0.0.1): the admin
         // must learn it was not saved, and why.
@@ -2161,7 +2149,10 @@ class AlphaRecall_Rest
             (array) ($options["tenant_settings"] ?? [])
         );
         if (empty($payload)) {
-            return new WP_REST_Response(["error" => "No settings provided."], 400);
+            // Shown after "Non salvato." by the dashboard (saveErrorText).
+            return new WP_REST_Response([
+                "error" => $lang !== "en-US" ? "Nessuna impostazione da salvare." : "There is no setting to save.",
+            ], 400);
         }
         // Sites set up before support cases never sent their name: it goes with any save.
         $business_name = sanitize_text_field((string) (((array) ($options["business_profile"] ?? []))["name"] ?? ""));
@@ -2193,6 +2184,32 @@ class AlphaRecall_Rest
         );
         AlphaRecall_Settings::persist($options);
         return new WP_REST_Response($options["tenant_settings"]);
+    }
+
+    /**
+     * A settings save while the site has no account yet (the API was unreachable
+     * at install): the setup's assistant name and style are kept and sent once the
+     * account exists (AlphaRecall_Settings::drain_pending_tenant_settings()), so the
+     * setup can go on. Anything else still needs the account.
+     */
+    private function queue_tenant_settings(array $options, array $input): WP_REST_Response
+    {
+        $choices = AlphaRecall_Sanitize::pending_tenant_settings(
+            array_intersect_key($input, ["chatbot_name" => true, "chatbot_tone" => true])
+        );
+        if (!$choices || count($choices) !== count($input)) {
+            // The dashboard's apiFetch asks /bootstrap and retries on exactly this message.
+            return new WP_REST_Response(["error" => "Website not configured."], 400);
+        }
+        $options["pending_tenant_settings"] = AlphaRecall_Sanitize::pending_tenant_settings(
+            array_merge((array) ($options["pending_tenant_settings"] ?? []), $choices)
+        );
+        $options["tenant_settings"] = array_merge((array) ($options["tenant_settings"] ?? []), $choices);
+        AlphaRecall_Settings::persist($options);
+        return new WP_REST_Response(
+            ["status" => "pending", "tenant_settings" => $options["tenant_settings"]],
+            202
+        );
     }
 
     private function integration_tenant_id(): int
@@ -2656,7 +2673,14 @@ class AlphaRecall_Rest
                 // most (API side: app/conversation_retention.py); the other data up to 10 years.
                 $max = in_array($key, ["retention_chat_messages_days", "retention_chat_attachments_days"], true) ? $conversation_max : 3650;
                 if ($val < 1 || $val > $max) {
-                    return new WP_REST_Response(["error" => "Invalid value for $key (1..$max)"], 400);
+                    // Shown after "Non salvato." by the dashboard (saveErrorText).
+                    $lang = (string) ((($options["tenant_settings"] ?? [])["response_language"] ?? "it"));
+                    return new WP_REST_Response([
+                        "error" => $lang !== "en-US"
+                            ? "Il periodo deve essere tra 1 e $max giorni."
+                            : "The period must be between 1 and $max days.",
+                        "field" => $key,
+                    ], 400);
                 }
                 $body[$key] = $val;
             }
@@ -3048,21 +3072,6 @@ class AlphaRecall_Rest
     // Team management handlers (sub-project #15)
     // ──────────────────────────────────────────────────────────────────────────
 
-    public function team_me(WP_REST_Request $request): WP_REST_Response
-    {
-        $options   = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->get_team_me($tenant_id);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
     public function team_list_members(WP_REST_Request $request): WP_REST_Response
     {
         $options   = AlphaRecall_Settings::get_options();
@@ -3193,23 +3202,6 @@ class AlphaRecall_Rest
         }
 
         return new WP_REST_Response(["ok" => true, "profile_id" => $profile_id, "wp_user_id" => $wp_user_id]);
-    }
-
-    public function list_conversations(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        $limit = (int) ($request->get_param("limit") ?? 50);
-        $limit = $limit > 0 ? min(100, $limit) : 50;
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->list_conversations($tenant_id, $limit);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
     }
 
     public function list_chat_threads(WP_REST_Request $request): WP_REST_Response
@@ -3715,7 +3707,8 @@ class AlphaRecall_Rest
         $assignee = (string) ($request->get_param("assignee") ?? "");
         if (in_array($assignee, ["mine", "unassigned"], true)) $query["assignee"] = $assignee;
         $search = sanitize_text_field((string) ($request->get_param("search") ?? ""));
-        if ($search !== "") $query["search"] = mb_substr($search, 0, 200);
+        // The API refuses a search over 100 characters (case_routes.list_cases): cut it here.
+        if ($search !== "") $query["search"] = mb_substr($search, 0, 100);
         return $this->cases_call("GET", "?" . http_build_query($query, "", "&", PHP_QUERY_RFC3986));
     }
 
@@ -4746,29 +4739,6 @@ class AlphaRecall_Rest
         return $this->resolve_client_ip();
     }
 
-    public function log_public_analytics(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        if (!$this->enforce_public_rate_limit($request, "analytics")) {
-            return new WP_REST_Response(["error" => "Rate limit exceeded."], 429);
-        }
-        $payload = self::json_body($request);
-        $kind = in_array(($payload["kind"] ?? ""), self::ANALYTICS_KINDS, true)
-            ? $payload["kind"]
-            : "conversation";
-        // A flat map of short scalar values: nothing nested is queued.
-        $data = array_slice(array_filter((array) ($payload["data"] ?? []), "is_scalar"), 0, 40, true);
-        $this->queue_analytics($tenant_id, [
-            "kind" => $kind,
-            "data" => $data,
-        ]);
-        return new WP_REST_Response(["status" => "queued"]);
-    }
-
     public function quota(WP_REST_Request $request): WP_REST_Response
     {
         $options = AlphaRecall_Settings::get_options();
@@ -4968,7 +4938,7 @@ class AlphaRecall_Rest
     {
         $options = AlphaRecall_Settings::get_options();
         $domain = $options["tenant_domain"] ?? "";
-        if (!$domain) {
+        if (!$domain || empty($options["tenant_id"])) {
             return new WP_REST_Response(["error" => "Website not configured."], 400);
         }
         $allowed_tiers = ["free", "pro", "business", "enterprise"];
@@ -6344,6 +6314,9 @@ class AlphaRecall_Rest
             "privacy_notice_url" => "",
             "privacy_policy_version" => "",
             "auto_register_wp_users" => false,
+            // Privacy > Sicurezza: the widget's map tiles (null = the API default,
+            // the self-hosted Protomaps archive). class-ar-chat.php reads it.
+            "map_tile_provider" => null,
             "bot_shield_mode" => "standard",
             "email_notify_appointments" => false,
             "email_notify_submissions" => false,
@@ -6383,6 +6356,8 @@ class AlphaRecall_Rest
             "retention_chat_attachments_days" => 30,
             // Read-only: the API's cap on chat messages and attachments.
             "conversation_retention_max_days" => null,
+            // Read-only: whether the API's purge applies the other retention days (null: not said).
+            "retention_enabled" => null,
         ];
         $base = array_merge($defaults, $current);
         $language = $tenant_settings["response_language"] ?? $base["response_language"];
@@ -6399,6 +6374,13 @@ class AlphaRecall_Rest
         $bot_shield_mode = (string) ($tenant_settings["bot_shield_mode"] ?? $base_bot_shield_mode);
         if (!in_array($bot_shield_mode, ["off", "standard", "strict"], true)) {
             $bot_shield_mode = $base_bot_shield_mode;
+        }
+        $map_tile_provider = self::sanitize_map_tile_provider($base["map_tile_provider"] ?? null);
+        if (array_key_exists("map_tile_provider", $tenant_settings)) {
+            $sent = $tenant_settings["map_tile_provider"];
+            if ($sent === null || in_array($sent, self::MAP_TILE_PROVIDERS, true)) {
+                $map_tile_provider = self::sanitize_map_tile_provider($sent);
+            }
         }
         return [
             "chatbot_name" => sanitize_text_field((string) ($tenant_settings["chatbot_name"] ?? $base["chatbot_name"])),
@@ -6440,6 +6422,7 @@ class AlphaRecall_Rest
             "auto_register_wp_users" => array_key_exists("auto_register_wp_users", $tenant_settings)
                 ? !empty($tenant_settings["auto_register_wp_users"])
                 : !empty($base["auto_register_wp_users"] ?? false),
+            "map_tile_provider" => $map_tile_provider,
             "bot_shield_mode" => $bot_shield_mode,
             "email_notify_appointments" => array_key_exists("email_notify_appointments", $tenant_settings)
                 ? !empty($tenant_settings["email_notify_appointments"])
@@ -6491,7 +6474,21 @@ class AlphaRecall_Rest
             "retention_event_registrations_days" => $this->sanitize_retention_days($tenant_settings, $base, "retention_event_registrations_days"),
             "retention_chat_attachments_days" => $this->sanitize_retention_days($tenant_settings, $base, "retention_chat_attachments_days"),
             "conversation_retention_max_days" => $this->sanitize_retention_days($tenant_settings, $base, "conversation_retention_max_days"),
+            "retention_enabled" => self::sanitize_optional_bool(array_key_exists("retention_enabled", $tenant_settings)
+                ? $tenant_settings["retention_enabled"] : $base["retention_enabled"]),
         ];
+    }
+
+    /** The widget's map choices (Privacy > Sicurezza); "carto" is the retired default. */
+    private const MAP_TILE_PROVIDERS = ["protomaps", "carto", "osm_selfhost", "none"];
+
+    /** A stored or sent map choice: one of MAP_TILE_PROVIDERS ("carto" read as "protomaps"), else null. */
+    private static function sanitize_map_tile_provider(mixed $value): ?string
+    {
+        if (!is_string($value) || !in_array($value, self::MAP_TILE_PROVIDERS, true)) {
+            return null;
+        }
+        return $value === "carto" ? "protomaps" : $value;
     }
 
     /**
@@ -6607,6 +6604,14 @@ class AlphaRecall_Rest
                 $errors["escalation_webhook"] = $it
                     ? "Il webhook deve essere un indirizzo che inizia con https://, senza nome utente o password."
                     : "The webhook must be an address starting with https://, without a user name or password.";
+            }
+        }
+        if (array_key_exists("map_tile_provider", $input)) {
+            $provider = $input["map_tile_provider"];
+            if ($provider !== null && !in_array($provider, self::MAP_TILE_PROVIDERS, true)) {
+                $errors["map_tile_provider"] = $it
+                    ? "La scelta della mappa non è tra quelle disponibili."
+                    : "The map choice is not one of the available ones.";
             }
         }
         // Dati attività: what the widget and the business_info tool show to
@@ -6869,6 +6874,11 @@ class AlphaRecall_Rest
         return preg_match('/^[23][0-9a-f]{0,3}:/', $ip) === 1;
     }
 
+    private static function sanitize_optional_bool($value): ?bool
+    {
+        return $value === null ? null : (bool) $value;
+    }
+
     private function sanitize_retention_days(array $tenant_settings, array $base, string $key): ?int
     {
         $value = array_key_exists($key, $tenant_settings)
@@ -6903,6 +6913,7 @@ class AlphaRecall_Rest
             "privacy_notice_url",
             "privacy_policy_version",
             "auto_register_wp_users",
+            "map_tile_provider",
             "bot_shield_mode",
             "email_notify_appointments",
             "email_notify_submissions",

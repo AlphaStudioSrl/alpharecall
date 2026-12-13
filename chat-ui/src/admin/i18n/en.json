@@ -285,7 +285,8 @@
         "plugin": "They work when WooCommerce is active on the site.",
         "setup": "WooCommerce is not set up yet.",
         "open": "Set up"
-      }
+      },
+      "planPerformance": "Included from the Performance plan."
     },
     "prova": {
       "title": "Try {name}",
@@ -859,10 +860,7 @@
     "provisioningFailed": "We couldn't connect your site. Try again in a moment.",
     "dashboardError": "We couldn't load the dashboard.",
     "noData": "No data yet.",
-    "noProducts": "No products found.",
-    "loading": "Loading…",
-    "confirmDeleteLead": "Delete this contact?",
-    "confirmDeleteAppointment": "Delete this appointment?"
+    "loading": "Loading…"
   },
   "today": {
     "morning": "Good morning",
@@ -930,7 +928,6 @@
     "kpiVisits": "visits booked",
     "lowerBound": "at least {count}, counted on the latest conversations loaded",
     "sparkLabel": "Conversations per day over the last {days} days: {total} in total",
-    "openStats": "Statistics",
     "recent": "Recent activity",
     "recentEmpty": "No activity to show yet.",
     "yesterday": "Yesterday",
@@ -1791,14 +1788,7 @@
     "blockTitle": "Block this visitor?",
     "blockConfirm": "Block",
     "confirmDelete": "The conversation and its messages are deleted and you won't be able to get them back. The visitor is not blocked and can write again.",
-    "confirmBlacklist": "The visitor won't be able to start new conversations on this site. Past conversations are kept and you can unblock them from the visitors list.",
-    "statusActive": "Active",
-    "statusPending": "Pending",
-    "statusResolved": "Resolved",
-    "statusClosed": "Resolved",
-    "statusOpen": "To handle",
-    "statusEscalated": "Escalated",
-    "statusHandoff": "With a human"
+    "confirmBlacklist": "The visitor won't be able to start new conversations on this site. Past conversations are kept and you can unblock them from the visitors list."
   },
   "visitors": {
     "title": "Visitors",
@@ -1917,12 +1907,6 @@
     "assignToUserHint": "Link this profile to a WordPress user so their replies use this name and photo.",
     "profileLimitReached": "You've reached the number of operator profiles your plan includes. Delete a profile or change plan to add more.",
     "mediaUnavailable": "The WordPress media library isn't available.",
-    "roles": {
-      "owner": "Owner",
-      "admin": "Admin",
-      "agent": "Agent",
-      "viewer": "Viewer"
-    },
     "roleGroups": {
       "owner": "Owners",
       "admin": "Admins",
@@ -2394,7 +2378,7 @@
       "retentionHelp": "Leave empty to keep them forever. You can set 1 to 3650 days. Chat messages and attachments are the exception: they are kept {max} days at most, and empty means {max}.",
       "retentionConversationEmpty": "At most {span}",
       "retentionConversationInvalid": "For chat messages and attachments enter a whole number from 1 to {max}, or leave it empty. For the other data, 1 to 3650.",
-      "retentionDisabledWarning": "Automatic data cleanup isn't turned on for this server. The days you set are saved, but data won't be deleted automatically.",
+      "retentionDisabledWarning": "Automatic cleanup of analytics data, contact form requests, collected contacts, appointments, feedback and event registrations isn't turned on for this server: the days you set are saved but not applied. Chat messages and attachments are deleted all the same.",
       "retentionChatMessages": "Chat messages",
       "retentionAnalyticsEvents": "Analytics data",
       "retentionContactSubmissions": "Contact form requests",
@@ -3111,7 +3095,6 @@
     "stateNoticeNoVersion": "Notice linked, no version",
     "stateNoticeVersion": "Notice linked, version {version}",
     "stateRetention": "Conversations deleted after {span}",
-    "stateRetentionOff": "Automatic deletion is off",
     "stateBotShield": "Bot protection: {mode}"
   },
   "integrationsPage": {
@@ -3332,31 +3315,6 @@
       "unbanned": "{n} people unblocked",
       "erasedOne": "1 person's data deleted",
       "erased": "{n} people's data deleted"
-    },
-    "tools": {
-      "selectAllLoaded": "Select the loaded rows",
-      "appointments": {
-        "selectedOne": "1 appointment selected",
-        "selectedMany": "{n} appointments selected",
-        "loaded": "All {n} appointments shown are selected.",
-        "all": "All {n} appointments are selected.",
-        "selectAllN": "Select all {n}",
-        "deleteTitleOne": "Delete 1 appointment?",
-        "deleteTitle": "Delete {n} appointments?",
-        "deletedOne": "1 appointment deleted",
-        "deleted": "{n} appointments deleted"
-      },
-      "leads": {
-        "selectedOne": "1 contact selected",
-        "selectedMany": "{n} contacts selected",
-        "loaded": "All {n} contacts shown are selected.",
-        "all": "All {n} contacts are selected.",
-        "selectAllN": "Select all {n}",
-        "deleteTitleOne": "Delete 1 contact?",
-        "deleteTitle": "Delete {n} contacts?",
-        "deletedOne": "1 contact deleted",
-        "deleted": "{n} contacts deleted"
-      }
     },
     "documents": {
       "selectedOne": "1 source selected",
@@ -3949,7 +3907,6 @@
     "intro": "Google opens in a window: pick the account and give consent. AlphaRecall only sees free times and adds appointments; it never receives your password.",
     "after": "After consent your main calendar is used right away, bookable Monday to Friday, 9:00 to 18:00. You can change calendar and hours here.",
     "connectButton": "Connect Google Calendar",
-    "reconnectButton": "Reconnect Google Calendar",
     "waiting": "Waiting for Google...",
     "toolOff": "The Book appointments tool is off: the assistant does not book until you switch it on.",
     "openTools": "Open Tools",
@@ -3969,7 +3926,8 @@
     "faq": "With Performance you create FAQs from the site's pages and sort them into categories.",
     "fixAnswer": "With Performance you fix an answer by writing the right FAQ.",
     "testQuestions": "With Base you keep test questions: we try them again after every content update.",
-    "files": "With Performance you upload files for the assistant to read."
+    "files": "With Performance you upload files for the assistant to read.",
+    "tools": "With Performance the assistant prepares quotes, searches the FAQ, shows order status, takes returns and delivery problems, checks coupons and prepares cart links."
   },
   "teamHandoff": {
     "group": "When a visitor asks for a person",

@@ -513,6 +513,10 @@ class AlphaRecall_Connect
      */
     public static function enroll(AlphaRecall_Client $client, string $domain)
     {
+        // The site's own route: under its folder for a WordPress in a folder
+        // (https://example.com/blog/wp-json/...), which the API requires for
+        // the address "example.com/blog" (app/tenant_enrollment.py).
+        $verify_url = rest_url("alpharecall/v1/enroll/verify");
         // One enrolment at a time: every success issues a new key, so parallel
         // requests of a site that lost its key must not race each other.
         $now = time();
@@ -523,17 +527,33 @@ class AlphaRecall_Connect
             update_option(self::LOCK_OPTION, $now, false);
         }
         $challenge = wp_generate_password(64, false, false);
-        set_transient(self::CHALLENGE_TRANSIENT, ["challenge" => $challenge, "domain" => strtolower($domain)], self::CHALLENGE_TTL);
+        set_transient(self::CHALLENGE_TRANSIENT, ["challenge" => $challenge, "domain" => self::signed_site($domain)], self::CHALLENGE_TTL);
         try {
             return $client->enroll_domain([
                 "domain" => $domain,
-                "verify_url" => rest_url("alpharecall/v1/enroll/verify"),
+                "verify_url" => $verify_url,
                 "challenge" => $challenge,
             ]);
         } finally {
             delete_transient(self::CHALLENGE_TRANSIENT);
             delete_option(self::LOCK_OPTION);
         }
+    }
+
+    /**
+     * The site as the proof signs it: the host lower-cased, the folder as it is
+     * ("Shop.Example.com" -> "shop.example.com", "Example.com/Blog/" ->
+     * "example.com/Blog"). The API checks the HMAC over the whole site, so a
+     * proof for a folder never counts for the root of its host or the reverse.
+     */
+    public static function signed_site(string $domain): string
+    {
+        $domain = trim($domain);
+        $slash = strpos($domain, "/");
+        if ($slash === false) {
+            return strtolower($domain);
+        }
+        return strtolower(substr($domain, 0, $slash)) . "/" . trim(substr($domain, $slash + 1), "/");
     }
 
     /**

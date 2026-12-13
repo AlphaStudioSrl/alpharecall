@@ -4,14 +4,6 @@ import { ApiRequestError, apiFetch, errorText } from "@/admin/lib/api";
 import { startWatch, type Poller } from "@/admin/lib/poll";
 import type { GoogleCalendarConnection } from "./google-calendar-setup";
 
-export type GoogleCalendarErrorCode =
-  | "reauth_required"
-  | "calendar_not_found"
-  | "missing_scopes"
-  | "rate_limited"
-  | "google_unavailable"
-  | "unknown";
-
 /** Owner-facing explanation of a Google problem, and whether a reconnect fixes it. */
 export function googleCalendarErrorCopy(code: string | null | undefined, en: boolean) {
   switch (code) {

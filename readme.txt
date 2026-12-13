@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.5
+Stable tag: 0.8.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,7 +58,7 @@ The AlphaRecall service applies the plan. The plugin's own settings (colors, ava
 
 * **Trial**: answers from your content, with tables and charts.
 * **Base**: contact, callback and booking forms, product cards, your address on a map, newsletter sign-ups, WooCommerce product answers, and suggested follow-up questions under each answer.
-* **Performance**: quote requests, WooCommerce order status, coupon checks and cart links, events, and FAQs, including the one-click FAQ from an unanswered question.
+* **Performance**: quote requests, WooCommerce order status, coupon checks and cart links, and FAQs, including the one-click FAQ from an unanswered question.
 * **Business**: the support team role, for people who are not administrators, and team alerts on Telegram and Slack (coming soon).
 
 == External services ==
@@ -392,9 +392,12 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.5 =
-* Settings: "Team" keeps what happens when a visitor asks for a person and the automatic assignment; the new "Access" page holds the support team, older access rules and the profiles visitors see in the chat.
-* "Invite a colleague" (Ctrl K) opens Access.
-* The help chat's guide lists each tool under its group in Tools.
+= 0.8.6 =
+* A WordPress installed in a folder of its domain (example.com/blog/) can now connect: it gets its own account, separate from the main site.
+* Fixed: a site whose first connection attempt failed could later be told its domain was already connected; it now connects on the next try.
+* Fixed: the first setup step no longer stops before the account exists; the assistant's name and style are sent once the site is connected.
+* On the Base plan, the Performance tools show switched off in Tools with a note, instead of looking on while the chat could not use them.
+* Privacy and data: "No map" is saved and applied, and the page says when the per-record retention days are not applied. Save errors are shown in Italian.
+* Fixed: a conversation deleted during a search leaves the results; long case searches no longer fail. Unused code and routes removed.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

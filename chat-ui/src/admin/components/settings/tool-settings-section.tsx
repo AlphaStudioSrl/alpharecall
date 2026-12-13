@@ -10,6 +10,8 @@ import { formatDate } from "@/admin/lib/format";
 import { interpolate, plural } from "@/admin/lib/i18n";
 import { NavLink } from "@/admin/lib/nav-context";
 import { Group, Row, Toggle } from "@/admin/components/shared/kit";
+import { PlanLock } from "@/admin/components/shared/plan-lock";
+import { toolLocked } from "./tool-plan";
 import type { GoogleCalendarConnection } from "@/admin/components/integrations/google-calendar-setup";
 import {
   Mail,
@@ -246,10 +248,11 @@ function useShopNeed(): "plugin" | "setup" | null {
  * switch; what it does behind its "?"). A tool's own options show under it only while it is
  * on; what a tool needs first (Google Calendar, WooCommerce) is a line with a
  * link to Integrazioni, never a card. A tool counts as enabled unless it is
- * explicitly `false`.
+ * explicitly `false`. A tool the plan lacks (Base below a Performance tool) is shown off, its
+ * switch disabled, with one plan note above the groups: the chat never offers it.
  */
 export function ToolSettingsSection() {
-  const { t, settings } = useApp();
+  const { t, settings, licenseTier } = useApp();
   const { updateTenantDraft } = useSettings();
 
   const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
@@ -258,7 +261,9 @@ export function ToolSettingsSection() {
   const appointmentRequirePhone = Boolean(tenant.appointment_require_phone);
   const shopNeed = useShopNeed();
 
-  const isOn = (key: string) => enabledTools[key] !== false;
+  const locked = (key: string) => toolLocked(key, licenseTier);
+  const isOn = (key: string) => !locked(key) && enabledTools[key] !== false;
+  const anyLocked = TOOL_GROUPS.some((g) => g.tools.some((tool) => locked(tool.key)));
   const total = TOOL_GROUPS.reduce((n, g) => n + g.tools.length, 0);
   const activeCount = TOOL_GROUPS.reduce((n, g) => n + g.tools.filter((tool) => isOn(tool.key)).length, 0);
   const count = (n: number, of: number) => plural(t, "assistant.tools.countOne", "assistant.tools.count", n, { total: of });
@@ -272,6 +277,7 @@ export function ToolSettingsSection() {
   return (
     <div className="as-tools">
       <p className="as-tools-total as-num" data-testid="tools-total">{count(activeCount, total)}</p>
+      {anyLocked && <PlanLock plan="business" text={t("planLock.tools")} testId="tools-plan-note" />}
       <div className="as-tools-cols">
         {TOOL_GROUPS.map((group) => {
           const on = group.tools.filter((tool) => isOn(tool.key)).length;
@@ -292,6 +298,7 @@ export function ToolSettingsSection() {
               )}
               {group.tools.map((tool) => {
                 const active = isOn(tool.key);
+                const planLocked = locked(tool.key);
                 const id = `ar-tool-${tool.key}`;
                 const label = t(`assistant.tools.${tool.key}.label`);
                 const Icon = tool.icon;
@@ -301,10 +308,18 @@ export function ToolSettingsSection() {
                       className="as-tool"
                       leading={<Icon className="as-tool-icon" data-on={active || undefined} aria-hidden="true" />}
                       label={label}
-                      help={t(`assistant.tools.${tool.key}.desc`)}
+                      help={planLocked
+                        ? `${t(`assistant.tools.${tool.key}.desc`)}. ${t("assistant.tools.planPerformance")}`
+                        : t(`assistant.tools.${tool.key}.desc`)}
                       htmlFor={id}
                     >
-                      <Toggle id={id} checked={active} onCheckedChange={(v) => handleToggle(tool.key, v)} aria-label={label} />
+                      <Toggle
+                        id={id}
+                        checked={active}
+                        disabled={planLocked}
+                        onCheckedChange={(v) => handleToggle(tool.key, v)}
+                        aria-label={label}
+                      />
                     </Row>
                     {/* The tool's own options, only while it is on. */}
                     {tool.key === "appointment" && active && (

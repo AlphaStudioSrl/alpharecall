@@ -213,6 +213,36 @@ final class AlphaRecall_Sanitize
     }
 
     /**
+     * The settings the setup saved while the site has no account yet
+     * (AlphaRecall_Rest::update_tenant_settings() and save_business_profile()),
+     * sent to the API once it has one (AlphaRecall_Settings::drain_pending_tenant_settings()).
+     * Only the setup's own keys: the assistant's name and style, and the business name.
+     *
+     * @param mixed $value
+     */
+    public static function pending_tenant_settings($value): array
+    {
+        if (!is_array($value)) {
+            return [];
+        }
+        $out = [];
+        foreach (["chatbot_name", "chatbot_tone", "business_name"] as $key) {
+            if (!array_key_exists($key, $value) || !is_scalar($value[$key])) {
+                continue;
+            }
+            $text = sanitize_text_field((string) $value[$key]);
+            $out[$key] = function_exists("mb_substr") ? mb_substr($text, 0, 80) : substr($text, 0, 80);
+        }
+        // An empty assistant name or style would blank the API's: only the business name may be cleared.
+        foreach (["chatbot_name", "chatbot_tone"] as $key) {
+            if (isset($out[$key]) && $out[$key] === "") {
+                unset($out[$key]);
+            }
+        }
+        return $out;
+    }
+
+    /**
      * Opening hours as stored: a short map of day or range name to the hours
      * written as text ("mon_fri" => "8:30 - 19:30").
      *

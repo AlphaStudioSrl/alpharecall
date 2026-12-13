@@ -309,8 +309,10 @@ class AlphaRecall_Client
             "chat_unavailable_reason" => null,
         ];
         $options = AlphaRecall_Settings::get_options();
-        $domain = $options["tenant_domain"] ?: wp_parse_url(home_url(), PHP_URL_HOST);
-        if (!$domain) {
+        $domain = AlphaRecall_Settings::tenant_site($options);
+        // No account yet: nothing to read. Asked before enrolment, /tenants/current could make an empty
+        // account for the domain, and enrolment then refused the site with 409.
+        if (!$domain || empty($options["tenant_id"])) {
             return $placeholder ?? $default;
         }
         try {
@@ -1179,16 +1181,6 @@ class AlphaRecall_Client
     // Team management methods (sub-project #15)
     // ──────────────────────────────────────────────────────────────────────────
 
-    public function get_team_me(int $tenant_id): array|WP_Error
-    {
-        return $this->request(
-            "GET",
-            "/tenants/{$tenant_id}/team/me?tenant_id={$tenant_id}",
-            null,
-            $this->tenant_headers($tenant_id)
-        );
-    }
-
     public function list_team_members(int $tenant_id): array|WP_Error
     {
         return $this->request(
@@ -1468,7 +1460,7 @@ class AlphaRecall_Client
     private function ensure_tenant_key(): string
     {
         $options = AlphaRecall_Settings::get_options();
-        $domain = $options["tenant_domain"] ?: wp_parse_url(home_url(), PHP_URL_HOST);
+        $domain = AlphaRecall_Settings::tenant_site($options);
         if (!$domain) {
             return "";
         }

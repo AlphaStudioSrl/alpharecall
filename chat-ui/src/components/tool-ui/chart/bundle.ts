@@ -1,5 +1,5 @@
 /**
- * Entry of plugin/assets/js/chat-card-chart.js: the chart card's recharts plot,
+ * Entry of plugin/assets/js/chat-card-chart.js: the chart card's SVG plot,
  * loaded by the chat widget the first time a chart is shown
  * (src/lib/card-bundles-script.ts). React and the shared helpers come from
  * chat-app.js (CARD_SHARED_MODULES); build-tools/card-bundles.ts builds it.
