@@ -316,16 +316,16 @@ export function ThreadTags({ tags, busy, onAdd, onRemove }: {
   );
 }
 
-/** A list row's tags: at most two names, then how many more. */
+/** A list row's tags: how many, with their names on hover and for a screen reader. The names are in the open conversation's details. */
 export function RowTags({ threadId, tags }: { threadId: number; tags?: ConversationTag[] }) {
   const { t } = useApp();
   const shown = useRowTags(threadId, tags);
   if (!shown.length) return null;
-  const rest = shown.length - 2;
+  const names = shown.map((tag) => tag.name).join(", ");
   return (
-    <span className="ar-row-tags" aria-label={`${t("inboxPage.tags.label")}: ${shown.map((tag) => tag.name).join(", ")}`}>
-      {shown.slice(0, 2).map((tag) => <span key={tag.id} className="ar-row-tag">{tag.name}</span>)}
-      {rest > 0 && <span className="ar-row-tag ar-row-tag-more">+{rest}</span>}
+    <span className="ar-row-tags" role="img" aria-label={`${t("inboxPage.tags.label")}: ${names}`} title={names} data-testid="row-tags">
+      <TagIcon aria-hidden="true" />
+      {shown.length}
     </span>
   );
 }

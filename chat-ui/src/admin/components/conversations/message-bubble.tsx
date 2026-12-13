@@ -245,49 +245,49 @@ function MessageBubbleView({ message, visitor, visitorLabel, botName }: MessageB
     <div className="ar-msg-md" dangerouslySetInnerHTML={{ __html: html }} />
   ) : null;
 
+  // One layout for every message (owner 2026-12-13: the thread read as three different things): who and when on
+  // one line, the words in a bubble under it. The visitor on the left, the assistant and the team on the right.
   if (isUser) {
     return (
       <div className="ar-msg ar-msg-visitor">
-        <span className="sr-only">{sender}</span>
+        <div className="ar-msg-meta">
+          <span className="ar-msg-name">{sender}</span>
+          {time}
+          {copy}
+        </div>
         <MessageAttachments files={message.attachments} client={attachmentClient} locale={lang} />
         {body && <div className="ar-msg-bubble">{body}</div>}
-        <div className="ar-msg-meta">
-          {copy}
-          {time}
-        </div>
       </div>
     );
   }
 
   return (
-    <div className={cn("ar-msg ar-msg-team", isHuman && "ar-msg-human", message.pending && "ar-msg-pending")} aria-busy={message.pending || undefined}>
-      {isAssistant ? (
-        <Sparkles className="ar-msg-mark" aria-hidden="true" />
-      ) : (
-        <Avatar name={message.profile_name || t("inboxPage.thread.you")} src={message.profile_avatar} size="s" className="ar-msg-avatar" />
-      )}
-      <div className="ar-msg-col">
-        {isHuman ? <span className="ar-msg-name">{sender}</span> : <span className="sr-only">{sender}</span>}
-        <MessageAttachments files={message.attachments} client={attachmentClient} locale={lang} />
-        {body}
-        {note && (
-          <span className="ar-msg-note">
-            <note.icon aria-hidden="true" />
-            {note.text}
-          </span>
+    <div className={cn("ar-msg ar-msg-team", isHuman ? "ar-msg-human" : "ar-msg-bot", message.pending && "ar-msg-pending")} aria-busy={message.pending || undefined}>
+      <div className="ar-msg-meta">
+        {copy}
+        {time}
+        <span className="ar-msg-name">{sender}</span>
+        {isAssistant ? (
+          <Sparkles className="ar-msg-mark" aria-hidden="true" />
+        ) : (
+          <Avatar name={message.profile_name || t("inboxPage.thread.you")} src={message.profile_avatar} size="s" className="ar-msg-avatar" />
         )}
-        {isAssistant && message.stopped && (
-          // The visitor pressed Stop / Ricomincia: this is only what they saw.
-          <span className="ar-msg-note ar-msg-stopped">
-            <CircleStop aria-hidden="true" />
-            {t("inboxPage.thread.stopped")}
-          </span>
-        )}
-        <div className="ar-msg-meta">
-          {time}
-          {copy}
-        </div>
       </div>
+      <MessageAttachments files={message.attachments} client={attachmentClient} locale={lang} />
+      {body && <div className="ar-msg-bubble">{body}</div>}
+      {note && (
+        <span className="ar-msg-note">
+          <note.icon aria-hidden="true" />
+          {note.text}
+        </span>
+      )}
+      {isAssistant && message.stopped && (
+        // The visitor pressed Stop / Ricomincia: this is only what they saw.
+        <span className="ar-msg-note ar-msg-stopped">
+          <CircleStop aria-hidden="true" />
+          {t("inboxPage.thread.stopped")}
+        </span>
+      )}
     </div>
   );
 }

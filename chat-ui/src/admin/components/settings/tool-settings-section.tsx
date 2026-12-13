@@ -1,16 +1,15 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { Fragment, useState, useEffect, useCallback, useRef } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
 import { Button } from "@/components/ui/button";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { usePoll } from "@/admin/lib/poll";
 import { formatDate } from "@/admin/lib/format";
 import { interpolate, plural } from "@/admin/lib/i18n";
+import { NavLink } from "@/admin/lib/nav-context";
 import { Group, Row, Toggle } from "@/admin/components/shared/kit";
-import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
-import { Tile } from "@/admin/components/assistant/shared";
-import { GoogleCalendarAppointmentCard } from "./google-calendar-appointment-card";
+import type { GoogleCalendarConnection } from "@/admin/components/integrations/google-calendar-setup";
 import {
   Mail,
   Megaphone,
@@ -33,6 +32,7 @@ import {
   Check,
   AlertCircle,
   Loader2,
+  MessageSquareText,
 } from "@/components/icons";
 import type { LucideIcon } from "@/components/icons";
 
@@ -151,15 +151,17 @@ function ProductSyncButton({ t }: { t: (k: string) => string }) {
     try {
       await apiFetch("/product-sync", { method: "POST" });
       await fetchStatus();
-    } catch {
+    } catch (error) {
       setSyncing(false);
+      // The button going back to rest said nothing: the owner took it for a sync that ran.
+      toast.error(errorText(error, t("settings.productSyncStartFailed")));
     }
   };
 
   const syncedAt = formatDate(status?.last_sync_at ?? "") || null;
 
   return (
-    <div className="flex flex-wrap items-center gap-3 px-1" aria-live="polite">
+    <div className="as-tool-sync" aria-live="polite">
       <Button variant="secondary" size="sm" onClick={handleSync} disabled={syncing}>
         {syncing ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
         {syncing
@@ -184,54 +186,81 @@ function ProductSyncButton({ t }: { t: (k: string) => string }) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  What a tool needs first                                            */
+/* ------------------------------------------------------------------ */
+
+/** The line under "Prenota appuntamenti": where the bookings go. Google Calendar is managed in Integrazioni. */
+function CalendarLine({ t }: { t: (k: string) => string }) {
+  const [connection, setConnection] = useState<GoogleCalendarConnection | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    apiFetch<GoogleCalendarConnection>("/integrations/google-calendar")
+      .then((c) => alive && setConnection(c && typeof c === "object" ? c : null))
+      .catch(() => alive && setConnection(null));
+    return () => { alive = false; };
+  }, []);
+  if (connection === undefined) return null;
+  // Nothing to offer where AlphaRecall has no Google OAuth client yet.
+  if (!connection?.connected && connection?.oauth_ready === false) return null;
+  const live = connection?.connected && connection.status === "enabled" && !connection.error_code;
+  const text = live
+    ? interpolate(t("assistant.tools.calendar.live"), { name: connection!.calendar_name || "Google Calendar" })
+    : !connection?.connected
+      ? t("assistant.tools.calendar.off")
+      : t(connection.error_code ? "assistant.tools.calendar.problem" : "assistant.tools.calendar.paused");
+  return (
+    <div className="ark-row as-tool-sub" data-testid="tool-calendar">
+      <span className="as-tool-sub-text" data-tone={connection?.connected && connection.error_code ? "red" : undefined}>{text}</span>
+      <NavLink to="integrazioni/integrazioni" intent="google-calendar" className="as-tool-link">
+        {t(connection?.connected ? "assistant.tools.calendar.manage" : "assistant.tools.calendar.connect")}
+      </NavLink>
+    </div>
+  );
+}
+
+/** The shop tools work through WooCommerce: says what is missing, with the way there when there is one. */
+function useShopNeed(): "plugin" | "setup" | null {
+  const [need, setNeed] = useState<"plugin" | "setup" | null>(null);
+  useEffect(() => {
+    let alive = true;
+    apiFetch<{ plugin_detected?: boolean; config?: { enabled?: boolean } }>("/integrations/woocommerce")
+      .then((c) => {
+        if (!alive || !c || typeof c !== "object") return;
+        setNeed(!c.plugin_detected ? "plugin" : !c.config?.enabled ? "setup" : null);
+      })
+      // Unknown: say nothing rather than claim the store is missing.
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+  return need;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
 /**
- * What the assistant can do for visitors: one tile per tool, grouped, each
- * with its switch. A tool counts as enabled unless it is explicitly `false`.
- * Settings that configure a tool sit right under its group.
+ * Addestramento > Strumenti: what the assistant can do for visitors. One quiet
+ * block per kind of help with how many are on, one row per tool (icon, name,
+ * one short line, switch). A tool's own options show under it only while it is
+ * on; what a tool needs first (Google Calendar, WooCommerce) is a line with a
+ * link to Integrazioni, never a card. A tool counts as enabled unless it is
+ * explicitly `false`.
  */
-export function ToolSettingsSection({ calendarRequest = 0 }: { calendarRequest?: number } = {}) {
-  const { t, settings, lang } = useApp();
+export function ToolSettingsSection() {
+  const { t, settings } = useApp();
   const { updateTenantDraft } = useSettings();
-  const calendarRef = useRef<HTMLDivElement>(null);
 
   const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
   const enabledTools = (tenant.enabled_tools || {}) as Record<string, boolean>;
   const followupsEnabled = Boolean(tenant.followups_enabled ?? true);
   const appointmentRequirePhone = Boolean(tenant.appointment_require_phone);
+  const shopNeed = useShopNeed();
 
   const isOn = (key: string) => enabledTools[key] !== false;
   const total = TOOL_GROUPS.reduce((n, g) => n + g.tools.length, 0);
   const activeCount = TOOL_GROUPS.reduce((n, g) => n + g.tools.filter((tool) => isOn(tool.key)).length, 0);
-
-  // "google-calendar" intent (Oggi > Collega Google Calendar): bring the
-  // connection into view and focus its action once the card has loaded. The
-  // card only exists while Appuntamenti is on; otherwise point at that switch.
-  useEffect(() => {
-    if (!calendarRequest) return;
-    if (!isOn("appointment")) {
-      const toggle = document.getElementById("ar-tool-appointment");
-      toggle?.scrollIntoView({ block: "center", behavior: "smooth" });
-      toggle?.focus({ preventScroll: true });
-      toast(t("assistant.carattere.calendarNeedsAppointments"));
-      return;
-    }
-    let tries = 0;
-    const timer = window.setInterval(() => {
-      const box = calendarRef.current;
-      const action = box?.querySelector<HTMLButtonElement>("button:not(:disabled)");
-      if (box && (action || tries > 30)) {
-        window.clearInterval(timer);
-        box.scrollIntoView({ block: "center", behavior: "smooth" });
-        action?.focus({ preventScroll: true });
-      }
-      tries += 1;
-    }, 100);
-    return () => window.clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calendarRequest]);
+  const count = (n: number, of: number) => plural(t, "assistant.tools.countOne", "assistant.tools.count", n, { total: of });
 
   function handleToggle(toolKey: string, newValue: boolean) {
     updateTenantDraft({
@@ -239,79 +268,93 @@ export function ToolSettingsSection({ calendarRequest = 0 }: { calendarRequest?:
     });
   }
 
+  /** A tool's line: the short one where the full explanation is long (that one goes behind the "?"). */
+  const lines = (key: string) => {
+    const short = t(`assistant.tools.${key}.short`);
+    const desc = t(`assistant.tools.${key}.desc`);
+    return short && short !== `assistant.tools.${key}.short` ? { line: short, help: desc } : { line: desc, help: undefined };
+  };
+
   return (
-    <section className="as-section" aria-labelledby="as-tools-title">
-      <div className="as-section-head">
-        <h2 id="as-tools-title" className="ark-section-title px-1">{t("assistant.carattere.toolsTitle")}</h2>
-        <span className="as-spacer" />
-        <span className="as-faint as-num text-xs">
-          {plural(t, "assistant.carattere.toolsActiveOne", "assistant.carattere.toolsActive", activeCount, { total })}
-        </span>
-      </div>
-
-      {TOOL_GROUPS.map((group) => (
-        <div key={group.key} className="flex flex-col gap-2">
-          <h3 className="ark-lbl px-1">{t(`assistant.tools.group.${group.key}`)}</h3>
-          <div className="as-grid4">
-            {group.tools.map((tool) => {
-              const on = isOn(tool.key);
-              const id = `ar-tool-${tool.key}`;
-              const label = t(`assistant.tools.${tool.key}.label`);
-              return (
-                <Tile
-                  key={tool.key}
-                  icon={tool.icon}
-                  className="as-tool"
-                  data-on={on || undefined}
-                  status={
-                    <Toggle id={id} checked={on} onCheckedChange={(v) => handleToggle(tool.key, v)} aria-label={label} />
-                  }
-                  title={
-                    <LabelWithHelp help={t(`assistant.tools.${tool.key}.desc`)} label={label}>
-                      <label htmlFor={id} className="cursor-pointer">{label}</label>
-                    </LabelWithHelp>
-                  }
-                >
-                  {/* Appointment behavior (moved from Advanced: it configures the appointment tool) */}
-                  {tool.key === "appointment" && on && (
-                    <span className="as-tool-extra">
-                      <span className="as-tool-extra-row">
-                        <label htmlFor="ar-appointment-phone">{t("labels.appointmentPhoneRequired")}</label>
-                        <Toggle
-                          id="ar-appointment-phone"
-                          checked={appointmentRequirePhone}
-                          onCheckedChange={(v) => updateTenantDraft({ appointment_require_phone: v })}
-                        />
-                      </span>
-                    </span>
+    <div className="as-tools">
+      <p className="as-tools-total as-num" data-testid="tools-total">{count(activeCount, total)}</p>
+      <div className="as-tools-cols">
+        {TOOL_GROUPS.map((group) => {
+          const on = group.tools.filter((tool) => isOn(tool.key)).length;
+          return (
+            <Group
+              key={group.key}
+              className="as-tgroup"
+              label={t(`assistant.tools.group.${group.key}`)}
+              action={<span className="as-tgroup-count as-num">{count(on, group.tools.length)}</span>}
+            >
+              {group.key === "shop" && shopNeed && (
+                <div className="ark-row as-tool-need" data-testid="tools-shop-need">
+                  <span className="as-tool-sub-text">{t(`assistant.tools.shop.${shopNeed}`)}</span>
+                  {shopNeed === "setup" && (
+                    <NavLink to="integrazioni/integrazioni" className="as-tool-link">{t("assistant.tools.shop.open")}</NavLink>
                   )}
-                </Tile>
-              );
-            })}
-          </div>
-          {group.key === "bookings" && isOn("appointment") && (
-            <div className="as-tool-wide" ref={calendarRef}>
-              <GoogleCalendarAppointmentCard locale={lang === "en" ? "en" : "it"} />
-            </div>
-          )}
-          {group.key === "shop" && isOn("product_search") && <ProductSyncButton t={t} />}
-        </div>
-      ))}
-
-      <Group>
-        <Row
-          label={t("settings.followupSuggestions") || "Suggerimenti Follow-up"}
-          help={t("settings.followupDesc")}
-          description={t("settings.followupPlan")}
-          htmlFor="ar-followups"
-        >
-          <Toggle
-            id="ar-followups"
-            checked={followupsEnabled}
-            onCheckedChange={(v) => updateTenantDraft({ followups_enabled: v })}
-          />
-        </Row>
-      </Group>
-    </section>
+                </div>
+              )}
+              {group.tools.map((tool) => {
+                const active = isOn(tool.key);
+                const id = `ar-tool-${tool.key}`;
+                const label = t(`assistant.tools.${tool.key}.label`);
+                const { line, help } = lines(tool.key);
+                const Icon = tool.icon;
+                return (
+                  <Fragment key={tool.key}>
+                    <Row
+                      className="as-tool"
+                      leading={<Icon className="as-tool-icon" data-on={active || undefined} aria-hidden="true" />}
+                      label={label}
+                      description={line}
+                      help={help}
+                      htmlFor={id}
+                    >
+                      <Toggle id={id} checked={active} onCheckedChange={(v) => handleToggle(tool.key, v)} aria-label={label} />
+                    </Row>
+                    {/* The tool's own options, only while it is on. */}
+                    {tool.key === "appointment" && active && (
+                      <>
+                        <div className="ark-row as-tool-sub">
+                          <label htmlFor="ar-appointment-phone" className="as-tool-sub-text">{t("labels.appointmentPhoneRequired")}</label>
+                          <Toggle
+                            id="ar-appointment-phone"
+                            checked={appointmentRequirePhone}
+                            onCheckedChange={(v) => updateTenantDraft({ appointment_require_phone: v })}
+                          />
+                        </div>
+                        <CalendarLine t={t} />
+                      </>
+                    )}
+                    {tool.key === "product_search" && active && (
+                      <div className="ark-row as-tool-sub"><ProductSyncButton t={t} /></div>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </Group>
+          );
+        })}
+        <Group className="as-tgroup" label={t("assistant.tools.group.replies")}>
+          <Row
+            className="as-tool"
+            leading={<MessageSquareText className="as-tool-icon" data-on={followupsEnabled || undefined} aria-hidden="true" />}
+            label={t("settings.followupSuggestions")}
+            description={t("settings.followupDesc")}
+            help={t("settings.followupPlan")}
+            htmlFor="ar-followups"
+          >
+            <Toggle
+              id="ar-followups"
+              checked={followupsEnabled}
+              onCheckedChange={(v) => updateTenantDraft({ followups_enabled: v })}
+              aria-label={t("settings.followupSuggestions")}
+            />
+          </Row>
+        </Group>
+      </div>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { apiFetch } from "@/admin/lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiFetch, errorText } from "@/admin/lib/api";
+import { useApp } from "@/admin/app-context";
 
 export interface ReportShareStatus {
   active: boolean;
@@ -22,6 +23,9 @@ export interface CreateReportSharePayload {
 }
 
 export function useReportShare() {
+  const { t } = useApp();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [status, setStatus] = useState<ReportShareStatus>({ active: false });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -33,7 +37,7 @@ export function useReportShare() {
     try {
       setStatus(await apiFetch<ReportShareStatus>("/report-share"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      setError(errorText(err, tRef.current("toast.genericError")));
     } finally {
       setLoading(false);
     }
@@ -54,7 +58,7 @@ export function useReportShare() {
       setStatus(next);
       return next;
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Something went wrong. Try again.";
+      const message = errorText(err, tRef.current("shareReport.createFailed"));
       setError(message);
       throw err;
     } finally {
@@ -69,7 +73,7 @@ export function useReportShare() {
       const next = await apiFetch<ReportShareStatus>("/report-share", { method: "DELETE" });
       setStatus(next);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Something went wrong. Try again.";
+      const message = errorText(err, tRef.current("shareReport.revokeFailed"));
       setError(message);
       throw err;
     } finally {

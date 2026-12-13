@@ -301,7 +301,7 @@ export function ColorPicker({ value, onChange, label, defaultLabel, enableGradie
                   aria-pressed={tab === tabKey}
                   onClick={() => setTab(tabKey)}
                   className={cn(
-                    "flex-1 rounded-md border-0 py-2 text-[11px] font-medium uppercase tracking-wider transition-colors",
+                    "flex-1 rounded-md border-0 py-2 text-[length:var(--ar-fs-2xs)] font-medium uppercase tracking-wider transition-colors",
                     tab === tabKey
                       ? "text-foreground bg-accent font-semibold"
                       : "text-muted-foreground hover:text-foreground"
@@ -342,7 +342,7 @@ export function ColorPicker({ value, onChange, label, defaultLabel, enableGradie
             {/* Custom input tab */}
             {tab === "custom" && (
               <div className="space-y-3">
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[length:var(--ar-fs-2xs)] text-muted-foreground">
                   {t("colorPicker.cssHint")}
                 </p>
                 <div className="flex items-center gap-2">

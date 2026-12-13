@@ -14,7 +14,7 @@
 #alpharecall-admin-app .ar-today-hello .ark-head-text { gap: 4px; }
 #alpharecall-admin-app .ar-today-stale {
   margin: -14px 0 16px;
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
   color: var(--ar-ink-3);
 }
 #alpharecall-admin-app .ar-today-stale button {
@@ -62,12 +62,12 @@
 }
 #alpharecall-admin-app .ar-today-text b {
   font-weight: 500;
-  font-size: 14px;
+  font-size: var(--ar-fs-md);
   color: var(--ar-ink);
 }
 #alpharecall-admin-app .ar-today-text small {
   color: var(--ar-ink-2);
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -76,7 +76,7 @@
   flex: none;
   height: 32px;
   padding: 0 13px;
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
 }
 #alpharecall-admin-app .ar-today-item.is-setup .ar-today-act {
   background: var(--ar-fill);
@@ -93,7 +93,7 @@
   display: block;
   margin-top: 6px;
   color: var(--ar-red);
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   overflow-wrap: anywhere;
 }
 
@@ -119,7 +119,7 @@
 }
 #alpharecall-admin-app .ar-today-week-head h2 {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--ar-fs-md);
   font-weight: 600;
   color: var(--ar-ink);
   letter-spacing: -0.01em;
@@ -133,7 +133,7 @@
 #alpharecall-admin-app .ar-today-mini.ark-seg > button {
   padding: 3px 9px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
 }
 #alpharecall-admin-app .ark-on-fill .ar-today-mini.ark-seg > button[data-on] {
   background: var(--ar-panel);
@@ -153,7 +153,7 @@
 }
 #alpharecall-admin-app .ar-today-kpis dd {
   margin: 0;
-  font-size: 28px;
+  font-size: var(--ar-fs-2xl);
   font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 1.05;
@@ -162,7 +162,7 @@
 }
 #alpharecall-admin-app .ar-today-kpis dt {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   color: var(--ar-ink-2);
 }
 #alpharecall-admin-app .ar-spark { width: 100%; line-height: 0; }
@@ -176,7 +176,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 0 4px;
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
   color: var(--ar-ink-2);
 }
 #alpharecall-admin-app .ar-today-usage-row {
@@ -199,7 +199,7 @@
   gap: 12px;
   padding: 0 4px;
 }
-#alpharecall-admin-app .ar-today-quiet { font-size: 12.5px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-today-quiet { font-size: var(--ar-fs-sm); color: var(--ar-ink-3); }
 
 /* ─── Narrow ─── */
 @container ar-page (max-width: 900px) {
@@ -208,7 +208,7 @@
 @container ar-page (max-width: 560px) {
   #alpharecall-admin-app .ar-today { padding: 4px 0 0; }
   #alpharecall-admin-app .ar-today-hello { margin-bottom: 18px; }
-  #alpharecall-admin-app .ar-today-hello .ark-head-title { font-size: 27px; }
+  #alpharecall-admin-app .ar-today-hello .ark-head-title { font-size: var(--ar-fs-2xl); }
   #alpharecall-admin-app .ar-today-item { padding: 12px 10px; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
   #alpharecall-admin-app .ar-today-icon { margin-top: 1px; }
   #alpharecall-admin-app .ar-today-text { flex-basis: calc(100% - 44px); }
@@ -236,14 +236,14 @@
   background: var(--ar-fill-2);
 }
 #alpharecall-admin-app .ar-first-meter i.is-on { background: var(--ar-accent); }
-#alpharecall-admin-app .ar-first-count { font-size: 12.5px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-first-count { font-size: var(--ar-fs-sm); color: var(--ar-ink-3); }
 #alpharecall-admin-app .ar-first-hide {
   margin-left: auto;
   padding: 4px 0;
   border: 0;
   background: none;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
   color: var(--ar-ink-2);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -268,23 +268,38 @@
   color: var(--ar-ink-2);
   cursor: pointer;
 }
-#alpharecall-admin-app .ar-first-group-head b { font-weight: 500; font-size: 14px; color: var(--ar-ink-2); }
-#alpharecall-admin-app .ar-first-group.is-open .ar-first-group-head b { font-weight: 600; color: var(--ar-ink); }
+/* One weight open and closed: a heavier open title changed the header's width and moved the count beside it. */
+#alpharecall-admin-app .ar-first-group-head b { font-weight: 600; font-size: var(--ar-fs-md); color: var(--ar-ink-2); transition: color 0.2s ease; }
+#alpharecall-admin-app .ar-first-group.is-open .ar-first-group-head b { color: var(--ar-ink); }
 #alpharecall-admin-app .ar-first-group-head button:hover b { color: var(--ar-ink); }
-#alpharecall-admin-app .ar-first-group-count { font-size: 12.5px; color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-first-group-count { font-size: var(--ar-fs-sm); color: var(--ar-ink-3); }
 #alpharecall-admin-app .ar-first-chevron {
   width: 16px;
   height: 16px;
   margin-left: auto;
   color: var(--ar-ink-3);
-  transition: transform 0.15s ease;
+  transition: transform 0.26s cubic-bezier(0.32, 0.72, 0, 1);
 }
 #alpharecall-admin-app .ar-first-group.is-open .ar-first-chevron { transform: rotate(180deg); }
+/* The rows open by height (grid 0fr to 1fr: no measured pixel height) and fade in a moment later. */
+#alpharecall-admin-app .ar-first-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+}
+#alpharecall-admin-app .ar-first-group.is-open .ar-first-panel { grid-template-rows: 1fr; }
+#alpharecall-admin-app .ar-first-panel > .ar-first-list {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+#alpharecall-admin-app .ar-first-group.is-open .ar-first-panel > .ar-first-list { opacity: 1; transition-delay: 0.06s; }
 #alpharecall-admin-app .ar-first-group.is-complete .ar-first-group-head .ar-first-tick { background: var(--ar-accent); border-color: var(--ar-accent); }
 @media (prefers-reduced-motion: reduce) {
-  #alpharecall-admin-app .ar-first-chevron { transition: none; }
+  #alpharecall-admin-app :is(.ar-first-chevron, .ar-first-panel, .ar-first-list, .ar-first-group-head b) { transition: none; }
 }
-#alpharecall-admin-app .ar-first-list { list-style: none; margin: 0 0 6px; padding: 0 0 0 32px; }
+#alpharecall-admin-app .ar-first-list { list-style: none; margin: 0; padding: 0 0 0 32px; }
 #alpharecall-admin-app .ar-first-row {
   display: flex;
   align-items: center;
@@ -312,19 +327,19 @@
   line-height: 1.35;
 }
 #alpharecall-admin-app .ar-first-title { display: flex; align-items: center; gap: 6px; }
-#alpharecall-admin-app .ar-first-title b { font-weight: 500; font-size: 14px; color: var(--ar-ink); }
+#alpharecall-admin-app .ar-first-title b { font-weight: 500; font-size: var(--ar-fs-md); color: var(--ar-ink); }
 #alpharecall-admin-app .ar-first-row.is-done .ar-first-title b { font-weight: 400; color: var(--ar-ink-2); }
-#alpharecall-admin-app .ar-first-text small { font-size: 12.5px; color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-first-text small { font-size: var(--ar-fs-sm); color: var(--ar-ink-2); }
 #alpharecall-admin-app .ar-first-row.is-waiting .ar-first-title b,
 #alpharecall-admin-app .ar-first-row.is-waiting small { color: var(--ar-ink-3); }
-#alpharecall-admin-app .ar-first-act { flex: none; height: 32px; padding: 0 13px; font-size: 12.5px; }
+#alpharecall-admin-app .ar-first-act { flex: none; height: 32px; padding: 0 13px; font-size: var(--ar-fs-sm); }
 #alpharecall-admin-app .ar-first-wait {
   flex: none;
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--ar-fill-2);
   color: var(--ar-ink-2);
-  font-size: 11.5px;
+  font-size: var(--ar-fs-xs);
   font-weight: 600;
 }
 @container ar-page (max-width: 560px) {

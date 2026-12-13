@@ -22,7 +22,7 @@
   min-width: 0;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-head-title {
-  font-size: 24px;
+  font-size: var(--ar-fs-2xl);
   line-height: 1.15;
   letter-spacing: -0.035em;
   font-weight: 600;
@@ -30,17 +30,17 @@
   text-wrap: balance;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-head-lg .ark-head-title {
-  font-size: 32px;
+  font-size: var(--ar-fs-3xl);
   letter-spacing: -0.045em;
   line-height: 1.1;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-head-sub {
   color: var(--ar-ink-2);
-  font-size: 13.5px;
+  font-size: var(--ar-fs-md);
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-head-eyebrow {
   color: var(--ar-ink-3);
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-head-actions {
   display: flex;
@@ -88,21 +88,21 @@
    (.ark-lbl, 13px semibold, secondary ink) > eyebrow / meta (.ark-eyebrow, 12px muted). Card titles are
    14px semibold, their text 13px muted, so a group label never reads like a card's description. */
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-section-title {
-  font-size: 16px;
+  font-size: var(--ar-fs-lg);
   line-height: 1.3;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ar-ink);
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-lbl {
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   line-height: 1.35;
   font-weight: 600;
   color: var(--ar-ink-2);
   letter-spacing: 0;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-eyebrow {
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   font-weight: 400;
   color: var(--ar-ink-3);
 }
@@ -151,7 +151,7 @@
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-label {
   font-weight: 500;
-  font-size: 13.5px;
+  font-size: var(--ar-fs-md);
   color: var(--ar-ink);
 }
 /* A label or heading with its "?" (HelpTooltip): the button sits right after the words and never stretches the line. */
@@ -172,11 +172,11 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-with-help > .ark-row { flex: 1; width: auto; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-desc {
   color: var(--ar-ink-3);
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-value {
   color: var(--ar-ink-2);
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   max-width: 50%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -217,7 +217,7 @@
   gap: 8px;
   padding: 0 10px 0 12px;
   border-radius: 9px;
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   color: var(--ar-ink);
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) button.ark-select svg {
@@ -245,13 +245,13 @@
   border-radius: 8px;
   padding: 6px 12px;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   color: var(--ar-ink-2);
   background: transparent;
   cursor: pointer;
   white-space: nowrap;
 }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-seg-sm > button { padding: 5px 10px; font-size: 12.5px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-seg-sm > button { padding: 5px 10px; font-size: var(--ar-fs-sm); }
 /* Segments 24px tall (WCAG 2.5.8) in the same 28px pill. */
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-seg.ark-seg-sm { padding-block: 2px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-seg > button svg,
@@ -351,7 +351,7 @@
   min-width: 0;
   width: 100%;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   color: var(--ar-ink);
 }
 /* The native clear × sits right after the text: keep a gap so it never touches the last letter. */
@@ -401,7 +401,7 @@
   gap: 5px;
   border-radius: 999px;
   padding: 3px 9px;
-  font-size: 11.5px;
+  font-size: var(--ar-fs-xs);
   font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
@@ -419,7 +419,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -443,30 +443,30 @@
   line-height: 1;
   letter-spacing: 0;
 }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-s { width: 26px; height: 26px; font-size: 10.5px; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-m { width: 32px; height: 32px; font-size: 11.5px; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-l { width: 44px; height: 44px; font-size: 14px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-s { width: 26px; height: 26px; font-size: var(--ar-fs-2xs); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-m { width: 32px; height: 32px; font-size: var(--ar-fs-xs); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-l { width: 44px; height: 44px; font-size: var(--ar-fs-md); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-stack { display: inline-flex; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-stack > * + * { margin-left: -6px; box-shadow: 0 0 0 2px var(--ar-fill); }
 
 /* ─── Numbers ─── */
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-big {
-  font-size: 30px;
+  font-size: var(--ar-fs-3xl);
   font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-mid {
-  font-size: 20px;
+  font-size: var(--ar-fs-xl);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-stat-label { font-size: 12px; color: var(--ar-ink-2); }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-stat-hint { font-size: 12px; color: var(--ar-ink-3); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-stat-label { font-size: var(--ar-fs-xs); color: var(--ar-ink-2); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-stat-hint { font-size: var(--ar-fs-xs); color: var(--ar-ink-3); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-bar {
   height: 5px;
   border-radius: 9px;
@@ -479,14 +479,14 @@
   display: grid;
   grid-template-columns: minmax(70px, auto) 1fr;
   gap: 9px 16px;
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
   margin: 0;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-kv dt { color: var(--ar-ink-3); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-feed li { display: flex; gap: 14px; font-size: 12.5px; color: var(--ar-ink-2); margin: 0; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-feed small { min-width: 38px; flex: none; white-space: nowrap; color: var(--ar-ink-3); font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 1px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-feed li { display: flex; gap: 14px; font-size: var(--ar-fs-sm); color: var(--ar-ink-2); margin: 0; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-feed small { min-width: 38px; flex: none; white-space: nowrap; color: var(--ar-ink-3); font-size: var(--ar-fs-xs); font-variant-numeric: tabular-nums; padding-top: 1px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-feed b { color: var(--ar-ink); font-weight: 500; }
 
 /* ─── List item (x-li) ─── */
@@ -508,10 +508,10 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-li-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-li-top { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-li-top b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-li-top small { color: var(--ar-ink-3); font-size: 11.5px; font-variant-numeric: tabular-nums; flex: none; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-li-top small { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); font-variant-numeric: tabular-nums; flex: none; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-li-preview {
   color: var(--ar-ink-2);
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -526,21 +526,21 @@
   align-items: center;
   padding: 10px 12px;
   border-radius: 11px;
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
   min-width: 0;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-tr:not(.ark-th):nth-child(odd) { background: color-mix(in srgb, var(--ar-fill) 55%, transparent); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-tr-click { cursor: pointer; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-tr-click:hover:not(.ark-tr-on) { background: var(--ar-fill) !important; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-tr-on { background: var(--ar-fill-2) !important; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-th { font-size: 11.5px; color: var(--ar-ink-3); padding-block: 6px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-th { font-size: var(--ar-fs-xs); color: var(--ar-ink-3); padding-block: 6px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-td { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-who { display: flex; align-items: center; gap: 10px; }
 /* The text column. Hand-built cells use a bare <span>; the avatar (and any
    placeholder) is a span too, so skip the decorative aria-hidden ones. */
 :is(#alpharecall-admin-app, [data-ar-portal]) :is(.ark-who-text, .ark-who > span:not([aria-hidden="true"])) { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-who b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-who small { color: var(--ar-ink-3); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-who small { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); overflow: hidden; text-overflow: ellipsis; }
 
 /* ─── Empty state ─── */
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-empty {
@@ -553,8 +553,8 @@
   color: var(--ar-ink-2);
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-empty-icon { width: 22px; height: 22px; color: var(--ar-ink-3); margin-bottom: 6px; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-empty-title { color: var(--ar-ink); font-weight: 500; font-size: 14.5px; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-empty-desc { font-size: 13px; max-width: 46ch; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-empty-title { color: var(--ar-ink); font-weight: 500; font-size: var(--ar-fs-lg); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-empty-desc { font-size: var(--ar-fs-sm); max-width: 46ch; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-empty-action { margin-top: 10px; }
 
 /* ─── Keyboard focus: a fill shift, never a border ───
@@ -589,3 +589,8 @@
   text-underline-offset: 4px;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) :is(button, a).bg-primary:not(.ar-chat-shell *):focus-visible { opacity: 0.86; }
+
+/* ─── Confirm dialog (ConfirmDialog in conversions/parts.tsx) ───
+   Here, not in conversions.css: Messaggi, Statistiche, Addestramento and the integrations open it
+   without Richieste's stylesheet loaded, and its buttons then sat at the left with no gap. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .a3-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }

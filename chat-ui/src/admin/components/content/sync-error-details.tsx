@@ -42,7 +42,7 @@ export function SyncErrorNotice({ message, className }: { message: string; class
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)}>
       <p className="text-xs text-tone-red [overflow-wrap:anywhere]" title={message}>{t(syncErrorKey(message))}</p>
-      <details className="text-[11.5px] text-ink-3">
+      <details className="text-[length:var(--ar-fs-xs)] text-ink-3">
         <summary className="cursor-pointer self-start">{t("assistant.syncErrors.details")}</summary>
         <SyncErrorDetails message={message} className="mt-1 text-ink-3" />
       </details>

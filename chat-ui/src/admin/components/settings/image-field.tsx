@@ -37,7 +37,7 @@ export function ImageField({
   value: string;
   fallbackUrl?: string;
   avatarPool?: boolean;
-  /** The button and dialog title: "Cambia l'avatar" unless the image is not an avatar. */
+  /** The button and dialog title: "Cambia avatar" unless the image is not an avatar. */
   actionLabel?: string;
   /** Offers "back to the fallback" (onChange("")) in the dialog, e.g. the dark avatar back to the light one. */
   clearLabel?: string;

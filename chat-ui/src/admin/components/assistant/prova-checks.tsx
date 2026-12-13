@@ -60,7 +60,7 @@ export function ProvaChecks({ quality }: { quality: Quality }) {
   if (!data) {
     if (loading) {
       return (
-        <div className="flex items-center gap-2 text-[13px] text-ink-3" role="status">
+        <div className="flex items-center gap-2 text-[length:var(--ar-fs-sm)] text-ink-3" role="status">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           <p>{t("quality.loading")}</p>
         </div>
@@ -83,7 +83,8 @@ export function ProvaChecks({ quality }: { quality: Quality }) {
 }
 
 function PageLink({ page, className }: { page: PageRef; className?: string }) {
-  if (!page.url) return <span className={className}>{pageName(page)}</span>;
+  // A page of the site: only an http(s) address becomes a link.
+  if (!page.url || !/^https?:\/\//i.test(page.url)) return <span className={className}>{pageName(page)}</span>;
   return (
     <a className={cn("as-ctl-link", className)} href={page.url} target="_blank" rel="noopener noreferrer" title={shortUrl(page.url)}>
       {pageName(page)}

@@ -201,7 +201,14 @@ class AlphaRecall_Content_Sync
         ]);
         if (is_wp_error($result)) {
             // The API was unreachable or busy: the edit must still land, later.
-            self::schedule(self::RETRY_SECONDS);
+            // A refusal of the request itself (the site's address is not the
+            // tenant's, the tenant is gone) is the same every time: no retry,
+            // or the site would ask again every half hour for good.
+            $data = $result->get_error_data();
+            $status = is_array($data) ? (int) ($data["status"] ?? 0) : 0;
+            if ($status < 400 || $status >= 500 || in_array($status, [401, 403, 408, 429], true)) {
+                self::schedule(self::RETRY_SECONDS);
+            }
         }
     }
 }

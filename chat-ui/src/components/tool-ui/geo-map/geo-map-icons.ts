@@ -42,11 +42,17 @@ function safeColor(value: string | undefined, fallback: string): string {
   return depth === 0 ? value : fallback;
 }
 
+// Sizes are interpolated into the same HTML: a card that skipped the schema
+// could carry a string there ('1"><img ...'), so only a finite number in range passes.
+function safeSize(value: unknown, fallback: number, min: number, max: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+}
+
 function createEmojiIcon(
   icon: Extract<NonNullable<GeoMapMarker["icon"]>, { type: "emoji" }>,
   leafletRuntime: LeafletIconRuntime,
 ): DivIcon {
-  const size = icon.size ?? 24;
+  const size = safeSize(icon.size, 24, 16, 40);
   const background = safeColor(icon.bgColor, "var(--card)");
   const border = safeColor(icon.borderColor, "var(--border)");
 
@@ -64,7 +70,7 @@ border:1px solid ${border};
 font-size:${Math.round(size * 0.62)}px;
 line-height:1;
 box-shadow:0 1px 3px oklch(from var(--foreground) l c h / 0.22);
-">${escapeHtml(icon.value)}</span>`,
+">${escapeHtml(String(icon.value ?? ""))}</span>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -Math.round(size / 2)],
@@ -76,9 +82,9 @@ function createImageIcon(
   icon: Extract<NonNullable<GeoMapMarker["icon"]>, { type: "image" }>,
   leafletRuntime: LeafletIconRuntime,
 ): DivIcon {
-  const width = icon.width ?? 28;
-  const height = icon.height ?? 28;
-  const borderRadius = icon.borderRadius ?? Math.min(width, height) / 2;
+  const width = safeSize(icon.width, 28, 16, 64);
+  const height = safeSize(icon.height, 28, 16, 64);
+  const borderRadius = safeSize(icon.borderRadius, Math.min(width, height) / 2, 0, 999);
   const border = safeColor(icon.borderColor, "var(--border)");
 
   return leafletRuntime.divIcon({

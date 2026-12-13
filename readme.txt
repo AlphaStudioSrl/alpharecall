@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.7.4
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -253,7 +253,7 @@ The libraries compiled into the scripts, each with the public repository of its 
 * @mapbox/point-geometry: https://github.com/mapbox/point-geometry
 * @mapbox/vector-tile: https://github.com/mapbox/vector-tile-js
 * @protomaps/basemaps: https://github.com/protomaps/basemaps
-* @radix-ui/number, @radix-ui/primitive, @radix-ui/react-arrow, @radix-ui/react-checkbox, @radix-ui/react-collapsible, @radix-ui/react-collection, @radix-ui/react-compose-refs, @radix-ui/react-context, @radix-ui/react-dialog, @radix-ui/react-direction, @radix-ui/react-dismissable-layer, @radix-ui/react-dropdown-menu, @radix-ui/react-focus-guards, @radix-ui/react-focus-scope, @radix-ui/react-id, @radix-ui/react-label, @radix-ui/react-menu, @radix-ui/react-popover, @radix-ui/react-popper, @radix-ui/react-portal, @radix-ui/react-presence, @radix-ui/react-primitive, @radix-ui/react-roving-focus, @radix-ui/react-select, @radix-ui/react-separator, @radix-ui/react-slot, @radix-ui/react-switch, @radix-ui/react-tabs, @radix-ui/react-use-callback-ref, @radix-ui/react-use-controllable-state, @radix-ui/react-use-escape-keydown, @radix-ui/react-use-layout-effect, @radix-ui/react-use-previous, @radix-ui/react-use-size, @radix-ui/react-visually-hidden: https://github.com/radix-ui/primitives
+* @radix-ui/number, @radix-ui/primitive, @radix-ui/react-arrow, @radix-ui/react-checkbox, @radix-ui/react-collection, @radix-ui/react-compose-refs, @radix-ui/react-context, @radix-ui/react-dialog, @radix-ui/react-direction, @radix-ui/react-dismissable-layer, @radix-ui/react-dropdown-menu, @radix-ui/react-focus-guards, @radix-ui/react-focus-scope, @radix-ui/react-id, @radix-ui/react-label, @radix-ui/react-menu, @radix-ui/react-popover, @radix-ui/react-popper, @radix-ui/react-portal, @radix-ui/react-presence, @radix-ui/react-primitive, @radix-ui/react-roving-focus, @radix-ui/react-select, @radix-ui/react-separator, @radix-ui/react-slot, @radix-ui/react-switch, @radix-ui/react-tabs, @radix-ui/react-use-callback-ref, @radix-ui/react-use-controllable-state, @radix-ui/react-use-escape-keydown, @radix-ui/react-use-layout-effect, @radix-ui/react-use-previous, @radix-ui/react-use-size, @radix-ui/react-visually-hidden: https://github.com/radix-ui/primitives
 * @standard-community/standard-json: https://github.com/standard-community/standard-json
 * @tambo-ai/react: https://github.com/tambo-ai/tambo
 * @tambo-ai/typescript-sdk: https://github.com/tambo-ai/typescript-sdk
@@ -391,8 +391,11 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.7.4 =
-* Chat: the waiting line follows what the assistant is doing. A question shows the search of your pages and then the page it reads; a booking, a contact request or a shop question shows its own icon and line at once, and keeps the icon until the answer arrives. Thinking shows a brain.
-* Primi passi on Oggi has a step for every section (business details, the chat's look, requests, the report), in three short groups with one open at a time.
+= 0.8.0 =
+* The dashboard was redrawn: larger text, calmer screens, a new Messaggi, and "Integrazioni e canali" as a section of its own. Pages open without shifting.
+* The assistant's character (name, role, style, special instructions) is now in Personalizzazione > Assistente. Addestramento > Strumenti lists the tools by group, one row each. Google Calendar is connected from Integrazioni e canali.
+* The assistant searches your pages only when the question needs it: a thank-you or a follow-up on what it just said no longer shows a search. Its instructions are written for your kind of business.
+* Permissions: deleting a conversation, choosing who receives cases and privacy requests are for administrators only. Answers show only images from your own site.
+* Many fixes from a full review of security, speed and consistency.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

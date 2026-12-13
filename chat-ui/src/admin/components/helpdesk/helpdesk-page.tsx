@@ -264,7 +264,7 @@ function SortableFaqItem({
         <div id={bodyId} className="as-faq-body">
           <p className="as-faq-answer">{item.answer}</p>
           <div className="as-faq-controls">
-            <label className="flex items-center gap-2 text-[12.5px] text-ink-2">
+            <label className="flex items-center gap-2 text-[length:var(--ar-fs-sm)] text-ink-2">
               <Toggle checked={isEnabled} aria-label={item.question} onCheckedChange={onToggle} />
               {isEnabled ? t("assistant.faq.onLabel") : t("assistant.faq.offLabel")}
             </label>
@@ -400,28 +400,32 @@ function Suggestions({
 
   return (
     <section className="as-suggest" aria-labelledby="as-suggest-title">
-      <div className="as-suggest-head">
+      {/* The words wrap; the buttons keep the title's line. */}
+      <div className="as-suggest-head as-suggest-head-split">
         <Wand2 aria-hidden="true" />
-        <h2 id="as-suggest-title" className="font-semibold">
-          {drafts.length > 0
-            ? interpolate(t(drafts.length === 1 ? "assistant.faq.suggestTitleOne" : "assistant.faq.suggestTitle"), { name, n: drafts.length })
-            : interpolate(t(gaps.length === 1 ? "assistant.gaps.faqTitleOne" : "assistant.gaps.faqTitle"), { n: gaps.length })}
-        </h2>
-        <span className="as-muted as-small">
-          {drafts.length > 0
-            ? `${t("assistant.faq.suggestBody")}${gaps.length ? ` ${interpolate(t(gaps.length === 1 ? "assistant.gaps.plusOne" : "assistant.gaps.plus"), { n: gaps.length })}` : ""}`
-            : interpolate(t("assistant.gaps.faqBody"), { name })}
-        </span>
-        <span className="as-spacer" />
-        <Button variant="ghost" size="sm" onClick={onGenerate} disabled={generating}>
-          {generating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-          {generating ? t("helpdesk.generating") : t(drafts.length ? "assistant.faq.prepareMore" : "assistant.faq.prepare")}
-        </Button>
-        {all.length > 3 && (
-          <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
-            {showAll ? t("assistant.faq.showFewer") : interpolate(t("assistant.faq.showAll"), { n: all.length })}
+        <div className="as-suggest-words">
+          <h2 id="as-suggest-title" className="font-semibold">
+            {drafts.length > 0
+              ? interpolate(t(drafts.length === 1 ? "assistant.faq.suggestTitleOne" : "assistant.faq.suggestTitle"), { name, n: drafts.length })
+              : interpolate(t(gaps.length === 1 ? "assistant.gaps.faqTitleOne" : "assistant.gaps.faqTitle"), { n: gaps.length })}
+          </h2>
+          <span className="as-muted as-small">
+            {drafts.length > 0
+              ? `${t("assistant.faq.suggestBody")}${gaps.length ? ` ${interpolate(t(gaps.length === 1 ? "assistant.gaps.plusOne" : "assistant.gaps.plus"), { n: gaps.length })}` : ""}`
+              : interpolate(t("assistant.gaps.faqBody"), { name })}
+          </span>
+        </div>
+        <div className="as-suggest-actions">
+          <Button variant="ghost" size="sm" onClick={onGenerate} disabled={generating}>
+            {generating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+            {generating ? t("helpdesk.generating") : t(drafts.length ? "assistant.faq.prepareMore" : "assistant.faq.prepare")}
           </Button>
-        )}
+          {all.length > 3 && (
+            <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+              {showAll ? t("assistant.faq.showFewer") : interpolate(t("assistant.faq.showAll"), { n: all.length })}
+            </Button>
+          )}
+        </div>
       </div>
       <div className="as-grid3">
         {shown.map((entry) => entry.kind === "gap" ? (
@@ -556,7 +560,7 @@ export function HelpdeskPage() {
     importFromFile,
     bulk,
     reload: reloadItems,
-  } = useHelpdesk();
+  } = useHelpdesk(hasHelpdeskAccess);
   const { runFaqJob } = useBackgroundJobs();
 
   const {
@@ -568,7 +572,7 @@ export function HelpdeskPage() {
     update: updateCategory,
     remove: removeCategory,
     load: reloadCategories,
-  } = useHelpdeskCategories();
+  } = useHelpdeskCategories(hasHelpdeskAccess);
 
   // FAQ Modal state
   const [modalMode, setModalMode] = useState<"add" | "edit" | null>(null);
@@ -629,7 +633,7 @@ export function HelpdeskPage() {
 
   // Answers drafted from the site that nobody has reviewed yet.
   const drafts = useMemo(() => items.filter((i) => i.source === "generated"), [items]);
-  const { gaps, loading: gapsLoading, available: gapsAvailable, setStatus: setGapStatus } = useKnowledgeGaps();
+  const { gaps, loading: gapsLoading, available: gapsAvailable, setStatus: setGapStatus } = useKnowledgeGaps(30, hasHelpdeskAccess);
   const { clearParams } = useNav();
   // A question the safety filter refused every time never reached the
   // assistant: an FAQ would not answer it, so it is not proposed here.
@@ -712,6 +716,7 @@ export function HelpdeskPage() {
     if (faqSelecting) setDraftsClearNonce((n) => n + 1);
   }, [faqSelecting]);
   const [bulkConfirm, setBulkConfirm] = useState<ConfirmRequest | null>(null);
+  const [catConfirm, setCatConfirm] = useState<ConfirmRequest | null>(null);
   const pickedFaqs = () => (faqSel.allMatching ? filteredItems : filteredItems.filter((i) => faqSel.isSelected(String(i.id))));
   const anyOn = faqSel.allMatching || pickedFaqs().some((i) => i.enabled !== false);
   const anyOff = faqSel.allMatching || pickedFaqs().some((i) => i.enabled === false);
@@ -1122,7 +1127,7 @@ export function HelpdeskPage() {
         title={t("nav.leaves.assistente.faq")}
         help={interpolate(t("assistant.faq.subtitle"), { name })}
         actions={
-          <div className="flex flex-wrap items-center gap-2" data-tour="helpdesk-actions">
+          <div className="flex flex-wrap items-center gap-2" data-testid="helpdesk-actions">
             <Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={importing}>
               {importing ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
               {importing ? t("helpdesk.importing") : t("assistant.faq.import")}
@@ -1179,7 +1184,7 @@ export function HelpdeskPage() {
       />
       )}
 
-      <div className="as-toolbar" data-tour="helpdesk-categories">
+      <div className="as-toolbar" data-testid="helpdesk-categories">
         <ScrollRow className="as-chip-scroll">
           <Chips
             value={String(activeFilter)}
@@ -1203,7 +1208,7 @@ export function HelpdeskPage() {
         />
       </div>
 
-      <section data-tour="helpdesk-list" aria-label={t("helpdesk.faqTitle")} className="flex min-w-0 flex-col gap-5">
+      <section data-testid="helpdesk-list" aria-label={t("helpdesk.faqTitle")} className="flex min-w-0 flex-col gap-5">
         <Bones name="helpdesk-list" loading={loading || (catsLoading && categories.length === 0 && items.length === 0)}>
           {items.length === 0 ? (
             <div className="as-suggest">
@@ -1325,6 +1330,7 @@ export function HelpdeskPage() {
         }
       />
       <ConfirmDialog request={bulkConfirm} onClose={() => setBulkConfirm(null)} t={t} />
+      <ConfirmDialog request={catConfirm} onClose={() => setCatConfirm(null)} t={t} />
 
       <Dialog open={confirmGenerate} onOpenChange={setConfirmGenerate}>
         <DialogContent className="sm:max-w-md">
@@ -1406,7 +1412,7 @@ export function HelpdeskPage() {
                 aria-describedby={[gapGone && "ar-faq-gap-gone", duplicate && "ar-faq-duplicate"].filter(Boolean).join(" ") || undefined}
               />
               {gapGone && (
-                <p id="ar-faq-gap-gone" role="status" className="rounded-group bg-tone-info-soft px-3 py-2 text-[12.5px] text-ink-2">
+                <p id="ar-faq-gap-gone" role="status" className="rounded-group bg-tone-info-soft px-3 py-2 text-[length:var(--ar-fs-sm)] text-ink-2">
                   {t("assistant.faq.linkGapGone")}
                 </p>
               )}
@@ -1416,7 +1422,7 @@ export function HelpdeskPage() {
                   ref={duplicateRef}
                   tabIndex={-1}
                   role="status"
-                  className="flex flex-col gap-2 rounded-group bg-tone-warn-soft px-3 py-2.5 text-[12.5px] text-ink-2 outline-none"
+                  className="flex flex-col gap-2 rounded-group bg-tone-warn-soft px-3 py-2.5 text-[length:var(--ar-fs-sm)] text-ink-2 outline-none"
                 >
                   <p>
                     <b className="text-ink">{t("assistant.faq.duplicateTitle")}</b>{" "}
@@ -1556,16 +1562,28 @@ export function HelpdeskPage() {
             {catModalMode === "edit" && catEditId != null && (
               <Button type="button" variant="ghost" className="mr-auto min-h-11 text-tone-red" disabled={catSaving}
                 aria-label={t("common.deleteCategory")}
-                onClick={async () => {
-                  setCatSaving(true);
-                  try {
-                    await removeCategory(catEditId);
-                    if (activeFilter === catEditId) setActiveFilter("all");
-                    await reloadItems();
-                    flash(t("helpdesk.categoryDeleted"));
-                    closeCatModal();
-                  } catch { /* hook exposes the error */ }
-                  finally { setCatSaving(false); }
+                onClick={() => {
+                  const id = catEditId;
+                  // Asked first, as for a question: the bin was one click from deleting.
+                  setCatConfirm({
+                    title: interpolate(t("assistant.faq.deleteCategoryTitle"), { name: categoryMap.get(id)?.name ?? catFormName }),
+                    description: t("assistant.faq.deleteCategoryBody"),
+                    confirmLabel: t("common.deleteCategory"),
+                    failed: t("helpdesk.errors.categoryDelete"),
+                    run: async () => {
+                      try {
+                        await removeCategory(id);
+                      } catch (error) {
+                        // The confirmation says it: not a second time in the page's banner.
+                        setCatsError(null);
+                        throw error;
+                      }
+                      if (activeFilter === id) setActiveFilter("all");
+                      await reloadItems();
+                      flash(t("helpdesk.categoryDeleted"));
+                      closeCatModal();
+                    },
+                  });
                 }}>
                 <Trash2 className="size-4" />
               </Button>

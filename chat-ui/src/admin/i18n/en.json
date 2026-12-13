@@ -149,6 +149,8 @@
       "deleteTitle": "Delete this FAQ?",
       "deleteBody": "\"{question}\" will no longer be used in answers. You cannot get it back.",
       "deleteBodyNamed": "\"{question}\" will no longer be used by {name} in answers. You cannot get it back.",
+      "deleteCategoryTitle": "Delete the category \"{name}\"?",
+      "deleteCategoryBody": "Its questions stay, without a category. You cannot get the category back.",
       "import": "Import",
       "new": "New",
       "search": "Search {n} questions",
@@ -160,10 +162,6 @@
       "saveAndApprove": "Save and approve"
     },
     "carattere": {
-      "noRole": "Site assistant",
-      "speaks": "speaks {language}",
-      "autosave": "Changes save automatically",
-      "closeEdit": "Close",
       "try": "Try {name}",
       "generateHint": "Reads the site again and suggests name, role, tone, starter questions and tools. Replaces the current values.",
       "howItTalks": "How it talks",
@@ -176,18 +174,16 @@
         "professional": "Good morning. Here is the information. Would you like to book an appointment?",
         "detailed": "We are open Monday to Friday, 9-6; Saturdays by appointment only. You can book here in the chat or by phone."
       },
-      "toolsTitle": "What it can do for visitors",
-      "toolsActive": "{n} of {total} active",
-      "toolsActiveOne": "1 of {total} active",
-      "calendarNeedsAppointments": "To connect Google Calendar, turn on Books appointments first."
+      "customToneDesc": "Describe how it should talk."
     },
     "tools": {
       "group": {
-        "contacts": "Lead capture",
+        "contacts": "Contacts",
         "bookings": "Bookings",
         "support": "Support",
-        "shop": "E-commerce",
-        "feedback": "Feedback and quotes"
+        "shop": "Shop",
+        "feedback": "Feedback and quotes",
+        "replies": "After the answer"
       },
       "email_lead": {
         "label": "Collects contacts",
@@ -231,23 +227,28 @@
       },
       "order_lookup": {
         "label": "Order status",
-        "desc": "Shows order and shipment to a signed-in customer, or to whoever confirms the code sent to the purchase email"
+        "desc": "Shows order and shipment to a signed-in customer, or to whoever confirms the code sent to the purchase email",
+        "short": "Tells the customer where their order is"
       },
       "order_request": {
         "label": "Returns and delivery problems",
-        "desc": "Passes a return request or a missing or damaged parcel to the team, with the order attached. The team always decides"
+        "desc": "Passes a return request or a missing or damaged parcel to the team, with the order attached. The team always decides",
+        "short": "Hands returns and missing parcels to the team"
       },
       "cart_link": {
         "label": "Cart link",
-        "desc": "Creates safe links that add products to the cart"
+        "desc": "Creates safe links that add products to the cart",
+        "short": "Makes links that put products in the cart"
       },
       "product_details": {
         "label": "Variants, stock and comparison",
-        "desc": "Tells which sizes and colours are in stock with their price and compares up to three products"
+        "desc": "Tells which sizes and colours are in stock with their price and compares up to three products",
+        "short": "Sizes, colours, prices and product comparison"
       },
       "shipping_quote": {
         "label": "Shipping cost",
-        "desc": "Works out shipping to a postcode from the store's zones and methods"
+        "desc": "Works out shipping to a postcode from the store's zones and methods",
+        "short": "Works out shipping for a postcode"
       },
       "event_list": {
         "label": "Event list",
@@ -264,6 +265,21 @@
       "quote_request": {
         "label": "Prepares quotes",
         "desc": "The visitor asks for a quote"
+      },
+      "count": "{n} of {total} on",
+      "countOne": "1 of {total} on",
+      "calendar": {
+        "live": "Google Calendar: appointments go to \"{name}\"",
+        "off": "Google Calendar is not connected",
+        "paused": "Google Calendar is connected, sync is off",
+        "problem": "Google Calendar has a problem",
+        "connect": "Connect",
+        "manage": "Manage"
+      },
+      "shop": {
+        "plugin": "They work when WooCommerce is active on the site.",
+        "setup": "WooCommerce is not set up yet.",
+        "open": "Set up"
       }
     },
     "prova": {
@@ -282,15 +298,6 @@
       "thinking": "{name} is writing",
       "selectAnswer": "Show what {name} used for this answer",
       "showTrace": "See details",
-      "hints": {
-        "sources": "Where did it get that? On the right, under \"What it used\", are the pages.",
-        "sourcesAction": "Show me",
-        "fix": "Not right, or something missing? Write the answer yourself: {name} will use yours.",
-        "fixAction": "Correct it",
-        "save": "Want to know if one day it stops finding it? Keep it as a test question.",
-        "saveAction": "Save",
-        "close": "Close the tip"
-      },
       "componentsShown": "Only visible in the widget: {list}.",
       "slowHint": "Long answers can take more than a minute.",
       "waitForAnswer": "You can send the next question once {name} has answered.",
@@ -389,6 +396,7 @@
       "last": "last {when}",
       "dismissed": "Question ignored",
       "failed": "Could not update the question. Try again.",
+      "showRest": "Show the other {n}",
       "seeAll": "See all",
       "empty": "No unanswered questions in the last {days} days.",
       "openConversation": "Open the latest conversation",
@@ -420,7 +428,7 @@
   "nav": {
     "content": "Content",
     "appointments": "Appointments",
-    "leads": "Leads",
+    "leads": "Collected contacts",
     "products": "Products",
     "escalations": "Escalations",
     "sections": {
@@ -430,6 +438,7 @@
       "statistiche": "Statistics",
       "assistente": "Training",
       "widget": "Customization",
+      "integrazioni": "Integrations and channels",
       "impostazioni": "Settings"
     },
     "leaves": {
@@ -445,11 +454,11 @@
       },
       "richieste": {
         "elenco": "List",
-        "elencoDescription": "Leads, bookings, forms and feedback collected in chat.",
+        "elencoDescription": "Contacts, bookings, forms and feedback collected in chat.",
         "agenda": "Schedule",
         "agendaDescription": "Appointments booked in chat.",
         "registro": "Tool log",
-        "registroDescription": "What the assistant's tools did: appointments, leads, handoffs to a person and product searches."
+        "registroDescription": "What the assistant's tools did: appointments, collected contacts, handoffs to a person and product searches."
       },
       "assistente": {
         "contenuti": "Content",
@@ -460,21 +469,25 @@
         "dati": "Business info",
         "datiDescription": "Hours, address, contacts and services the assistant uses to answer.",
         "datiDescriptionNamed": "Hours, address, contacts and services {name} uses to answer.",
-        "carattere": "Personality and tools",
-        "carattereDescription": "Name, tone and what the assistant can do.",
-        "carattereDescriptionNamed": "Name, tone and what {name} can do.",
         "prova": "Try the assistant",
         "provaNamed": "Try {name}",
         "provaDescription": "Write to the assistant the way a visitor would.",
-        "provaDescriptionNamed": "Write to {name} the way a visitor would."
+        "provaDescriptionNamed": "Write to {name} the way a visitor would.",
+        "strumenti": "Tools",
+        "strumentiDescription": "What the assistant can do for visitors: collect contacts, book, hand over to the team.",
+        "strumentiDescriptionNamed": "What {name} can do for visitors: collect contacts, book, hand over to the team."
       },
       "widget": {
         "widget": "Customization",
-        "widgetDescription": "How the chat looks on your site."
+        "widgetDescription": "How the chat looks on your site and who answers: the assistant's name, role and way of talking."
       },
       "statistiche": {
         "statistiche": "Statistics",
         "statisticheDescription": "Trends for conversations, contacts and usage."
+      },
+      "integrazioni": {
+        "integrazioni": "Integrations and channels",
+        "integrazioniDescription": "Telegram, Slack and connected services."
       },
       "impostazioni": {
         "team": "Team and access",
@@ -486,9 +499,7 @@
         "piano": "Plan",
         "pianoDescription": "Your plan, usage and billing.",
         "avanzate": "Advanced",
-        "avanzateDescription": "Custom CSS, guide and initial setup.",
-        "integrazioni": "Integrations",
-        "integrazioniDescription": "Connect CRMs, calendars and other services."
+        "avanzateDescription": "Handoff, guide and initial setup."
       }
     },
     "shell": {
@@ -529,10 +540,11 @@
       "enter": "Enter",
       "esc": "Esc",
       "in": "in {section}",
-      "lead": "Lead",
+      "lead": "Contact",
       "appointment": "Appointment",
       "lastChat": "last chat {date}",
       "untitled": "Untitled conversation",
+      "conversation": "Conversation",
       "visitor": "Visitor",
       "a": {
         "themeDark": "Switch to dark theme",
@@ -547,7 +559,8 @@
         "invite": "Invite a teammate",
         "exportRequests": "Export requests",
         "editWidget": "Customize the widget",
-        "visitSite": "Open the site in a new tab"
+        "visitSite": "Open the site in a new tab",
+        "persona": "Assistant's character"
       },
       "quote": "Quote",
       "callback": "Callback",
@@ -577,14 +590,13 @@
     "toolsSubtitle": "See what your chatbot does and when it hands off to a human.",
     "appointmentsTitle": "Appointments",
     "appointmentsSubtitle": "Manage appointment requests from visitors.",
-    "leadsTitle": "Leads",
+    "leadsTitle": "Collected contacts",
     "leadsSubtitle": "Contacts collected by your chatbot, with their consent.",
     "productsTitle": "Product Search",
     "productsSubtitle": "Check what visitors find when they search for a product.",
     "escalationsTitle": "Escalations",
     "escalationsSubtitle": "Chats handed off to a human, ready for you to pick up.",
     "conversionsTitle": "Activity Log",
-    "conversionsSubtitle": "Leads, bookings, feedback and everything your tools collect.",
     "usageSummary": "Usage summary",
     "ingestionHealth": "Sync status",
     "recentConversations": "Recent conversations",
@@ -652,7 +664,8 @@
     "copyFailed": "We couldn't copy the link.",
     "open": "Open report",
     "revoke": "Revoke",
-    "revokeConfirm": "Revoke this link? Anyone who has it won't be able to open the report anymore.",
+    "revokeTitle": "Revoke the report link?",
+    "revokeConfirm": "Anyone who has the link won't be able to open the report anymore. The statistics stay and you can create a new link whenever you want.",
     "revoked": "Link revoked.",
     "revokeFailed": "We couldn't revoke the link.",
     "createLink": "Generate report",
@@ -677,7 +690,7 @@
     "businessDescHint": "Leave it blank and we'll work it out from your site.",
     "toneAuto": "Automatic (recommended)",
     "toneAutoHint": "With Automatic the assistant picks the tone from how your site already speaks to customers.",
-    "autoConfigNote": "Once the sync is done, the assistant sets itself up: name, role, welcome message, suggested questions and the tools that suit your business. You can change all of it in Settings.",
+    "autoConfigNote": "After the content update the assistant picks its name, tone and tools. Name and tone are in Customization, tools in Training.",
     "themeLight": "Light",
     "themeDark": "Dark",
     "themeSystem": "Automatic (follows the site)",
@@ -893,8 +906,7 @@
     "cornerSoft": "Soft",
     "cornerSharp": "Sharp",
     "cornerRound": "Rounded",
-    "startersWhere": "Chosen in {section}, under the welcome.",
-    "startersEdit": "Edit in {section}"
+    "generate": "Generate"
   },
   "buttons": {
     "connectWebsite": "Connect site",
@@ -976,7 +988,7 @@
     "toolDisabled": "This tool is off. Turn it on in Tools.",
     "upgradeSent": "Request sent.",
     "upgradeFailed": "We couldn't send your request.",
-    "confirmDeleteLead": "Delete this lead?",
+    "confirmDeleteLead": "Delete this contact?",
     "confirmDeleteAppointment": "Delete this appointment?",
     "confirmDeleteConversation": "Delete this conversation?"
   },
@@ -1263,8 +1275,8 @@
     "messages": "Messages",
     "yearly": "Yearly",
     "conversations": "Conversations",
-    "leads": "Leads",
-    "leadsGenerated": "Leads captured",
+    "leads": "Collected contacts",
+    "leadsGenerated": "Collected contacts",
     "searches": "Searches",
     "pages": "Pages",
     "posts": "Posts",
@@ -1293,7 +1305,7 @@
     "unread": "unread",
     "escalation": "Escalation",
     "appointment": "New appointment",
-    "lead": "New lead",
+    "lead": "New contact",
     "feedback": "New feedback",
     "submission": "New request",
     "chat": "New chat",
@@ -1309,7 +1321,7 @@
     "business": "Performance",
     "enterprise": "Business",
     "freeTagline": "Start free, no strings attached.",
-    "proTagline": "Capture leads. Close more sales.",
+    "proTagline": "Collect contacts. Close more sales.",
     "businessTagline": "Every feature. Our most popular.",
     "enterpriseTagline": "Top precision. No limits.",
     "popular": "Most popular",
@@ -1331,7 +1343,7 @@
     "freeFeat2": "AI-powered chat widget",
     "freeFeat3": "Knowledge base synced with your site",
     "freeFeat4": "15-day trial",
-    "baseFeat2": "Lead capture and email tools",
+    "baseFeat2": "Contact collection and email tools",
     "baseFeat6": "Answers in multiple languages",
     "baseFeat7": "Suggested follow-up questions after each reply",
     "performanceFeat2": "Everything in Base",
@@ -1438,7 +1450,6 @@
       "upsellBody": "On the Business plan you assign each case to a team member and get the \"Mine\" and \"Unassigned\" filters.",
       "upsellCta": "See the plans",
       "noteAdd": "Internal note",
-      "noteAddShort": "Note",
       "noteTitle": "Internal note",
       "noteOnlyTeam": "Only the team sees it",
       "noteHint": "Only the team sees it. It is never sent to the customer, in the chat or by e-mail.",
@@ -1481,7 +1492,8 @@
         "note": "The note could not be saved.",
         "assign": "The case could not be assigned.",
         "resend": "The e-mail could not be sent again."
-      }
+      },
+      "ownerYou": "{name} (you)"
     },
     "list": {
       "title": "Conversations",
@@ -1604,10 +1616,11 @@
       "replyAs": "Reply as",
       "replyAsSelf": "You ({name})",
       "replyAsSelfUnsigned": "You (as Team)",
-      "hint": "{keys} to send",
       "enterKey": "Enter",
       "closed": "This conversation is closed.",
-      "reopenHint": "Reopening it makes it yours: {bot} won't reply until you choose “Hand back to {bot}”."
+      "reopenHint": "Reopening it makes it yours: {bot} won't reply until you choose “Hand back to {bot}”.",
+      "mode": "What you write",
+      "modeReply": "Reply"
     },
     "tools": {
       "slots": "Offered {n} times for {date}",
@@ -1735,7 +1748,7 @@
         "label": "Filter contacts",
         "all": "All",
         "withContact": "With contact",
-        "lead": "Leads",
+        "lead": "With contact details",
         "blocked": "Blocked"
       },
       "cols": {
@@ -1747,7 +1760,7 @@
       },
       "status": {
         "blocked": "Blocked",
-        "lead": "Lead",
+        "lead": "Contact",
         "appointment": "Appointment",
         "contact": "With contact",
         "visitor": "Visitor"
@@ -1765,8 +1778,8 @@
       "error": "We can't load your contacts.",
       "retry": "Try again",
       "partial": "Filters apply to the {shown} people loaded out of {total}.",
-      "signalsPartial": "There are too many leads and appointments to read them all here: some people may be missing their Lead or Appointment status.",
-      "signalsFailed": "We couldn't read all leads and appointments: some people may be missing their Lead or Appointment status.",
+      "signalsPartial": "There are too many contacts and appointments to read them all here: some people may be missing their Contact or Appointment status.",
+      "signalsFailed": "We couldn't read all contacts and appointments: some people may be missing their Contact or Appointment status.",
       "detail": {
         "privacy": "Privacy and data",
         "privacyBody": "You can export, correct or erase this person's data (GDPR).",
@@ -1819,7 +1832,8 @@
         "byStaff": "Edited by {name}",
         "byStaffUnnamed": "Edited by the team",
         "more": "Show all",
-        "less": "Show less"
+        "less": "Show less",
+        "actions": "Summary actions"
       },
       "translate": {
         "note": "The customer writes in {language}. You read the messages translated and your reply goes out translated, after a preview.",
@@ -1961,8 +1975,12 @@
     "resumeAI": "Hand back to the AI",
     "delete": "Delete conversation",
     "blacklist": "Block this visitor",
-    "confirmDelete": "Delete this conversation? You won't be able to get it back.",
-    "confirmBlacklist": "Stop this visitor from starting new conversations?",
+    "deleteTitle": "Delete this conversation?",
+    "deleteConfirm": "Delete",
+    "blockTitle": "Block this visitor?",
+    "blockConfirm": "Block",
+    "confirmDelete": "The conversation and its messages are deleted and you won't be able to get them back. The visitor is not blocked and can write again.",
+    "confirmBlacklist": "The visitor won't be able to start new conversations on this site. Past conversations are kept and you can unblock them from the visitors list.",
     "closedHint": "This conversation is closed. Reopen it to reply.",
     "statusActive": "Active",
     "statusPending": "Pending",
@@ -2563,7 +2581,6 @@
   },
   "settings": {
     "followupPlan": "On paid plans, not in the free trial",
-    "tabWidget": "Widget",
     "tabPersona": "Persona",
     "tabTeam": "Team and access",
     "tabTools": "Tools",
@@ -2614,7 +2631,7 @@
     "weeklyReportAssumptions": "Estimated values (optional)",
     "weeklyReportAssumptionsHelp": "Leave them at zero if you don't want estimates. The report always shows these as estimates, never as confirmed sales.",
     "weeklyReportCurrency": "Currency",
-    "weeklyReportLeadValue": "Value of a lead",
+    "weeklyReportLeadValue": "Value of a contact",
     "weeklyReportAppointmentValue": "Value of an appointment",
     "weeklyReportRegistrationValue": "Value of a sign-up",
     "weeklyReportHourlyCost": "Team hourly cost",
@@ -2626,6 +2643,7 @@
     "syncingProducts": "Syncing...",
     "productsSynced": "products synced",
     "syncFailed": "Sync failed",
+    "productSyncStartFailed": "We couldn't start the product sync.",
     "tabGdpr": "GDPR and privacy",
     "gdpr": {
       "privacyNoticeUrl": "Privacy notice link",
@@ -2649,7 +2667,7 @@
       "retentionChatMessages": "Chat messages",
       "retentionAnalyticsEvents": "Analytics data",
       "retentionContactSubmissions": "Contact form requests",
-      "retentionEmailLeads": "Email leads",
+      "retentionEmailLeads": "Collected contacts",
       "retentionAppointments": "Appointments",
       "retentionFeedbacks": "Feedback",
       "retentionEventRegistrations": "Event registrations",
@@ -2728,6 +2746,7 @@
     "close": "Close",
     "edit": "Edit",
     "dismissError": "Dismiss error",
+    "retry": "Retry",
     "visitor": "Visitor",
     "assistant": "Assistant",
     "copy": "Copy",
@@ -2809,8 +2828,8 @@
       },
       "open_calendar": {
         "title": "Google Calendar",
-        "sub": "It is connected again in Settings, Advanced.",
-        "confirm": "Open Advanced"
+        "sub": "It is connected again from Integrations and channels.",
+        "confirm": "Open Integrations and channels"
       },
       "open_widget": {
         "title": "Who sees the widget",
@@ -2893,7 +2912,7 @@
     "empty": {
       "leads": {
         "title": "Your new contacts will show up here",
-        "description": "No leads yet. The emails and newsletter sign-ups your assistant collects in chat will show up here. You can choose how it collects them in the tool settings."
+        "description": "No collected contacts yet. The emails and newsletter sign-ups your assistant collects in chat will show up here. You can choose how it collects them in the tool settings."
       },
       "appointments": {
         "title": "No appointments yet",
@@ -2919,12 +2938,12 @@
       "unloadedDescription": "You've seen everything loaded so far. Load the rest to keep going.",
       "all": {
         "title": "Visitor requests will show up here",
-        "description": "Nothing yet. Leads, appointments, quotes, call-backs, contact requests and feedback the assistant collects in chat will land here.",
-        "descriptionNamed": "Nothing yet. Leads, appointments, quotes, call-backs, contact requests and feedback {name} collects in chat will land here."
+        "description": "Nothing yet. Collected contacts, appointments, quotes, call-backs, contact requests and feedback the assistant collects in chat will land here.",
+        "descriptionNamed": "Nothing yet. Collected contacts, appointments, quotes, call-backs, contact requests and feedback {name} collects in chat will land here."
       }
     },
     "errors": {
-      "leads": "We couldn't load your leads",
+      "leads": "We couldn't load your collected contacts",
       "appointments": "We couldn't load your appointments",
       "submissions": "We couldn't load your requests",
       "feedback": "We couldn't load your feedback",
@@ -2933,7 +2952,7 @@
       "moreTitle": "We couldn't load more",
       "moreDescription": "What you've already loaded is still here. Try again to load the next page."
     },
-    "leads": "Leads",
+    "leads": "Collected contacts",
     "appointments": "Appointments",
     "submissions": "Requests",
     "feedback": "Feedback",
@@ -2941,7 +2960,7 @@
     "coupons": "Coupons",
     "businessInfo": "Business info",
     "noToolsEnabled": "Turn on tools in Settings to see results.",
-    "noLeads": "No leads yet.",
+    "noLeads": "No collected contacts yet.",
     "noAppointments": "No appointments yet.",
     "listView": "List",
     "calendarView": "Calendar",
@@ -3054,7 +3073,7 @@
         "done": "Done"
       },
       "kind": {
-        "lead": "Lead",
+        "lead": "Collected contact",
         "contacts": "Contacts"
       },
       "emptyColumn": "Nothing here",
@@ -3091,7 +3110,7 @@
       "deleteTitle": "Delete this request?",
       "deleteBody": "{name} will be removed from Requests. This cannot be undone.",
       "deleteAll": {
-        "leads": "Delete all leads",
+        "leads": "Delete all collected contacts",
         "appointments": "Delete all appointments",
         "submissions": "Delete all requests",
         "feedback": "Delete all feedback",
@@ -3238,7 +3257,7 @@
     "configured": {
       "title": "{name} set itself up",
       "detail": "Name, tone and tools chosen from your content",
-      "help": "You can change everything in Training: character, tone and tools."
+      "help": "Name and way of talking are in Customization, Assistant tab; tools are in Training > Tools."
     },
     "business": {
       "title": "Check hours and contacts",
@@ -3278,7 +3297,7 @@
     },
     "requests": {
       "title": "See where requests arrive",
-      "detail": "Leads, bookings and contact requests collected by {name}",
+      "detail": "Contacts, bookings and contact requests collected by {name}",
       "action": "Open Requests",
       "help": "What {name} collects in the chat lands here, with its state and the conversation it came from. The row is ticked when you open Requests."
     },
@@ -3380,15 +3399,18 @@
       "copyFailed": "Could not copy: select the text and copy it by hand."
     }
   },
+  "integrationsPage": {
+    "subtitle": "The channels your team is alerted on and the services the assistant works with"
+  },
   "advancedPage": {
-    "subtitle": "For whoever runs the site or its integrations",
+    "subtitle": "Handoff and guides",
     "edit": "Edit: {what}",
     "handoffGroup": "Handoff to the team",
     "notSet": "Not set",
     "notSaved": "Not saved: the previous value is still in use.",
     "active": "Active",
     "integrationsGroup": "Integrations",
-    "calendarDesc": "Booked visits land in your calendar. Connect it from Character and tools.",
+    "calendarDesc": "Appointments booked in chat go to your calendar and visitors only see free times.",
     "wooDesc": "The assistant shows products, tells customers where an order is, checks coupons and prepares cart links.",
     "wooSetUp": "Set up",
     "wooManage": "Manage",
@@ -3550,8 +3572,8 @@
       "statusDone": "{n} requests moved to “{stage}”",
       "deletedOne": "1 request deleted",
       "deleted": "{n} requests deleted",
-      "leadsKeptOne": "1 lead has no status and was left as it was.",
-      "leadsKept": "{n} leads have no status and were left as they were."
+      "leadsKeptOne": "1 contact has no status and was left as it was.",
+      "leadsKept": "{n} contacts have no status and were left as they were."
     },
     "conversations": {
       "selectedOne": "1 conversation selected",
@@ -3616,15 +3638,15 @@
         "deleted": "{n} appointments deleted"
       },
       "leads": {
-        "selectedOne": "1 lead selected",
-        "selectedMany": "{n} leads selected",
-        "loaded": "All {n} leads shown are selected.",
-        "all": "All {n} leads are selected.",
+        "selectedOne": "1 contact selected",
+        "selectedMany": "{n} contacts selected",
+        "loaded": "All {n} contacts shown are selected.",
+        "all": "All {n} contacts are selected.",
         "selectAllN": "Select all {n}",
-        "deleteTitleOne": "Delete 1 lead?",
-        "deleteTitle": "Delete {n} leads?",
-        "deletedOne": "1 lead deleted",
-        "deleted": "{n} leads deleted"
+        "deleteTitleOne": "Delete 1 contact?",
+        "deleteTitle": "Delete {n} contacts?",
+        "deletedOne": "1 contact deleted",
+        "deleted": "{n} contacts deleted"
       }
     },
     "documents": {
@@ -4235,5 +4257,24 @@
       "pendingOne": "1 target is still running.",
       "pendingMany": "{count} targets are still running."
     }
+  },
+  "gcalRow": {
+    "connect": "Connect",
+    "manage": "Manage",
+    "reconnect": "Reconnect",
+    "live": "Appointments go to \"{name}\".",
+    "paused": "Connected, sync is off.",
+    "dialogDesc": "Calendar, bookable hours and sync for chat appointments.",
+    "intro": "Google opens in a window: pick the account and give consent. AlphaRecall only sees free times and adds appointments; it never receives your password.",
+    "after": "After consent your main calendar is used right away, bookable Monday to Friday, 9:00 to 18:00. You can change calendar and hours here.",
+    "connectButton": "Connect Google Calendar",
+    "reconnectButton": "Reconnect Google Calendar",
+    "waiting": "Waiting for Google...",
+    "toolOff": "The Book appointments tool is off: the assistant does not book until you switch it on.",
+    "openTools": "Open Tools",
+    "soon": "Coming soon",
+    "soonBody": "Soon appointments booked in chat can go to your Google Calendar.",
+    "needsReconnect": "Access expired or revoked: reconnect the calendar.",
+    "problem": "The last Google Calendar request failed."
   }
 }

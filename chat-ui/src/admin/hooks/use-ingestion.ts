@@ -69,7 +69,7 @@ export function useIngestion() {
     } else if (runStatus === "failed") {
       setStatus("failed");
       setTracking(false);
-      setError(latest.error_msg || "La sincronizzazione non è terminata.");
+      setError(latest.error_msg || "La lettura del sito non è terminata.");
       toast.error(t("toast.syncFailed"));
     } else if (runStatus === "running") {
       setStatus("running");
@@ -139,9 +139,9 @@ export function useIngestion() {
     [bumpIngestion, jobs.ingestionRun, t]
   );
 
-  const loadRecentRuns = useCallback(async () => {
+  const loadRecentRuns = useCallback(async (fresh = false) => {
     try {
-      const runs = await apiFetch<IngestionRun[] | Record<string, unknown>>("/ingestion?limit=5");
+      const runs = await apiFetch<IngestionRun[] | Record<string, unknown>>("/ingestion?limit=5", fresh ? { cache: "reload" } : {});
       const list = Array.isArray(runs) ? runs : (runs as Record<string, unknown>)?.items as IngestionRun[] ?? [];
       setRecentRuns(list);
 
@@ -165,6 +165,13 @@ export function useIngestion() {
   useEffect(() => {
     void loadRecentRuns();
   }, [loadRecentRuns]);
+
+  // A run that just ended belongs in the list: the page reads its site status,
+  // the last reading and the recent runs from it, and they stayed as they were
+  // when the page opened ("Mai letto" after the first reading).
+  useEffect(() => {
+    if (status === "completed" || status === "failed") void loadRecentRuns(true);
+  }, [status, loadRecentRuns]);
 
   const isActive = status === "pending" || status === "running";
 

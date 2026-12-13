@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
-import { apiFetch, errorText } from "@/admin/lib/api";
+import { apiFetch, errorText, saveErrorText } from "@/admin/lib/api";
 import { ApiRequestError } from "@/admin/lib/rate-limit";
 import { parseEmailList } from "@/admin/lib/validate";
 import { interpolate } from "@/admin/lib/i18n";
@@ -41,7 +41,6 @@ import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { PageHead, Group, Row, Toggle, SelectPill, IconButton, type Tone } from "@/admin/components/shared/kit";
 import { saveNotificationPreferences, useNotificationPreferences, type NotificationType } from "@/admin/lib/notification-preferences";
 import { CsatSettings } from "./csat-settings";
-import { TeamChatAlerts } from "./team-chat-alerts";
 import "./impostazioni.css";
 
 type EmailFlag = "email_notify_appointments" | "email_notify_submissions" | "email_notify_feedback";
@@ -171,7 +170,7 @@ export function NotificationsSection() {
       await apiFetch("/weekly-report/test", { method: "POST" });
       toast.success(t("settings.weeklyReportTestSent"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("settings.weeklyReportTestFailed"));
+      toast.error(saveErrorText(error, t("settings.weeklyReportTestFailed")));
     } finally {
       setSendingWeeklyTest(false);
     }
@@ -321,8 +320,6 @@ export function NotificationsSection() {
           );
         })}
       </div>
-
-      <TeamChatAlerts />
 
       <Group label={t("notifRules.reportsGroup")}>
         <Row

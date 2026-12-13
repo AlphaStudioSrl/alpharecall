@@ -187,7 +187,6 @@ export function TopBar({ inboxCount }: { inboxCount: number | null }) {
               to={s.id}
               className="ar-top-tab"
               aria-current={on ? "page" : undefined}
-              data-tour={s.anchor}
               aria-label={showCount ? `${t(s.labelKey)}, ${plural(t, "nav.shell.inboxWaitingOne", "nav.shell.inboxWaiting", inboxCount!)}` : undefined}
             >
               {t(s.labelKey)}

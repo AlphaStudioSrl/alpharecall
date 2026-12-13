@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BackgroundJobsProvider } from "./hooks/use-background-jobs";
 import { NavProvider, useNav } from "./lib/nav-context";
 import { pageIdOf, type NavLeaf } from "./lib/nav";
-import { registerLeafPrefetch, saveDataRequested } from "./lib/page-prefetch";
+import { idleWarmList, leafOpened, registerLeafPrefetch, saveDataRequested, warmIdle } from "./lib/page-prefetch";
 import { useSupportTeamPlanRequired } from "./lib/support-team";
 
 /**
@@ -62,10 +62,10 @@ const ContentPage = page<{ view?: "knowledge" | "business" }>(() => import("./co
 const HelpdeskPage = page(() => import("./components/helpdesk/helpdesk-page"), "HelpdeskPage");
 const ToolsPage = page(() => import("./components/tools/tools-page"), "ToolsPage");
 const ConversionsPage = page<{ initialTab?: string }>(() => import("./components/conversions/conversions-page"), "ConversionsPage");
-const SettingsView = page<{ view: "widget" | "agent" | "team" | "notifications" | "privacy" | "advanced" }>(
+const SettingsView = page<{ view: "widget" | "team" | "notifications" | "privacy" | "advanced" | "integrations" }>(
   () => import("./components/settings/settings-page"), "SettingsView",
 );
-const CharacterPage = page(() => import("./components/assistant/character-page"), "CharacterPage");
+const StrumentiPage = page(() => import("./components/assistant/strumenti-page"), "StrumentiPage");
 const ProvaPage = page(() => import("./components/assistant/prova-page"), "ProvaPage");
 const UpgradePage = page(() => import("./components/upgrade/upgrade-page"), "UpgradePage");
 
@@ -85,7 +85,7 @@ const LEAF_CHUNK: Record<string, { prefetch: () => Promise<unknown> }> = {
   "assistente/contenuti": ContentPage,
   "assistente/dati": ContentPage,
   "assistente/faq": HelpdeskPage,
-  "assistente/carattere": CharacterPage,
+  "assistente/strumenti": StrumentiPage,
   "assistente/prova": ProvaPage,
   "widget/widget": SettingsView,
   "statistiche/statistiche": StatsPage,
@@ -93,6 +93,7 @@ const LEAF_CHUNK: Record<string, { prefetch: () => Promise<unknown> }> = {
   "impostazioni/notifiche": SettingsView,
   "impostazioni/privacy": SettingsView,
   "impostazioni/avanzate": SettingsView,
+  "integrazioni/integrazioni": SettingsView,
   "impostazioni/piano": UpgradePage,
 };
 
@@ -112,25 +113,40 @@ type IdleWindow = Window & {
  * Fetches the page chunks the user can open, one per idle period, so the
  * first visit to a section finds its code there. Skipped when the browser
  * asks to save data.
+ *
+ * After the chunks of the pages opened most (WARM_FIRST) come the GETs those
+ * pages ask for when they open (lib/page-prefetch), so their first visit
+ * finds the rows too: one request per idle period, each sent when the one
+ * before has answered, at most IDLE_WARM_MAX, none while the tab is hidden,
+ * none for an answer already in memory. Then the other chunks.
  */
 function usePageWarmup(): void {
   const { sections, listedLeaves } = useNav();
   useEffect(() => {
     if (!sections || !listedLeaves || saveDataRequested()) return;
     const open = sections.flatMap((s) => listedLeaves(s.id).map((l) => l.id)).filter((id) => id in LEAF_CHUNK);
-    const queue = [...WARM_FIRST.filter((id) => open.includes(id)), ...open.filter((id) => !WARM_FIRST.includes(id))];
+    const first = WARM_FIRST.filter((id) => open.includes(id));
+    type Step = () => Promise<unknown>;
+    const chunk = (id: string): Step => () => LEAF_CHUNK[id].prefetch().catch(() => {});
+    const queue: Step[] = [
+      ...first.map(chunk),
+      // Listed when its turn comes: by then the landing page's own requests
+      // are in memory, and what they answered is not asked for twice.
+      () => {
+        queue.unshift(...idleWarmList(first).map((path): Step => () => warmIdle(path)));
+        return Promise.resolve();
+      },
+      ...open.filter((id) => !WARM_FIRST.includes(id)).map(chunk),
+    ];
     const win = window as IdleWindow;
     let cancelled = false;
     let timer = 0;
     let idle = 0;
     const next = () => {
       if (cancelled) return;
-      const id = queue.shift();
-      if (!id) return;
-      LEAF_CHUNK[id]
-        .prefetch()
-        .catch(() => {})
-        .finally(schedule);
+      const step = queue.shift();
+      if (!step) return;
+      void step().finally(schedule);
     };
     const schedule = () => {
       if (cancelled || !queue.length) return;
@@ -152,6 +168,10 @@ function usePageWarmup(): void {
  * no isAdmin gate here.
  */
 function LeafPage({ id, params }: { id: string; params: Record<string, string> }) {
+  // Before the page's own effects send its first requests (a child's effects
+  // run before this component's): what it asks for now is learned for the
+  // warm-up. A no-op on every render but the first of a leaf.
+  leafOpened(id);
   switch (id) {
     case "oggi/oggi":
       return <DashboardPage />;
@@ -173,8 +193,8 @@ function LeafPage({ id, params }: { id: string; params: Record<string, string> }
       return <ContentPage view="business" />;
     case "assistente/faq":
       return <HelpdeskPage />;
-    case "assistente/carattere":
-      return <CharacterPage />;
+    case "assistente/strumenti":
+      return <StrumentiPage />;
     case "assistente/prova":
       return <ProvaPage />;
     case "widget/widget":
@@ -187,6 +207,8 @@ function LeafPage({ id, params }: { id: string; params: Record<string, string> }
       return <SettingsView view="notifications" />;
     case "impostazioni/privacy":
       return <SettingsView view="privacy" />;
+    case "integrazioni/integrazioni":
+      return <SettingsView view="integrations" />;
     case "impostazioni/avanzate":
       return <SettingsView view="advanced" />;
     case "impostazioni/piano":
@@ -206,11 +228,11 @@ const LEAF_BONES: Record<string, string> = {
 };
 
 /**
- * Pages that show no title row of their own (Statistiche's head is sr-only,
- * Carattere opens on the persona card): the frame's default title must not
+ * Pages that show no title row of their own (Statistiche's head is sr-only):
+ * the frame's default title must not
  * sit above their skeleton either, or the page jumps up when it arrives.
  */
-const HEADLESS_LEAVES = new Set(["statistiche/statistiche", "assistente/carattere"]);
+const HEADLESS_LEAVES = new Set(["statistiche/statistiche"]);
 
 function WithoutDefaultHead({ children }: { children: ReactNode }) {
   useOwnPageHead();

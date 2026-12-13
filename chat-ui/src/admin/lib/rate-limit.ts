@@ -217,7 +217,7 @@ export function rateLimitError(until: number): RateLimitError {
   }
   const message = en
     ? `Too many requests. Try again in ${seconds} s.`
-    : `Troppe richieste in poco tempo. Riprova tra ${seconds} s.`;
+    : `Troppe richieste in poco tempo. Riprova tra ${seconds === 1 ? "1 secondo" : `${seconds} secondi`}.`;
   return new RateLimitError(message, until);
 }
 

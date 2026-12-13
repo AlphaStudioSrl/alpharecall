@@ -8,7 +8,6 @@ import { useLiveParams, useNavigate } from "@/admin/lib/nav-context";
 import { PageHead, Tag, ProgressBar, Empty, Segmented } from "@/admin/components/shared/kit";
 import { Button } from "@/components/ui/button";
 import { RotateCcw, Sparkles, ShieldCheck, Wrench, LayoutGrid, Pencil, Loader2, AlertCircle, Lock, Headset, RefreshCw, Check, X } from "@/components/icons";
-import { nextHint, readSeenHints, rememberHint, type ProvaHint } from "./prova-hints";
 import { assistantName, hostOf, pathOf, sourceKind } from "./shared";
 import { askAssistant, ProvaError, type ProvaErrorKind, type ProvaReply } from "./prova-client";
 import { ProvaComponentPreview, widgetCard } from "./prova-components";
@@ -108,34 +107,10 @@ export function ProvaPage() {
   };
   /** The answer being kept as a test question: its dialog asks before anything is saved. */
   const [keeping, setKeeping] = useState<Turn | null>(null);
-  // The guided first test (prova-hints.ts): one line under the latest answer,
-  // gone for good once its action is used, here or from the usual buttons.
-  const [seenHints, setSeenHints] = useState<ProvaHint[]>(readSeenHints);
-  const hintDone = (hint: ProvaHint) => setSeenHints(rememberHint(hint));
-  /** The panel on the right is marked for a moment when "Mostrami" points at it. */
-  const [panelFlash, setPanelFlash] = useState(false);
-  useEffect(() => {
-    if (!panelFlash) return;
-    const timer = window.setTimeout(() => setPanelFlash(false), 1800);
-    return () => window.clearTimeout(timer);
-  }, [panelFlash]);
   const fixAnswer = (question: string) => {
-    hintDone("fix");
     // Only the question: the FAQ page links it to the open gap with the same
     // words, if there is one, and says nothing otherwise (card 092b3547byr8).
     navigate("assistente/faq", { intent: "add-faq", params: { q: question } });
-  };
-  const followHint = (hint: ProvaHint, turn: Turn) => {
-    hintDone(hint);
-    if (hint === "sources") {
-      setSelected(turn.id);
-      showPanel("trace");
-      setPanelFlash(true);
-    } else if (hint === "fix") {
-      fixAnswer(turn.question);
-    } else {
-      setKeeping(turn);
-    }
   };
 
   const busy = turns.some((turn) => turn.pending);
@@ -269,7 +244,7 @@ export function ProvaPage() {
                 />
               ) : turns.length === 0 ? (
                 <div className="flex flex-col gap-3">
-                  <p className="text-[13px] text-ink-2">{interpolate(t("assistant.prova.emptyBody"), { name })}</p>
+                  <p className="text-[length:var(--ar-fs-sm)] text-ink-2">{interpolate(t("assistant.prova.emptyBody"), { name })}</p>
                   {starters.length > 0 && (
                     <div className="as-suggestions" aria-label={t("assistant.prova.suggestions")} role="group">
                       {starters.map((q) => (
@@ -370,7 +345,6 @@ export function ProvaPage() {
                                 aria-controls="as-prova-panel-body"
                                 aria-label={interpolate(t("assistant.prova.selectAnswer"), { name })}
                                 onClick={() => {
-                                  hintDone("sources");
                                   setSelected(turn.id);
                                   showPanel("trace");
                                 }}
@@ -384,28 +358,11 @@ export function ProvaPage() {
                                   {t("assistant.prova.testKept")}
                                 </span>
                               ) : (
-                                <button type="button" className="as-ai-pick" onClick={() => { hintDone("save"); setKeeping(turn); }}>
+                                <button type="button" className="as-ai-pick" onClick={() => setKeeping(turn)}>
                                   {t("assistant.prova.saveTest")}
                                 </button>
                               ))}
                             </div>
-                            {turn.id === lastTurn?.id && !busy && (() => {
-                              const hint = nextHint(seenHints, {
-                                fix: canWriteFaq,
-                                save: canKeep && !!tests && !keptQuestion(turn.question, tests.questions),
-                              });
-                              return hint && (
-                                <div className="as-hint" role="note">
-                                  <p>{interpolate(t(`assistant.prova.hints.${hint}`), { name })}</p>
-                                  <Button variant="secondary" size="sm" onClick={() => followHint(hint, turn)}>
-                                    {t(`assistant.prova.hints.${hint}Action`)}
-                                  </Button>
-                                  <button type="button" className="as-hint-close" aria-label={t("assistant.prova.hints.close")} onClick={() => hintDone(hint)}>
-                                    <X aria-hidden="true" />
-                                  </button>
-                                </div>
-                              );
-                            })()}
                           </div>
                         </div>
                       )}
@@ -416,7 +373,7 @@ export function ProvaPage() {
             </section>
 
             {/* What the assistant used, or the checks */}
-            <section className="as-prova-col scrollbar-none" data-flash={panelFlash ? "" : undefined} aria-label={t(panel === "trace" ? "assistant.prova.traceTitle" : "assistant.prova.checksTitle")}>
+            <section className="as-prova-col scrollbar-none" aria-label={t(panel === "trace" ? "assistant.prova.traceTitle" : "assistant.prova.checksTitle")}>
               <div className="as-prova-col-head">
                 <Segmented<Panel>
                   size="sm"
@@ -547,18 +504,18 @@ function Trace({
   }, [turn]);
 
   if (!turn) {
-    return <p className="text-[13px] text-ink-3">{interpolate(t("assistant.prova.traceEmpty"), { name })}</p>;
+    return <p className="text-[length:var(--ar-fs-sm)] text-ink-3">{interpolate(t("assistant.prova.traceEmpty"), { name })}</p>;
   }
   if (turn.pending) {
     return (
-      <div className="flex items-center gap-2 text-[13px] text-ink-3" role="status">
+      <div className="flex items-center gap-2 text-[length:var(--ar-fs-sm)] text-ink-3" role="status">
         <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         <p>{interpolate(t("assistant.prova.thinking"), { name })}</p>
       </div>
     );
   }
   if (turn.handoff) {
-    return <p className="text-[13px] text-ink-3">{named(t, "assistant.prova.traceHandoff", configuredName)}</p>;
+    return <p className="text-[length:var(--ar-fs-sm)] text-ink-3">{named(t, "assistant.prova.traceHandoff", configuredName)}</p>;
   }
   if (turn.error || !turn.reply) {
     // The notice itself sits in the conversation; saying it twice reads as two
@@ -580,7 +537,7 @@ function Trace({
             : turn.errorKind === "timeout" || turn.errorKind === "chat" || turn.errorKind === "network"
               ? "assistant.prova.traceNoAnswer"
               : "assistant.prova.traceError";
-    return <p className="text-[13px] text-ink-3">{named(t, key, configuredName)}</p>;
+    return <p className="text-[length:var(--ar-fs-sm)] text-ink-3">{named(t, key, configuredName)}</p>;
   }
 
   const reply = turn.reply;
@@ -609,7 +566,7 @@ function Trace({
       <div className="as-trace-block">
         <h2 className="ark-lbl">{t("assistant.prova.usedSources")}</h2>
         {citations.length === 0 ? (
-          <p className="text-[12.5px] text-ink-3">{t("assistant.prova.noSources")}</p>
+          <p className="text-[length:var(--ar-fs-sm)] text-ink-3">{t("assistant.prova.noSources")}</p>
         ) : (
           citations.map((c, i) => {
             const label = c.title || (c.url ? pathOf(c.url) : c.source_id) || t("assistant.prova.untitled");
@@ -678,7 +635,7 @@ function Trace({
       ) : (
         // A plan note stays in sight.
         <div className="flex flex-col gap-2">
-          <p className="text-[12.5px] text-ink-2">{t("assistant.prova.fixLocked")}</p>
+          <p className="text-[length:var(--ar-fs-sm)] text-ink-2">{t("assistant.prova.fixLocked")}</p>
           <Button variant="secondary" size="sm" className="self-start" onClick={onUnlock}>
             {t("assistant.gaps.unlock")}
           </Button>

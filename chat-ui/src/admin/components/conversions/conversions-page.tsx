@@ -622,7 +622,7 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
             {isAdmin && exports.length > 0 && !loading && (
               <DropdownMenu open={exportOpen} onOpenChange={setExportOpen}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="secondary" size="sm" data-tour="conversions-export">
+                  <Button variant="secondary" size="sm">
                     <Download aria-hidden="true" />
                     {t("conversions.export")}
                   </Button>
@@ -667,7 +667,7 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
       />
 
       <div className="a3-toolbar">
-        <ScrollRow ref={allChipRef} className="a3-chips-wrap" data-tour="conversions-tabs">
+        <ScrollRow ref={allChipRef} className="a3-chips-wrap">
           <Chips<Filter> aria-label={t("conversions.filterByType")} value={filter} onValueChange={setFilter} options={chipOptions} size="sm" />
         </ScrollRow>
         <SearchField className="a3-search" value={query} onChange={setQuery} placeholder={t("conversions.board.searchPlaceholder")} />

@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useApp } from "@/admin/app-context";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { formatNumber } from "@/admin/lib/format";
 import { useLiveParams, useNavBadge, useNavigate } from "@/admin/lib/nav-context";
 import { formatShortDate, toZonedDateKey } from "@/admin/lib/datetime";
@@ -246,7 +246,7 @@ export function VisitorList() {
       download(`visitor-${visitor.id}-export.json`, JSON.stringify(data, null, 2), "application/json");
       toast.success(t("visitors.gdprExportSuccess") || "Data exported");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("inboxPage.errors.export"));
+      toast.error(errorText(err, t("inboxPage.errors.export")));
     } finally {
       setExportingId(null);
     }
@@ -273,7 +273,7 @@ export function VisitorList() {
       // Reload the list from the server as well
       void load(term || undefined);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("inboxPage.errors.erase"));
+      toast.error(errorText(err, t("inboxPage.errors.erase")));
     } finally {
       setErasing(false);
     }
@@ -308,7 +308,7 @@ export function VisitorList() {
       setRectifyTarget(null);
       void load(term || undefined);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("inboxPage.errors.rectify"));
+      toast.error(errorText(err, t("inboxPage.errors.rectify")));
     } finally {
       setRectifying(false);
     }
@@ -346,7 +346,7 @@ export function VisitorList() {
         toast.success(tf(t, rows.length === 1 ? "inboxPage.contacts.exportDoneOne" : "inboxPage.contacts.exportDone", { n: rows.length }));
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("inboxPage.contacts.exportFailed"));
+      toast.error(errorText(err, t("inboxPage.contacts.exportFailed")));
     } finally {
       setExportingAll(false);
     }
@@ -470,22 +470,27 @@ export function VisitorList() {
               {t("visitors.ban") || "Ban"}
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem onClick={() => void handleGdprExport(visitor)}>
-            <FileText className="h-4 w-4 mr-2" />
-            {t("visitors.gdprExport") || "Export data (GDPR)"}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => openRectifyDialog(visitor)}>
-            <Pencil className="h-4 w-4 mr-2" />
-            {t("visitors.gdprRectify") || "Rectify data (GDPR)"}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="text-destructive focus:text-destructive"
-            onClick={() => openEraseDialog(visitor)}
-          >
-            <Trash2 className="h-4 w-4 mr-2" />
-            {t("visitors.gdprErase") || "Erase data (GDPR)"}
-          </DropdownMenuItem>
+          {/* Export, rectify and erase are the site administrator's (the routes refuse anyone else). */}
+          {isWpAdmin && (
+            <>
+              <DropdownMenuItem onClick={() => void handleGdprExport(visitor)}>
+                <FileText className="h-4 w-4 mr-2" />
+                {t("visitors.gdprExport") || "Export data (GDPR)"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => openRectifyDialog(visitor)}>
+                <Pencil className="h-4 w-4 mr-2" />
+                {t("visitors.gdprRectify") || "Rectify data (GDPR)"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onClick={() => openEraseDialog(visitor)}
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                {t("visitors.gdprErase") || "Erase data (GDPR)"}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -681,6 +686,7 @@ export function VisitorList() {
               visitor={current}
               status={statusOf(current, signals, t)}
               exporting={exportingId === current.id}
+              dataActions={isWpAdmin}
               onViewChats={() => navigate("inbox/conversazioni", { params: { visitor: String(current.id) } })}
               onBan={() => openBanDialog(current)}
               onUnban={() => openUnbanDialog(current)}
@@ -878,6 +884,8 @@ interface VisitorCardProps {
   visitor: Visitor;
   status: { tone: Tone; label: string };
   exporting: boolean;
+  /** Export, rectify and erase: the site administrator only. */
+  dataActions: boolean;
   onViewChats: () => void;
   onBan: () => void;
   onUnban: () => void;
@@ -887,7 +895,7 @@ interface VisitorCardProps {
 }
 
 /** The person card in the sheet: who, the facts the directory has, and the GDPR actions. */
-function VisitorCard({ visitor, status, exporting, onViewChats, onBan, onUnban, onExport, onRectify, onErase }: VisitorCardProps) {
+export function VisitorCard({ visitor, status, exporting, dataActions, onViewChats, onBan, onUnban, onExport, onRectify, onErase }: VisitorCardProps) {
   const { t } = useApp();
   const contact = contactOf(visitor);
   const name = nameOf(visitor, t);
@@ -935,18 +943,24 @@ function VisitorCard({ visitor, status, exporting, onViewChats, onBan, onUnban, 
       <KeyValue items={facts} className="ar-contact-kv" />
 
       <section className="ar-contact-privacy ark-on-fill" aria-labelledby="ar-contact-privacy">
-        <LabelWithHelp help={t("inboxPage.contacts.detail.privacyBody")} label={t("inboxPage.contacts.detail.privacy")}>
+        {dataActions ? (
+          <LabelWithHelp help={t("inboxPage.contacts.detail.privacyBody")} label={t("inboxPage.contacts.detail.privacy")}>
+            <h3 id="ar-contact-privacy">{t("inboxPage.contacts.detail.privacy")}</h3>
+          </LabelWithHelp>
+        ) : (
           <h3 id="ar-contact-privacy">{t("inboxPage.contacts.detail.privacy")}</h3>
-        </LabelWithHelp>
+        )}
         <p>{visitor.notification_consent ? t("inboxPage.contacts.detail.consentYes") : t("inboxPage.contacts.detail.consentNo")}.</p>
-        <div className="ar-contact-privacy-actions">
-          <Button variant="secondary" size="sm" onClick={onExport} disabled={exporting}>
-            {exporting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            {t("inboxPage.contacts.detail.export")}
-          </Button>
-          <Button variant="secondary" size="sm" onClick={onRectify}>{t("inboxPage.contacts.detail.rectify")}</Button>
-          <Button variant="destructive" size="sm" onClick={onErase}>{t("inboxPage.contacts.detail.erase")}</Button>
-        </div>
+        {dataActions && (
+          <div className="ar-contact-privacy-actions">
+            <Button variant="secondary" size="sm" onClick={onExport} disabled={exporting}>
+              {exporting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {t("inboxPage.contacts.detail.export")}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={onRectify}>{t("inboxPage.contacts.detail.rectify")}</Button>
+            <Button variant="destructive" size="sm" onClick={onErase}>{t("inboxPage.contacts.detail.erase")}</Button>
+          </div>
+        )}
       </section>
     </div>
   );

@@ -238,7 +238,8 @@ function Connected({
       onChange(await apiFetch<ZendeskConnection>("/integrations/zendesk", {
         method: "PUT",
         body: JSON.stringify({
-          enabled: true,
+          // A connection the server paused stays paused: a setting is not a switch.
+          enabled: connection.status !== "disabled",
           events: change.contact ?? contact ? [HANDOFF, CONTACT] : [HANDOFF],
           default_priority: change.priority ?? connection.default_priority,
         }),

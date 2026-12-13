@@ -94,6 +94,7 @@
         "src/hooks/use-visitor-identity.ts",
         "src/launcher/phone-query.ts",
         "src/lib/active-tab-color.ts",
+        "src/lib/answer-images.ts",
         "src/lib/appointment-ics.ts",
         "src/lib/brand-color.ts",
         "src/lib/card-bundle-shared.ts",

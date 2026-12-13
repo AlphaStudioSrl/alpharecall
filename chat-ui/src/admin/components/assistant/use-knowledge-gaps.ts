@@ -60,7 +60,7 @@ export function gapDate(value: string): string {
   return /[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value}Z`;
 }
 
-export function useKnowledgeGaps(days = 30) {
+export function useKnowledgeGaps(days = 30, enabled = true) {
   const [gaps, setGaps] = useState<KnowledgeGap[]>([]);
   const [loading, setLoading] = useState(true);
   // Support users cannot read them (and only admins can change them): the
@@ -68,6 +68,10 @@ export function useKnowledgeGaps(days = 30) {
   const [available, setAvailable] = useState(true);
 
   const load = useCallback(async () => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
     try {
       const res = await apiFetch<GapsResponse>(`/knowledge-gaps?days=${days}&status=open&limit=50`, { cache: "reload" });
       setGaps(Array.isArray(res?.groups) ? res.groups : []);
@@ -78,7 +82,7 @@ export function useKnowledgeGaps(days = 30) {
     } finally {
       setLoading(false);
     }
-  }, [days]);
+  }, [days, enabled]);
 
   useEffect(() => {
     void load();

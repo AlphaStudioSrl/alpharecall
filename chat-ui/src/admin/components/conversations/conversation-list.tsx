@@ -122,7 +122,7 @@ export function ConversationList({
   onBulk,
   bulkScope,
 }: ConversationListProps) {
-  const { t } = useApp();
+  const { t, isAdmin } = useApp();
   // Business: the targets of the open cases, for the rows' chips (nothing is asked on another plan).
   useTeamTargetsPoll();
   const [ownerUpsell, setOwnerUpsell] = useState(false);
@@ -201,7 +201,7 @@ export function ConversationList({
   return (
     <div className="ar-inbox-list-body">
       {/* The sub nav is hidden in the three-pane layout: the switch to Contatti lives here. */}
-      <div className="ar-inbox-list-head" data-tour={loading ? undefined : "conversations-tabs"}>
+      <div className="ar-inbox-list-head">
         {/* The page title: the three panes have no frame head (lib/nav.ts `panels`). */}
         <h1>{t("inboxPage.list.title")}</h1>
         <NavLink to="inbox/contatti" className="ar-inbox-head-link ark-focus" title={t("inboxPage.list.contacts")}>
@@ -459,7 +459,8 @@ export function ConversationList({
                   label={t("bulk.conversations.markRead")}
                 />
               )}
-              <BulkButton danger disabled={bulkBusy} onClick={askBulkDelete} icon={<Trash2 aria-hidden="true" />} label={t("bulk.delete")} />
+              {/* Deleting is the administrators', one conversation or many. */}
+              {isAdmin && <BulkButton danger disabled={bulkBusy} onClick={askBulkDelete} icon={<Trash2 aria-hidden="true" />} label={t("bulk.delete")} />}
             </>
           }
         />

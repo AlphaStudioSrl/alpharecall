@@ -212,7 +212,8 @@ function Connected({
     setBusy("save");
     try {
       onChange(await apiFetch<CalendlyConnection>("/integrations/calendly", {
-        method: "PUT", body: JSON.stringify({ enabled: true, event_type_uri: uri }),
+        // A connection the server paused stays paused: choosing an event type is not switching it on.
+        method: "PUT", body: JSON.stringify({ enabled: connection.status !== "disabled", event_type_uri: uri }),
       }));
       toast.success(t("calendly.saved"));
     } catch (error) {

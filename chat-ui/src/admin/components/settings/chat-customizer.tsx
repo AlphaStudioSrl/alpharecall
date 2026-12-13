@@ -10,7 +10,8 @@ import { useSettings } from "@/admin/hooks/use-settings";
 import { apiFetch } from "@/admin/lib/api";
 import { interpolate } from "@/admin/lib/i18n";
 import { cn } from "@/admin/lib/utils";
-import { useNavIntent } from "@/admin/lib/nav-context";
+import { useNavIntent, useNavigate } from "@/admin/lib/nav-context";
+import { PersonaFields } from "./ai-persona-section";
 import { Group, IconButton, PageHead, Segmented, SelectPill, Toggle } from "@/admin/components/shared/kit";
 import { ColorPicker } from "@/admin/components/shared/color-picker";
 import { Input } from "@/components/ui/input";
@@ -100,7 +101,10 @@ const FIELD_DEFAULTS: Record<string, unknown> = {
   notificationSound: "none", attention_sound: "none", soundVolume: 35,
 };
 /** Aliases saved with another key; one edit is one change. */
-const ALIAS_KEYS = new Set(["starter_questions"]);
+const ALIAS_KEYS = new Set(["starter_questions", "bot_role"]);
+const TOPIC_KEYS = ["look", "identity", "welcome", "launcher", "behaviour"] as const;
+/** A tenant setting never saved reads as off or empty. */
+const tenantValue = (value: unknown) => (value === undefined || value === null || value === false ? "" : value);
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -135,13 +139,18 @@ export function ChatCustomizer() {
   const [previewFocus, setPreviewFocus] = useState<PreviewFocus | null>(null);
   // The shop nudge last edited: the one the preview shows.
   const [nudgeKind, setNudgeKind] = useState<"cart" | "product">("cart");
-  const [topic, setTopic] = useState<TopicKey>("look");
+  // `?topic=identity` opens a tab directly (old persona links, dev captures).
+  const [topic, setTopic] = useState<TopicKey>(() => {
+    const asked = new URLSearchParams(window.location.search).get("topic");
+    return (TOPIC_KEYS as readonly string[]).includes(asked ?? "") ? (asked as TopicKey) : "look";
+  });
+  const navigate = useNavigate();
 
   /* ── What this visit changed ── */
   const baseline = useRef<Baseline | null>(null);
   const [touched, setTouched] = useState<string[]>([]);
   const track = (keys: string[], scope: "chat" | "tenant") => {
-    if (!baseline.current) baseline.current = { chat: { ...chat }, tenant: { require_visitor_info: !!tenantSettings.require_visitor_info } };
+    if (!baseline.current) baseline.current = { chat: { ...chat }, tenant: { ...tenantSettings } };
     setTouched((previous) => [...new Set([...previous, ...keys.map((key) => `${scope}:${key}`)])]);
   };
   const baselineChat = (key: string) => {
@@ -153,8 +162,8 @@ export function ChatCustomizer() {
   const chatValue = (key: string) => key in chat ? chat[key] : (key === "accentColor" || key === "buttonColor" ? chat.primaryColor ?? FIELD_DEFAULTS.primaryColor : FIELD_DEFAULTS[key]);
   const changed = touched.filter((entry) => {
     const [scope, key] = entry.split(/:(.*)/s);
-    if (scope === "tenant") return !same(!!tenantSettings[key], baseline.current?.tenant[key]);
     if (ALIAS_KEYS.has(key)) return false;
+    if (scope === "tenant") return !same(tenantValue(tenantSettings[key]), tenantValue(baseline.current?.tenant[key]));
     return !same(chatValue(key), baselineChat(key));
   });
   // A launcher, Send, header text or tab color that moved along with the brand color is part of that one
@@ -185,7 +194,11 @@ export function ChatCustomizer() {
     const tenantPatch: Record<string, unknown> = {};
     for (const entry of touched) {
       const [scope, key] = entry.split(/:(.*)/s);
-      if (scope === "tenant") tenantPatch[key] = baseline.current?.tenant[key];
+      if (scope === "tenant") {
+        // A text never saved goes back to empty; a patch cannot carry "unset".
+        const before = baseline.current?.tenant[key];
+        tenantPatch[key] = before ?? (typeof tenantSettings[key] === "string" ? "" : typeof tenantSettings[key] === "boolean" ? false : before);
+      }
       else chatPatch[key] = baselineChat(key);
     }
     if (Object.keys(chatPatch).length) {
@@ -451,8 +464,9 @@ export function ChatCustomizer() {
   const delay = num("auto_open_delay", 0);
   const greeting = str("auto_open_greeting");
   const [startersOpen, setStartersOpen] = useState(false);
-  // Assistente > Carattere links here to edit the suggested questions.
   useNavIntent("starters", () => { setTopic("welcome"); setStartersOpen(true); });
+  // Links that used to open Addestramento > Carattere: the persona is this page's Assistente tab.
+  useNavIntent("persona", () => setTopic("identity"));
 
   const saveBar = (
     <SaveBar
@@ -504,17 +518,31 @@ export function ChatCustomizer() {
       </SettingRow>
     </Group>
   );
+  const avatarField = (
+    <ImageField
+      id="widget-logo-url"
+      label={t("widget.avatarLabel")}
+      help={t("widget.helpLogoUrl")}
+      value={str("logoUrl")}
+      fallbackUrl={str("defaultAvatarUrl")}
+      avatarPool
+      onChange={(url) => update({ logoUrl: url })}
+    />
+  );
+  // Under the assistant's name the header says whose assistant it is.
   const groupHeader = (
     <Group label={t("widget.editor.groupHeader")}>
-      <ImageField
-        id="widget-logo-url"
-        label={t("widget.avatarLabel")}
-        help={t("widget.helpLogoUrl")}
-        value={str("logoUrl")}
-        fallbackUrl={str("defaultAvatarUrl")}
-        avatarPool
-        onChange={(url) => update({ logoUrl: url })}
-      />
+      <StackRow label={t("labels.chatTitle")} help={t("widget.helpHeaderTitle")} htmlFor="widget-header-title">
+        {/* Same cap as AlphaRecall_Settings::HEADER_TITLE_MAX; the header cuts a longer saved name with an ellipsis. */}
+        <Input id="widget-header-title" placeholder="AlphaRecall" maxLength={HEADER_TITLE_MAX}
+          aria-describedby="widget-header-title-count" aria-invalid={!!headerTitleError || undefined}
+          value={textValue("headerTitle")} onChange={(e) => editText("headerTitle", e.target.value)} onBlur={() => endTextRound("headerTitle")} />
+        <TextLimit id="widget-header-title-count" value={textValue("headerTitle")} max={HEADER_TITLE_MAX} error={headerTitleError}
+          held={"headerTitle" in textDrafts} clampedKey="widget.editor.textCut" />
+      </StackRow>
+      <StackRow label={t("widget.headerSubtitle")} htmlFor="widget-header-subtitle">
+        <Input id="widget-header-subtitle" maxLength={120} value={str("headerSubtitle")} placeholder={defaultStatus} onChange={(e) => update({ headerSubtitle: e.target.value })} />
+      </StackRow>
       {/* Optional second avatar for the dark chat; empty keeps one avatar for both (card h8dosik1g6ic). */}
       <ImageField
         id="widget-logo-url-dark"
@@ -528,19 +556,15 @@ export function ChatCustomizer() {
         avatarPool
         onChange={(url) => update({ logoUrlDark: url })}
       />
-      <StackRow label={t("labels.chatTitle")} help={t("widget.helpHeaderTitle")} htmlFor="widget-header-title">
-        {/* Same cap as AlphaRecall_Settings::HEADER_TITLE_MAX; the header cuts a longer saved name with an ellipsis. */}
-        <Input id="widget-header-title" placeholder="AlphaRecall" maxLength={HEADER_TITLE_MAX}
-          aria-describedby="widget-header-title-count" aria-invalid={!!headerTitleError || undefined}
-          value={textValue("headerTitle")} onChange={(e) => editText("headerTitle", e.target.value)} onBlur={() => endTextRound("headerTitle")} />
-        <TextLimit id="widget-header-title-count" value={textValue("headerTitle")} max={HEADER_TITLE_MAX} error={headerTitleError}
-          held={"headerTitle" in textDrafts} clampedKey="widget.editor.textCut" />
-      </StackRow>
-      <StackRow label={t("widget.headerSubtitle")} htmlFor="widget-header-subtitle">
-        <Input id="widget-header-subtitle" maxLength={120} value={str("headerSubtitle")} placeholder={defaultStatus} onChange={(e) => update({ headerSubtitle: e.target.value })} />
-      </StackRow>
     </Group>
   );
+  // Who answers and how: the persona (tenant settings) with the picture and the header it shows in.
+  const groupPersona = updateTenantDraft ? (
+    <PersonaFields tenant={tenantSettings} updateTenant={updateTenant} updateChat={update}
+      avatarField={avatarField} onTry={() => navigate("assistente/prova")}>
+      {groupHeader}
+    </PersonaFields>
+  ) : <><Group label={t("persona.identityTitle")}>{avatarField}</Group>{groupHeader}</>;
   const groupWelcome = (
     <Group label={t("widget.editor.groupWelcome")}>
       <StackRow label={t("labels.widgetTitle")} help={t("widget.helpWidgetTitle")} htmlFor="widget-title">
@@ -762,7 +786,7 @@ export function ChatCustomizer() {
     { key: "look", label: t("widget.editor.layout.look"), short: t("widget.editor.layout.lookShort"), focus: "panel",
       body: <>{groupLook}{groupWindow}{groupColors}</> },
     { key: "identity", label: t("widget.editor.layout.identity"), short: t("widget.editor.layout.identityShort"), focus: "panel",
-      body: groupHeader },
+      body: groupPersona },
     { key: "welcome", label: t("widget.editor.layout.welcome"), short: t("widget.editor.layout.welcomeShort"), focus: "welcome",
       body: groupWelcome },
     { key: "launcher", label: t("widget.editor.layout.launcher"), short: t("widget.editor.layout.launcherShort"), focus: "launcher",

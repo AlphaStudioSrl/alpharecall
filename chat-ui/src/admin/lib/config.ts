@@ -37,6 +37,8 @@ export interface AlphaRecallAdminConfig {
   ajaxUrl: string;
   ajaxNonce: string;
   siteUrl: string;
+  /** The site's home and uploads addresses: where an image in an answer may come from (lib/answer-images.ts). */
+  siteImageBases?: string[];
   /** The WordPress site title, shown as the workspace name in the top bar. */
   siteName?: string;
   /** Base URL for bundled plugin assets, e.g. avatar placeholders. */

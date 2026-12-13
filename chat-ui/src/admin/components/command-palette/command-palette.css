@@ -23,7 +23,7 @@
   box-shadow: var(--ar-sh-float);
   overflow: hidden;
   font-family: var(--ar-font);
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   line-height: 1.45;
   outline: none;
   animation: ar-palette-in 140ms ease-out;
@@ -47,7 +47,7 @@
   border: 0;
   padding: 0;
   font: inherit;
-  font-size: 16px;
+  font-size: var(--ar-fs-lg);
   color: var(--ar-ink);
   background: transparent !important;
 }
@@ -71,7 +71,7 @@
 }
 [data-ar-portal] .ar-palette-group { display: flex; flex-direction: column; gap: 2px; }
 [data-ar-portal] .ar-palette-label {
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   color: var(--ar-ink-3);
   padding: 8px 12px 4px;
 }
@@ -104,7 +104,7 @@
 [data-ar-portal] .ar-palette-note {
   padding: 10px 12px;
   color: var(--ar-ink-3);
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
 }
 @media (prefers-reduced-motion: reduce) {
   [data-ar-portal] .ar-palette { animation: none; }

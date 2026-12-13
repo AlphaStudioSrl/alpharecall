@@ -1,29 +1,27 @@
 /**
- * The support case inside a Messaggi thread: the strip under the head
- * (reference, state, owner, e-mail), the internal-note form, a note in the
+ * The support case inside a Messaggi thread: its line in the thread head
+ * (reference, state, who has it), the internal-note form, a note in the
  * transcript and how a message's e-mail went.
  *
- * A note is never a reply: it has its own form (not the reply composer), its
- * own colour and label, and its own endpoint; nothing here can send one.
+ * A note is never a reply: it is a mode of the composer with its own field,
+ * colour, label and endpoint; nothing here can send one.
  */
-import { useId, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Loader2, Lock, Mail, Users } from "@/components/icons";
+import { isSendShortcut } from "@/admin/lib/platform";
 import { useApp } from "@/admin/app-context";
 import { useNavigate } from "@/admin/lib/nav-context";
 import { formatTime } from "@/admin/lib/datetime";
-import { SelectPill, Tag } from "@/admin/components/shared/kit";
 import type { CaseAction, CaseAssignee } from "@/admin/hooks/use-case";
 import { tf } from "./inbox-format";
 import type { CaseEmail, CaseNote as Note, CaseState, SupportCase } from "./case-model";
 import "../settings/impostazioni.css"; // .ars-upsell
-import { CaseTeamRow } from "@/admin/components/team/case-targets";
 import "./case.css";
 
 const STATE_TONE: Record<CaseState, "warn" | "info" | "mute" | "accent"> = {
   new: "warn", open: "info", waiting_customer: "mute", resolved: "accent",
 };
-const NOBODY = "none";
 export const NOTE_MAX = 5000;
 
 /** The plan note where the owner control would be (Business: Feature.support_team). */
@@ -49,128 +47,95 @@ export function CaseOwnershipUpsell({ testId = "case-ownership-plan-note" }: { t
   );
 }
 
-export interface CaseBarProps {
-  data: SupportCase;
-  /** The site's plan lets a case have an owner. */
-  ownership: boolean;
-  assignees: CaseAssignee[];
-  busy: CaseAction | null;
-  onAssign: (wpUserId: number | null, self?: boolean) => Promise<boolean>;
-  onAddNote: (body: string) => Promise<boolean>;
-  /** Business: the conversation, and how to read the case again after its topic changed. */
-  conversationId?: number;
-  onTeamChanged?: () => void | Promise<void>;
-}
-
-export function CaseBar({ data, ownership, assignees, busy, onAssign, onAddNote, conversationId, onTeamChanged }: CaseBarProps) {
-  const { t, currentUser } = useApp();
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [upsellOpen, setUpsellOpen] = useState(false);
-  const [note, setNote] = useState("");
-  const noteId = useId();
-  const hintId = useId();
-
+/** The people a case can go to: the team, plus an owner who has since left it (under the name the case kept). */
+export function caseOwnerPeople(data: SupportCase, assignees: CaseAssignee[]): CaseAssignee[] {
   const owner = data.assignee;
-  // The owner may have left the team: they stay in the list under the name the case kept.
-  const people = owner && !assignees.some((p) => p.id === owner.wp_user_id)
+  return owner && !assignees.some((p) => p.id === owner.wp_user_id)
     ? [...assignees, { id: owner.wp_user_id, name: owner.name || `#${owner.wp_user_id}` }]
     : assignees;
+}
+
+/**
+ * The case on the thread head's second line: reference, state, who has it, and the address only
+ * when it does not work (a working one is in the details pane and in the composer's channel line).
+ * Text segments, to sit among the line's other ones.
+ */
+export function CaseLine({ data, holder }: { data: SupportCase; /** Who has the conversation, when the case has no owner. */ holder: string }) {
+  const { t, currentUser } = useApp();
+  const owner = data.assignee;
   const me = Number(currentUser?.id) || 0;
   const mailOk = data.email_status === "ok" && !!data.visitor_email;
-
-  const saveNote = async () => {
-    const body = note.trim();
-    if (!body || busy) return;
-    if (await onAddNote(body)) {
-      setNote("");
-      setNoteOpen(false);
-    }
-  };
-
+  const who = owner
+    ? tf(t, owner.wp_user_id === me ? "inboxPage.case.ownerMe" : "inboxPage.case.ownerIs", { name: owner.name || `#${owner.wp_user_id}` })
+    : holder;
   return (
-    <section className="ar-case" aria-label={tf(t, "inboxPage.case.label", { reference: data.reference })} data-testid="case-bar">
-      <div className="ar-case-row">
-        <span className="ar-case-ref">{t("inboxPage.case.name")} <b>{data.reference}</b></span>
-        <Tag tone={STATE_TONE[data.state] ?? "mute"}>{t(`inboxPage.case.state.${data.state}`)}</Tag>
-        <span className={mailOk ? "ar-case-mail" : "ar-case-mail ar-case-mail-off"} data-testid="case-mail">
-          <Mail aria-hidden="true" />
-          <span>
-            {mailOk ? data.visitor_email
-              : data.email_status === "bounced" && data.visitor_email
-                ? tf(t, "inboxPage.case.mailBounced", { email: data.visitor_email })
-                : t("inboxPage.case.mailMissing")}
-          </span>
+    <span className="ar-case-line" role="group" aria-label={tf(t, "inboxPage.case.label", { reference: data.reference })} data-testid="case-bar">
+      <span className="ar-case-ref">{t("inboxPage.case.name")} <b>{data.reference}</b></span>
+      <span className="ar-case-state" data-testid="case-state"><i className="ar-dot" data-tone={STATE_TONE[data.state] ?? "mute"} aria-hidden="true" />{t(`inboxPage.case.state.${data.state}`)}</span>
+      {who && <span data-testid="case-holder">{who}</span>}
+      {!mailOk && (
+        <span className="ar-case-mail-off" data-testid="case-mail">
+          <i className="ar-dot" data-tone="warn" aria-hidden="true" />
+          {data.email_status === "bounced" && data.visitor_email
+            ? tf(t, "inboxPage.case.mailBounced", { email: data.visitor_email })
+            : t("inboxPage.case.mailMissing")}
         </span>
-        <span className="ar-case-spacer" />
-        {ownership ? (
-          <SelectPill
-            className="ar-case-owner"
-            aria-label={t("inboxPage.case.owner")}
-            value={owner ? String(owner.wp_user_id) : NOBODY}
-            disabled={busy === "assign"}
-            onValueChange={(value) => {
-              if (value === NOBODY) void onAssign(null);
-              else void onAssign(Number(value), Number(value) === me);
-            }}
-            options={[
-              { value: NOBODY, label: t("inboxPage.case.ownerNone") },
-              ...people.map((p) => ({
-                value: String(p.id),
-                label: p.id === me ? tf(t, "inboxPage.case.ownerMe", { name: p.name }) : tf(t, "inboxPage.case.ownerIs", { name: p.name }),
-              })),
-            ]}
-          />
-        ) : (
-          <button type="button" className="ar-case-btn ark-focus" aria-expanded={upsellOpen} onClick={() => setUpsellOpen((v) => !v)}>
-            <Users aria-hidden="true" />
-            {t("inboxPage.case.assign")}
-          </button>
-        )}
-        <button
-          type="button"
-          className="ar-case-btn ar-case-note-btn ark-focus"
-          aria-expanded={noteOpen}
-          aria-controls={noteOpen ? noteId : undefined}
-          onClick={() => setNoteOpen((v) => !v)}
-        >
-          <Lock aria-hidden="true" />
-          <span className="ar-case-note-long">{t("inboxPage.case.noteAdd")}</span>
-          {/* A phone shows the short word; the button's name stays the long one. */}
-          <span className="ar-case-note-short" aria-hidden="true">{t("inboxPage.case.noteAddShort")}</span>
-        </button>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The composer in "Nota interna" mode: the same place as the reply box, in the notes' colour,
+ * with its own field, button and endpoint. Nothing typed here can reach the visitor.
+ */
+export function CaseNoteForm({ value, onChange, busy, onSave }: {
+  value: string;
+  onChange: (value: string) => void;
+  busy: CaseAction | null;
+  onSave: () => void | Promise<void>;
+}) {
+  const { t } = useApp();
+  const noteId = useId();
+  const hintId = useId();
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { ref.current?.focus(); }, []);
+  // Grows with its text, as the reply box does.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+  }, [value]);
+  return (
+    <form
+      className="ar-composer ar-composer-notemode ar-case-note-form"
+      data-testid="case-note-form"
+      onSubmit={(e) => { e.preventDefault(); void onSave(); }}
+    >
+      <label className="sr-only" htmlFor={noteId}>{t("inboxPage.case.noteTitle")}</label>
+      <textarea
+        ref={ref}
+        id={noteId}
+        rows={1}
+        className="ar-composer-input"
+        aria-describedby={hintId}
+        value={value}
+        maxLength={NOTE_MAX}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => { if (isSendShortcut(e)) { e.preventDefault(); void onSave(); } }}
+        placeholder={t("inboxPage.case.notePlaceholder")}
+      />
+      <div className="ar-composer-row">
+        <span className="ar-composer-where" id={hintId}><Lock aria-hidden="true" /><span>{t("inboxPage.case.noteHint")}</span></span>
+        <span className="ar-composer-tools">
+          <Button type="submit" variant="secondary" size="sm" disabled={!value.trim() || busy === "note"}>
+            {busy === "note" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {t("inboxPage.case.noteSave")}
+          </Button>
+        </span>
       </div>
-      {data.team && conversationId != null && (
-        <CaseTeamRow team={data.team} caseId={data.id} conversationId={conversationId} resolved={data.state === "resolved"}
-          onChanged={onTeamChanged ?? (() => undefined)} />
-      )}
-      {!ownership && upsellOpen && <CaseOwnershipUpsell />}
-      {noteOpen && (
-        <form
-          className="ar-case-note-form"
-          data-testid="case-note-form"
-          onSubmit={(e) => { e.preventDefault(); void saveNote(); }}
-        >
-          <div className="ar-case-note-title"><Lock aria-hidden="true" /><label htmlFor={noteId}>{t("inboxPage.case.noteTitle")}</label></div>
-          <p id={hintId}>{t("inboxPage.case.noteHint")}</p>
-          <textarea
-            id={noteId}
-            aria-describedby={hintId}
-            value={note}
-            maxLength={NOTE_MAX}
-            autoFocus
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={t("inboxPage.case.notePlaceholder")}
-          />
-          <div className="ar-case-note-actions">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setNoteOpen(false)}>{t("common.cancel")}</Button>
-            <Button type="submit" variant="secondary" size="sm" disabled={!note.trim() || busy === "note"}>
-              {busy === "note" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {t("inboxPage.case.noteSave")}
-            </Button>
-          </div>
-        </form>
-      )}
-    </section>
+    </form>
   );
 }
 

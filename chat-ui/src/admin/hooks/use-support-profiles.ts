@@ -1,5 +1,6 @@
-import { useState, useCallback, useEffect } from "react";
-import { apiFetch } from "@/admin/lib/api";
+import { useState, useCallback, useEffect, useRef } from "react";
+import { apiFetch, errorText } from "@/admin/lib/api";
+import { useApp } from "@/admin/app-context";
 import { ApiRequestError } from "@/admin/lib/rate-limit";
 
 /** The API's 403 code when the plan's operator profile limit is reached (app/main.py). */
@@ -41,6 +42,9 @@ export interface SupportProfile {
 }
 
 export function useSupportProfiles() {
+  const { t } = useApp();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [profiles, setProfiles] = useState<SupportProfile[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +64,7 @@ export function useSupportProfiles() {
       }
       setProfiles(list);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Couldn't load the support profiles.";
+      const message = errorText(err, tRef.current("supportTeam.loadError"));
       setError(message);
       setProfiles([]);
     } finally {
@@ -89,7 +93,7 @@ export function useSupportProfiles() {
         }
         return profile;
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Couldn't add the profile.";
+        const message = errorText(err, tRef.current("toast.settingsFailed"));
         setError(message);
         throw err;
       }
@@ -117,7 +121,7 @@ export function useSupportProfiles() {
         }
         return profile;
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Couldn't save the profile.";
+        const message = errorText(err, tRef.current("toast.settingsFailed"));
         setError(message);
         throw err;
       }
@@ -131,7 +135,7 @@ export function useSupportProfiles() {
       await apiFetch(`/support-profiles/${id}`, { method: "DELETE" });
       setProfiles((prev) => prev.filter((p) => p.id !== id));
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Couldn't delete the profile.";
+      const message = errorText(err, tRef.current("toast.deleteFailed"));
       setError(message);
       throw err;
     }

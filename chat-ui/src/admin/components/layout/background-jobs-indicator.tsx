@@ -50,15 +50,15 @@ export function BackgroundJobsIndicator() {
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                   <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${pct}%` }} />
                 </div>
-                <p className="text-[11px] text-muted-foreground tabular-nums">
+                <p className="text-[length:var(--ar-fs-2xs)] text-muted-foreground tabular-nums">
                   {processed}/{total} · {pct}%
                 </p>
               </>
             ) : (
-              <p className="text-[11px] text-muted-foreground">{t("messages.loading")}</p>
+              <p className="text-[length:var(--ar-fs-2xs)] text-muted-foreground">{t("messages.loading")}</p>
             )}
             {ingestionProgress?.current && (
-              <p className="truncate text-[11px] text-muted-foreground">{ingestionProgress.current}</p>
+              <p className="truncate text-[length:var(--ar-fs-2xs)] text-muted-foreground">{ingestionProgress.current}</p>
             )}
           </div>
         )}
@@ -66,7 +66,7 @@ export function BackgroundJobsIndicator() {
         {faqRunning && (
           <div className="flex items-center gap-2 text-sm text-foreground">
             <Sparkles className="size-3.5 text-primary" />
-            <span className="font-medium">{t("jobs.generatingFaq") || "Generazione FAQ"}</span>
+            <span className="font-medium">{t("jobs.generatingFaq")}</span>
             <Loader2 className="ml-auto size-3 animate-spin text-muted-foreground" />
           </div>
         )}

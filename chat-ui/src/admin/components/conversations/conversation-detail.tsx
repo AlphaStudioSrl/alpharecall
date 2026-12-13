@@ -1,4 +1,5 @@
 import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, Fragment } from "react";
+import { createPortal } from "react-dom";
 import { AttachmentDraftList, AttachmentPicker, useAttachmentDraft } from "@/components/chat/attachments";
 import { wpAttachmentClient, type ChatAttachment } from "@/lib/chat-attachments";
 import { Button } from "@/components/ui/button";
@@ -7,15 +8,21 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useApp } from "@/admin/app-context";
 import { cn } from "@/admin/lib/utils";
 import { isSendShortcut, sendShortcutLabel } from "@/admin/lib/platform";
+import { CaseTeamRow } from "@/admin/components/team/case-targets";
 import { formatTime, toZonedDateKey, parseApiDate } from "@/admin/lib/datetime";
 import { localizedId } from "@/admin/lib/config";
-import { Empty, IconButton, SelectPill, Tag } from "@/admin/components/shared/kit";
+import { Empty, IconButton, Segmented, SelectPill, Tag } from "@/admin/components/shared/kit";
 import { OpenSiteButton } from "@/admin/components/shared/open-site";
 import { useSupportProfiles } from "@/admin/hooks/use-support-profiles";
 import { useAgentProfile } from "@/admin/hooks/use-agent-profile";
@@ -41,15 +48,18 @@ import {
   Headset,
   AlertTriangle,
   Mail,
+  Users,
+  ChevronDown,
 } from "@/components/icons";
 import { MessageBubble } from "./message-bubble";
 import { useCase } from "@/admin/hooks/use-case";
-import { CaseBar, CaseMailState, CaseNoteBlock } from "./case-panel";
+import { CaseLine, CaseMailState, CaseNoteBlock, CaseNoteForm, CaseOwnershipUpsell, caseOwnerPeople } from "./case-panel";
 import { caseView, replyTarget, type CaseExtra, type ReplyVia } from "./case-model";
 import { useCopilot } from "@/admin/hooks/use-copilot";
 import { replyIsTranslated, shownMessage, type Suggestion } from "./copilot-model";
 import { useInboxTools, useThreadTools } from "@/admin/hooks/use-inbox-tools";
 import { CsatLine, ThreadTags, useSavedReplyPicker } from "./inbox-tools";
+import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
 import { CopilotBar, CopilotMessageNote, CopilotSummaryBlock, CopilotUpsell, SuggestionCard, TranslationPreview, type ReplyPreviewState } from "./copilot";
 import { dayLabel, elapsed, isEscalation, tf, threadStatus, transcript, unansweredMessage, useBotName, visitorEmail, visitorName, waitingSince } from "./inbox-format";
 
@@ -87,7 +97,16 @@ interface ConversationDetailProps {
   error?: string | null;
   /** The status/title change in flight for this thread (threadUpdateKey): its controls wait for it. */
   updating?: string | null;
+  /**
+   * Where the conversation's tags, summary, satisfaction answer and team targets are drawn: the
+   * details pane's slot (VisitorContext). Without one (the thread on its own) they sit under the head.
+   */
+  detailsSlot?: HTMLElement | null;
 }
+
+/** The composer writes a reply to the visitor or a note for the team. */
+type ComposerMode = "reply" | "note";
+const NOBODY = "none";
 
 /** The middle pane of the inbox: who, what they asked, and the operator's composer. */
 /** "Rispondi come" value for answering under one's own name. */
@@ -139,6 +158,7 @@ function ConversationDetailView({
   onShowDetails,
   error,
   updating = null,
+  detailsSlot,
 }: ConversationDetailProps) {
   const { t, isAdmin, lang, currentUser, linkedProfileId } = useApp();
   // "⌘+Invio" on a Mac, "Ctrl+Invio" elsewhere: the label names the key that sends.
@@ -147,6 +167,10 @@ function ConversationDetailView({
   const attachmentClient = useMemo(() => wpAttachmentClient("operator-chat-attachments"), []);
   const attachments = useAttachmentDraft(attachmentClient, String(thread?.id || ""), lang);
   const [reply, setReply] = useState("");
+  // "Nota interna" is a mode of the composer: its own text, kept while the person looks at the other mode.
+  const [mode, setMode] = useState<ComposerMode>("reply");
+  const [note, setNote] = useState("");
+  const [assignUpsell, setAssignUpsell] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isScrolledRef = useRef(true); // NEW-4: track bottom-anchored before render
@@ -175,6 +199,9 @@ function ConversationDetailView({
     if (thread?.id !== prevThreadId.current) {
       prevThreadId.current = thread?.id;
       setReply("");
+      setMode("reply");
+      setNote("");
+      setAssignUpsell(false);
       setEditingTitle(false);
       setTitleDraft("");
       isScrolledRef.current = true; // scroll to bottom on thread switch
@@ -236,6 +263,7 @@ function ConversationDetailView({
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [replyPreview, setReplyPreview] = useState<ReplyPreviewState | null>(null);
   const [copilotUpsell, setCopilotUpsell] = useState(false);
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   useEffect(() => {
     setFlipped(new Set());
     setSuggestion(null);
@@ -368,6 +396,16 @@ function ConversationDetailView({
   });
   const savedRepliesKey = savedReplies.onKeyDown;
 
+  const addNote = supportCase.addNote;
+  const saveNote = useCallback(async () => {
+    const body = note.trim();
+    if (!body || supportCase.busy) return;
+    if (await addNote(body)) {
+      setNote("");
+      setMode("reply");
+    }
+  }, [note, supportCase.busy, addNote]);
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       // While the saved replies are open, the arrows, Enter and Esc are the list's.
@@ -457,12 +495,60 @@ function ConversationDetailView({
   const resolveUpdate: ThreadUpdate = { status: isClosed ? "open" : "closed" };
   const busyIcon = (updates: ThreadUpdate) =>
     updating === threadUpdateKey(updates) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null;
-  const sub = [thread.title && thread.title !== name ? thread.title : null, email && email !== name ? email : null].filter(Boolean).join(" · ");
+  // The address is in the details pane: the head's second line is the title, the case and who has the chat.
+  const title = thread.title && thread.title !== name ? thread.title : null;
+  const caseData = staleFrom ? null : supportCase.data;
+  const noteMode = mode === "note" && !!caseData;
+  const me = Number(currentUser?.id) || 0;
+  // "Rispondi come" is a choice only with more than one name to sign with.
+  const replyAsOptions = [
+    ...(ownProfile ? [] : [{ value: REPLY_AS_SELF, label: selfName ? tf(t, "inboxPage.composer.replyAsSelf", { name: selfName }) : t("inboxPage.composer.replyAsSelfUnsigned") }]),
+    ...profiles.map((p) => ({ value: String(p.id), label: p.name + (p.title ? ` · ${p.title}` : "") })),
+  ];
   const extras = (items: CaseExtra[] | undefined) => items?.map((extra) => extra.kind === "note"
     ? <CaseNoteBlock key={`note-${extra.note.id}`} note={extra.note} />
     : <CaseMailState key={`receipt-${extra.email.id}`} email={extra.email} side="center" busy={supportCase.busy} onResend={supportCase.resend} />);
 
   /* ---------- Thread selected ---------- */
+
+  // The copilot's note sits above the box, its actions among the composer's buttons.
+  const copilotBar = (part: "note" | "actions") => (
+    <CopilotBar
+      part={part}
+      state={copilot.state}
+      busy={copilot.busy}
+      translating={copilot.translating}
+      canSuggest={hasVisitorMessage}
+      showUpsellAction={isAdmin}
+      onSuggest={() => void handleSuggest()}
+      onSummarise={() => void copilot.writeSummary()}
+      onUpsell={() => setCopilotUpsell((open) => !open)}
+    />
+  );
+  const showTags = !!inboxTools.state?.available && !!threadTools.data && !staleFrom;
+  const csat = staleFrom ? null : threadTools.data?.csat;
+  const summary = copilot.state?.available && !staleFrom ? copilot.state.summary : null;
+  const threadDetails = showTags || csat || summary || caseData?.team ? (
+    <>
+      {showTags && threadTools.data && (
+        <ThreadTags tags={threadTools.data.tags} busy={threadTools.busy} onAdd={threadTools.addTag} onRemove={threadTools.removeTag} />
+      )}
+      {caseData?.team && (
+        <CaseTeamRow team={caseData.team} caseId={caseData.id} conversationId={thread.id} resolved={caseData.state === "resolved"}
+          onChanged={supportCase.refresh} />
+      )}
+      {summary && (
+        <CopilotSummaryBlock
+          summary={summary}
+          busy={copilot.busy}
+          capReached={!!copilot.state?.cap?.reached}
+          onWrite={copilot.writeSummary}
+          onSave={copilot.saveSummary}
+        />
+      )}
+      {csat && <CsatLine csat={csat} />}
+    </>
+  ) : null;
   return (
     <div className="ar-thread">
       <header className="ar-thread-head">
@@ -490,34 +576,62 @@ function ConversationDetailView({
             <>
               <div className="ar-thread-name">
                 <h2>{name}</h2>
+                {thread.is_favorite && <Star className="ar-thread-star" aria-label={t("filters.favorites")} />}
                 {thread.visitor?.wp_user_id && <Tag tone="mute">WP</Tag>}
                 {thread.visitor?.is_banned && <Tag tone="red">{t("visitors.statusBanned") || "Banned"}</Tag>}
                 {left && <Tag tone="mute">{t(`inboxPage.visitorLeft.${left.reason}`)}</Tag>}
               </div>
+              {/* One quiet line: the title, the case (reference, state, who has it) or who has the chat, how long it waits. */}
               <p className="ar-thread-sub">
-                {sub && <span>{sub}</span>}
-                {sub && <span aria-hidden="true"> · </span>}
-                <span className={`ark-c-${status.tone === "mute" ? "mute" : status.tone}`}>{status.label}</span>
-                {waitingFor && (
-                  <>
-                    <span aria-hidden="true"> · </span>
-                    <span className="ark-c-warn">{tf(t, "inboxPage.thread.waiting", { time: waitingFor })}</span>
-                  </>
-                )}
+                {title && <span>{title}</span>}
+                {caseData
+                  ? <CaseLine data={caseData} holder={isClosed ? "" : status.label} />
+                  : <span className="ar-thread-status"><i className="ar-dot" data-tone={status.tone} aria-hidden="true" />{status.label}</span>}
+                {waitingFor && <span>{tf(t, "inboxPage.thread.waiting", { time: waitingFor })}</span>}
               </p>
             </>
           )}
         </div>
 
         <div className="ar-thread-actions">
-          {onToggleFavorite && (
-            <IconButton
-              icon={Star}
-              aria-pressed={!!thread.is_favorite}
-              label={t(thread.is_favorite ? "conversations.removeFavorite" : "conversations.addFavorite")}
-              className={cn("ar-thread-fav", thread.is_favorite && "ar-thread-fav-on")}
-              onClick={() => void onToggleFavorite(thread.id, !thread.is_favorite)}
-            />
+          {/* One action leads for the state the chat is in; the other most likely one stays beside it, quiet. The rest is in the menu. */}
+          {onUpdateThread && takeoverAction === "resume_ai" && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ar-thread-second"
+              disabled={busy}
+              aria-busy={updating === threadUpdateKey({ action: "resume_ai" }) || undefined}
+              onClick={() => void onUpdateThread(thread.id, { action: "resume_ai" })}
+            >
+              {busyIcon({ action: "resume_ai" })}
+              {tf(t, "inboxPage.thread.resumeAI", { bot })}
+            </Button>
+          )}
+          {onUpdateThread && (
+            <Button
+              variant={takeoverAction === "takeover" ? "ghost" : "secondary"}
+              size="sm"
+              className={takeoverAction === "takeover" ? "ar-thread-second" : "ar-thread-primary"}
+              disabled={busy}
+              aria-busy={updating === threadUpdateKey(resolveUpdate) || undefined}
+              onClick={() => void onUpdateThread(thread.id, resolveUpdate)}
+            >
+              {busyIcon(resolveUpdate)}
+              {isClosed ? t("inboxPage.thread.reopen") : t("inboxPage.thread.resolve")}
+            </Button>
+          )}
+          {onUpdateThread && takeoverAction === "takeover" && (
+            <Button
+              size="sm"
+              className="ar-thread-primary"
+              disabled={busy}
+              aria-busy={updating === threadUpdateKey({ action: "takeover" }) || undefined}
+              onClick={() => void onUpdateThread(thread.id, { action: "takeover" })}
+            >
+              {busyIcon({ action: "takeover" })}
+              {t("inboxPage.thread.takeover")}
+            </Button>
           )}
           {onShowDetails && (
             <IconButton icon={PanelRight} label={t("inboxPage.thread.details")} onClick={onShowDetails} className="ar-thread-details" />
@@ -528,7 +642,7 @@ function ConversationDetailView({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
               {onToggleFavorite && (
-                <DropdownMenuItem className="ar-menu-phone" onClick={() => void onToggleFavorite(thread.id, !thread.is_favorite)}>
+                <DropdownMenuItem onClick={() => void onToggleFavorite(thread.id, !thread.is_favorite)}>
                   <Star className="h-4 w-4 mr-2" />
                   {t(thread.is_favorite ? "conversations.removeFavorite" : "conversations.addFavorite")}
                 </DropdownMenuItem>
@@ -551,6 +665,36 @@ function ConversationDetailView({
                   {isClosed ? t("conversations.reopen") : t("conversations.close")}
                 </DropdownMenuItem>
               )}
+              {caseData && (supportCase.ownership ? (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger disabled={supportCase.busy === "assign"} data-testid="case-assign">
+                    <Users className="h-4 w-4 mr-2" />
+                    {t("inboxPage.case.assign")}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-56">
+                    <DropdownMenuRadioGroup
+                      aria-label={t("inboxPage.case.owner")}
+                      value={caseData.assignee ? String(caseData.assignee.wp_user_id) : NOBODY}
+                      onValueChange={(value) => {
+                        if (value === NOBODY) void supportCase.assign(null);
+                        else void supportCase.assign(Number(value), Number(value) === me);
+                      }}
+                    >
+                      <DropdownMenuRadioItem value={NOBODY}>{t("inboxPage.case.ownerNone")}</DropdownMenuRadioItem>
+                      {caseOwnerPeople(caseData, supportCase.assignees).map((person) => (
+                        <DropdownMenuRadioItem key={person.id} value={String(person.id)}>
+                          {person.id === me ? tf(t, "inboxPage.case.ownerYou", { name: person.name }) : person.name}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              ) : (
+                <DropdownMenuItem data-testid="case-assign" onClick={() => setAssignUpsell((open) => !open)}>
+                  <Users className="h-4 w-4 mr-2" />
+                  {t("inboxPage.case.assign")}
+                </DropdownMenuItem>
+              ))}
               {onGenerateTitle && (
                 <DropdownMenuItem onClick={() => void onGenerateTitle(thread.id)}>
                   <Sparkles className="h-4 w-4 mr-2" />
@@ -584,11 +728,12 @@ function ConversationDetailView({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
-                    onClick={() => {
-                      if (confirm(t("conversations.confirmDelete") || "Delete this conversation?")) {
-                        void onDeleteThread(thread.id);
-                      }
-                    }}
+                    onClick={() => setConfirm({
+                      title: t("conversations.deleteTitle"),
+                      description: t("conversations.confirmDelete"),
+                      confirmLabel: t("conversations.deleteConfirm"),
+                      run: () => onDeleteThread(thread.id),
+                    })}
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
                     {t("conversations.delete") || "Delete"}
@@ -597,62 +742,14 @@ function ConversationDetailView({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-          {onUpdateThread && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="ar-thread-resolve"
-              disabled={busy}
-              aria-busy={updating === threadUpdateKey(resolveUpdate) || undefined}
-              onClick={() => void onUpdateThread(thread.id, resolveUpdate)}
-            >
-              {busyIcon(resolveUpdate)}
-              {isClosed ? t("inboxPage.thread.reopen") : t("inboxPage.thread.resolve")}
-            </Button>
-          )}
-          {onUpdateThread && takeoverAction && (
-            <Button
-              size="sm"
-              variant={takeoverAction === "takeover" ? "default" : "secondary"}
-              className="ar-thread-primary"
-              disabled={busy}
-              aria-busy={updating === threadUpdateKey({ action: takeoverAction }) || undefined}
-              onClick={() => void onUpdateThread(thread.id, { action: takeoverAction })}
-            >
-              {busyIcon({ action: takeoverAction })}
-              {takeoverAction === "takeover" ? t("inboxPage.thread.takeover") : tf(t, "inboxPage.thread.resumeAI", { bot })}
-            </Button>
-          )}
         </div>
       </header>
 
       {error && <ErrorBanner message={error} />}
 
-      {inboxTools.state?.available && threadTools.data && !staleFrom && (
-        <ThreadTags tags={threadTools.data.tags} busy={threadTools.busy} onAdd={threadTools.addTag} onRemove={threadTools.removeTag} />
-      )}
-      {supportCase.data && !staleFrom && (
-        <CaseBar
-          data={supportCase.data}
-          ownership={supportCase.ownership}
-          assignees={supportCase.assignees}
-          busy={supportCase.busy}
-          onAssign={supportCase.assign}
-          onAddNote={supportCase.addNote}
-          conversationId={thread?.id}
-          onTeamChanged={supportCase.refresh}
-        />
-      )}
-      {threadTools.data?.csat && !staleFrom && <CsatLine csat={threadTools.data.csat} />}
-      {copilot.state?.available && copilot.state.summary && !staleFrom && (
-        <CopilotSummaryBlock
-          summary={copilot.state.summary}
-          busy={copilot.busy}
-          capReached={!!copilot.state.cap?.reached}
-          onWrite={copilot.writeSummary}
-          onSave={copilot.saveSummary}
-        />
-      )}
+      {assignUpsell && caseData && !supportCase.ownership && <div className="ar-thread-note"><CaseOwnershipUpsell /></div>}
+      {/* The conversation's tags, summary, answer and targets belong with the person: the details pane draws them. */}
+      {threadDetails && (detailsSlot ? createPortal(threadDetails, detailsSlot) : <div className="ar-thread-extras">{threadDetails}</div>)}
 
       {/* Messages area */}
       <div ref={scrollRef} className="ar-thread-scroll">
@@ -723,9 +820,25 @@ function ConversationDetailView({
         </div>
       </div>
 
-      {/* Composer (x-comp): a floating white card at the foot of the thread */}
-      <div className="ar-thread-foot">
-        {isClosed ? (
+      {/* Composer (x-comp): one box at the foot of the thread, for a reply or, with a case, a note for the team */}
+      <div className="ar-thread-foot" data-mode={noteMode ? "note" : "reply"}>
+        {caseData && (
+          <div className="ar-composer-modes">
+            <Segmented
+              size="sm"
+              aria-label={t("inboxPage.composer.mode")}
+              value={noteMode ? "note" : "reply"}
+              onValueChange={(value: ComposerMode) => setMode(value)}
+              options={[
+                { value: "reply", label: t("inboxPage.composer.modeReply") },
+                { value: "note", label: t("inboxPage.case.noteAdd") },
+              ]}
+            />
+          </div>
+        )}
+        {noteMode ? (
+          <CaseNoteForm value={note} onChange={setNote} busy={supportCase.busy} onSave={saveNote} />
+        ) : isClosed ? (
           <div className="ar-composer ar-composer-closed">
             <p>
               {t("inboxPage.composer.closed")}
@@ -752,17 +865,6 @@ function ConversationDetailView({
                 {tf(t, "inboxPage.composer.aiOwned", { bot })}
               </div>
             )}
-            {target && (
-              <div className="ar-composer-note ar-case-channel" role="status" data-testid="case-reply-channel" data-via={target.via}>
-                {target.via === "email" ? <Mail aria-hidden="true" /> : <MessageSquare aria-hidden="true" />}
-                <span>
-                  {target.via === "email"
-                    ? <>{tf(t, "inboxPage.case.replyEmail", { email: "" })}<b>{target.address}</b></>
-                    : t(target.canEmail ? "inboxPage.case.replyChat" : "inboxPage.case.replyChatNoMail")}
-                  {target.via === "email" && attachments.ready.length > 0 && <> {t("inboxPage.case.replyEmailFiles")}</>}
-                </span>
-              </div>
-            )}
             {left && target?.via !== "email" && (
               <div className="ar-composer-note ar-composer-note-left" role="note">
                 <span>
@@ -771,16 +873,10 @@ function ConversationDetailView({
                 </span>
               </div>
             )}
-            <CopilotBar
-              state={copilot.state}
-              busy={copilot.busy}
-              translating={copilot.translating}
-              canSuggest={hasVisitorMessage}
-              showUpsellAction={isAdmin}
-              onSuggest={() => void handleSuggest()}
-              onSummarise={() => void copilot.writeSummary()}
-              onUpsell={() => setCopilotUpsell((open) => !open)}
-            />
+            {target?.via === "email" && attachments.ready.length > 0 && (
+              <div className="ar-composer-note" role="note">{t("inboxPage.case.replyEmailFiles")}</div>
+            )}
+            {copilotBar("note")}
             {copilotUpsell && copilot.state && !copilot.state.available && <CopilotUpsell />}
             {suggestion && <SuggestionCard suggestion={suggestion} onUse={useSuggestion} onDiscard={() => setSuggestion(null)} />}
             {replyPreview && (
@@ -810,50 +906,70 @@ function ConversationDetailView({
               aria-busy={sending || undefined}
             />
             <div className="ar-composer-row">
-              {isAdmin && profiles.length > 0 && (
-                <SelectPill
-                  value={selectedProfileId}
-                  onValueChange={setChosenProfileId}
-                  aria-label={t("inboxPage.composer.replyAs")}
-                  className="ar-composer-as"
-                  options={[
-                    ...(ownProfile ? [] : [{ value: REPLY_AS_SELF, label: selfName ? tf(t, "inboxPage.composer.replyAsSelf", { name: selfName }) : t("inboxPage.composer.replyAsSelfUnsigned") }]),
-                    ...profiles.map((p) => ({
-                      value: String(p.id),
-                      label: p.name + (p.title ? ` · ${p.title}` : ""),
-                    })),
-                  ]}
-                />
-              )}
-              {target?.canEmail && (
-                <SelectPill
-                  value={target.via}
-                  onValueChange={(value) => setViaChoice(value as ReplyVia)}
-                  aria-label={t("inboxPage.case.via")}
-                  className="ar-composer-via"
-                  options={[
-                    { value: "chat", label: t("inboxPage.case.viaChat") },
-                    { value: "email", label: t("inboxPage.case.viaEmail") },
-                  ]}
-                />
-              )}
-              <span className="ar-composer-spacer" />
-              <span className="ar-composer-hint">{tf(t, "inboxPage.composer.hint", { keys: sendKeys })}</span>
-              {savedReplies.button}
-              <AttachmentPicker draft={attachments} disabled={sending} />
-              <button
-                type="button"
-                className="ar-composer-send"
-                onClick={() => void handleSend()}
-                disabled={(!reply.trim() && !attachments.ready.length) || attachments.blocked || sending}
-                aria-label={t("buttons.send") || "Send"}
-              >
-                {sending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}
-              </button>
+              {/* Left: where the reply goes (a choice when the case has a working address) and, with more than one name, who signs it. */}
+              <span className="ar-composer-meta">
+                {target && (target.canEmail ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className="ar-composer-where ar-composer-where-pick ark-focus"
+                        aria-label={`${t("inboxPage.case.via")}: ${target.via === "email" ? tf(t, "inboxPage.case.replyEmail", { email: target.address ?? "" }) : t("inboxPage.case.replyChat")}`}
+                        data-testid="case-reply-channel"
+                        data-via={target.via}
+                      >
+                        {target.via === "email" ? <Mail aria-hidden="true" /> : <MessageSquare aria-hidden="true" />}
+                        <span>
+                          {target.via === "email"
+                            ? <>{tf(t, "inboxPage.case.replyEmail", { email: "" })}<b>{target.address}</b></>
+                            : t("inboxPage.case.replyChat")}
+                        </span>
+                        <ChevronDown aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" side="top" className="w-64">
+                      <DropdownMenuRadioGroup aria-label={t("inboxPage.case.via")} value={target.via} onValueChange={(value) => setViaChoice(value as ReplyVia)}>
+                        <DropdownMenuRadioItem value="chat">{t("inboxPage.case.viaChat")}</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="email">{t("inboxPage.case.viaEmail")}</DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <span className="ar-composer-where" role="status" data-testid="case-reply-channel" data-via={target.via}>
+                    <MessageSquare aria-hidden="true" />
+                    <span>{t("inboxPage.case.replyChatNoMail")}</span>
+                  </span>
+                ))}
+                {isAdmin && replyAsOptions.length > 1 && (
+                  <SelectPill
+                    value={selectedProfileId}
+                    onValueChange={setChosenProfileId}
+                    aria-label={t("inboxPage.composer.replyAs")}
+                    className="ar-composer-as"
+                    options={replyAsOptions}
+                  />
+                )}
+              </span>
+              {/* Right: one group, so that in a narrow composer it drops under the line as a whole, still at the right edge. */}
+              <span className="ar-composer-tools">
+                {copilotBar("actions")}
+                {savedReplies.button}
+                <AttachmentPicker draft={attachments} disabled={sending} />
+                <button
+                  type="button"
+                  className="ar-composer-send"
+                  onClick={() => void handleSend()}
+                  disabled={(!reply.trim() && !attachments.ready.length) || attachments.blocked || sending}
+                  aria-label={t("buttons.send") || "Send"}
+                >
+                  {sending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}
+                </button>
+              </span>
             </div>
           </div>
         )}
       </div>
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={t} />
     </div>
   );
 }

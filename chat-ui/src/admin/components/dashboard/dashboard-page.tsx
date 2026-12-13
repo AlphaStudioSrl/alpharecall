@@ -378,7 +378,7 @@ export function buildDecisions({
 
   // 7. Google Calendar, only where the booking tool is on.
   if (calendar !== undefined) {
-    const openCalendar = { to: "assistente/carattere", intent: "google-calendar" } as const;
+    const openCalendar = { to: "integrazioni/integrazioni", intent: "google-calendar" } as const;
     // Not where AlphaRecall cannot connect a calendar yet (no Google OAuth
     // client): the button would only say it is not available.
     if (!calendar?.connected && calendar?.oauth_ready !== false) {
@@ -489,7 +489,7 @@ function useCalendarConnection(enabled: boolean): GoogleCalendarConnection | nul
 function DecisionList({ items, t, assistant }: { items: Decision[]; t: T; assistant: string }) {
   if (!items.length) {
     return (
-      <div className="ar-today-list" data-tour="dashboard-metric-tabs">
+      <div className="ar-today-list">
         <Empty
           className="ar-today-empty"
           icon={CheckCircle2}
@@ -501,7 +501,7 @@ function DecisionList({ items, t, assistant }: { items: Decision[]; t: T; assist
   }
   const highlight = items[0] && !items[0].setup ? items[0].key : null;
   return (
-    <ul className="ar-today-list" aria-label={t("today.listLabel")} data-tour="dashboard-metric-tabs">
+    <ul className="ar-today-list" aria-label={t("today.listLabel")}>
       {items.map((item) => {
         const on = item.key === highlight;
         const Icon = item.icon;
@@ -539,7 +539,7 @@ function WeekBox({ t, report, range, setRange }: {
   // The spoken total is the KPI's, not the sum of daily buckets.
   const total = m?.conversations ?? 0;
   return (
-    <section className="ar-today-week ark-on-fill" data-tour="dashboard-chart" aria-labelledby="ar-today-week-title">
+    <section className="ar-today-week ark-on-fill" aria-labelledby="ar-today-week-title">
       <div className="ar-today-week-head">
         <h2 id="ar-today-week-title">{range === "7" ? t("today.week") : t("today.month")}</h2>
         <Segmented
@@ -598,7 +598,7 @@ function UsageLine({ t, data }: { t: T; data: DashboardData }) {
   const planKey = `plans.${plan}`;
   const planLabel = plan ? (t(planKey) === planKey ? plan : t(planKey)) : "";
   return (
-    <div className="ar-today-usage" data-tour="dashboard-usage">
+    <div className="ar-today-usage">
       <div className="ar-today-usage-row">
         <span>{interpolate(t("today.usage"), { used: plain(used), limit: plain(limit) })}</span>
         <NavLink to="impostazioni/piano" className="ar-today-usage-link">
@@ -657,7 +657,7 @@ export function useFeed(t: T, data: DashboardData, assistant: string, now: numbe
 function RecentActivity({ t, data, assistant, now, collections }: { t: T; data: DashboardData; assistant: string; now: number; collections: ConversionCollection[] }) {
   const items = useFeed(t, data, assistant, now, collections);
   return (
-    <section className="ar-today-recent" data-tour="dashboard-recent" aria-labelledby="ar-today-recent-title">
+    <section className="ar-today-recent" aria-labelledby="ar-today-recent-title">
       <h2 id="ar-today-recent-title" className="ark-section-title">{t("today.recent")}</h2>
       {items.length ? <Feed items={items} /> : <p className="ar-today-quiet">{t("today.recentEmpty")}</p>}
     </section>

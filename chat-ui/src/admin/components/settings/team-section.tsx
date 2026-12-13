@@ -260,7 +260,7 @@ export function TeamSection() {
         title={t("nav.leaves.impostazioni.team")}
         subtitle={subtitle}
         actions={canInvite ? (
-          <Button onClick={() => setInviteOpen(true)} data-tour="settings-team-invite">
+          <Button onClick={() => setInviteOpen(true)}>
             <Plus className="size-4" />
             {t("team.page.invite")}
           </Button>

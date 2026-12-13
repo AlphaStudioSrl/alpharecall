@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
+import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
 import { googleCalendarErrorCopy, useGoogleCalendarConnect } from "./use-google-calendar-connect";
 
 export type GoogleCalendarConnection = {
@@ -129,7 +130,7 @@ export function GoogleCalendarSetup({ locale, connection, loading, onChange }: P
       onChange(updated);
       toast.success(en ? "Google Calendar settings saved." : "Impostazioni Google Calendar salvate.");
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : (en ? "Could not save settings." : "Impossibile salvare le impostazioni."));
+      toast.error(errorText(cause, en ? "Could not save settings." : "Non siamo riusciti a salvare. Riprova."));
     } finally {
       setBusy(null);
     }
@@ -154,16 +155,26 @@ export function GoogleCalendarSetup({ locale, connection, loading, onChange }: P
     setBusy("sync");
     try {
       await apiFetch("/integrations/google-calendar/sync", { method: "POST" });
-      toast.success(en ? "Calendar reconciliation queued." : "Riconciliazione calendario accodata.");
+      toast.success(en ? "Calendar reconciliation queued." : "Aggiornamento del calendario avviato.");
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : (en ? "Could not queue sync." : "Impossibile accodare la sincronizzazione."));
+      toast.error(errorText(cause, en ? "Could not queue sync." : "Non siamo riusciti ad aggiornare il calendario. Riprova."));
     } finally {
       setBusy(null);
     }
   };
 
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const confirmT = (key: string) => (key === "common.cancel" ? (en ? "Cancel" : "Annulla") : "");
+  const askDisconnect = () => setConfirm({
+    title: en ? "Disconnect Google Calendar?" : "Scollegare Google Calendar?",
+    description: en
+      ? "The assistant stops reading free times and adding appointments to your calendar. The events already on Google are kept."
+      : "L'assistente smette di leggere gli orari liberi e di aggiungere appuntamenti al calendario. Gli eventi già presenti su Google restano.",
+    confirmLabel: en ? "Disconnect" : "Scollega",
+    run: disconnect,
+  });
+
   const disconnect = async () => {
-    if (!window.confirm(en ? "Disconnect Google Calendar? Existing Google events will be kept." : "Scollegare Google Calendar? Gli eventi Google esistenti verranno mantenuti.")) return;
     setBusy("disconnect");
     try {
       await apiFetch("/integrations/google-calendar", { method: "DELETE" });
@@ -171,7 +182,7 @@ export function GoogleCalendarSetup({ locale, connection, loading, onChange }: P
       setCalendars([]);
       toast.success(en ? "Google Calendar disconnected." : "Google Calendar scollegato.");
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : (en ? "Disconnect failed." : "Disconnessione non riuscita."));
+      toast.error(errorText(cause, en ? "Disconnect failed." : "Disconnessione non riuscita."));
     } finally {
       setBusy(null);
     }
@@ -184,7 +195,7 @@ export function GoogleCalendarSetup({ locale, connection, loading, onChange }: P
       <section className="space-y-4 rounded-xl border p-4" aria-labelledby="google-calendar-connect-title">
         <div>
           <h4 id="google-calendar-connect-title" className="text-sm font-semibold">{en ? "Connect Google Calendar securely" : "Collega Google Calendar in modo sicuro"}</h4>
-          <p className="text-xs text-muted-foreground">{en ? "OAuth grants only calendar events, writable-calendar discovery, and free/busy access. AlphaRecall never receives your Google password." : "OAuth concede solo eventi, elenco dei calendari scrivibili e disponibilità. AlphaRecall non riceve mai la password Google."}</p>
+          <p className="text-xs text-muted-foreground">{en ? "OAuth grants only calendar events, writable-calendar discovery, and free/busy access. AlphaRecall never receives your Google password." : "AlphaRecall vede solo gli orari liberi e aggiunge gli appuntamenti. Non riceve la tua password Google."}</p>
         </div>
         <p className="text-xs text-muted-foreground">{en ? "After you allow access, your main calendar is used right away, with bookable hours Monday to Friday 9:00 to 18:00. You can change everything later." : "Dopo che autorizzi l'accesso, AlphaRecall usa subito il tuo calendario principale con orari prenotabili dal lunedì al venerdì, 9:00-18:00. Puoi cambiare tutto dopo."}</p>
         <Button className="min-h-11 w-full sm:w-auto" onClick={connect} disabled={busy !== null || connecting}>
@@ -217,7 +228,7 @@ export function GoogleCalendarSetup({ locale, connection, loading, onChange }: P
           ) : null}
         </div>
       ) : connection.status === "enabled" ? (
-        <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm" role="status">
+        <p className="text-sm text-muted-foreground" role="status">
           {en
             ? `Connected. Appointments booked in chat go to "${connection.calendar_name}" (${connection.calendar_timezone}) and visitors only see times that are free.`
             : `Collegato. Gli appuntamenti presi in chat finiscono in "${connection.calendar_name}" (${connection.calendar_timezone}) e i visitatori vedono solo gli orari liberi.`}
@@ -231,7 +242,7 @@ export function GoogleCalendarSetup({ locale, connection, loading, onChange }: P
         {metadataError ? <p className="text-xs text-destructive" role="alert">{en ? "Could not load writable calendars. Reconnect and retry." : "Impossibile caricare i calendari scrivibili. Ricollega e riprova."}</p> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="google-calendar-id">{en ? "Writable calendar" : "Calendario scrivibile"}</Label>
+            <Label htmlFor="google-calendar-id">{en ? "Writable calendar" : "Calendario"}</Label>
             <select id="google-calendar-id" className={selectClass} value={draft.calendar_id} onChange={(event) => setDraft({ ...draft, calendar_id: event.target.value })}>
               <option value="">{en ? "Select a calendar" : "Seleziona un calendario"}</option>
               {calendars.map((calendar) => <option key={calendar.id} value={calendar.id}>{calendar.name}{calendar.primary ? (en ? " (primary)" : " (principale)") : ""}</option>)}
@@ -291,12 +302,12 @@ export function GoogleCalendarSetup({ locale, connection, loading, onChange }: P
       </section>
 
       <section className="space-y-2 rounded-xl border p-4" aria-labelledby="google-calendar-sync-title">
-        <LabelWithHelp help={en ? "Remote changes apply only to events created and linked by this connector." : "Le modifiche remote si applicano solo agli eventi creati e collegati da questo connettore."} label={en ? "Availability and synchronization" : "Disponibilità e sincronizzazione"}>
+        <LabelWithHelp help={en ? "Remote changes apply only to events created and linked by this connector." : "Vale solo per gli appuntamenti creati da AlphaRecall."} label={en ? "Availability and synchronization" : "Disponibilità e sincronizzazione"}>
           <h4 id="google-calendar-sync-title" className="text-sm font-semibold">{en ? "Availability and synchronization" : "Disponibilità e sincronizzazione"}</h4>
         </LabelWithHelp>
         {([
-          ["conflict_checks", en ? "Reject busy times" : "Rifiuta orari occupati"],
-          ["inbound_enabled", en ? "Reconcile Google changes" : "Riconcilia modifiche Google"],
+          ["conflict_checks", en ? "Reject busy times" : "Non proporre orari già occupati"],
+          ["inbound_enabled", en ? "Reconcile Google changes" : "Segui le modifiche fatte su Google"],
           ["invite_attendee", en ? "Invite the visitor email" : "Invita l'email del visitatore"],
           ["create_google_meet", en ? "Create a unique Google Meet" : "Crea un Google Meet univoco"],
           ["enabled", en ? "Calendar sync enabled" : "Sincronizzazione calendario attiva"],
@@ -317,11 +328,12 @@ export function GoogleCalendarSetup({ locale, connection, loading, onChange }: P
       </section>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <Button className="min-h-11" onClick={save} disabled={busy !== null || !draft.calendar_id || !draft.event_title.trim() || hoursInvalid}>{busy === "save" ? (en ? "Saving..." : "Salvataggio...") : (en ? "Save settings" : "Salva impostazioni")}</Button>
-        <Button className="min-h-11" variant="outline" onClick={test} disabled={busy !== null || connection.status !== "enabled"}>{busy === "test" ? (en ? "Testing..." : "Test...") : (en ? "Test connection" : "Test connessione")}</Button>
+        <Button className="min-h-11" onClick={save} disabled={busy !== null || !draft.calendar_id || !draft.event_title.trim() || hoursInvalid}>{busy === "save" ? (en ? "Saving..." : "Salvataggio...") : (en ? "Save settings" : "Salva")}</Button>
+        <Button className="min-h-11" variant="outline" onClick={test} disabled={busy !== null || connection.status !== "enabled"}>{busy === "test" ? (en ? "Testing..." : "Test...") : (en ? "Test connection" : "Prova il collegamento")}</Button>
         <Button className="min-h-11" variant="outline" onClick={sync} disabled={busy !== null || connection.status !== "enabled"}>{busy === "sync" ? (en ? "Queuing..." : "Accodamento...") : (en ? "Sync now" : "Sincronizza ora")}</Button>
-        <Button className="min-h-11" variant="destructive" onClick={disconnect} disabled={busy !== null}>{busy === "disconnect" ? (en ? "Disconnecting..." : "Disconnessione...") : (en ? "Disconnect" : "Scollega")}</Button>
+        <Button className="min-h-11" variant="destructive" onClick={askDisconnect} disabled={busy !== null}>{busy === "disconnect" ? (en ? "Disconnecting..." : "Disconnessione...") : (en ? "Disconnect" : "Scollega")}</Button>
       </div>
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={confirmT} />
     </div>
   );
 }

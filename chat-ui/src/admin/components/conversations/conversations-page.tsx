@@ -16,6 +16,7 @@ import { VisitorContext } from "./visitor-context";
 import { VisitorList } from "./visitor-list";
 import { InboxToolsManager } from "./inbox-tools";
 import { anonymousVisitorLabel, syncParam, visitorName } from "./inbox-format";
+import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
 import "./inbox.css";
 
 /**
@@ -32,7 +33,7 @@ export function ConversationsPage({ view }: { view?: "conversations" | "visitors
  * pane shows at a time (list, then thread, then details).
  */
 function InboxPanes() {
-  const { t, licenseTier } = useApp();
+  const { t, licenseTier, isAdmin } = useApp();
   // A notification or a link clicked while the inbox is open selects the
   // thread in place: remounting would refetch the list and everything around it.
   const { params, visit } = useLiveParams();
@@ -60,6 +61,8 @@ function InboxPanes() {
   }, []);
   const { profiles: operators } = useSupportProfiles();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // The details pane's slot for what the open thread knows (tags, summary, satisfaction): see ConversationDetail.detailsSlot.
+  const [detailsSlot, setDetailsSlot] = useState<HTMLElement | null>(null);
   const {
     threads,
     allThreads,
@@ -221,15 +224,18 @@ function InboxPanes() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visit]);
 
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const handleBlacklistVisitor = useCallback(
     (threadId: number, visitorId: string) => {
-      if (confirm(t("conversations.confirmBlacklist"))) {
-        void blacklist({ visitor_id: visitorId, thread_id: threadId, reason: t("common.blockedFromAdmin") }).then(() => {
+      setConfirm({
+        title: t("conversations.blockTitle"),
+        description: t("conversations.confirmBlacklist"),
+        confirmLabel: t("conversations.blockConfirm"),
+        // A failure is reported by the hook: the dialog only closes.
+        run: () => blacklist({ visitor_id: visitorId, thread_id: threadId, reason: t("common.blockedFromAdmin") }).then(() => {
           toast.warning(t("toast.visitorBlocked"));
-        }).catch(() => {
-          // error handled by hook
-        });
-      }
+        }).catch(() => undefined),
+      });
     },
     [blacklist, t]
   );
@@ -258,7 +264,6 @@ function InboxPanes() {
         aria-label={t("inboxPage.list.title")}
         // Anchors appear once the list is loaded: the tour manager waits
         // for them, so the highlight is measured on the final layout.
-        data-tour={loading ? undefined : "conversations-list"}
       >
         <ConversationList
           threads={threads}
@@ -302,7 +307,6 @@ function InboxPanes() {
         grow
         className={cn("ar-inbox-thread", !selectedThread && "ar-inbox-thread-idle")}
         aria-label={selectedThread ? visitorName(selectedThread, t) : t("inboxPage.thread.selectTitle")}
-        data-tour={loading ? undefined : "conversations-detail"}
       >
         <ConversationDetail
           key={selectedThreadId}
@@ -318,12 +322,14 @@ function InboxPanes() {
           onSendReply={sendReply}
           onUpdateThread={updateThread}
           updating={selectedThreadId === null ? null : updating[selectedThreadId] ?? null}
-          onDeleteThread={deleteThread}
+          // Owner 2026-12-13: only administrators delete a conversation (the route refuses the support role).
+          onDeleteThread={isAdmin ? deleteThread : undefined}
           onGenerateTitle={generateTitle}
           onToggleFavorite={toggleFavorite}
           onBlacklistVisitor={handleBlacklistVisitor}
           onBack={closeThread}
           onShowDetails={toggleDetails}
+          detailsSlot={detailsSlot}
         />
       </Panel>
       <InboxToolsManager />
@@ -334,9 +340,11 @@ function InboxPanes() {
             messages={loadingMessages ? NO_MESSAGES : messages}
             onBlacklistVisitor={handleBlacklistVisitor}
             onClose={closeDetails}
+            slotRef={setDetailsSlot}
           />
         </Panel>
       )}
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={t} />
     </div>
   );
 }

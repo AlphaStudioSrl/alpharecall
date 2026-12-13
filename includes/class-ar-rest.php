@@ -121,12 +121,6 @@ class AlphaRecall_Rest
             "callback" => [$this, "top_questions"],
         ]);
 
-        register_rest_route("alpharecall/v1", "/pages", [
-            "methods" => "GET",
-            "permission_callback" => [$this, "require_admin"],
-            "callback" => [$this, "list_pages"],
-        ]);
-
         register_rest_route("alpharecall/v1", "/ingestion", [
             "methods" => "POST",
             "permission_callback" => [$this, "require_admin"],
@@ -282,7 +276,7 @@ class AlphaRecall_Rest
             "methods" => "POST", "permission_callback" => [$this, "verify_woocommerce_tool_request"], "callback" => [$this, "woocommerce_shipping_quote"],
         ]);
 
-        // Calendly and Zendesk (Impostazioni > Avanzate): a thin proxy, administrators only.
+        // Calendly and Zendesk (Integrazioni e canali): a thin proxy, administrators only.
         register_rest_route("alpharecall/v1", "/integrations/calendly", [
             ["methods" => "GET", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "get_calendly_integration"]],
             ["methods" => "PUT", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "update_calendly_integration"]],
@@ -309,7 +303,7 @@ class AlphaRecall_Rest
             "methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "test_zendesk_integration"],
         ]);
 
-        // Staff alerts on Telegram and Slack (Impostazioni > Notifiche).
+        // Staff alerts on Telegram and Slack (Integrazioni e canali).
         register_rest_route("alpharecall/v1", "/staff-alerts", [
             "methods" => "GET", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "get_staff_alerts"],
         ]);
@@ -497,24 +491,6 @@ class AlphaRecall_Rest
             ],
         ]);
 
-        register_rest_route("alpharecall/v1", "/ip-rules", [
-            "methods" => "GET",
-            "permission_callback" => [$this, "require_admin"],
-            "callback" => [$this, "list_ip_rules"],
-        ]);
-
-        register_rest_route("alpharecall/v1", "/ip-rules", [
-            "methods" => "POST",
-            "permission_callback" => [$this, "require_admin"],
-            "callback" => [$this, "create_ip_rule"],
-        ]);
-
-        register_rest_route("alpharecall/v1", "/ip-rules/(?P<id>\\d+)", [
-            "methods" => "DELETE",
-            "permission_callback" => [$this, "require_admin"],
-            "callback" => [$this, "delete_ip_rule"],
-        ]);
-
         register_rest_route("alpharecall/v1", "/conversations", [
             "methods" => "GET",
             "permission_callback" => [$this, "require_support"],
@@ -544,7 +520,7 @@ class AlphaRecall_Rest
         if (class_exists("AlphaRecall_Rest_Quality")) {
             AlphaRecall_Rest_Quality::register($this);
         }
-        // Zapier (0.7.0, Impostazioni > Avanzate): its routes live in class-ar-rest-zapier.php.
+        // Zapier (0.7.0, Integrazioni e canali): its routes live in class-ar-rest-zapier.php.
         if (class_exists("AlphaRecall_Rest_Zapier")) {
             AlphaRecall_Rest_Zapier::register($this);
         }
@@ -639,19 +615,19 @@ class AlphaRecall_Rest
         // support role must not be able to export or erase visitor personal data.
         register_rest_route("alpharecall/v1", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/export", [
             "methods" => "GET",
-            "permission_callback" => [$this, "require_admin"],
+            "permission_callback" => [$this, "require_wp_admin"],
             "callback" => [$this, "gdpr_export_visitor"],
         ]);
 
         register_rest_route("alpharecall/v1", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/erase", [
             "methods" => "POST",
-            "permission_callback" => [$this, "require_admin"],
+            "permission_callback" => [$this, "require_wp_admin"],
             "callback" => [$this, "gdpr_erase_visitor"],
         ]);
 
         register_rest_route("alpharecall/v1", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/rectify", [
             "methods" => "PATCH",
-            "permission_callback" => [$this, "require_admin"],
+            "permission_callback" => [$this, "require_wp_admin"],
             "callback" => [$this, "gdpr_rectify_visitor"],
         ]);
 
@@ -680,7 +656,8 @@ class AlphaRecall_Rest
 
         register_rest_route("alpharecall/v1", "/chat-threads/(?P<id>\\d+)", [
             "methods" => "DELETE",
-            "permission_callback" => [$this, "require_support"],
+            // Owner 2026-12-13: only administrators delete a conversation, as for requests and contacts.
+            "permission_callback" => [$this, "require_admin"],
             "callback" => [$this, "delete_chat_thread"],
         ]);
 
@@ -848,12 +825,6 @@ class AlphaRecall_Rest
             "methods" => "POST",
             "permission_callback" => [$this, "verify_public_request"],
             "callback" => [$this, "log_public_analytics"],
-        ]);
-
-        register_rest_route("alpharecall/v1", "/invoke", [
-            "methods" => "POST",
-            "permission_callback" => [$this, "require_admin"],
-            "callback" => [$this, "invoke"],
         ]);
 
         register_rest_route("alpharecall/v1", "/quota", [
@@ -1081,16 +1052,6 @@ class AlphaRecall_Rest
             "callback" => [$this, "close_support_thread"],
         ]);
 
-        // Events management
-        register_rest_route("alpharecall/v1", "/events", [
-            ["methods" => "GET", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "list_events"]],
-            ["methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "create_event"]],
-        ]);
-        register_rest_route("alpharecall/v1", "/events/(?P<id>\\d+)", [
-            ["methods" => "PUT", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "update_event"]],
-            ["methods" => "DELETE", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "delete_event"]],
-        ]);
-
         // WooCommerce coupon validation (called by backend coupon_check tool, rate-limited)
         register_rest_route("alpharecall/v1", "/wc/validate-coupon", [
             "methods" => "GET", "permission_callback" => [$this, "verify_coupon_request"], "callback" => [$this, "wc_validate_coupon"],
@@ -1131,10 +1092,6 @@ class AlphaRecall_Rest
             "methods" => "DELETE", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "delete_all_feedback"],
         ]);
 
-        // Event Registrations
-        register_rest_route("alpharecall/v1", "/events/(?P<event_id>\\d+)/registrations", [
-            "methods" => "GET", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "list_event_registrations"],
-        ]);
     }
 
     public function require_wp_admin(): bool
@@ -1601,37 +1558,6 @@ class AlphaRecall_Rest
         return new WP_REST_Response($result);
     }
 
-    public function list_pages(WP_REST_Request $request): WP_REST_Response
-    {
-        $page = max(1, (int) $request->get_param("page"));
-        $per_page = (int) $request->get_param("per_page");
-        $per_page = $per_page > 0 ? min(50, $per_page) : 20;
-        $search = sanitize_text_field((string) ($request->get_param("search") ?? ""));
-        $query = new WP_Query([
-            "post_type" => "page",
-            "post_status" => "publish",
-            "posts_per_page" => $per_page,
-            "paged" => $page,
-            "s" => $search,
-            "orderby" => "menu_order",
-            "order" => "ASC",
-        ]);
-        $items = array_map(function ($post) {
-            return [
-                "id" => $post->ID,
-                "title" => $post->post_title,
-                "url" => get_permalink($post->ID),
-            ];
-        }, $query->posts);
-        return new WP_REST_Response([
-            "items" => $items,
-            "page" => $page,
-            "per_page" => $per_page,
-            "total" => (int) $query->found_posts,
-            "total_pages" => (int) $query->max_num_pages,
-        ]);
-    }
-
     /**
      * The dashboard's REST routes, for the admin-ajax fallback (ajax_admin(),
      * used where /wp-json is blocked): method, route pattern, callback and
@@ -1649,7 +1575,6 @@ class AlphaRecall_Rest
         ["GET", "/knowledge-gaps", "knowledge_gaps", "require_admin"],
         ["POST", "/knowledge-gaps/status", "update_knowledge_gaps", "require_admin"],
         ["GET", "/top-questions", "top_questions", "require_admin"],
-        ["GET", "/pages", "list_pages", "require_admin"],
         ["POST", "/ingestion", "run_ingestion", "require_admin"],
         ["GET", "/ingestion", "list_ingestions", "require_admin"],
         ["GET", "/documents", "list_documents", "require_admin"],
@@ -1722,9 +1647,6 @@ class AlphaRecall_Rest
         ["POST", "/team/members", "team_add_member", "require_wp_admin"],
         ["PATCH", "/team/members/(?P<id>\\d+)", "team_update_member", "require_wp_admin"],
         ["DELETE", "/team/members/(?P<id>\\d+)", "team_delete_member", "require_wp_admin"],
-        ["GET", "/ip-rules", "list_ip_rules", "require_admin"],
-        ["POST", "/ip-rules", "create_ip_rule", "require_admin"],
-        ["DELETE", "/ip-rules/(?P<id>\\d+)", "delete_ip_rule", "require_admin"],
         ["GET", "/conversations", "list_conversations", "require_support"],
         ["GET", "/chat-threads", "list_chat_threads", "require_support"],
         ["GET", "/chat-threads/counts", "chat_thread_counts", "require_support"],
@@ -1742,14 +1664,14 @@ class AlphaRecall_Rest
         ["POST", "/chat-threads/(?P<id>\\d+)/read", "read_chat_thread", "require_support"],
         ["POST", "/chat-threads/(?P<id>\\d+)/messages", "create_chat_thread_message", "require_support"],
         ["POST", "/chat-threads/(?P<id>\\d+)/generate-title", "generate_chat_thread_title", "require_support"],
-        ["GET", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/export", "gdpr_export_visitor", "require_admin"],
-        ["POST", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/erase", "gdpr_erase_visitor", "require_admin"],
-        ["PATCH", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/rectify", "gdpr_rectify_visitor", "require_admin"],
+        ["GET", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/export", "gdpr_export_visitor", "require_wp_admin"],
+        ["POST", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/erase", "gdpr_erase_visitor", "require_wp_admin"],
+        ["PATCH", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/rectify", "gdpr_rectify_visitor", "require_wp_admin"],
         ["GET", "/gdpr/visitors/by-id/(?P<id>\\d+)/export", "gdpr_export_visitor_by_id", "require_wp_admin"],
         ["POST", "/gdpr/visitors/by-id/(?P<id>\\d+)/erase", "gdpr_erase_visitor_by_id", "require_wp_admin"],
         ["PATCH", "/gdpr/visitors/by-id/(?P<id>\\d+)/rectify", "gdpr_rectify_visitor_by_id", "require_wp_admin"],
         ["PATCH", "/chat-threads/(?P<id>\\d+)", "update_chat_thread", "require_support"],
-        ["DELETE", "/chat-threads/(?P<id>\\d+)", "delete_chat_thread", "require_support"],
+        ["DELETE", "/chat-threads/(?P<id>\\d+)", "delete_chat_thread", "require_admin"],
         ["GET", "/chat-threads/(?P<id>\\d+)/orders", "get_conversation_orders", "require_support"],
         ["GET", "/chat-threads/(?P<id>\\d+)/copilot", "get_copilot", "require_support"],
         ["POST", "/chat-threads/(?P<id>\\d+)/copilot/suggest", "copilot_suggest", "require_support"],
@@ -1784,7 +1706,6 @@ class AlphaRecall_Rest
         ["POST", "/product-sync", "trigger_product_sync", "require_admin"],
         ["GET", "/product-sync-status", "get_product_sync_status", "require_admin"],
         ["POST", "/upgrade-request", "upgrade_request", "require_admin"],
-        ["POST", "/invoke", "invoke", "require_admin"],
         ["GET", "/quota", "quota", "require_admin"],
         ["POST", "/billing/checkout-status", "billing_checkout_status", "require_admin"],
         ["POST", "/billing/checkout", "billing_checkout", "require_admin"],
@@ -1813,10 +1734,6 @@ class AlphaRecall_Rest
         ["GET", "/support-chat/threads/(?P<id>\\d+)/messages", "list_support_thread_messages", "require_support"],
         ["GET", "/support-chat/state", "support_chat_state", "require_support"],
         ["POST", "/support-chat/threads/(?P<id>\\d+)/close", "close_support_thread", "require_support"],
-        ["GET", "/events", "list_events", "require_admin"],
-        ["POST", "/events", "create_event", "require_admin"],
-        ["PUT", "/events/(?P<id>\\d+)", "update_event", "require_admin"],
-        ["DELETE", "/events/(?P<id>\\d+)", "delete_event", "require_admin"],
         ["GET", "/contact-submissions", "list_contact_submissions", "require_support"],
         ["PATCH", "/contact-submissions/(?P<id>\\d+)", "update_contact_submission", "require_support"],
         ["DELETE", "/contact-submissions/(?P<id>\\d+)", "delete_contact_submission", "require_admin"],
@@ -1827,7 +1744,6 @@ class AlphaRecall_Rest
         ["PATCH", "/feedback/(?P<id>\\d+)", "update_feedback", "require_support"],
         ["DELETE", "/feedback/(?P<id>\\d+)", "delete_feedback", "require_admin"],
         ["DELETE", "/feedback", "delete_all_feedback", "require_admin"],
-        ["GET", "/events/(?P<event_id>\\d+)/registrations", "list_event_registrations", "require_admin"],
     ];
 
     /**
@@ -2054,6 +1970,13 @@ class AlphaRecall_Rest
         return new WP_REST_Response($result);
     }
 
+    /**
+     * Marks the reasons this route gives itself, in Italian, for the owner to read.
+     * The dashboard shows a refusal's text only with this code: the API's own
+     * messages (English, naming internals) come back through the same field.
+     */
+    public const PDF_REFUSED = "pdf_refused";
+
     public function upload_knowledge_pdf(WP_REST_Request $request): WP_REST_Response
     {
         $options = AlphaRecall_Settings::get_options();
@@ -2064,26 +1987,26 @@ class AlphaRecall_Rest
         $files = $request->get_file_params();
         $file = $files["file"] ?? null;
         if (!$file || !isset($file["tmp_name"]) || empty($file["tmp_name"])) {
-            return new WP_REST_Response(["error" => "Non hai selezionato nessun PDF."], 400);
+            return new WP_REST_Response(["error" => "Non hai selezionato nessun PDF.", "code" => self::PDF_REFUSED], 400);
         }
         if ($file["error"] !== UPLOAD_ERR_OK) {
-            return new WP_REST_Response(["error" => "Il caricamento del file non è riuscito. Riprova."], 400);
+            return new WP_REST_Response(["error" => "Il caricamento del file non è riuscito. Riprova.", "code" => self::PDF_REFUSED], 400);
         }
         $filename = sanitize_file_name($file["name"] ?? "documento.pdf");
         $tmp_path = $file["tmp_name"];
         $size = (int) ($file["size"] ?? filesize($tmp_path));
         if ($size <= 0) {
-            return new WP_REST_Response(["error" => "Questo PDF è vuoto."], 400);
+            return new WP_REST_Response(["error" => "Questo PDF è vuoto.", "code" => self::PDF_REFUSED], 400);
         }
         if ($size > 50 * MB_IN_BYTES) {
-            return new WP_REST_Response(["error" => "Il PDF è troppo grande: il limite è 50 MB."], 413);
+            return new WP_REST_Response(["error" => "Il PDF è troppo grande: il limite è 50 MB.", "code" => self::PDF_REFUSED], 413);
         }
         if (strtolower((string) pathinfo($filename, PATHINFO_EXTENSION)) !== "pdf") {
-            return new WP_REST_Response(["error" => "Puoi caricare solo file .pdf."], 415);
+            return new WP_REST_Response(["error" => "Puoi caricare solo file .pdf.", "code" => self::PDF_REFUSED], 415);
         }
         $magic = file_get_contents($tmp_path, false, null, 0, 5);
         if ($magic !== "%PDF-") {
-            return new WP_REST_Response(["error" => "Questo file non sembra un PDF valido."], 415);
+            return new WP_REST_Response(["error" => "Questo file non sembra un PDF valido.", "code" => self::PDF_REFUSED], 415);
         }
         $client = AlphaRecall_Client::get_instance();
         $result = $client->upload_knowledge_pdf($tenant_id, $tmp_path, $filename);
@@ -2346,8 +2269,9 @@ class AlphaRecall_Rest
         $tenant_id = $this->integration_tenant_id();
         if (!$tenant_id) return new WP_REST_Response(["error" => "Website not configured."], 400);
         // Built here, never taken from the browser: after consent Google's
-        // callback sends the owner back to Richieste > Agenda on this site.
-        $return_url = admin_url("admin.php?page=alpharecall-conversions&view=agenda");
+        // callback sends the owner back to Integrazioni e canali on this site,
+        // where the Google Calendar row reads the outcome and opens its dialog.
+        $return_url = admin_url("admin.php?page=alpharecall-integrations&view=integrazioni");
         return $this->integration_response(AlphaRecall_Client::get_instance()->start_google_calendar_oauth($tenant_id, $return_url));
     }
 
@@ -2500,7 +2424,7 @@ class AlphaRecall_Rest
     }
 
     /**
-     * Calendly and Zendesk (Impostazioni > Avanzate): a thin proxy to the
+     * Calendly and Zendesk (Integrazioni e canali): a thin proxy to the
      * tenant's /integrations/<slug> endpoints. A token or a client secret goes
      * to the API once, which keeps it encrypted; WordPress never stores it and
      * the API never sends it back. Only the fields the screen has are forwarded.
@@ -3238,7 +3162,10 @@ class AlphaRecall_Rest
 
     public function list_wp_users(): WP_REST_Response
     {
+        // Asked of the database: a shop's customers are thousands of users this list never shows,
+        // and each one cost a capability lookup below.
         $users = get_users([
+            "capability__in" => ["manage_options", "alpharecall_support"],
             "orderby" => "display_name",
             "order" => "ASC",
             "fields" => ["ID", "display_name", "user_email"],
@@ -3332,53 +3259,6 @@ class AlphaRecall_Rest
         }
 
         return new WP_REST_Response(["ok" => true, "profile_id" => $profile_id, "wp_user_id" => $wp_user_id]);
-    }
-
-    public function list_ip_rules(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->list_ip_rules($tenant_id);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
-    public function create_ip_rule(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $payload = self::json_body($request);
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->create_ip_rule($tenant_id, $payload);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
-    public function delete_ip_rule(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        $rule_id = (int) ($request["id"] ?? 0);
-        if (!$tenant_id || !$rule_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->delete_ip_rule($tenant_id, $rule_id);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
     }
 
     public function list_conversations(WP_REST_Request $request): WP_REST_Response
@@ -4270,7 +4150,12 @@ class AlphaRecall_Rest
     /** Messaggi > Conversazioni: close, reopen, mark read or delete many chats. */
     public function bulk_chat_threads(WP_REST_Request $request): WP_REST_Response
     {
-        return $this->bulk_forward("bulk_chat_threads", self::bulk_body($request, ["action", "ids", "filter", ...self::BULK_PAGING_KEYS]));
+        $payload = self::bulk_body($request, ["action", "ids", "filter", ...self::BULK_PAGING_KEYS]);
+        // The route is the support team's (close, reopen, read ...); deleting is the administrators', as for one conversation.
+        if (($payload["action"] ?? "") === "delete" && !$this->require_admin()) {
+            return new WP_REST_Response(["error" => "Solo un amministratore può eliminare le conversazioni.", "code" => "rest_forbidden"], 403);
+        }
+        return $this->bulk_forward("bulk_chat_threads", $payload);
     }
 
     /** Messaggi > Contatti: ban (one reason for all) or unban many people. */
@@ -4538,77 +4423,6 @@ class AlphaRecall_Rest
         return new WP_REST_Response($result);
     }
 
-    public function list_events(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $params = [];
-        foreach (["limit", "offset", "status"] as $key) {
-            $val = AlphaRecall_Sanitize::json($request->get_param($key));
-            if ($val !== null) {
-                $params[$key] = $val;
-            }
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->list_events($tenant_id, $params);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
-    public function create_event(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $payload = self::json_body($request);
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->create_event($tenant_id, $payload);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
-    public function update_event(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        $event_id = (int) ($request["id"] ?? 0);
-        if (!$tenant_id || !$event_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $payload = self::json_body($request);
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->update_event($tenant_id, $event_id, $payload);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
-    public function delete_event(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        $event_id = (int) ($request["id"] ?? 0);
-        if (!$tenant_id || !$event_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->delete_event($tenant_id, $event_id);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
     public function list_contact_submissions(WP_REST_Request $request): WP_REST_Response
     {
         $options = AlphaRecall_Settings::get_options();
@@ -4705,29 +4519,6 @@ class AlphaRecall_Rest
         $payload = self::json_body($request);
         $client = AlphaRecall_Client::get_instance();
         $result = $client->update_feedback($tenant_id, $id, $payload);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
-    public function list_event_registrations(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        $event_id = (int) ($request["event_id"] ?? 0);
-        if (!$tenant_id || !$event_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $params = [];
-        foreach (["limit", "offset"] as $key) {
-            $val = AlphaRecall_Sanitize::json($request->get_param($key));
-            if ($val !== null) {
-                $params[$key] = $val;
-            }
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->list_event_registrations($tenant_id, $event_id, $params);
         if (is_wp_error($result)) {
             return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
         }
@@ -5121,24 +4912,6 @@ class AlphaRecall_Rest
             "data" => $data,
         ]);
         return new WP_REST_Response(["status" => "queued"]);
-    }
-
-    public function invoke(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $payload = self::json_body($request);
-        $client = AlphaRecall_Client::get_instance();
-        self::allow_chat_wait();
-        $result = $client->invoke_workflow($tenant_id, $payload);
-        if (is_wp_error($result)) {
-            $timeout_response = self::chat_timeout_response($result, (string) ((($options["tenant_settings"] ?? [])["response_language"] ?? "it")));
-            return $timeout_response ?: $this->api_error_response($result);
-        }
-        return new WP_REST_Response($result);
     }
 
     public function quota(WP_REST_Request $request): WP_REST_Response
@@ -6260,7 +6033,7 @@ class AlphaRecall_Rest
      * The address a rate limit counts: an IPv6 address by its /64, which one
      * subscriber usually holds whole and can rotate through freely.
      */
-    private static function rate_limit_address(string $ip): string
+    public static function rate_limit_address(string $ip): string
     {
         if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
             return $ip;

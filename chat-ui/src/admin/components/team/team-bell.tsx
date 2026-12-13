@@ -94,7 +94,7 @@ export function TeamAlertRows({ onOpen }: { onOpen: () => void }) {
                 {!seen && <span className="size-1.5 rounded-full bg-primary shrink-0" />}
               </div>
               <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{alertText(alert, t)}</p>
-              {alert.unassigned && <p className="text-[10px] text-muted-foreground mt-0.5">{t("teamScale.bell.unassigned")}</p>}
+              {alert.unassigned && <p className="text-[length:var(--ar-fs-2xs)] text-muted-foreground mt-0.5">{t("teamScale.bell.unassigned")}</p>}
             </div>
           </button>
         );

@@ -219,7 +219,7 @@ function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant:
         key: "contacts",
         title: interpolate(t(change > 0 ? "stats.contactsUpTitle" : "stats.contactsDownTitle"), { pct: Math.abs(change), del: numberArticle(Math.abs(change), "del") }),
         text: interpolate(t("stats.contactsText"), { now: formatNumber(nowContacts), prev: formatNumber(prevContacts) }),
-        action: change < 0 ? { label: t("stats.reviewTools"), to: "assistente/carattere" } : undefined,
+        action: change < 0 ? { label: t("stats.reviewTools"), to: "assistente/strumenti" } : undefined,
       });
     }
 

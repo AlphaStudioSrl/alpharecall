@@ -1,8 +1,9 @@
 /**
  * "Primi passi" on Oggi: what a new owner does after the setup. Rows tick
  * from the real action (first-steps-model.ts says which and when); each has
- * one button and its "why" behind the "?". The rows come in three groups and
- * only one is open at a time: the others are a title and a count.
+ * one button and its "why" behind the "?". The rows come in three groups, each
+ * opened and closed on its own from its header (owner 2026-12-12); at first
+ * the one with something to do is open.
  */
 import { useState } from "react";
 import { Check, ChevronDown } from "@/components/icons";
@@ -39,9 +40,16 @@ export function FirstSteps({ rows, assistant, email, placement = "before" }: {
   const done = rows.filter((row) => row.done).length;
   const text = (key: string) => interpolate(t(`firstSteps.${key}`), { name: assistant, email });
   const groups = firstGroups(rows);
-  // The group the owner opened from its header, else the first with something to do.
-  const [picked, setPicked] = useState<FirstGroupKey | null>(null);
-  const open = picked ?? openGroup(groups) ?? groups[0]?.key;
+  // Open at first: the first group with something to do. After that the headers decide, each on its own.
+  const [opened, setOpened] = useState<ReadonlySet<FirstGroupKey>>(() => {
+    const first = openGroup(groups) ?? groups[0]?.key;
+    return new Set(first ? [first] : []);
+  });
+  const toggle = (key: FirstGroupKey) => setOpened((now) => {
+    const next = new Set(now);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  });
 
   return (
     <section className={cn("ar-first", `is-${placement}`)} aria-labelledby="ar-first-title">
@@ -59,15 +67,15 @@ export function FirstSteps({ rows, assistant, email, placement = "before" }: {
       </div>
       <div className="ar-first-groups" role="group" aria-label={text("listLabel")}>
         {groups.map((group) => {
-          const isOpen = group.key === open;
+          const isOpen = opened.has(group.key);
           return (
             <div key={group.key} className={cn("ar-first-group", isOpen && "is-open", group.complete && "is-complete")}>
               <h3 className="ar-first-group-head">
                 <button
                   type="button"
                   aria-expanded={isOpen}
-                  aria-controls={isOpen ? `ar-first-${group.key}` : undefined}
-                  onClick={() => setPicked(group.key)}
+                  aria-controls={`ar-first-${group.key}`}
+                  onClick={() => toggle(group.key)}
                 >
                   <span className="ar-first-tick" aria-hidden="true">{group.complete && <Check />}</span>
                   <b>{t(`firstSteps.groups.${group.key}`)}</b>
@@ -77,7 +85,8 @@ export function FirstSteps({ rows, assistant, email, placement = "before" }: {
                   <ChevronDown className="ar-first-chevron" aria-hidden="true" />
                 </button>
               </h3>
-              {isOpen && (
+              {/* Always in the page so the height can animate; closed, nothing in it can be reached. */}
+              <div className="ar-first-panel" aria-hidden={!isOpen} inert={!isOpen}>
           <ul id={`ar-first-${group.key}`} className="ar-first-list" aria-label={t(`firstSteps.groups.${group.key}`)}>
               {group.rows.map((row) => {
                 const todo = row.key === "read" && !row.done;
@@ -117,7 +126,7 @@ export function FirstSteps({ rows, assistant, email, placement = "before" }: {
                 );
               })}
             </ul>
-              )}
+              </div>
             </div>
           );
         })}

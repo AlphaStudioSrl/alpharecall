@@ -12,12 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pencil, Check, Loader2 } from "@/components/icons";
 import { PageHead, Group, Row, Status, IconButton } from "@/admin/components/shared/kit";
-import { WooCommerceRow } from "./woocommerce-row";
-import { CalendlyRow } from "./calendly-row";
-import { ZendeskRow } from "./zendesk-row";
-import { ZapierRow } from "./zapier-row";
 import "./impostazioni.css";
-import { IntegrationLogo } from "./integration-logos";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 
 /**
@@ -154,16 +149,6 @@ export function AdvancedSection({ footer }: { footer?: ReactNode }) {
               }}
               onSave={(v) => commitTenantSettings({ escalation_webhook: v })}
             />
-          </Group>
-
-          <Group label={t("advancedPage.integrationsGroup")}>
-            <Row leading={<IntegrationLogo name="google-calendar" />} label="Google Calendar" help={t("advancedPage.calendarDesc")}>
-              <Button variant="secondary" onClick={() => navigate("assistente/carattere")}>{t("privacyPage.open")}</Button>
-            </Row>
-            <WooCommerceRow />
-            <CalendlyRow />
-            <ZendeskRow />
-            <ZapierRow />
           </Group>
         </div>
 

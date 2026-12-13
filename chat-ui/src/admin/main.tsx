@@ -11,6 +11,9 @@ import "./admin.css";
 const root = document.getElementById("alpharecall-admin-app");
 
 if (root && window.AlphaRecallAdmin) {
+  // The look the styles are written for (styles/looks.css); an older page shell printed without it gets it here.
+  root.dataset.look = "c";
+  root.dataset.size = "m";
   root.innerHTML = "";
   createRoot(root).render(
     <>

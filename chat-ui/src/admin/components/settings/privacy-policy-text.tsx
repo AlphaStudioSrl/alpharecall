@@ -151,7 +151,7 @@ export function PrivacyPolicyTextGroup({ days }: { days: number | null }) {
   const line = cookiePolicyLine(facts);
   return (
     <Group label={t("privacyPage.policyText.group")}>
-      <div className="ars-policy" id="ar-privacy-policy-text" data-tour="settings-privacy-policy-text">
+      <div className="ars-policy" id="ar-privacy-policy-text">
         <p className="ars-policy-note">{t("privacyPage.policyText.note")}</p>
         <div className="ars-policy-head">
           <span className="ars-policy-label" id="ar-policy-text-label">{t("privacyPage.policyText.textLabel")}</span>

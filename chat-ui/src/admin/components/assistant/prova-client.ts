@@ -2,8 +2,8 @@
  * Talks to the assistant exactly as a visitor's widget does: a public chat
  * signature, an anonymous visitor, then POST /chat through the plugin proxy.
  *
- * The admin `/invoke` route cannot be used for this: the API binds every chat
- * to a visitor token. So each test is a real conversation (it shows in the
+ * The API binds every chat to a visitor token, so there is no admin-only way
+ * to ask: each test is a real conversation (it shows in the
  * Inbox and counts toward the plan), which the Prova page says up front.
  */
 import { getConfig } from "@/admin/lib/config";

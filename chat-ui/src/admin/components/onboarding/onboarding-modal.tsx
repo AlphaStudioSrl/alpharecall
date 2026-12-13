@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ChevronLeft, Check, Loader2, Sparkles, Wand2 } from "@/components/icons";
 import { useApp } from "@/admin/app-context";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, saveErrorText } from "@/admin/lib/api";
 import { interpolate } from "@/admin/lib/i18n";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { Chips, Segmented, Tag, Toggle, Row } from "@/admin/components/shared/kit";
@@ -292,7 +292,7 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
         body: JSON.stringify({ onboarding_step: nextStep }),
       });
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : t("setupFlow.saveError"));
+      setError(saveErrorText(e, t("setupFlow.saveError")));
     } finally {
       setSaving(false);
     }
@@ -330,7 +330,7 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
       setOnboardingCompleted(true);
       setOnboardingStep(3);
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : t("setupFlow.saveError"));
+      setError(saveErrorText(e, t("setupFlow.saveError")));
     } finally {
       setSaving(false);
     }
@@ -434,7 +434,7 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
   /* Render as a fixed layer INSIDE the admin app (not a portal) so it
      inherits all CSS variable theming from #alpharecall-admin-app */
   return (
-    <div ref={rootRef} className="ars-setup" role="dialog" aria-modal="true" aria-labelledby="ar-setup-title" data-tour="onboarding" tabIndex={-1}>
+    <div ref={rootRef} className="ars-setup" role="dialog" aria-modal="true" aria-labelledby="ar-setup-title" tabIndex={-1}>
       <div className="ars-setup-panel">
         <div className="ars-setup-form">
           <div className="ars-setup-top">

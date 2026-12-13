@@ -37,18 +37,32 @@ export function notificationStorageKey(): string {
   return `ar-notifications-read:${config?.siteUrl ?? ""}:${config?.settings?.tenant_id ?? ""}:${config?.currentUser?.id ?? ""}`;
 }
 
-function getReadIds(): Set<string> {
+/**
+ * The read set keeps the newest ids only: it grew by one entry for every
+ * notification ever read in that browser, and was parsed at every load.
+ * The bell lists far fewer than this at once.
+ */
+export const READ_IDS_MAX = 2000;
+
+/** The newest `max` ids, oldest first (a Set keeps the order they were read in). */
+export function newestReadIds(ids: Iterable<unknown>, max = READ_IDS_MAX): string[] {
+  const list = [...ids].filter((id): id is string => typeof id === "string");
+  return list.length > max ? list.slice(list.length - max) : list;
+}
+
+export function getReadIds(): Set<string> {
   try {
     const raw = localStorage.getItem(notificationStorageKey());
-    return raw ? new Set(JSON.parse(raw)) : new Set();
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(newestReadIds(Array.isArray(parsed) ? parsed : []));
   } catch {
     return new Set();
   }
 }
 
-function saveReadIds(ids: Set<string>) {
+export function saveReadIds(ids: Set<string>) {
   try {
-    localStorage.setItem(notificationStorageKey(), JSON.stringify([...ids]));
+    localStorage.setItem(notificationStorageKey(), JSON.stringify(newestReadIds(ids)));
   } catch {
     // Private browsing and storage quotas must not break notification actions.
   }
@@ -544,6 +558,7 @@ export function useNotifications() {
   const markLocal = useCallback((ids: string[]) => {
     if (!ids.length) return;
     for (const id of ids) readIdsRef.current.add(id);
+    if (readIdsRef.current.size > READ_IDS_MAX) readIdsRef.current = new Set(newestReadIds(readIdsRef.current));
     saveReadIds(readIdsRef.current);
     const marked = new Set(ids);
     setItems((prev) => prev.map((n) => (marked.has(n.id) ? { ...n, read: true } : n)));

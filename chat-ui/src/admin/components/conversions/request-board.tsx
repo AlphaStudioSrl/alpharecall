@@ -48,7 +48,7 @@ export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onShowLeads,
 }) {
   const [active, setActive] = useState<RequestItem | null>(null);
   // A small travel before a drag starts, so a click still opens the card.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 12 } }));
 
   const onDragStart = (event: DragStartEvent) => {
     setActive(items.find((i) => i.key === event.active.id) ?? null);
@@ -78,7 +78,7 @@ export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onShowLeads,
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActive(null)}>
       <div className="a3-board-wrap">
       <LeadStrip leads={leads} total={leadsTotal ?? leads.length} t={t} onOpen={onOpen} onShowAll={onShowLeads} />
-      <div className="a3-board" data-tour="conversions-table">
+      <div className="a3-board">
         {COLUMNS.map((column) => (
           <BoardColumn
             key={column}
@@ -175,7 +175,7 @@ function LeadGrid({ leads, total, t, onOpen }: {
 }) {
   const id = "a3-leads-grid-title";
   return (
-    <section className="a3-lead-grid" aria-labelledby={id} data-tour="conversions-table">
+    <section className="a3-lead-grid" aria-labelledby={id}>
       <header className="a3-col-head">
         <h2 id={id}>{t("conversions.board.leadsTitle")}</h2>
         <span>{total}</span>

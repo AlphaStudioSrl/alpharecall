@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { toast } from "sonner";
 import { apiFetch, errorText } from "@/admin/lib/api";
+import { staleGet } from "@/admin/lib/get-memory";
 import { RateLimitError } from "@/admin/lib/rate-limit";
 import { useApp } from "@/admin/app-context";
 import { interpolate } from "@/admin/lib/i18n";
@@ -153,7 +154,7 @@ export const FILTER_STATUSES: Partial<Record<ConversationFilter, string>> = {
   resolved: "closed",
 };
 
-function serverQuery(filter: ConversationFilter, offset = 0) {
+export function serverQuery(filter: ConversationFilter, offset = 0) {
   return `/chat-threads?limit=${PAGE}${offset ? `&offset=${offset}` : ""}${filter === "favorites" ? "&favorites_only=true" : ""}${filter === "unread" ? "&unread_only=true" : ""}`;
 }
 
@@ -285,7 +286,21 @@ class RecentTranscripts {
 export function useConversations(isViewing = true, options: UseConversationsOptions = {}) {
   const { t } = useApp();
   const { visitorId = null, operatorId = null, caseOwner = null, tagId = null } = options;
-  const [threads, setThreads] = useState<ChatThread[]>([]);
+  // The first page of up to five minutes ago, if there is one (a return to
+  // Messaggi, or the warm-up of lib/page-prefetch): on screen at once while
+  // the first load asks again, instead of the list's skeleton.
+  const [seed] = useState(() => {
+    const kept = staleGet<unknown>(serverQuery(options.initialFilter ?? "all"));
+    if (kept === null) return null;
+    const raw = normalizeCollection<ChatThread>(kept);
+    const count = Number((kept as { total?: unknown } | null)?.total);
+    return {
+      ids: raw.map((thread) => thread.id),
+      threads: raw.filter((thread) => thread.thread_type !== "support"),
+      total: Number.isFinite(count) ? count : null,
+    };
+  });
+  const [threads, setThreads] = useState<ChatThread[]>(seed?.threads ?? []);
   const threadsRef = useRef<ChatThread[]>([]);
   threadsRef.current = threads;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -302,14 +317,15 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   const pendingSeq = useRef(0);
   const [selectedThreadId, setSelectedThreadId] = useState<number | null>(null);
   const [filter, setFilterState] = useState<ConversationFilter>(options.initialFilter ?? "all");
-  const [total, setTotal] = useState<number | null>(null);
+  const [total, setTotal] = useState<number | null>(seed?.total ?? null);
   const [loadingMore, setLoadingMore] = useState(false);
   // Threads that came from "load more": a poll of the first page keeps them.
   const olderIds = useRef(new Set<number>());
   // Ids of the server's first page. With olderIds this is what the API has
   // paged out so far: the next offset, which a deep-linked thread pulled in
   // on its own must not shift.
-  const firstPageIds = useRef(new Set<number>());
+  const firstPageIds = useRef(new Set<number>(seed?.ids));
+  const quietFirst = useRef(seed !== null);
   // The last transcripts opened, shown at once when one is reopened.
   const transcripts = useRef(new RecentTranscripts());
   const [search, setSearch] = useState("");
@@ -344,6 +360,9 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   const loadThreads = useCallback(async (quiet = false): Promise<unknown> => {
     const version = ++listVersion.current;
     const revision = threadRevision.current;
+    // The remembered list is on screen: its first refresh is a quiet one.
+    if (quietFirst.current) quiet = true;
+    quietFirst.current = false;
     if (!quiet) setLoading(true);
 
     try {
@@ -506,7 +525,10 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
       // A thread opened a moment ago shows its last transcript at once while
       // the fresh one loads behind it. Otherwise the transcript on screen
       // stays (dimmed by the pane) until this one arrives: no blank pane.
-      const recent = transcripts.current.get(threadId);
+      // ... or one read in the last five minutes (the page was left and
+      // opened again: this hook's own copies went with it).
+      const kept = transcripts.current.get(threadId) ? null : staleGet<unknown>(`/chat-threads/${encodeURIComponent(threadId)}`);
+      const recent = transcripts.current.get(threadId) ?? (kept ? transcriptOf(kept) : undefined);
       if (recent) {
         setMessages((prev) => withPending(prev, recent, threadId));
         showingTranscriptOf(threadId);

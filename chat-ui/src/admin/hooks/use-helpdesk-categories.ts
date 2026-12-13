@@ -10,7 +10,7 @@ export interface HelpdeskCategory {
   position: number;
 }
 
-export function useHelpdeskCategories() {
+export function useHelpdeskCategories(enabled = true) {
   const { settings, t } = useApp();
   const [categories, setCategories] = useState<HelpdeskCategory[]>([]);
   const confirmedRef = useRef<HelpdeskCategory[]>([]);
@@ -27,7 +27,7 @@ export function useHelpdeskCategories() {
   }, []);
 
   const load = useCallback(async () => {
-    if (!settings.tenant_id) return;
+    if (!settings.tenant_id || !enabled) return;
     setLoading(true);
     setError(null);
     try {
@@ -39,7 +39,7 @@ export function useHelpdeskCategories() {
     } finally {
       setLoading(false);
     }
-  }, [settings.tenant_id, setConfirmed]);
+  }, [settings.tenant_id, enabled, setConfirmed]);
 
   const add = useCallback(
     async (name: string, description?: string) => {

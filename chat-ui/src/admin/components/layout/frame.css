@@ -18,7 +18,7 @@
   padding: 8px;
   background: var(--ar-canvas);
   color: var(--ar-ink);
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   line-height: 1.45;
   min-width: 0;
 }
@@ -79,7 +79,7 @@
   color: var(--ar-accent-ink);
   display: grid;
   place-items: center;
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   font-weight: 700;
   flex: none;
 }
@@ -123,7 +123,7 @@
   background: var(--ar-panel);
   box-shadow: var(--ar-sh-panel);
   color: var(--ar-ink-2);
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
@@ -135,7 +135,7 @@
 #alpharecall-admin-app .ar-plan-name { display: inline-flex; align-items: baseline; }
 #alpharecall-admin-app .ar-plan-word { display: none; white-space: pre; }
 #alpharecall-admin-app .ar-plan b { font-weight: 600; color: var(--ar-ink); }
-#alpharecall-admin-app .ar-plan-use { display: none; align-items: center; gap: 6px; align-self: stretch; font-size: 11px; }
+#alpharecall-admin-app .ar-plan-use { display: none; align-items: center; gap: 6px; align-self: stretch; font-size: var(--ar-fs-2xs); }
 #alpharecall-admin-app .ar-plan-meter {
   position: relative;
   flex: 1 0 28px;
@@ -166,10 +166,10 @@
   #alpharecall-admin-app .ar-plan-meter { display: block; }
 }
 @container ar-ws (min-width: 440px) {
-  #alpharecall-admin-app a.ar-plan { flex-direction: row; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; }
+  #alpharecall-admin-app a.ar-plan { flex-direction: row; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 999px; font-size: var(--ar-fs-sm); }
   #alpharecall-admin-app .ar-plan svg,
   #alpharecall-admin-app .ar-plan .ar-aicon { display: block; }
-  #alpharecall-admin-app .ar-plan-use { align-self: auto; font-size: 12.5px; }
+  #alpharecall-admin-app .ar-plan-use { align-self: auto; font-size: var(--ar-fs-sm); }
   #alpharecall-admin-app .ar-plan-meter { flex: none; width: 36px; }
 }
 
@@ -217,7 +217,7 @@
 }
 #alpharecall-admin-app .ar-top-tab em {
   font-style: normal;
-  font-size: 11.5px;
+  font-size: var(--ar-fs-xs);
   font-weight: 600;
   color: var(--ar-accent);
   font-variant-numeric: tabular-nums;
@@ -242,7 +242,7 @@
   color: var(--ar-ink-3);
   box-shadow: var(--ar-sh-panel) !important;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
   cursor: pointer;
   white-space: nowrap;
   min-width: 0;
@@ -268,7 +268,7 @@
   place-items: center;
   font: inherit;
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   cursor: pointer;
   flex: none;
   margin-left: 2px;
@@ -277,14 +277,15 @@
 #alpharecall-admin-app .ar-bell-count {
   position: absolute;
   top: 1px;
-  right: 0;
+  /* From the bell's middle outwards: a two-digit count grows to the right, not over the bell. */
+  left: 50%;
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
   background: var(--ar-red);
   color: var(--ar-panel);
-  font-size: 10px;
+  font-size: var(--ar-fs-2xs);
   font-weight: 600;
   line-height: 16px;
   text-align: center;
@@ -315,7 +316,7 @@
 }
 #alpharecall-admin-app .ar-sub-title {
   margin: 0 10px 12px;
-  font-size: 16px;
+  font-size: var(--ar-fs-lg);
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--ar-ink);
@@ -355,7 +356,7 @@
 #alpharecall-admin-app .ar-sub-item em {
   margin-left: auto;
   font-style: normal;
-  font-size: 11.5px;
+  font-size: var(--ar-fs-xs);
   color: var(--ar-ink-3);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
@@ -373,7 +374,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  font-size: 14px;
+  font-size: var(--ar-fs-md);
 }
 #alpharecall-admin-app .ar-main-fill { overflow-y: hidden; }
 #alpharecall-admin-app .ar-main-fill > :not(.ar-default-head) { flex: 1 1 auto; min-height: 0; }
@@ -405,8 +406,8 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu [role="menuitem"] .ar-aicon { width: 16px; height: 16px; color: var(--ar-ink-2); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-who { display: flex; flex-direction: column; gap: 1px; font-weight: 400; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-who b { font-weight: 600; color: var(--ar-ink); overflow: hidden; text-overflow: ellipsis; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-who small { color: var(--ar-ink-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-hint { color: var(--ar-ink-3); font-size: 12px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-who small { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); overflow: hidden; text-overflow: ellipsis; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-hint { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }
 
 /* ─── Narrow frame: tabs on their own scrolling row ─── */
 /* Seven tabs leave each side about (frame - 740) / 2: under 1440 the two labelled

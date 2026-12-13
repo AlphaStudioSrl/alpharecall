@@ -90,14 +90,14 @@ function NotificationRow({
             <span className="size-1.5 rounded-full bg-primary shrink-0" />
           )}
           {!item.read && (item.unreadMessages ?? 0) > 0 && (
-            <span className="ark-tag ark-b-accent !px-1.5 !py-0 text-[10px]" aria-label={`${t("conversations.unreadMessages")}: ${item.unreadMessages}`}>
+            <span className="ark-tag ark-b-accent !px-1.5 !py-0 text-[length:var(--ar-fs-2xs)]" aria-label={`${t("conversations.unreadMessages")}: ${item.unreadMessages}`}>
               {item.unreadMessages! > 99 ? "99+" : item.unreadMessages}
             </span>
           )}
         </div>
         <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{item.description}</p>
         {item.timestamp && (
-          <p className="text-[10px] text-muted-foreground mt-0.5">{formatRelativeTime(item.timestamp)}</p>
+          <p className="text-[length:var(--ar-fs-2xs)] text-muted-foreground mt-0.5">{formatRelativeTime(item.timestamp)}</p>
         )}
       </div>
     </button>
@@ -200,7 +200,7 @@ export function NotificationBell() {
         {/* Footer with count */}
         {items.length > 0 && (
           <div className="bg-muted/40 px-3 py-2 text-center">
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-[length:var(--ar-fs-2xs)] text-muted-foreground">
               {items.length + supportReplies}{truncated ? "+" : ""} {t("notifications.total") || "notifications"} · {unreadCount}{truncated ? "+" : ""} {t("notifications.unread") || "unread"}
             </span>
           </div>

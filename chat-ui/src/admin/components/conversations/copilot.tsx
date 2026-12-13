@@ -9,7 +9,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/admin/app-context";
 import { useNavigate } from "@/admin/lib/nav-context";
-import { ArrowRight, ExternalLink, Languages, Loader2, Pencil, RefreshCw, Sparkles } from "@/components/icons";
+import { ArrowRight, ExternalLink, Languages, Loader2, MoreHorizontal, Pencil, RefreshCw, Sparkles } from "@/components/icons";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/admin/components/shared/kit";
 import { tf } from "./inbox-format";
 import type { CopilotState, CopilotSummary, ShownMessage, Suggestion } from "./copilot-model";
 import type { CopilotBusy } from "@/admin/hooks/use-copilot";
@@ -50,7 +52,7 @@ export function CopilotSummaryBlock({ summary, busy, capReached, onWrite, onSave
 }) {
   const { t } = useApp();
   const [editing, setEditing] = useState(false);
-  // Folded to two lines until asked: on a phone the conversation needs the room.
+  // Folded to a few lines until asked: the details pane is narrow.
   const [open, setOpen] = useState(false);
   const [folds, setFolds] = useState(false);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -70,23 +72,30 @@ export function CopilotSummaryBlock({ summary, busy, capReached, onWrite, onSave
   return (
     <section className="ar-copilot-summary" aria-label={t("inboxPage.copilot.summary.title")} data-testid="copilot-summary">
       <div className="ar-copilot-summary-head">
-        <h3>{t("inboxPage.copilot.summary.title")}</h3>
-        <span className="ar-copilot-summary-by">{summaryBy(summary, t)}</span>
+        <h4 className="ark-lbl">{t("inboxPage.copilot.summary.title")}</h4>
         {!editing && (
-          <span className="ar-copilot-summary-actions">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(true)} disabled={busy !== null}>
-              <Pencil className="size-3.5" aria-hidden="true" />
-              {t("inboxPage.copilot.summary.edit")}
-            </Button>
-            <Button
-              type="button" variant="ghost" size="sm" disabled={busy !== null || capReached}
-              title={capReached ? t("inboxPage.copilot.capReached") : undefined}
-              aria-busy={busy === "summary" || undefined} onClick={() => void onWrite()}
-            >
-              {busy === "summary" ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-3.5" aria-hidden="true" />}
-              {t("inboxPage.copilot.summary.again")}
-            </Button>
-          </span>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                icon={busy === "summary" ? Loader2 : MoreHorizontal}
+                size="sm"
+                label={t("inboxPage.copilot.summary.actions")}
+                className={busy === "summary" ? "ar-copilot-summary-menu ar-copilot-summary-busy" : "ar-copilot-summary-menu"}
+                aria-busy={busy === "summary" || undefined}
+                data-testid="copilot-summary-menu"
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem disabled={busy !== null} onClick={() => setEditing(true)}>
+                <Pencil className="h-4 w-4 mr-2" />
+                {t("inboxPage.copilot.summary.edit")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={busy !== null || capReached} title={capReached ? t("inboxPage.copilot.capReached") : undefined} onClick={() => void onWrite()}>
+                <RefreshCw className="h-4 w-4 mr-2" />
+                {t("inboxPage.copilot.summary.again")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
       {editing ? (
@@ -109,6 +118,7 @@ export function CopilotSummaryBlock({ summary, busy, capReached, onWrite, onSave
               {open ? t("inboxPage.copilot.summary.less") : t("inboxPage.copilot.summary.more")}
             </button>
           )}
+          <span className="ar-copilot-summary-by">{summaryBy(summary, t)}</span>
         </>
       )}
     </section>
@@ -139,52 +149,68 @@ export function CopilotUpsell() {
 }
 
 /** The copilot's line at the top of the composer: what it is doing for this thread, and its two actions. */
-export function CopilotBar({ state, busy, translating, canSuggest, showUpsellAction, onSuggest, onSummarise, onUpsell }: {
+export function CopilotBar({ state, busy, translating, canSuggest, showUpsellAction, onSuggest, onSummarise, onUpsell, part }: {
   state: CopilotState | null; busy: CopilotBusy | null; translating: boolean;
   /** The visitor wrote something a reply can be drafted for. */
   canSuggest: boolean;
   /** An administrator on a plan without the copilot: the action opens the plan note. */
   showUpsellAction: boolean;
   onSuggest: () => void; onSummarise: () => void; onUpsell: () => void;
+  /**
+   * The composer draws the two halves apart: the note (the customer's language,
+   * the allowance) above the box, the actions in its row of buttons. Without
+   * it both come on one line.
+   */
+  part?: "note" | "actions";
 }) {
   const { t } = useApp();
   if (!state) return null;
   if (!state.available) {
-    if (!showUpsellAction) return null;
+    if (!showUpsellAction || part === "note") return null;
+    const action = (
+      <Button type="button" variant="ghost" size="sm" onClick={onUpsell} data-testid="copilot-suggest">
+        <Sparkles className="size-3.5" aria-hidden="true" />
+        {t("inboxPage.copilot.suggest")}
+      </Button>
+    );
+    if (part === "actions") return <span className="ar-copilot-bar-actions">{action}</span>;
     return (
       <div className="ar-copilot-bar">
         <span className="ar-composer-spacer" />
-        <Button type="button" variant="ghost" size="sm" onClick={onUpsell} data-testid="copilot-suggest">
-          <Sparkles className="size-3.5" aria-hidden="true" />
-          {t("inboxPage.copilot.suggest")}
-        </Button>
+        {action}
       </div>
     );
   }
   const capReached = !!state.cap?.reached;
   const language = state.visitor_language_name || state.visitor_language || "";
+  const note = capReached ? (
+    <span className="ar-copilot-bar-note" role="status">{t("inboxPage.copilot.capReached")}</span>
+  ) : state.translate ? (
+    <span className="ar-copilot-bar-note" role="status" data-testid="copilot-translate-note">
+      {translating ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Languages aria-hidden="true" />}
+      <span>{translating ? t("inboxPage.copilot.translate.pending") : tf(t, "inboxPage.copilot.translate.note", { language })}</span>
+    </span>
+  ) : null;
+  const actions = (
+    <span className="ar-copilot-bar-actions" data-testid={part === "actions" ? "copilot-bar" : undefined}>
+      {!state.summary && (
+        <Button type="button" variant="ghost" size="sm" disabled={busy !== null || capReached} aria-busy={busy === "summary" || undefined} onClick={onSummarise} data-testid="copilot-summarise">
+          {busy === "summary" && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+          {busy === "summary" ? t("inboxPage.copilot.summary.writing") : t("inboxPage.copilot.summary.write")}
+        </Button>
+      )}
+      <Button type="button" variant="ghost" size="sm" disabled={busy !== null || capReached || !canSuggest} aria-busy={busy === "suggest" || undefined} onClick={onSuggest} data-testid="copilot-suggest">
+        {busy === "suggest" ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
+        {busy === "suggest" ? t("inboxPage.copilot.suggesting") : t("inboxPage.copilot.suggest")}
+      </Button>
+    </span>
+  );
+  if (part === "actions") return actions;
+  if (part === "note") return note && <div className="ar-copilot-bar ar-copilot-bar-noteonly">{note}</div>;
   return (
     <div className="ar-copilot-bar" data-testid="copilot-bar">
-      {capReached ? (
-        <span className="ar-copilot-bar-note" role="status">{t("inboxPage.copilot.capReached")}</span>
-      ) : state.translate ? (
-        <span className="ar-copilot-bar-note" role="status" data-testid="copilot-translate-note">
-          {translating ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Languages aria-hidden="true" />}
-          <span>{translating ? t("inboxPage.copilot.translate.pending") : tf(t, "inboxPage.copilot.translate.note", { language })}</span>
-        </span>
-      ) : <span className="ar-composer-spacer" />}
-      <span className="ar-copilot-bar-actions">
-        {!state.summary && (
-          <Button type="button" variant="ghost" size="sm" disabled={busy !== null || capReached} aria-busy={busy === "summary" || undefined} onClick={onSummarise} data-testid="copilot-summarise">
-            {busy === "summary" && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
-            {busy === "summary" ? t("inboxPage.copilot.summary.writing") : t("inboxPage.copilot.summary.write")}
-          </Button>
-        )}
-        <Button type="button" variant="ghost" size="sm" disabled={busy !== null || capReached || !canSuggest} aria-busy={busy === "suggest" || undefined} onClick={onSuggest} data-testid="copilot-suggest">
-          {busy === "suggest" ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
-          {busy === "suggest" ? t("inboxPage.copilot.suggesting") : t("inboxPage.copilot.suggest")}
-        </Button>
-      </span>
+      {note || <span className="ar-composer-spacer" />}
+      {actions}
     </div>
   );
 }
@@ -215,10 +241,12 @@ export function SuggestionCard({ suggestion, onUse, onDiscard }: { suggestion: S
           <ul>
             {suggestion.sources.map((source) => (
               <li key={source.url}>
-                <a href={source.url} target="_blank" rel="noopener noreferrer">
-                  {source.title}
-                  <ExternalLink aria-hidden="true" />
-                </a>
+                {/^https?:\/\//i.test(source.url) ? (
+                  <a href={source.url} target="_blank" rel="noopener noreferrer">
+                    {source.title}
+                    <ExternalLink aria-hidden="true" />
+                  </a>
+                ) : source.title}
               </li>
             ))}
           </ul>

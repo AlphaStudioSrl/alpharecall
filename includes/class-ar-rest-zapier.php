@@ -5,7 +5,7 @@ if (!defined("ABSPATH")) {
 }
 
 /**
- * Impostazioni > Avanzate > Integrazioni > Zapier (0.7.0): the proxy to the tenant's
+ * Integrazioni e canali > Zapier (0.7.0): the proxy to the tenant's
  * /integrations/zapier endpoints.
  *
  * The site gets a token of its own for Zapier. The API answers it once, when it

@@ -28,7 +28,7 @@ export function RequestList({ items, t, busy, onOpen, onSetStatus, onDelete, can
   selection?: BulkSelection;
 }) {
   return (
-    <div data-tour="conversions-table" className="a3-list">
+    <div className="a3-list">
       <SoftTable
         label={t("conversions.board.title")}
         className={selection ? "ar-bulk-table" : undefined}

@@ -87,6 +87,7 @@ interface Delivery {
 }
 
 const POLL_MS = 3000;
+const TELEGRAM_LINK = /^https:\/\/t\.me\//;
 const SLACK_WEBHOOK = /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9]+(\/[A-Za-z0-9]+){1,3}$/;
 const HANDOFF = "escalation.created";
 // The native select of the other integration screens (google-calendar-setup.tsx).
@@ -216,7 +217,10 @@ export function TeamChatAlerts() {
     try {
       const made = await apiFetch<{ link: string; group_link: string; expires_in: number }>(
         "/staff-alerts/telegram/connect", { method: "POST" });
-      setLink({ channel: "telegram", link: made.link, group_link: made.group_link, expiresAt: Date.now() + made.expires_in * 1000 });
+      // Only Telegram's own address is opened, as for Slack's consent page below.
+      if (!TELEGRAM_LINK.test(made.link)) throw new Error("unexpected address");
+      const group_link = TELEGRAM_LINK.test(made.group_link || "") ? made.group_link : undefined;
+      setLink({ channel: "telegram", link: made.link, group_link, expiresAt: Date.now() + made.expires_in * 1000 });
       setExpired(false);
       setLinkOpen(true);
     } catch (error) {

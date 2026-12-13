@@ -143,6 +143,9 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
   const [busyMember, setBusyMember] = useState<number | null>(null);
   const [holiday, setHoliday] = useState("");
   const [shownLanguages, setShownLanguages] = useState<number | null>(null);
+  // New topics have no id and are keyed by position: after one is removed the rows are
+  // drawn again, or the next new topic showed the removed one's words in its (uncontrolled) field.
+  const [removals, setRemovals] = useState(0);
   const locale = getLocale();
 
   const settings = state?.settings;
@@ -239,7 +242,7 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
           {draft.topics.length > 0 && (
             <ul className="ar-team-topics" data-testid="team-topics">
               {draft.topics.map((topic, index) => (
-                <li key={topic.id ?? `new-${index}`}>
+                <li key={topic.id ?? `new-${index}-${removals}`}>
                   <input className="ar-team-input" type="text" maxLength={40} value={topic.name}
                     aria-label={interpolate(t("teamScale.topics.nameOf"), { n: index + 1 })}
                     placeholder={t("teamScale.topics.namePlaceholder")}
@@ -251,7 +254,7 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
                     placeholder={t("teamScale.topics.wordsPlaceholder")}
                     onChange={(e) => setTopic(index, { keywords: splitKeywords(e.target.value) })} />
                   <IconButton icon={Trash2} size="sm" label={interpolate(t("teamScale.topics.remove"), { name: topic.name || index + 1 })}
-                    onClick={() => patch({ topics: draft.topics.filter((_, i) => i !== index) })} />
+                    onClick={() => { patch({ topics: draft.topics.filter((_, i) => i !== index) }); setRemovals((n) => n + 1); }} />
                 </li>
               ))}
             </ul>

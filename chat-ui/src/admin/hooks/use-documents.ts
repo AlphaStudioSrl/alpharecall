@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
+import { staleGet } from "@/admin/lib/get-memory";
 import { useApp } from "@/admin/app-context";
 import { postBulk, type BulkResult } from "@/admin/components/shared/bulk-select";
 
@@ -19,21 +20,35 @@ export interface IndexedDocument {
   meta?: { language?: { lang?: string; translations?: Record<string, unknown> } | null } | null;
 }
 
+/** The list Contenuti reads when it opens (lib/page-prefetch warms it). */
+export const DOCUMENTS_PATH = "/documents?limit=200";
+
+function asDocuments(res: unknown): IndexedDocument[] {
+  return (Array.isArray(res) ? res : (res as Record<string, unknown> | null)?.items ?? []) as IndexedDocument[];
+}
+
 export function useDocuments() {
   const { t } = useApp();
-  const [documents, setDocuments] = useState<IndexedDocument[]>([]);
+  // The list of up to five minutes ago, if there is one: on screen at once
+  // while the first load asks again, instead of the skeleton.
+  const [seed] = useState(() => {
+    const kept = staleGet<unknown>(DOCUMENTS_PATH);
+    return kept === null ? null : asDocuments(kept);
+  });
+  const [documents, setDocuments] = useState<IndexedDocument[]>(seed ?? []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const quietFirst = useRef(seed !== null);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (quietFirst.current) quietFirst.current = false;
+    else setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<unknown>("/documents?limit=200");
-      const list = Array.isArray(res) ? res : (res as Record<string, unknown>)?.items ?? [];
-      setDocuments(list as IndexedDocument[]);
+      const res = await apiFetch<unknown>(DOCUMENTS_PATH);
+      setDocuments(asDocuments(res));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't load your documents.");
+      setError(errorText(err, t("toast.genericError")));
     } finally {
       setLoading(false);
     }
@@ -48,7 +63,7 @@ export function useDocuments() {
         setDocuments((prev) => prev.filter((d) => d.source_id !== sourceId));
         toast.success(t("toast.documentRemoved"));
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Couldn't delete the document.";
+        const msg = errorText(err, t("toast.deleteFailed"));
         setError(msg);
         toast.error(msg);
       }

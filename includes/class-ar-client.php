@@ -79,7 +79,9 @@ class AlphaRecall_Client
         // /tenants/enroll answers 404/405 and the signed path is tried.
         if (!AlphaRecall_Settings::has_platform_secret()) {
             $enrolled = AlphaRecall_Connect::enroll($this, $domain);
-            $status = is_wp_error($enrolled) ? (int) ($enrolled->get_error_data()["status"] ?? 0) : 0;
+            // A transport failure carries no data: reading ["status"] of null warned on every timeout.
+            $error_data = is_wp_error($enrolled) ? $enrolled->get_error_data() : null;
+            $status = is_array($error_data) ? (int) ($error_data["status"] ?? 0) : 0;
             if (!is_wp_error($enrolled) || !in_array($status, [404, 405], true)) {
                 return $enrolled;
             }
@@ -320,14 +322,6 @@ class AlphaRecall_Client
         } catch (\Throwable $e) {
             return $placeholder ?? $default;
         }
-    }
-
-    public function invoke_workflow(int $tenant_id, array $payload): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        // A generated answer, not a lookup: the same wait as the public chat
-        // proxy (AlphaRecall_Rest::CHAT_TIMEOUT).
-        return $this->request("POST", "/inference/{$tenant_id}/invoke", $payload, $headers, false, 90);
     }
 
     public function quota_check(int $tenant_id): array|WP_Error
@@ -942,13 +936,13 @@ class AlphaRecall_Client
         return $this->request("POST", "/tenants/{$tenant_id}/integrations/woocommerce/events", $payload, $this->tenant_headers($tenant_id));
     }
 
-    /** Staff alerts on Telegram and Slack (Impostazioni > Notifiche): the tenant's /staff-alerts endpoints. */
+    /** Staff alerts on Telegram and Slack (Integrazioni e canali): the tenant's /staff-alerts endpoints. */
     public function staff_alerts(int $tenant_id, string $method, string $path = "", ?array $body = null): array|WP_Error
     {
         return $this->request($method, "/tenants/{$tenant_id}/staff-alerts" . $path, $body, $this->tenant_headers($tenant_id));
     }
 
-    /** Calendly, Zendesk or Zapier of the tenant (Impostazioni > Avanzate): $path is "" or starts with "/". */
+    /** Calendly, Zendesk or Zapier of the tenant (Integrazioni e canali): $path is "" or starts with "/". */
     public function integration(int $tenant_id, string $slug, string $method, string $path = "", ?array $body = null): array|WP_Error
     {
         if (!in_array($slug, ["calendly", "zendesk", "zapier"], true)) {
@@ -1272,24 +1266,6 @@ class AlphaRecall_Client
         return true;
     }
 
-    public function list_ip_rules(int $tenant_id): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("GET", "/tenants/{$tenant_id}/ip-rules", null, $headers);
-    }
-
-    public function create_ip_rule(int $tenant_id, array $payload): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("POST", "/tenants/{$tenant_id}/ip-rules", $payload, $headers);
-    }
-
-    public function delete_ip_rule(int $tenant_id, int $rule_id): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("DELETE", "/tenants/{$tenant_id}/ip-rules/{$rule_id}", null, $headers);
-    }
-
     public function log_analytics(int $tenant_id, array $payload): array|WP_Error
     {
         $headers = $this->tenant_headers($tenant_id);
@@ -1427,32 +1403,6 @@ class AlphaRecall_Client
         return $this->request("GET", "/billing/orders?tenant_id={$tenant_id}", null, $headers);
     }
 
-    // Events
-    public function list_events(int $tenant_id, array $params = []): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        $query = http_build_query($params);
-        return $this->request("GET", "/tenants/{$tenant_id}/events" . ($query ? "?{$query}" : ""), null, $headers);
-    }
-
-    public function create_event(int $tenant_id, array $data): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("POST", "/tenants/{$tenant_id}/events", $data, $headers);
-    }
-
-    public function update_event(int $tenant_id, int $event_id, array $data): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("PUT", "/tenants/{$tenant_id}/events/{$event_id}", $data, $headers);
-    }
-
-    public function delete_event(int $tenant_id, int $event_id): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("DELETE", "/tenants/{$tenant_id}/events/{$event_id}", null, $headers);
-    }
-
     // Contact Submissions
     public function list_contact_submissions(int $tenant_id, array $params = []): array|WP_Error
     {
@@ -1503,14 +1453,6 @@ class AlphaRecall_Client
     {
         $headers = $this->tenant_headers($tenant_id);
         return $this->request("DELETE", "/tenants/{$tenant_id}/feedback?scope=all", null, $headers);
-    }
-
-    // Event Registrations
-    public function list_event_registrations(int $tenant_id, int $event_id, array $params = []): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        $query = http_build_query($params);
-        return $this->request("GET", "/tenants/{$tenant_id}/events/{$event_id}/registrations" . ($query ? "?{$query}" : ""), null, $headers);
     }
 
     public function trigger_product_sync(int $tenant_id): array|WP_Error

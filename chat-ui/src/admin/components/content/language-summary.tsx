@@ -41,10 +41,10 @@ export function LanguageSummary({ summary }: { summary?: LanguagesSummary | null
       <div className="as-suggest-head">
         <Languages aria-hidden="true" />
         <LabelWithHelp help={interpolate(t("assistant.contenuti.languagesHint"), { main })} label={t("assistant.contenuti.languagesTitle")}>
-          <h3 className="text-[13px] font-medium">{t("assistant.contenuti.languagesTitle")}</h3>
+          <h3 className="text-[length:var(--ar-fs-sm)] font-medium">{t("assistant.contenuti.languagesTitle")}</h3>
         </LabelWithHelp>
       </div>
-      <ul className="flex flex-col gap-1.5 text-[12.5px]">
+      <ul className="flex flex-col gap-1.5 text-[length:var(--ar-fs-sm)]">
         {rows.map((row) => (
           <li key={row.code} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="font-medium capitalize">{languageName(row.code, lang)}</span>

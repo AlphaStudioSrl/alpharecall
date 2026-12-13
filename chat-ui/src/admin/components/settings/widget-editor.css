@@ -51,7 +51,7 @@
   margin-block: -2px;
   border-radius: 6px;
   color: var(--ar-ink-2);
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   background: transparent;
   cursor: pointer;
 }
@@ -93,12 +93,6 @@
   background: var(--ar-panel);
 }
 #alpharecall-admin-app .we-row-actions { flex-wrap: wrap; gap: 8px; }
-#alpharecall-admin-app .we-note {
-  margin: -14px 4px 0;
-  color: var(--ar-ink-3);
-  font-size: 12px;
-  line-height: 1.45;
-}
 
 /* ─── Image fields ─── */
 #alpharecall-admin-app .we-image-control {
@@ -156,7 +150,7 @@
   align-items: center;
   gap: 6px;
   color: var(--ar-ink-3);
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
 }
 #alpharecall-admin-app .we-margin input { width: 68px; height: 32px; }
 
@@ -177,7 +171,7 @@
   border-radius: 11px;
   background: transparent;
   color: var(--ar-ink-2);
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   cursor: pointer;
 }
 #alpharecall-admin-app button.we-shape:hover { background: color-mix(in srgb, var(--ar-panel) 60%, transparent); }
@@ -212,7 +206,7 @@
   min-width: 3.2em;
   text-align: right;
   color: var(--ar-ink-2);
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -222,13 +216,13 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   color: var(--ar-ink-2);
 }
 #alpharecall-admin-app .we-legend {
   padding: 0;
   font-weight: 500;
-  font-size: 13.5px;
+  font-size: var(--ar-fs-md);
   color: var(--ar-ink);
 }
 #alpharecall-admin-app .we-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
@@ -236,7 +230,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   color: var(--ar-ink);
   cursor: pointer;
 }
@@ -258,7 +252,7 @@
   background: var(--ar-ink);
   color: var(--ar-panel);
   box-shadow: var(--ar-sh-float);
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   white-space: nowrap;
   animation: we-savebar-in .2s ease;
 }
@@ -267,7 +261,7 @@
   flex: none;
   padding: 7px 14px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   cursor: pointer;
 }
 #alpharecall-admin-app .we-savebar button:disabled { opacity: .55; cursor: default; }
@@ -308,7 +302,7 @@
   padding: 6px 6px 6px 12px;
   border-radius: 11px;
   background: var(--ar-fill);
-  font-size: 13.5px;
+  font-size: var(--ar-fs-md);
   color: var(--ar-ink);
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .we-starters li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -316,8 +310,8 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .we-starter-add input { flex: 1; min-width: 0; }
 
 /* Counter under a capped text field, with the reason an edit is held back. */
-#alpharecall-admin-app .we-text-limit { display: flex; align-items: baseline; justify-content: flex-end; gap: 10px; color: var(--ar-ink-3); font-size: 12px; line-height: 1.4; }
-#alpharecall-admin-app .we-text-limit small { font-size: 12px; flex: none; }
+#alpharecall-admin-app .we-text-limit { display: flex; align-items: baseline; justify-content: flex-end; gap: 10px; color: var(--ar-ink-3); font-size: var(--ar-fs-xs); line-height: 1.4; }
+#alpharecall-admin-app .we-text-limit small { font-size: var(--ar-fs-xs); flex: none; }
 #alpharecall-admin-app .we-text-limit[data-invalid] small,
 #alpharecall-admin-app .we-text-error { color: var(--ar-red); }
 #alpharecall-admin-app .we-text-error { flex: 1; text-align: left; }
@@ -330,8 +324,79 @@
 #alpharecall-admin-app .we-tabs { display: flex; flex: none; gap: 0; margin: -6px 0 -4px; overflow-x: auto; scrollbar-width: none; }
 #alpharecall-admin-app button.we-tab {
   flex: none; padding: 7px 11px; border: 0; border-radius: 999px; background: transparent;
-  color: var(--ar-ink-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  color: var(--ar-ink-2); font: inherit; font-size: var(--ar-fs-sm); font-weight: 500; cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease;
 }
 #alpharecall-admin-app button.we-tab:hover { background: color-mix(in srgb, var(--ar-fill-2) 60%, transparent); color: var(--ar-ink); }
 #alpharecall-admin-app button.we-tab[data-active] { background: var(--ar-fill-2); color: var(--ar-ink); }
+
+/* ─── Assistente: the persona (name, role, how it talks) ─── */
+#alpharecall-admin-app .we-count {
+  align-self: flex-end;
+  margin-top: -2px;
+  color: var(--ar-ink-3);
+  font-size: var(--ar-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+#alpharecall-admin-app .we-problem { color: var(--ar-red); }
+/* One of the four styles: a radio row with the style's name, what it means and a line in its voice. */
+#alpharecall-admin-app .we-styles > .we-style {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 12px;
+  cursor: pointer;
+}
+#alpharecall-admin-app .we-styles > button.we-style:hover:not([aria-checked="true"]) {
+  background: color-mix(in srgb, var(--ar-fill-2) 60%, transparent);
+}
+/* The chosen style lifts onto the panel colour: no ring, no accent. */
+#alpharecall-admin-app .we-styles > .we-style[aria-checked="true"],
+#alpharecall-admin-app .we-styles > .we-style-custom[data-on] {
+  background: var(--ar-panel);
+  box-shadow: none;
+}
+#alpharecall-admin-app .we-styles > .we-style[aria-checked="true"] + .ark-row,
+#alpharecall-admin-app .we-styles > .ark-row:has(+ .we-style[aria-checked="true"]) + .ark-row { box-shadow: none; }
+#alpharecall-admin-app .we-style-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ar-panel);
+  box-shadow: inset 0 0 0 1.5px var(--ar-ink-3);
+  color: var(--ar-on-ink);
+}
+#alpharecall-admin-app [aria-checked="true"] > .we-style-mark { background: var(--ar-ink); box-shadow: none; }
+#alpharecall-admin-app .we-style-mark :is(svg, .ar-aicon) { width: 11px; height: 11px; stroke-width: 2.8; }
+#alpharecall-admin-app .we-style-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; text-align: left; }
+#alpharecall-admin-app .we-style-text b { font-weight: 600; font-size: var(--ar-fs-md); color: var(--ar-ink); }
+#alpharecall-admin-app .we-style-desc { color: var(--ar-ink-2); font-size: var(--ar-fs-sm); line-height: 1.45; }
+#alpharecall-admin-app .we-style-quote {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 12px 12px 12px 4px;
+  background: color-mix(in srgb, var(--ar-fill-2) 70%, transparent);
+  color: var(--ar-ink-2);
+  font-size: var(--ar-fs-sm);
+  line-height: 1.45;
+  align-self: flex-start;
+}
+#alpharecall-admin-app [aria-checked="true"] .we-style-quote { background: var(--ar-fill); color: var(--ar-ink); }
+#alpharecall-admin-app .we-styles > .we-style-custom { flex-direction: column; align-items: stretch; cursor: default; gap: 10px; }
+#alpharecall-admin-app .we-style-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+}
+#alpharecall-admin-app .we-style-own { display: flex; flex-direction: column; gap: 6px; padding-left: 30px; }
+#alpharecall-admin-app .we-style-hint { margin: 0; color: var(--ar-ink-2); font-size: var(--ar-fs-sm); line-height: 1.45; }

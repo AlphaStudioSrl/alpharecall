@@ -34,7 +34,7 @@ export interface SupportState {
 /** The panel page each link action opens (lib/nav.ts leaf ids). */
 export const ACTION_TARGET: Record<Exclude<SupportActionId, "resync">, string> = {
   open_plan: "impostazioni/piano",
-  open_calendar: "impostazioni/avanzate",
+  open_calendar: "integrazioni/integrazioni",
   open_widget: "widget/widget",
   open_content: "assistente/contenuti",
 };

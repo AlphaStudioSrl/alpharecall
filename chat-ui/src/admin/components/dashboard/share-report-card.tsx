@@ -22,6 +22,7 @@ import {
 import { useApp } from "@/admin/app-context";
 import { interpolate } from "@/admin/lib/i18n";
 import { Segmented } from "@/admin/components/shared/kit";
+import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
 import {
   useReportShare,
   type CreateReportSharePayload,
@@ -93,15 +94,17 @@ export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
     }
   };
 
-  const revokeLink = async () => {
-    if (!window.confirm(t("shareReport.revokeConfirm"))) return;
-    try {
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const revokeLink = () => setConfirm({
+    title: t("shareReport.revokeTitle"),
+    description: t("shareReport.revokeConfirm"),
+    confirmLabel: t("shareReport.revoke"),
+    failed: t("shareReport.revokeFailed"),
+    run: async () => {
       await revoke();
       toast.success(t("shareReport.revoked"));
-    } catch {
-      toast.error(t("shareReport.revokeFailed"));
-    }
-  };
+    },
+  });
 
   const openReport = (print = false) => {
     if (!status.url) return;
@@ -111,7 +114,7 @@ export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
 
   return (
     <>
-      <Button type="button" variant="secondary" onClick={openDialog} className="h-8 shrink-0 px-3 text-[12.5px]">
+      <Button type="button" variant="secondary" onClick={openDialog} className="h-8 shrink-0 px-3 text-[length:var(--ar-fs-sm)]">
         <Download className="size-4" />
         {t("shareReport.share")}
       </Button>
@@ -195,6 +198,7 @@ export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
           </div>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={t} />
     </>
   );
 }

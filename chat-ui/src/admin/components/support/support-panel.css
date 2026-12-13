@@ -37,7 +37,7 @@
 .ar-support-opening { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 768px; margin-inline: auto; }
 .ar-support-shell .ar-support-action { margin-top: 8px; }
 .ar-support-shell .ar-support-action .ar-working { padding-inline: 0; flex-wrap: wrap; }
-.ar-support-progress { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 12.5px; color: hsl(var(--muted-foreground)); }
+.ar-support-progress { margin-left: auto; font-variant-numeric: tabular-nums; font-size: var(--ar-fs-sm); color: hsl(var(--muted-foreground)); }
 .ar-support-shell .ar-support-message > .ar-receipt { margin-top: 8px; }
 .ar-support-content { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
 .ar-support-shell [hidden] { display: none !important; }
@@ -52,28 +52,28 @@
 .ar-support-message-content p { padding-block: 4px; }
 .ar-support-message-content pre { max-width: 100%; overflow-x: auto; }
 .ar-support-message-content img { max-width: 100%; }
-.ar-support-system { text-align: center; font-size: 11px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
-.ar-support-notice { padding: 10px 18px; font-size: 12px; line-height: 1.5; color: hsl(var(--muted-foreground)); background: hsl(var(--muted)); }
-.ar-support-error { display: flex; align-items: center; gap: 10px; padding: 10px 18px; font-size: 12px; line-height: 1.5; background: hsl(var(--muted)); }
+.ar-support-system { text-align: center; font-size: var(--ar-fs-2xs); color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.ar-support-notice { padding: 10px 18px; font-size: var(--ar-fs-xs); line-height: 1.5; color: hsl(var(--muted-foreground)); background: hsl(var(--muted)); }
+.ar-support-error { display: flex; align-items: center; gap: 10px; padding: 10px 18px; font-size: var(--ar-fs-xs); line-height: 1.5; background: hsl(var(--muted)); }
 .ar-support-error span { flex: 1; }
 .ar-support-error button { min-height: 44px; padding: 8px; border-radius: 10px; text-decoration: underline; text-underline-offset: 3px; }
 /* The AlphaRecall mark in the header: the logo itself, no tile behind it. */
-.ar-support-shell .ar-support-mark { object-fit: cover; background: none; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; display: inline-flex; align-items: center; justify-content: center; }
+.ar-support-shell .ar-support-mark { object-fit: cover; background: none; font-size: var(--ar-fs-xs); font-weight: 700; letter-spacing: 0.02em; display: inline-flex; align-items: center; justify-content: center; }
 /* Earlier conversations: a plain list under a way back, no cards. */
 .ar-support-shell .ar-support-history { display: flex; flex: 1; flex-direction: column; gap: 4px; overflow-y: auto; padding: 6px 10px 16px; scrollbar-width: thin; scrollbar-color: hsl(var(--foreground) / 0.18) transparent; }
-.ar-support-back { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 40px; padding: 6px 10px 6px 8px; border-radius: 10px; font-size: 13px; font-weight: 600; color: hsl(var(--foreground)); cursor: pointer; }
+.ar-support-back { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 40px; padding: 6px 10px 6px 8px; border-radius: 10px; font-size: var(--ar-fs-sm); font-weight: 600; color: hsl(var(--foreground)); cursor: pointer; }
 .ar-support-back:hover { background: hsl(var(--ar-control-hover)); }
 .ar-support-threads { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .ar-support-threads li + li { border-top: 1px solid hsl(var(--foreground) / 0.07); }
 .ar-support-thread { display: block; width: 100%; text-align: left; padding: 12px 10px; border-radius: 10px; cursor: pointer; }
 .ar-support-thread:hover { background: hsl(var(--ar-control-hover)); }
-.ar-support-thread-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
-.ar-support-thread-meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; font-size: 11.5px; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
-.ar-support-loading { display: flex; align-items: center; gap: 8px; padding-block: 12px; font-size: 13px; color: hsl(var(--muted-foreground)); }
-.ar-support-latest { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-size: 12px; border-radius: 12px; background: hsl(var(--ar-control)); }
+.ar-support-thread-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--ar-fs-md); font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.ar-support-thread-meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; font-size: var(--ar-fs-xs); color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+.ar-support-loading { display: flex; align-items: center; gap: 8px; padding-block: 12px; font-size: var(--ar-fs-sm); color: hsl(var(--muted-foreground)); }
+.ar-support-latest { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-size: var(--ar-fs-xs); border-radius: 12px; background: hsl(var(--ar-control)); }
 /* Menus may be portalled outside the admin root by SurfacePortal. */
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu[data-theme] { z-index: 10001; min-width: 220px; max-width: calc(100vw - 32px); padding: 6px; border: 0; border-radius: 12px; background: hsl(var(--ar-control)); color: hsl(var(--ar-control-text)); box-shadow: 0 8px 28px rgb(0 0 0 / 18%); }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu [role="menuitem"] { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px; border-radius: 8px; font-size: 14px; line-height: 1.5; cursor: pointer; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu [role="menuitem"] { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px; border-radius: 8px; font-size: var(--ar-fs-md); line-height: 1.5; cursor: pointer; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu [role="menuitem"] svg { width: 16px; height: 16px; flex-shrink: 0; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu [role="menuitem"][data-highlighted] { background: hsl(var(--ar-control-hover)); color: hsl(var(--ar-control-text)); outline: none; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu [role="menuitem"][data-disabled] { color: hsl(var(--ar-placeholder)); cursor: not-allowed; }

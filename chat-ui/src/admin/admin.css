@@ -3,6 +3,7 @@
 @import "./components/layout/frame.css";
 @import "./components/shared/kit.css";
 @import "./components/command-palette/command-palette.css";
+@import "./styles/looks.css";
 
 @tailwind base;
 @tailwind components;
@@ -97,6 +98,18 @@
   --ar-font: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --ar-font-head: "Lexend Variable", "Lexend", var(--ar-font);
   --ar-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Type scale: the only sizes the admin uses. 2xs marks and counters, xs meta, sm secondary text,
+     md text, lg section headings, xl - 3xl titles and figures. */
+  --ar-fs-2xs: 11px;
+  --ar-fs-xs: 12px;
+  --ar-fs-sm: 12.5px;
+  --ar-fs-md: 13.5px;
+  --ar-fs-lg: 15px;
+  --ar-fs-xl: 20px;
+  --ar-fs-2xl: 24px;
+  --ar-fs-3xl: 30px;
+  /* A hairline, for the looks that draw one. */
+  --ar-line: rgba(17, 19, 18, 0.09);
 
   /* shadcn mapping (light) */
   --background: 0 0% 100%;
@@ -149,7 +162,7 @@
 
   color: var(--ar-ink);
   font-family: var(--ar-font);
-  font-size: 14px;
+  font-size: var(--ar-fs-md);
   line-height: 1.5;
   letter-spacing: 0;
   text-rendering: geometricPrecision;
@@ -273,10 +286,11 @@
 /* ─── Destructive and primary TEXT ───
    --destructive / --primary are fills. As text they use the tone inks, which
    are tuned to read on both the panel and the fills in each theme. */
-#alpharecall-admin-app :is(.text-destructive, .hover\:text-destructive:hover) {
+/* Menus and dialogs live in portals outside the app root: the same rule there (2.93:1 on a dark menu without it). */
+:is(#alpharecall-admin-app, [data-ar-portal]) :is(.text-destructive, .hover\:text-destructive:hover) {
   color: var(--ar-red);
 }
-#alpharecall-admin-app :is(.text-primary, .hover\:text-primary:hover) {
+:is(#alpharecall-admin-app, [data-ar-portal]) :is(.text-primary, .hover\:text-primary:hover) {
   color: var(--ar-accent);
 }
 
@@ -295,11 +309,6 @@
 #alpharecall-admin-app[data-theme="light"] .text-red-300 { color: hsl(0 72% 42%); }
 #alpharecall-admin-app[data-theme="light"] .text-rose-500,
 #alpharecall-admin-app[data-theme="light"] .text-rose-400 { color: hsl(347 77% 42%); }
-
-#alpharecall-admin-app[data-theme="light"] .ar-delta-up { color: hsl(160 84% 28%); }
-#alpharecall-admin-app[data-theme="light"] .ar-delta-down { color: hsl(347 77% 42%); }
-#alpharecall-admin-app[data-theme="dark"] .ar-delta-up { color: hsl(160 65% 55%); }
-#alpharecall-admin-app[data-theme="dark"] .ar-delta-down { color: hsl(347 90% 70%); }
 
 /* ═══════════════════════════════════════════════════
    Reset
@@ -354,12 +363,6 @@
   #alpharecall-admin-app .ar-shell-height {
     height: var(--ar-app-height, calc(100dvh - var(--wp-admin--admin-bar--height, 46px)));
   }
-}
-
-/* ─── Current subscription selection ─── */
-#alpharecall-admin-app .ar-upgrade-plan[data-current-plan="true"] {
-  /* The current plan is told apart by its tint, not by a frame. */
-  background: var(--ar-accent-soft) !important;
 }
 
 /* ─── Input placeholder contrast ─── */
@@ -444,7 +447,7 @@
   border-radius: 50%;
   background: #171717;
   color: #fff;
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   font-weight: 700;
   box-shadow: 0 0 0 1px #fff;
 }
@@ -509,7 +512,7 @@
   width: 32px;
   height: 32px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   font-weight: 650;
 }
 
@@ -522,7 +525,7 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-field-error {
   margin: 0;
   color: var(--ar-red);
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   line-height: 1.4;
 }
 
@@ -588,16 +591,6 @@
 @keyframes ar-fadeSlideIn {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-/* Badge pulse for status indicators */
-#alpharecall-admin-app .animate-pulse-subtle {
-  animation: ar-pulse 2s cubic-bezier(0.4,0,0.6,1) infinite;
-}
-
-@keyframes ar-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
 }
 
 /* Smooth input focus */

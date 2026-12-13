@@ -45,7 +45,7 @@
 #alpharecall-admin-app .ark-tr.ar-bulk-on:hover,
 #alpharecall-admin-app .ar-bulk-on > .ark-li,
 #alpharecall-admin-app .ar-bulk-row.ar-bulk-on { background: var(--ar-bulk-tint) !important; }
-#alpharecall-admin-app .ar-bulk-on :is(.ark-b-mute, .a3-av-none, .ar-av-none) { background: var(--ar-bulk-on-tint); }
+#alpharecall-admin-app .ar-bulk-on :is(.ark-b-mute, .a3-av-none) { background: var(--ar-bulk-on-tint); }
 
 /* ─── Style a: the checkbox column ─── */
 #alpharecall-admin-app .ar-bulk-col {
@@ -91,7 +91,7 @@
   gap: 8px;
   min-height: 30px;
   padding: 0 12px 4px 14px;
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
   color: var(--ar-ink-3);
 }
 
@@ -107,7 +107,7 @@
   border-radius: 11px;
   background: var(--ar-fill);
   color: var(--ar-ink-2);
-  font-size: 12.5px;
+  font-size: var(--ar-fs-sm);
   text-align: center;
 }
 #alpharecall-admin-app .ar-bulk-link {
@@ -152,7 +152,7 @@
   background: var(--ar-ink);
   color: var(--ar-on-ink);
   box-shadow: var(--ar-sh-float), 0 8px 24px rgba(0, 0, 0, 0.18);
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   animation: ar-bulk-in 0.16s ease-out;
 }
 @keyframes ar-bulk-in { from { transform: translateY(8px); opacity: 0; } }
@@ -177,7 +177,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--ar-fs-sm);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -190,7 +190,8 @@
   box-shadow: none;
 }
 #alpharecall-admin-app .ar-bulk-btn:disabled { opacity: 0.45; cursor: default; }
-#alpharecall-admin-app .ar-bulk-danger { color: color-mix(in srgb, var(--ar-red) 45%, #fff); }
+/* Mixed with the bar's own text colour: with white it was 1.17:1 on the dark theme's light bar. */
+#alpharecall-admin-app .ar-bulk-danger { color: color-mix(in srgb, var(--ar-red) 55%, var(--ar-on-ink)); }
 #alpharecall-admin-app .ar-bulk-clear { color: color-mix(in srgb, var(--ar-on-ink) 72%, transparent); }
 #alpharecall-admin-app .ar-bulk-bar[aria-busy="true"] .ar-bulk-actions { opacity: 0.55; pointer-events: none; }
 

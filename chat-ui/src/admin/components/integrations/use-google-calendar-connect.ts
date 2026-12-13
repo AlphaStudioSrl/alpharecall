@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ApiRequestError, apiFetch } from "@/admin/lib/api";
+import { ApiRequestError, apiFetch, errorText } from "@/admin/lib/api";
 import { startWatch, type Poller } from "@/admin/lib/poll";
 import type { GoogleCalendarConnection } from "./google-calendar-setup";
 
@@ -98,12 +98,14 @@ const POLL_MS = 1200;
 const MAX_WAIT_MS = 10 * 60 * 1000;
 const MESSAGE_SOURCE = "alpharecall-google-calendar";
 
+const GOOGLE_CONSENT = /^https:\/\/accounts\.google\.com\//;
+
 /**
  * One-click connect (and reconnect): opens Google's consent screen in a popup
  * and waits for the API to finish the setup. The callback page reports back
  * with a message and closes; the popup closing (or the watch) is the fallback
  * cue. Where popups are blocked, the admin tab itself goes to Google and the
- * callback brings it back to Richieste > Agenda (see useGoogleCalendarReturn).
+ * callback brings it back to Integrazioni e canali (see useGoogleCalendarReturn).
  */
 export function useGoogleCalendarConnect({
   en,
@@ -127,8 +129,12 @@ export function useGoogleCalendarConnect({
 
   useEffect(() => stop, []);
 
-  const start = () =>
-    apiFetch<{ authorization_url: string; return_url_accepted?: boolean }>("/integrations/google-calendar/oauth/start", { method: "POST" });
+  const start = async () => {
+    const result = await apiFetch<{ authorization_url: string; return_url_accepted?: boolean }>("/integrations/google-calendar/oauth/start", { method: "POST" });
+    // Only Google's consent page is opened, in the popup or in this tab.
+    if (!GOOGLE_CONSENT.test(String(result?.authorization_url ?? ""))) throw new Error("unexpected address");
+    return result;
+  };
 
   const startFailed = (cause: unknown) => {
     setConnecting(false);
@@ -141,14 +147,14 @@ export function useGoogleCalendarConnect({
       );
       return;
     }
-    toast.error(cause instanceof Error ? cause.message : (en ? "Could not start the connection." : "Non siamo riusciti ad avviare il collegamento."));
+    toast.error(errorText(cause, en ? "Could not start the connection." : "Non siamo riusciti ad avviare il collegamento."));
   };
 
   const connect = async () => {
     // Open the window inside the click so popup blockers allow it.
     const popup = window.open("", "alpharecall-google-calendar-oauth", "popup,width=720,height=780");
     if (!popup) {
-      // Popups blocked: go to Google in this tab; the callback returns to Agenda.
+      // Popups blocked: go to Google in this tab; the callback returns to Integrazioni e canali.
       setConnecting(true);
       try {
         const result = await start();
@@ -221,7 +227,7 @@ const RETURN_REASON_PARAM = "google_calendar_reason";
 
 /**
  * Back from Google in this tab (popups blocked, phones): the callback appended
- * `google_calendar=connected|error` to the Agenda URL. Read it once, drop it
+ * `google_calendar=connected|error` to the return URL (Integrazioni e canali; Agenda before 0.8.0, which still reads it). Read it once, drop it
  * from the address bar so a reload does not repeat the message, and refresh.
  */
 export function useGoogleCalendarReturn({

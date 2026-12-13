@@ -21,10 +21,6 @@ function mediaApi(): WpMedia | null {
   return typeof wp?.media === "function" ? (wp.media as WpMedia) : null;
 }
 
-export function hasMediaLibrary(): boolean {
-  return mediaApi() !== null;
-}
-
 /**
  * The attachment's URL at the smallest size WordPress made that still covers
  * WIDGET_IMAGE_MAX_SIDE, with the original's proportions (so a square crop

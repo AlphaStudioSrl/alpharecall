@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { useApp } from "@/admin/app-context";
 import { asCounts, mergeSubmissionCounts, type CollectionCounts } from "@/admin/hooks/use-conversions-data";
 import { publishPlanUsage } from "@/admin/lib/plan-usage";
@@ -200,7 +200,10 @@ let cachedAt = 0;
 let cachedTenant = "";
 
 export function useDashboard(): UseDashboardReturn {
-  const { settings, updateSettings } = useApp();
+  const { settings, updateSettings, t } = useApp();
+  // The load keeps its identity; the error sentence reads the current language.
+  const tRef = useRef(t);
+  tRef.current = t;
   // The tenant settings on hand, to tell whether a fresh copy changes anything.
   const tenantSettingsRef = useRef(settings.tenant_settings);
   tenantSettingsRef.current = settings.tenant_settings;
@@ -317,7 +320,7 @@ export function useDashboard(): UseDashboardReturn {
         setStale(true);
       } else {
         setData(null);
-        setError(err instanceof Error ? err.message : "Something went wrong");
+        setError(errorText(err, tRef.current("messages.dashboardError")));
       }
     } finally {
       if (latest()) setLoading(false);

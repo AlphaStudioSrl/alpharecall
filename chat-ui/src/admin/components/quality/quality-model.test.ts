@@ -119,9 +119,9 @@ describe("index health", () => {
 
   it("counts the pages changed since the last sync", () => {
     expect(changedText(t, index())).toBe("");
-    expect(changedText(t, index({ changed_since_sync: 1 }))).toBe("1 pagina modificata dopo l'ultima lettura");
-    expect(changedText(t, index({ changed_since_sync: 3 }))).toBe("3 pagine modificate dopo l'ultima lettura");
-    expect(changedText(t, index({ changed_since_sync: 50, changed_more: true }))).toBe("50+ pagine modificate dopo l'ultima lettura");
+    expect(changedText(t, index({ changed_since_sync: 1 }))).toBe("1 pagina modificata dopo l'ultimo aggiornamento");
+    expect(changedText(t, index({ changed_since_sync: 3 }))).toBe("3 pagine modificate dopo l'ultimo aggiornamento");
+    expect(changedText(t, index({ changed_since_sync: 50, changed_more: true }))).toBe("50+ pagine modificate dopo l'ultimo aggiornamento");
   });
 });
 

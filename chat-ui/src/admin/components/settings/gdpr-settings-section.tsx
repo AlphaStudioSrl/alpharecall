@@ -24,7 +24,7 @@ const RETENTION_FIELDS = [
   { key: "retention_chat_messages_days", labelKey: "settings.gdpr.retentionChatMessages", fallback: "Chat messages" },
   { key: "retention_analytics_events_days", labelKey: "settings.gdpr.retentionAnalyticsEvents", fallback: "Analytics events" },
   { key: "retention_contact_submissions_days", labelKey: "settings.gdpr.retentionContactSubmissions", fallback: "Contact form submissions" },
-  { key: "retention_email_leads_days", labelKey: "settings.gdpr.retentionEmailLeads", fallback: "Email leads" },
+  { key: "retention_email_leads_days", labelKey: "settings.gdpr.retentionEmailLeads", fallback: "Collected contacts" },
   { key: "retention_appointments_days", labelKey: "settings.gdpr.retentionAppointments", fallback: "Appointments" },
   { key: "retention_feedbacks_days", labelKey: "settings.gdpr.retentionFeedbacks", fallback: "Feedback" },
   { key: "retention_event_registrations_days", labelKey: "settings.gdpr.retentionEventRegistrations", fallback: "Event registrations" },
@@ -189,7 +189,7 @@ export function GdprSettingsSection() {
       updateSettings({ tenant_settings: { ...settings.tenant_settings, ...body, ...(saved || {}) } });
       toast.success(t("toast.settingsSaved"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("toast.settingsFailed"));
+      toast.error(saveErrorText(e, t("toast.settingsFailed")));
     } finally {
       setRetentionSaving(false);
     }
@@ -249,7 +249,7 @@ export function GdprSettingsSection() {
         help={interpolate(t("privacyPage.subtitle"), { name: chatbotName })}
       />
 
-      <section className="ars-check" aria-labelledby="ar-privacy-check" data-tour="settings-privacy-check">
+      <section className="ars-check" aria-labelledby="ar-privacy-check">
         <div className="ars-check-head">
           <h2 id="ar-privacy-check">{headline}</h2>
           <span className="ars-faint">{t("privacyPage.disclaimer")}</span>

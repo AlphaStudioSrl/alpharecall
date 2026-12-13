@@ -49,7 +49,7 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) :is(.inline-flex.rounded-md.border.px-2\.5.py-0\.5.text-xs.font-semibold):not(.ar-chat-shell *) {
   border-radius: 999px;
   font-weight: 500;
-  font-size: 11.5px;
+  font-size: var(--ar-fs-xs);
   padding: 2px 9px;
   box-shadow: none;
 }
@@ -137,6 +137,11 @@
   border-radius: 12px;
   box-shadow: var(--ar-sh-float);
 }
+/* An open menu holds the focus, and the focus reset (index.css: box-shadow none !important on :focus)
+   took its shadow: it lay flat on the page with nothing around it. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-menu:focus:not(.ar-chat-shell *) {
+  box-shadow: var(--ar-sh-float) !important;
+}
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-menu [role="menuitem"]:not(.ar-chat-shell *),
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-menu [role="option"]:not(.ar-chat-shell *) {
   border-radius: 8px;
@@ -157,7 +162,7 @@
 #alpharecall-admin-app table:not(.ar-chat-shell *) th {
   color: var(--ar-ink-3);
   font-weight: 450;
-  font-size: 12px;
+  font-size: var(--ar-fs-xs);
 }
 #alpharecall-admin-app table:not(.ar-chat-shell *) tbody tr:nth-child(odd) {
   background: color-mix(in srgb, var(--ar-fill) 55%, transparent);

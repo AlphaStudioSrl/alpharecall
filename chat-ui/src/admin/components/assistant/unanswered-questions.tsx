@@ -100,11 +100,6 @@ export function UnansweredQuestions({ days = 30, canWrite = true }: { days?: num
             {t("assistant.gaps.unlock")}
           </Button>
         )}
-        {gaps.length > PREVIEW && (
-          <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
-            {showAll ? t("assistant.faq.showFewer") : t("assistant.gaps.seeAll")}
-          </Button>
-        )}
       </div>
       {!canWrite && gaps.length > 0 && <p className="px-1 text-xs text-ink-3">{t("assistant.gaps.lockedHint")}</p>}
       {gaps.length === 0 ? (
@@ -163,6 +158,12 @@ export function UnansweredQuestions({ days = 30, canWrite = true }: { days?: num
             </li>
           ))}
         </ul>
+        {/* The count in the title is every open question: the rest is one tap away, right under the last row. */}
+        {gaps.length > PREVIEW && (
+          <Button variant="ghost" size="sm" className="as-gaps-more" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+            {showAll ? t("assistant.faq.showFewer") : interpolate(t("assistant.gaps.showRest"), { n: gaps.length - PREVIEW })}
+          </Button>
+        )}
         </>
       )}
       <BulkBar

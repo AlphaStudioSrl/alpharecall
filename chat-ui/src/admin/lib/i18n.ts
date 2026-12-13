@@ -66,6 +66,7 @@ const WP_MENU_MAP: Record<string, string> = {
   "alpharecall-stats": "nav.sections.statistiche",
   "alpharecall-content": "nav.sections.assistente",
   "alpharecall-widget": "nav.sections.widget",
+  "alpharecall-integrations": "nav.sections.integrazioni",
   "alpharecall-settings": "nav.sections.impostazioni",
 };
 

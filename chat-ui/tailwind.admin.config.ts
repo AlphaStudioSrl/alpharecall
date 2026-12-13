@@ -133,6 +133,12 @@ export default {
         "collapsible-down": "collapsible-down 0.22s ease-out",
         "collapsible-up": "collapsible-up 0.18s ease-in",
       },
+      // The admin's type scale (admin.css, --ar-fs-*): Tailwind's small sizes follow it.
+      fontSize: {
+        xs: ["var(--ar-fs-xs)", { lineHeight: "1.45" }],
+        sm: ["var(--ar-fs-md)", { lineHeight: "1.5" }],
+        base: ["var(--ar-fs-lg)", { lineHeight: "1.5" }],
+      },
       fontFamily: {
         sans: [
           "Manrope Variable",

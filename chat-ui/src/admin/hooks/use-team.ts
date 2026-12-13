@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { apiFetch, invalidateApiCache } from "@/admin/lib/api";
+import { rateLimitedUntil } from "@/admin/lib/rate-limit";
 import type {
   CaseTargets, TeamAlert, TeamMember, TeamReport, TeamSettings, TeamState,
 } from "@/admin/components/team/team-model";
@@ -29,6 +30,8 @@ let store: Store = { available: null, targets: {}, alerts: [] };
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const snapshot = () => store;
+/** A tick that falls inside a 429 cool-down of the team routes is skipped: the next one asks. */
+const coolingDown = () => rateLimitedUntil("/team") > Date.now();
 function set(next: Partial<Store>) {
   store = { ...store, ...next };
   for (const listener of listeners) listener();
@@ -66,7 +69,7 @@ async function loadAlerts(): Promise<void> {
 export function useTeamPresence(enabled = true): void {
   useEffect(() => {
     if (!enabled) return;
-    const tick = () => { if (!document.hidden && store.available !== false) void beat(); };
+    const tick = () => { if (!document.hidden && store.available !== false && !coolingDown()) void beat(); };
     tick();
     const timer = window.setInterval(tick, HEARTBEAT_MS);
     const shown = () => { if (!document.hidden) tick(); };
@@ -83,8 +86,8 @@ function usePoll(load: () => Promise<void>, everyMs: number): void {
   const available = useTeamAvailable();
   useEffect(() => {
     if (!available) return;
-    void load();
-    const again = () => { if (!document.hidden) void load(); };
+    if (!coolingDown()) void load();
+    const again = () => { if (!document.hidden && !coolingDown()) void load(); };
     const timer = window.setInterval(again, everyMs);
     window.addEventListener(TEAM_CHANGED, again);
     return () => { window.clearInterval(timer); window.removeEventListener(TEAM_CHANGED, again); };

@@ -1,13 +1,12 @@
 import { useState, useCallback, useRef, useEffect, startTransition } from "react";
 import { toast } from "sonner";
 import { useApp } from "../app-context";
-import { apiFetch, saveSettings } from "../lib/api";
+import { apiFetch, saveErrorText, saveSettings } from "../lib/api";
 import { useUnsavedChanges } from "../lib/leave-guard";
 import { useDebouncedCallback } from "use-debounce";
 
 type ChatConfig = Record<string, unknown>;
 type TenantSettings = Record<string, unknown>;
-type BusinessProfile = Record<string, unknown>;
 
 /** Where each autosaved endpoint stands: "pending" from the edit until its newest save answers. */
 export type SaveStatus = Record<"chat" | "tenant", "idle" | "pending" | "failed">;
@@ -32,7 +31,6 @@ export function useSettings(options: UseSettingsOptions = {}) {
   revertOnFailure.current = options.revertOnFailure === true;
 
   const [saving, setSaving] = useState(false);
-  const [lastSaved, setLastSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // `error` is shared and the next successful save of any endpoint clears it;
   // this keeps a failure until that endpoint itself saves.
@@ -112,11 +110,10 @@ export function useSettings(options: UseSettingsOptions = {}) {
             settingsRef.current = { ...settingsRef.current, chat_config: result.chat_config };
             pushChatConfig(result.chat_config, false);
           }
-          setLastSaved("chat");
           if (revision === chatRevision.current) setSaveStatus("chat", "idle");
           if (revision === chatRevision.current && !silent.current) toast.success(t("toast.settingsSaved"));
         } catch (e) {
-          setError(e instanceof Error ? e.message : "Couldn't save your changes");
+          setError(saveErrorText(e, t("toast.settingsFailed")));
           // A newer save is queued and carries the whole config; it decides.
           if (revision === chatRevision.current) setSaveStatus("chat", "failed");
           toast.error(t("toast.settingsFailed"));
@@ -213,12 +210,11 @@ export function useSettings(options: UseSettingsOptions = {}) {
             updateSettings({ tenant_settings: resolved });
             settingsRef.current = { ...settingsRef.current, tenant_settings: resolved };
           }
-          setLastSaved("tenant");
           if (revision === tenantRevision.current) setSaveStatus("tenant", "idle");
           if (!silent.current || successMessage) toast.success(successMessage || t("toast.settingsSaved"));
           return true;
         } catch (e) {
-          setError(e instanceof Error ? e.message : "Couldn't save your changes");
+          setError(saveErrorText(e, t("toast.settingsFailed")));
           if (revertOnFailure.current) {
             // Back to the server's value; a field edited again since rides on
             // its own, newer save.
@@ -264,49 +260,6 @@ export function useSettings(options: UseSettingsOptions = {}) {
 
   // Navigating from Agent to Content must not discard a pending persona edit.
   useEffect(() => () => { debouncedSaveTenantSettings.flush(); }, [debouncedSaveTenantSettings]);
-
-  const saveBusinessProfile = useCallback(
-    async (patch: Partial<BusinessProfile>) => {
-      const merged = { ...settingsRef.current.business_profile, ...patch };
-      updateSettings({ business_profile: merged });
-      setSaving(true);
-      setError(null);
-      try {
-        await apiFetch("/business-profile", {
-          method: "POST",
-          body: JSON.stringify(merged),
-        });
-        setLastSaved("business");
-        toast.success(t("toast.businessSaved"));
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Couldn't save your changes");
-        toast.error(t("toast.settingsFailed"));
-      } finally {
-        setSaving(false);
-      }
-    },
-    [updateSettings, t]
-  );
-
-  const saveTenantDomain = useCallback(
-    async (domain: string) => {
-      updateSettings({ tenant_domain: domain });
-      setSaving(true);
-      setError(null);
-      try {
-        const result = await saveSettings("/settings", {
-          tenant_domain: domain,
-        });
-        if (result) updateSettings(result);
-        setLastSaved("domain");
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Couldn't save your changes");
-      } finally {
-        setSaving(false);
-      }
-    },
-    [updateSettings]
-  );
 
   const updateChatDraft = useCallback(
     (patch: Partial<ChatConfig>) => {
@@ -384,15 +337,12 @@ export function useSettings(options: UseSettingsOptions = {}) {
     /** chat_config as the editor shows it: the newest edit, before the app context has it. */
     chatConfig: (chatDraft ?? settings.chat_config) as ChatConfig | undefined,
     saving,
-    lastSaved,
     error,
     saveStatus,
     retryFailedSaves,
     saveChatConfig,
     saveTenantSettings,
     commitTenantSettings,
-    saveBusinessProfile,
-    saveTenantDomain,
     updateChatDraft,
     holdChatSaves,
     updateTenantDraft,

@@ -23,6 +23,7 @@ class AlphaRecall_Admin_UI
         "alpharecall-stats" => "statistiche",
         "alpharecall-content" => "assistente",
         "alpharecall-widget" => "widget",
+        "alpharecall-integrations" => "integrazioni",
         "alpharecall-settings" => "impostazioni",
     ];
     /** Where the support role lands. */
@@ -34,14 +35,13 @@ class AlphaRecall_Admin_UI
      */
     private const SUPPORT_SECTIONS = ["inbox", "richieste"];
     /**
-     * Slugs from before the 7-section layout, kept alive for bookmarks, emails
+     * Slugs from before the section layout, kept alive for bookmarks, emails
      * and the billing return URL: slug => [target slug, view]. Their query
      * string (thread=, billing=, checkout_id= ...) is carried over.
      */
     private const LEGACY_SLUGS = [
         "alpharecall-helpdesk" => ["alpharecall-content", "faq"],
         "alpharecall-upgrade" => ["alpharecall-settings", "piano"],
-        "alpharecall-integrations" => ["alpharecall-settings", "avanzate"],
     ];
     /**
      * Leaf pages that exist in the SPA but are kept out of the product for now
@@ -112,6 +112,7 @@ class AlphaRecall_Admin_UI
             "statistiche"  => "Statistiche",
             "assistente"   => "Addestramento",
             "widget"       => "Personalizzazione",
+            "integrazioni" => "Integrazioni e canali",
             "impostazioni" => "Impostazioni",
         ],
         "en-US" => [
@@ -121,6 +122,7 @@ class AlphaRecall_Admin_UI
             "statistiche"  => "Statistics",
             "assistente"   => "Training",
             "widget"       => "Customization",
+            "integrazioni" => "Integrations and channels",
             "impostazioni" => "Settings",
         ],
     ];
@@ -451,6 +453,9 @@ class AlphaRecall_Admin_UI
                 "ajaxNonce" => wp_create_nonce("alpharecall_admin"),
                 "supportStreamUrl" => admin_url("admin-ajax.php?action=alpharecall_support_stream"),
                 "siteUrl" => esc_url_raw(home_url()),
+                // Where the site's own pictures live, as in the widget's config: Prova draws an
+                // image in an answer only from these (chat-ui/src/lib/answer-images.ts).
+                "siteImageBases" => AlphaRecall_Chat::site_image_bases(),
                 // Workspace name in the top bar.
                 "siteName" => wp_specialchars_decode(get_bloginfo("name"), ENT_QUOTES),
                 // Base for bundled assets (visitor avatar placeholders, etc.)
@@ -528,7 +533,7 @@ class AlphaRecall_Admin_UI
         <div class="wrap alpharecall-admin">
             <?php /* Anchor for wp-admin notice relocation, so common.js never targets the app's own <h1>. */ ?>
             <hr class="wp-header-end" style="display:none" />
-            <div id="alpharecall-admin-app">
+            <div id="alpharecall-admin-app" data-look="c" data-size="m">
                 <div id="ar-boot-loader" style="
                     display:flex;align-items:center;justify-content:center;
                     min-height:calc(100vh - 32px);

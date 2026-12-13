@@ -50,6 +50,7 @@ import { useApp } from "@/admin/app-context";
 import { useIngestion, type IngestionRun } from "@/admin/hooks/use-ingestion";
 import { useBackgroundJobs } from "@/admin/hooks/use-background-jobs";
 import { apiFetch, errorText, invalidateApiCache, saveSettings } from "@/admin/lib/api";
+import { staleGet } from "@/admin/lib/get-memory";
 import { getConfig } from "@/admin/lib/config";
 import { formatNumber, formatRelativeTime } from "@/admin/lib/format";
 import { interpolate, named, plural } from "@/admin/lib/i18n";
@@ -323,7 +324,7 @@ function SourceLibrary({
   ];
 
   return (
-    <section className="as-section as-lib" data-tour="content-indexed" aria-labelledby="as-lib-title">
+    <section className="as-section as-lib" aria-labelledby="as-lib-title">
       <div className="as-section-head">
         <h2 id="as-lib-title" className="as-section-title">{t("assistant.contenuti.libraryTitle")}</h2>
         <Tag tone="mute">{documents.length}</Tag>
@@ -527,7 +528,7 @@ export function PlanUsage({ stats, leftOut = 0 }: { stats: PdfStats | null; left
       <div className="as-suggest">
         {quota ? (
           <div className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
+            <div className="flex items-baseline justify-between gap-3 text-[length:var(--ar-fs-sm)]">
               <span className="font-medium">{t("assistant.contenuti.memoryUsed")}</span>
               <span className="as-num as-muted">{interpolate(t("assistant.contenuti.ofQuota"), { used: formatNumber(stats.kb_pages_used), total: formatNumber(quota) })}</span>
             </div>
@@ -550,7 +551,7 @@ export function PlanUsage({ stats, leftOut = 0 }: { stats: PdfStats | null; left
         ) : null}
         {isPdfEnabled ? (
           <div className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
+            <div className="flex items-baseline justify-between gap-3 text-[length:var(--ar-fs-sm)]">
               <span className="font-medium">{t("content.fileStorageUsed")}</span>
               <span className="as-num as-muted">{stats.pdf_bytes_used_mb} / {stats.pdf_cap_mb} MB</span>
             </div>
@@ -662,8 +663,15 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
     replace_all: false,
   });
   const [uploading, setUploading] = useState(false);
-  const [pdfStats, setPdfStats] = useState<PdfStats | null>(null);
-  const [counts, setCounts] = useState<ContentCounts | null>(null);
+  // Both start from the answer of up to five minutes ago, if there is one,
+  // so the figures are in place at once and the effect below refreshes them.
+  const [pdfStats, setPdfStats] = useState<PdfStats | null>(() => {
+    const kept = staleGet<PdfStats>("/knowledge/stats");
+    return kept && typeof kept === "object" ? kept : null;
+  });
+  const [counts, setCounts] = useState<ContentCounts | null>(
+    () => staleGet<{ content_counts?: ContentCounts }>("/dashboard")?.content_counts ?? null,
+  );
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [textOpen, setTextOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -744,7 +752,8 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
         });
         const data = await res.json().catch(() => ({})) as Record<string, unknown>;
         if (!res.ok) {
-          toast.error((data.error as string) || t("messages.pdfUploadFailed"));
+          // The route's own reasons (empty, over 50 MB, not a PDF) are in Italian and marked; the API's are not shown.
+          toast.error((data.code === "pdf_refused" && typeof data.error === "string" && data.error) || t("messages.pdfUploadFailed"));
           return false;
         }
         // A raw fetch skips apiFetch's write invalidation: drop the cached
@@ -945,7 +954,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
 
       {/* Coverage and the three kinds of source */}
       {docsLoading && documents.length === 0 ? (
-        <div className="as-coverage-row" data-tour="content-sync" aria-busy="true">
+        <div className="as-coverage-row" aria-busy="true">
           <div className="as-coverage">
             <Skeleton className="size-[62px] shrink-0 rounded-full" />
             <div className="flex flex-1 flex-col gap-2">
@@ -964,7 +973,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
           </div>
         </div>
       ) : (
-      <div className="as-coverage-row" data-tour="content-sync">
+      <div className="as-coverage-row">
         <div className="as-coverage">
           {coverage !== null ? (
             <Ring value={coverage} label={interpolate(t("assistant.contenuti.coverageAria"), { pct: Math.round(coverage) })} />
@@ -1006,7 +1015,6 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
               : t("assistant.contenuti.filesEmpty")}
             onClick={() => (fileDocs.length > 0 ? pickFilter("file") : openUpload())}
             pressed={filter === "file"}
-            data-tour="content-upload"
           />
           <Tile
             icon={Pencil}
@@ -1142,7 +1150,7 @@ function AddTextDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenC
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("toast.uploadFailed"));
+      toast.error(errorText(err, t("toast.uploadFailed")));
     } finally {
       setSaving(false);
     }

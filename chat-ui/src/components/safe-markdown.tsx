@@ -1,4 +1,5 @@
 import { Streamdown, defaultRemarkPlugins, type StreamdownProps } from "streamdown";
+import { ownSiteImagesOnly } from "@/lib/answer-images";
 
 type MarkdownNode = {
   type: string;
@@ -17,7 +18,8 @@ function literalHtml() {
   };
 }
 
-const remarkPlugins = [...Object.values(defaultRemarkPlugins), literalHtml];
+// An image from another host than the business's own site is a link, not a request (lib/answer-images.ts).
+const remarkPlugins = [...Object.values(defaultRemarkPlugins), literalHtml, ownSiteImagesOnly()];
 
 export function SafeMarkdown(props: StreamdownProps) {
   return <Streamdown {...props} remarkPlugins={remarkPlugins} />;

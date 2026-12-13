@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { useApp } from "@/admin/app-context";
 import { postBulk, type BulkResult } from "@/admin/components/shared/bulk-select";
 
@@ -95,7 +95,7 @@ export function useVisitors() {
       setVisitors((prev) => [...prev, ...page.items.filter((v) => !prev.some((p) => p.id === v.id))]);
       if (page.total !== null) setTotal(page.total);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("inboxPage.errors.morePeople"));
+      toast.error(errorText(err, t("inboxPage.errors.morePeople")));
     } finally {
       setLoadingMore(false);
     }
@@ -126,7 +126,7 @@ export function useVisitors() {
         toast.warning(t("toast.visitorBanned") || "Visitor banned");
         return true;
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : t("inboxPage.errors.ban"));
+        toast.error(errorText(err, t("inboxPage.errors.ban")));
         return false;
       }
     },
@@ -150,9 +150,7 @@ export function useVisitors() {
         toast.success(t("toast.visitorUnbanned") || "Visitor unbanned");
         return true;
       } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : t("inboxPage.errors.unban")
-        );
+        toast.error(errorText(err, t("inboxPage.errors.unban")));
         return false;
       }
     },

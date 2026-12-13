@@ -120,7 +120,7 @@ export function QualityAlertRow({ onOpen }: { onOpen: () => void }) {
           {!read && <span className="size-1.5 rounded-full bg-primary shrink-0" />}
         </div>
         <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{alertText(t, alert)}</p>
-        <p className="text-[10px] text-muted-foreground mt-0.5">{formatRelativeTime(alert.at)}</p>
+        <p className="text-[length:var(--ar-fs-2xs)] text-muted-foreground mt-0.5">{formatRelativeTime(alert.at)}</p>
       </div>
     </button>
   );

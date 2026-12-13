@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { toast } from "sonner";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { useApp } from "@/admin/app-context";
 
 export interface BlacklistedVisitor {
@@ -27,7 +27,7 @@ export function useBlacklist() {
       const list = Array.isArray(res) ? res : (res as Record<string, unknown>)?.items ?? [];
       setVisitors(list as BlacklistedVisitor[]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't load the block list.");
+      setError(errorText(err, t("toast.genericError")));
     } finally {
       setLoading(false);
     }
@@ -47,7 +47,7 @@ export function useBlacklist() {
         toast.warning(t("toast.visitorBlocked"));
         return res;
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Couldn't block this visitor.";
+        const msg = errorText(err, t("inboxPage.errors.ban"));
         setError(msg);
         toast.error(msg);
         throw err;
@@ -66,7 +66,7 @@ export function useBlacklist() {
         setVisitors((prev) => prev.filter((v) => v.id !== id));
         toast.info(t("toast.visitorUnblocked"));
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Couldn't unblock this visitor.");
+        setError(errorText(err, t("inboxPage.errors.unban")));
       }
     },
     []

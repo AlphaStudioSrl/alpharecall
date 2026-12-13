@@ -14,7 +14,7 @@ import {
 import { cn } from "@/admin/lib/utils";
 import { ArrowRight, Loader2, ExternalLink, CheckCircle2, AlertCircle } from "@/components/icons";
 import { useApp } from "@/admin/app-context";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { publishPlanUsage } from "@/admin/lib/plan-usage";
 import { formatDate } from "@/admin/lib/format";
 import { interpolate, plural } from "@/admin/lib/i18n";
@@ -45,6 +45,23 @@ const CHECKOUT_ID_TOKEN = "{CHECKOUT_ID}";
  */
 export function checkoutReturnUrl(url: URL): string {
   return url.toString().replace(encodeURIComponent(CHECKOUT_ID_TOKEN), CHECKOUT_ID_TOKEN);
+}
+
+/**
+ * Whether a failed billing request used its request ID up, so the next try
+ * needs a new one. A refusal (400, 402, 403, 422) did. So did a 409 that says
+ * the ID is finished: the checkout it made has closed ("no longer open"), the
+ * provider rejected the operation ("Start a new request"), the subscription
+ * changed under it ("Refresh billing status") or the ID belongs to another
+ * request. Kept, the same ID got the same 409 at every later try in that tab.
+ * Every other 409 ("not confirmed yet", "Retry the original request") must
+ * retry with the same ID.
+ */
+export function billingRequestSpent(error: unknown): boolean {
+  const status = error instanceof Error && "status" in error ? Number(error.status) : 0;
+  if ([400, 402, 403, 422].includes(status)) return true;
+  return status === 409 && error instanceof Error
+    && /no longer open|start a new request|refresh billing status|different operation/i.test(error.message);
 }
 
 type PricingPlan = {
@@ -310,16 +327,8 @@ export function UpgradePage() {
         toast.error(t("billing.checkoutError"));
       }
     } catch (error) {
-      const status = error instanceof Error && "status" in error ? Number(error.status) : 0;
-      // A 409 "no longer open" means the checkout this request ID made has
-      // closed (expired or paid): the next try needs a new ID, or it lands on
-      // the same closed checkout forever. Other 409s ("not confirmed yet")
-      // must retry with the same ID.
-      const closed = status === 409 && error instanceof Error && /no longer open/i.test(error.message);
-      if ([400, 402, 403, 422].includes(status) || closed) {
-        operationId("checkout", tier, billingInterval, true);
-      }
-      toast.error(error instanceof Error ? error.message : t("billing.checkoutError"));
+      if (billingRequestSpent(error)) operationId("checkout", tier, billingInterval, true);
+      toast.error(errorText(error, t("billing.checkoutError")));
     } finally {
       setCheckoutLoading(null);
     }
@@ -361,10 +370,8 @@ export function UpgradePage() {
       setConfirmPlan(null);
       await fetchSub();
     } catch (error) {
-      if (error instanceof Error && "status" in error && [400, 402, 403, 422].includes(Number(error.status))) {
-        operationId("change-plan", plan, interval, true);
-      }
-      toast.error(error instanceof Error ? error.message : t("billing.changeError"));
+      if (billingRequestSpent(error)) operationId("change-plan", plan, interval, true);
+      toast.error(errorText(error, t("billing.changeError")));
     } finally {
       setChangePlanLoading(null);
     }
@@ -425,7 +432,7 @@ export function UpgradePage() {
       toast.success(t("plans.upgradeSent"));
       setShowForm(false);
     } catch {
-      window.open(upgradeUrl, "_blank");
+      window.open(upgradeUrl, "_blank", "noopener,noreferrer");
       toast.info(t("toast.upgradeRedirected"));
     } finally {
       setSending(false);
@@ -500,7 +507,8 @@ export function UpgradePage() {
         const cents = bp.price_cents ?? bp.price;
         if (cents > 0) {
           const symbol = bp.currency === "eur" ? "€" : bp.currency === "usd" ? "$" : bp.currency.toUpperCase() + " ";
-          plan.price = priceLabel(symbol, Math.round(cents / 100) * 100);
+          // The price as it is charged: cents are shown when it has them.
+          plan.price = priceLabel(symbol, cents);
         }
         if (["year", "yearly"].includes(bp.billing_interval || "")) plan.period = t("billing.perYear");
       }
@@ -613,7 +621,7 @@ export function UpgradePage() {
         <div className="ars-skel" style={{ height: 116, borderRadius: 20 }} aria-hidden="true" />
       ) : null}
 
-      <section className="ark-group" aria-labelledby="ar-plans-title" data-tour="upgrade-plans">
+      <section className="ark-group" aria-labelledby="ar-plans-title">
         <div className="ars-plans-head">
           <h2 id="ar-plans-title" className="ark-section-title">{t("planPage.plans")}</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -734,7 +742,9 @@ export function UpgradePage() {
                 <div className="ars-plan-cta">
                   <Button
                     variant={isFeatured || (isCurrentTier && dunningEnded) ? "default" : "secondary"}
-                    className={cn(quiet && "ars-plan-cta-quiet")}
+                    // A redeemed trial is a disabled button like the other plans' buttons (same
+                    // box, same line), not loose text; only the current plan's label stays quiet.
+                    className={cn(quiet && !trialRedeemed && "ars-plan-cta-quiet", trialRedeemed && "ars-plan-cta-used")}
                     aria-label={isCurrentPurchase && !trialRedeemed ? `${currentLabel}: ${plan.name}` : undefined}
                     disabled={ctaDisabled}
                     onClick={() => !isCurrentPurchase && handleUpgradeClick(plan.tier, plan.name)}
@@ -781,7 +791,7 @@ export function UpgradePage() {
       {showForm && (
         <section className="ark-box flex flex-col gap-4" aria-labelledby="ar-upgrade-form-title">
           <div className="flex flex-col gap-1">
-            <h2 id="ar-upgrade-form-title" className="text-[15px] font-semibold">{t("plans.upgradeFormTitle").replace("{plan}", selectedPlan)}</h2>
+            <h2 id="ar-upgrade-form-title" className="text-[length:var(--ar-fs-lg)] font-semibold">{t("plans.upgradeFormTitle").replace("{plan}", selectedPlan)}</h2>
             <p className="text-sm text-muted-foreground">{t("plans.upgradeFormSubtitle")}</p>
             {!polarConfigured && !loadingPlans && <p className="text-xs text-muted-foreground">{t("billing.polarNotConfigured")}</p>}
           </div>

@@ -1,4 +1,8 @@
-AlphaRecall changelog: versions before 0.7.4. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.0. The current version is in readme.txt.
+
+= 0.7.4 =
+* Chat: the waiting line follows what the assistant is doing. A question shows the search of your pages and then the page it reads; a booking, a contact request or a shop question shows its own icon and line at once, and keeps the icon until the answer arrives. Thinking shows a brain.
+* Primi passi on Oggi has a step for every section (business details, the chat's look, requests, the report), in three short groups with one open at a time.
 
 = 0.7.3 =
 * The guided tours of each section are gone. After the setup, Oggi shows "Primi passi": a short list that ticks itself as you do each thing (ask a question in Prova, open your site, check where requests arrive, reply to a chat), with the reason behind each "?". "Nascondi" removes it; Impostazioni > Avanzate brings it back.

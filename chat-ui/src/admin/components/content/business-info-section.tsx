@@ -335,7 +335,7 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
                 options={zoneOptions}
                 className="max-w-sm"
               />
-              <p className="as-faint text-[11.5px]">
+              <p className="as-faint text-[length:var(--ar-fs-xs)]">
                 {t("settings.timezoneNow").replace("{time}", nowInTimezone)}
               </p>
             </div>
@@ -412,7 +412,7 @@ export function BusinessInfoSection({ routed = false }: { routed?: boolean } = {
             {attempted && invalidCount > 0 ? (
               <p role="alert" className="mr-auto text-sm text-tone-red">{t("validation.fixFields")}</p>
             ) : error ? (
-              <p role="alert" className="mr-auto text-sm text-tone-red">{t("toast.settingsFailed")} {error}</p>
+              <p role="alert" className="mr-auto text-sm text-tone-red">{error}</p>
             ) : null}
             <Button type="submit" disabled={saving}>
               {saving && <Loader2 className="size-4 animate-spin" />}

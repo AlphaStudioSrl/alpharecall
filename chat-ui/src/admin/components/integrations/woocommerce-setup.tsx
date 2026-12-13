@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
+import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
 
 export type WooCommerceConnection = {
   slug: "woocommerce";
@@ -127,7 +128,7 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
   }, [connection?.config.enabled, connection?.last_success_at]);
 
   const fail = (cause: unknown, fallback: string) => {
-    toast.error(cause instanceof Error ? cause.message : fallback);
+    toast.error(errorText(cause, fallback));
   };
 
   const save = async () => {
@@ -153,7 +154,7 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
         method: "POST",
         body: JSON.stringify(withinLimits(draft)),
       });
-      toast.success(en ? "Store API access is working." : "L'accesso alla Store API funziona.");
+      toast.success(en ? "Store API access is working." : "Il collegamento con il negozio funziona.");
     } catch (cause) {
       fail(cause, en ? "The connection test didn't work." : "Il test della connessione non è riuscito.");
     } finally {
@@ -174,8 +175,19 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
     }
   };
 
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const confirmT = (key: string) => (key === "common.cancel" ? (en ? "Cancel" : "Annulla") : "");
+  const askDisconnect = () => setConfirm({
+    title: en ? "Disconnect WooCommerce?" : "Scollegare WooCommerce?",
+    description: en
+      ? "The assistant stops reading products and orders, and events still waiting to be sent are cleared. Your store and its orders are not touched."
+      : "L'assistente smette di leggere prodotti e ordini e gli eventi ancora in attesa di invio vengono cancellati. Il negozio e i suoi ordini non vengono toccati.",
+    confirmLabel: en ? "Disconnect" : "Scollega",
+    run: disconnect,
+  });
+  const confirmDialog = <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={confirmT} />;
+
   const disconnect = async () => {
-    if (!window.confirm(en ? "Disconnect WooCommerce? Events still waiting to be sent will be cleared." : "Vuoi scollegare WooCommerce? Gli eventi ancora da inviare verranno cancellati.")) return;
     setBusy("disconnect");
     try {
       const result = await apiFetch<WooCommerceConnection>("/integrations/woocommerce", { method: "DELETE" });
@@ -213,21 +225,22 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
           {en ? "Install and activate WooCommerce on this WordPress site, then reopen this panel." : "Installa e attiva WooCommerce su questo sito WordPress, poi riapri questo pannello."}
         </p>
         {connection?.config.enabled ? (
-          <Button className="mt-4 min-h-11" variant="destructive" disabled={busy !== null} onClick={() => void disconnect()}>
-            {busy === "disconnect" ? (en ? "Disconnecting..." : "Disconnessione...") : (en ? "Disconnect" : "Disconnetti")}
+          <Button className="mt-4 min-h-11" variant="destructive" disabled={busy !== null} onClick={askDisconnect}>
+            {busy === "disconnect" ? (en ? "Disconnecting..." : "Disconnessione...") : (en ? "Disconnect" : "Scollega")}
           </Button>
         ) : null}
+        {confirmDialog}
       </div>
     );
   }
 
   const switches: Array<[keyof WooCommerceConfig, string, string]> = [
-    ["enabled", en ? "Enable WooCommerce" : "Abilita WooCommerce", en ? "Turns on the connector, with automatic retries." : "Attiva il connettore, con nuovi tentativi automatici."],
-    ["sync_products", en ? "Product catalog sync" : "Sincronizzazione catalogo", en ? "Indexes your public products and keeps them up to date." : "Indicizza i prodotti pubblici e li tiene aggiornati."],
+    ["enabled", en ? "Enable WooCommerce" : "Abilita WooCommerce", en ? "Turns on the connector, with automatic retries." : "Attiva il collegamento con il negozio."],
+    ["sync_products", en ? "Product catalog sync" : "Sincronizzazione catalogo", en ? "Indexes your public products and keeps them up to date." : "Legge i prodotti pubblicati e li tiene aggiornati."],
     ["sync_order_events", en ? "Privacy-safe order events" : "Eventi ordine senza dati personali", en ? "Only sends the order status and summary totals." : "Invia solo lo stato dell'ordine e i totali riepilogativi."],
-    ["order_lookup", en ? "Order status with verification" : "Stato ordine con verifica", en ? "Shows the status only after the customer gives the exact email used at checkout." : "Mostra lo stato solo dopo che il cliente ha indicato l'email esatta usata al checkout."],
+    ["order_lookup", en ? "Order status with verification" : "Stato ordine con verifica", en ? "Shows the order and its shipment to a signed-in customer, or to anyone who confirms the code sent to the e-mail of the purchase." : "Mostra ordine e spedizione al cliente che ha fatto l'accesso, o a chi conferma il codice ricevuto all'e-mail dell'acquisto."],
     ["coupon_validation", en ? "Coupon validation" : "Verifica coupon", en ? "Checks in WooCommerce, in real time, whether a coupon is valid." : "Controlla in tempo reale su WooCommerce se un coupon è valido."],
-    ["cart_links", en ? "Safe cart links" : "Link sicuri al carrello", en ? "Creates links the customer confirms, without touching anyone's cart on the server." : "Crea link che il cliente conferma, senza toccare il carrello sul server."],
+    ["cart_links", en ? "Safe cart links" : "Link sicuri al carrello", en ? "Creates links the customer confirms, without touching anyone's cart on the server." : "Il visitatore conferma prima di aggiungere i prodotti al carrello."],
   ];
 
   return (
@@ -259,7 +272,7 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
           <NumberField id="woo-page-size" {...LIMITS.default_page_size} value={draft.default_page_size} onChange={(value) => setDraft((current) => ({ ...current, default_page_size: value }))} />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="woo-cache-ttl">{en ? "Live data cache (seconds)" : "Cache dei dati in tempo reale (secondi)"}</Label>
+          <Label htmlFor="woo-cache-ttl">{en ? "Live data cache (seconds)" : "Ogni quanto rileggere prezzi e disponibilità (secondi)"}</Label>
           <NumberField id="woo-cache-ttl" {...LIMITS.cache_ttl_seconds} value={draft.cache_ttl_seconds} onChange={(value) => setDraft((current) => ({ ...current, cache_ttl_seconds: value }))} />
         </div>
       </div>
@@ -273,12 +286,13 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
 
       <div className="flex flex-wrap gap-2">
         <Button className="min-h-11" disabled={busy !== null} onClick={() => void save()}>{busy === "save" ? (en ? "Saving..." : "Salvataggio...") : (en ? "Save settings" : "Salva impostazioni")}</Button>
-        <Button className="min-h-11" variant="outline" disabled={busy !== null} onClick={() => void test()}>{busy === "test" ? (en ? "Testing..." : "Test...") : (en ? "Test connection" : "Verifica connessione")}</Button>
+        <Button className="min-h-11" variant="outline" disabled={busy !== null} onClick={() => void test()}>{busy === "test" ? (en ? "Testing..." : "Test...") : (en ? "Test connection" : "Prova il collegamento")}</Button>
         <Button className="min-h-11" variant="outline" disabled={busy !== null || !draft.enabled || !draft.sync_products} onClick={() => void sync()}>{busy === "sync" ? (en ? "Starting..." : "Avvio...") : (en ? "Sync products" : "Sincronizza prodotti")}</Button>
         {connection.config.enabled ? (
-          <Button className="min-h-11" variant="destructive" disabled={busy !== null} onClick={() => void disconnect()}>{busy === "disconnect" ? (en ? "Disconnecting..." : "Disconnessione...") : (en ? "Disconnect" : "Disconnetti")}</Button>
+          <Button className="min-h-11" variant="destructive" disabled={busy !== null} onClick={askDisconnect}>{busy === "disconnect" ? (en ? "Disconnecting..." : "Disconnessione...") : (en ? "Disconnect" : "Scollega")}</Button>
         ) : null}
       </div>
+      {confirmDialog}
     </div>
   );
 }

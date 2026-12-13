@@ -97,8 +97,9 @@ describe("groups", () => {
   it("has at least one step in every section of the dashboard", () => {
     const sections = new Set(groups().flatMap((g) => g.rows.map((r) => r.section)));
     for (const section of NAV_SECTIONS) {
-      // Oggi hosts the list itself.
-      if (section.id !== "oggi") expect(sections).toContain(section.id);
+      // Oggi hosts the list itself. Integrazioni e canali is optional and mostly "In arrivo": a step nobody
+      // can finish would keep the list open for good.
+      if (section.id !== "oggi" && section.id !== "integrazioni") expect(sections).toContain(section.id);
     }
   });
 });

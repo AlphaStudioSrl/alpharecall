@@ -1,0 +1,106 @@
+/* ═══════════════════════════════════════════════════
+   The dashboard's look (overhaul of 2026-12; owner's pick: C "Morbido", text size "Comodo"):
+   data-look="c" and data-size="m" on the app root (printed by PHP, copied to portals). Looks A and B
+   were dropped; the attributes stay because these rules lean on their specificity.
+   ═══════════════════════════════════════════════════ */
+
+/* ─── Text size ─── */
+:is(#alpharecall-admin-app, [data-ar-portal])[data-size="m"] {
+  --ar-fs-2xs: 12px;
+  --ar-fs-xs: 13px;
+  --ar-fs-sm: 14px;
+  --ar-fs-md: 15px;
+  --ar-fs-lg: 17px;
+  --ar-fs-xl: 21px;
+  --ar-fs-2xl: 26px;
+  --ar-fs-3xl: 32px;
+}
+:is(#alpharecall-admin-app, [data-ar-portal])[data-size="l"] {
+  --ar-fs-2xs: 13px;
+  --ar-fs-xs: 14px;
+  --ar-fs-sm: 15px;
+  --ar-fs-md: 16px;
+  --ar-fs-lg: 18px;
+  --ar-fs-xl: 22px;
+  --ar-fs-2xl: 28px;
+  --ar-fs-3xl: 34px;
+}
+/* Any look but the present one: secondary text a step darker, so it reads on a fill. */
+#alpharecall-admin-app[data-look][data-theme="light"] {
+  --ar-ink-2: #454A47;
+  --ar-ink-3: #595E5B;
+}
+#alpharecall-admin-app[data-look]:not([data-theme="light"]) {
+  --ar-ink-2: #B4B9B6;
+  --ar-ink-3: #A3A8A5;
+  --ar-line: rgba(237, 238, 236, 0.11);
+}
+
+/* ─── Shared by the three looks: room and readable secondary text ─── */
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look] {
+  line-height: 1.55;
+}
+#alpharecall-admin-app[data-look] .ar-frame { font-size: var(--ar-fs-sm); line-height: 1.5; }
+#alpharecall-admin-app[data-look] .ar-top-tab { font-size: var(--ar-fs-sm); }
+#alpharecall-admin-app[data-look] .ar-sub { width: 236px; }
+#alpharecall-admin-app[data-look] .ar-sub-item { padding: 9px 12px; font-size: var(--ar-fs-sm); }
+#alpharecall-admin-app[data-look] .ar-main:not(.ar-main-flush) { gap: 28px; }
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-group { gap: 10px; }
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-row { padding: 15px 16px; gap: 12px 20px; }
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-row-text { line-height: 1.45; gap: 2px; }
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-row-desc { font-size: var(--ar-fs-sm); color: var(--ar-ink-2); }
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-eyebrow { font-size: var(--ar-fs-sm); }
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-head-eyebrow { font-size: var(--ar-fs-sm); }
+
+/* ─── Shared: what the larger type needs (widths that cut text, columns sized for 12px labels) ─── */
+#alpharecall-admin-app[data-look] .ar-find kbd { font-size: var(--ar-fs-2xs); }
+/* Messaggi: the list holds its three tabs and a whole status line; the details pane its labels on one line. */
+@container ar-frame (min-width: 1360px) {
+  #alpharecall-admin-app[data-look] .ar-inbox-list { width: 360px !important; }
+  #alpharecall-admin-app[data-look][data-size="l"] .ar-inbox-list { width: 380px !important; }
+  #alpharecall-admin-app[data-look] .ar-inbox-context { width: 284px !important; }
+}
+@container ar-frame (min-width: 1200px) and (max-width: 1359px) {
+  #alpharecall-admin-app[data-look] .ar-inbox-list { width: 336px !important; }
+  #alpharecall-admin-app[data-look][data-size="l"] .ar-inbox-list { width: 356px !important; }
+  #alpharecall-admin-app[data-look] .ar-inbox-context { width: 272px !important; }
+}
+@container ar-frame (min-width: 760px) and (max-width: 1199px) {
+  #alpharecall-admin-app[data-look] .ar-inbox-list { width: 336px !important; }
+  #alpharecall-admin-app[data-look][data-size="l"] .ar-inbox-list { width: 356px !important; }
+}
+#alpharecall-admin-app[data-look] .ar-inbox-tabs > button { font-size: var(--ar-fs-xs); }
+/* A narrower list: the three tabs give up side padding before the last one slides out of sight. */
+@container ar-frame (max-width: 1359px) {
+  #alpharecall-admin-app[data-look] .ar-inbox-tabs > button { padding-inline: 4px; }
+}
+#alpharecall-admin-app[data-look] .ar-ctx-kv { grid-template-columns: minmax(84px, max-content) minmax(0, 1fr); }
+#alpharecall-admin-app[data-look] .ar-ord-facts { grid-template-columns: minmax(74px, max-content) minmax(0, 1fr); }
+/* Opening hours: five digits and the browser's list arrow fit the field. */
+#alpharecall-admin-app[data-look] input.as-time { width: calc(5ch + 30px); }
+#alpharecall-admin-app[data-look] .as-day { grid-template-columns: minmax(92px, max-content) minmax(112px, max-content) minmax(0, 1fr); column-gap: 16px; }
+/* Personalizzazione: a label and its three-way choice share a line. */
+#alpharecall-admin-app[data-look] .we-page { grid-template-columns: minmax(340px, 480px) minmax(0, 1fr); }
+#alpharecall-admin-app[data-look][data-size="l"] .we-page { grid-template-columns: minmax(340px, 504px) minmax(0, 1fr); }
+/* Richieste: the search shows its whole hint. */
+@container ar-page (min-width: 761px) {
+  #alpharecall-admin-app[data-look] .a3-search { flex-basis: 300px; }
+}
+
+/* Paragraphs stop at a readable measure. */
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look] :is(.ark-row-desc, .ark-head-sub) { max-width: 72ch; }
+/* Carattere > what the assistant can do: each kind of tool is a group, apart from the next. */
+#alpharecall-admin-app[data-look] .as-section > div:has(> h3.ark-lbl) { margin-top: 14px; gap: 10px; }
+#alpharecall-admin-app[data-look] .as-section > .as-section-head + div:has(> h3.ark-lbl) { margin-top: 2px; }
+
+/* The small button keeps its height and reads at the row's size, one step under the default button. */
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ar-ui-button.h-8.text-xs:not(.ar-chat-shell *) { font-size: var(--ar-fs-sm); }
+
+[data-ar-portal][data-look] :is(button.ar-palette-esc, .ar-palette-kbd) { font-size: var(--ar-fs-2xs); }
+
+/* ─── C · Morbido: the soft groups of today, larger and with more air ─── */
+#alpharecall-admin-app[data-look="c"] { --ar-r-group: 18px; }
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look="c"] .ark-rows { padding: 6px; }
+/* Section headings start where the page title and the groups start: one left edge, not three (292 / 296 / 314). */
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look="c"] .ark-group-head { padding-inline: 0; }
+#alpharecall-admin-app[data-look="c"] :is(.ark-section-title, .ark-lbl).px-1 { padding-inline: 0; }

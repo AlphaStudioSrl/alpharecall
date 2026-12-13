@@ -57,7 +57,7 @@ export function SubNav({ section, className }: { section: SectionId; className?:
           const badge = badges[leaf.id];
           return (
             <li key={leaf.id} className={leaf.gapBefore ? "ar-sub-gap" : undefined}>
-              <NavLink to={leaf.id} aria-current={on ? "page" : undefined} data-tour={leaf.anchor} className="ar-sub-item">
+              <NavLink to={leaf.id} aria-current={on ? "page" : undefined} className="ar-sub-item">
                 <Icon aria-hidden="true" />
                 <span className="ar-sub-label">{label(leaf)}</span>
                 {badge !== undefined && <em>{badge}</em>}

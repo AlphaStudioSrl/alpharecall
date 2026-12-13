@@ -101,8 +101,8 @@ export function ToolsPage() {
   const statusBadge = (v: unknown, fallback: string) => (
     <Badge variant="secondary">{statusLabel(t, String(v || fallback))}</Badge>
   );
-  const dateCell = (v: string) => (v ? formatDate(v) : "\u2014");
-  const dash = (v: string) => v || "\u2014";
+  const dateCell = (v: string) => (v ? formatDate(v) : "-");
+  const dash = (v: string) => v || "-";
 
   const appointmentColumns = [
     { key: "name", label: t("labels.name"), render: (_: unknown, row: Row) => dash(appointmentName(row)) },
@@ -139,7 +139,7 @@ export function ToolsPage() {
     {
       key: "created_at",
       label: t("labels.date"),
-      render: (v: unknown) => (v ? formatDate(String(v)) : "\u2014"),
+      render: (v: unknown) => (v ? formatDate(String(v)) : "-"),
     },
   ];
 
@@ -149,7 +149,7 @@ export function ToolsPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-base">{t("section.toolsTitle")}</CardTitle>
-            <TabsList data-tour="tools-tabs">
+            <TabsList>
               <TabsTrigger value="appointments">
                 {t("nav.appointments")}
               </TabsTrigger>
@@ -161,7 +161,7 @@ export function ToolsPage() {
             </TabsList>
           </div>
         </CardHeader>
-        <CardContent data-tour="tools-table">
+        <CardContent>
           <TabsContent value="appointments" className="mt-0">
             {isAdmin && <ToolsSelectAll selection={apptSelection} noun="bulk.tools.appointments" />}
             <DataTable

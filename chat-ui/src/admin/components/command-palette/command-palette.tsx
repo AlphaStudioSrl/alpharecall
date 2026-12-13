@@ -26,6 +26,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Sparkles,
   Star,
   Sun,
   Upload,
@@ -76,18 +77,53 @@ function recentKey(): string {
   return `ar-palette-recent:${config?.siteUrl ?? ""}:${config?.currentUser?.id ?? ""}`;
 }
 
-function readRecent(): PaletteItem[] {
+/**
+ * A recent entry as the browser keeps it: which thing and how to open it
+ * again, never its words. A visitor's name, address or the opening of a
+ * message stayed in localStorage after the visitor was erased; the label is
+ * now written again when the list is shown (`recentLabel`, or the page's own).
+ */
+export interface StoredRecent {
+  id: string;
+  target: Target;
+}
+
+const RECENT_KEYS = ["id", "target"];
+
+function storedRecent(value: unknown): StoredRecent | null {
+  const entry = value as Record<string, unknown> | null;
+  if (!entry || typeof entry !== "object" || typeof entry.id !== "string") return null;
+  // An entry of the older kind (label, detail, keywords) is dropped, not migrated.
+  if (Object.keys(entry).some((key) => !RECENT_KEYS.includes(key))) return null;
+  const target = entry.target as Record<string, unknown> | null;
+  if (!target || typeof target !== "object" || (target.kind !== "nav" && target.kind !== "action")) return null;
+  return { id: entry.id, target: target as unknown as Target };
+}
+
+export function readRecent(): StoredRecent[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(recentKey()) || "[]");
-    return Array.isArray(raw) ? raw.filter((r) => r && typeof r.id === "string" && r.target) : [];
+    const raw: unknown = JSON.parse(localStorage.getItem(recentKey()) || "[]");
+    const list = Array.isArray(raw) ? raw : [];
+    const kept = list.map(storedRecent).filter((entry): entry is StoredRecent => entry !== null);
+    // Older entries leave the browser the first time the palette reads them.
+    if (kept.length !== list.length || !Array.isArray(raw)) writeRecent(kept);
+    return kept;
   } catch {
     return [];
   }
 }
 
-function writeRecent(items: PaletteItem[]): void {
+/** A record's line in the recents: its kind and number ("Conversazione 2402"), nothing of the person. */
+export function recentLabel(id: string, t: (key: string) => string): string | null {
+  const match = /^(person|thread|lead|appointment|submission)-(\d+)$/.exec(id);
+  if (!match) return null;
+  const kind = { person: "nav.palette.visitor", thread: "nav.palette.conversation", lead: "nav.palette.lead", appointment: "nav.palette.appointment", submission: "nav.palette.inquiry" }[match[1]]!;
+  return `${t(kind)} ${match[2]}`;
+}
+
+export function writeRecent(items: StoredRecent[]): void {
   try {
-    localStorage.setItem(recentKey(), JSON.stringify(items.slice(0, RECENT_MAX)));
+    localStorage.setItem(recentKey(), JSON.stringify(items.slice(0, RECENT_MAX).map(({ id, target }) => ({ id, target }))));
   } catch {
     // Without storage the palette simply has no recent list.
   }
@@ -295,7 +331,7 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const [recent, setRecent] = useState<PaletteItem[]>([]);
+  const [recent, setRecent] = useState<StoredRecent[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const baseId = useId();
@@ -387,6 +423,7 @@ export function CommandPalette() {
       { id: "act-faq", group: "actions", icon: Plus, label: t("nav.palette.a.addFaq"), keywords: "faq domanda risposta aggiungi nuova helpdesk", target: { kind: "nav", to: "assistente/faq", intent: "add-faq" }, leaf: "assistente/faq" },
       { id: "act-invite", group: "actions", icon: Plus, label: t("nav.palette.a.invite"), keywords: "invita collega team membro operatore invite", target: { kind: "nav", to: "impostazioni/team", intent: "invite" }, leaf: "impostazioni/team" },
       { id: "act-export", group: "actions", icon: Download, label: t("nav.palette.a.exportRequests"), keywords: "esporta csv lead richieste export download", target: { kind: "nav", to: "richieste/elenco", intent: "export" }, leaf: "richieste/elenco", adminOnly: true },
+      { id: "act-persona", group: "actions", icon: Sparkles, label: t("nav.palette.a.persona"), keywords: "carattere assistente nome tono stile personalità istruzioni ruolo persona come parla", target: { kind: "nav", to: "widget/widget", intent: "persona" }, leaf: "widget/widget" },
       { id: "act-widget", group: "actions", icon: Palette, label: t("nav.palette.a.editWidget"), keywords: "widget colori aspetto personalizza", target: { kind: "nav", to: "widget/widget" }, leaf: "widget/widget" },
       { id: "act-theme", group: "actions", icon: theme === "dark" ? Sun : Moon, label: theme === "dark" ? t("nav.palette.a.themeLight") : t("nav.palette.a.themeDark"), keywords: "tema scuro chiaro dark light theme", target: { kind: "action", action: "theme" } },
       { id: "act-lang", group: "actions", icon: Languages, label: t("nav.palette.a.language"), keywords: "lingua language english italiano", target: { kind: "action", action: "lang" } },
@@ -418,12 +455,16 @@ export function CommandPalette() {
     [sections, t]
   );
 
-  /** Stored recents carry no component; find their icon again. */
-  const iconFor = useCallback(
-    (item: PaletteItem): LucideIcon => {
-      return resultIcon(item.id) ?? [...pages, ...sectionItems, ...actions].find((a) => a.id === item.id)?.icon ?? HelpCircle;
-    },
-    [pages, sectionItems, actions]
+  /** Stored recents carry no words: a record gets its kind and number, a page or an action its own line. */
+  const recentItems = useMemo(
+    () =>
+      recent.flatMap((entry): PaletteItem[] => {
+        const label = recentLabel(entry.id, t);
+        if (label) return [{ id: entry.id, group: "recent", icon: resultIcon(entry.id) ?? HelpCircle, label, target: entry.target }];
+        const known = [...pages, ...sectionItems, ...actions].find((item) => item.id === entry.id);
+        return known ? [{ ...known, group: "recent", target: entry.target }] : [];
+      }),
+    [recent, pages, sectionItems, actions, t]
   );
 
   /** Grouped, ranked, capped results in display order. */
@@ -443,7 +484,7 @@ export function CommandPalette() {
 
     const byGroup = new Map<GroupKey, PaletteItem[]>();
     if (!q) {
-      if (recent.length) byGroup.set("recent", recent.map((r) => ({ ...r, group: "recent" as const, icon: iconFor(r) })));
+      if (recentItems.length) byGroup.set("recent", recentItems);
       // No query: the sections, then a few everyday actions.
       byGroup.set("pages", sectionItems);
       byGroup.set("actions", actions.slice(0, 4));
@@ -457,7 +498,7 @@ export function CommandPalette() {
       byGroup.set("actions", pick(actions));
     }
     return GROUP_ORDER.map((key) => ({ key, items: (byGroup.get(key) ?? []).slice(0, q ? GROUP_LIMIT[key] : key === "pages" ? 8 : GROUP_LIMIT[key]) })).filter((g) => g.items.length > 0);
-  }, [query, recent, pages, sectionItems, actions, remote.items, iconFor]);
+  }, [query, recentItems, pages, sectionItems, actions, remote.items]);
 
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
@@ -476,11 +517,9 @@ export function CommandPalette() {
   const run = useCallback(
     (item: PaletteItem) => {
       setOpen(false);
-      const entry: PaletteItem = { ...item, group: item.group === "recent" ? "recent" : item.group };
       // Theme and language toggles are not worth remembering.
-      if (!(entry.target.kind === "action" && (entry.target.action === "theme" || entry.target.action === "lang"))) {
-        const { icon: _icon, ...stored } = entry;
-        writeRecent([stored as PaletteItem, ...readRecent().filter((r) => r.id !== item.id)]);
+      if (!(item.target.kind === "action" && (item.target.action === "theme" || item.target.action === "lang"))) {
+        writeRecent([{ id: item.id, target: item.target }, ...readRecent().filter((r) => r.id !== item.id)]);
       }
       const target = item.target;
       if (target.kind === "nav") {

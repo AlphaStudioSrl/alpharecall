@@ -32,7 +32,8 @@ class AlphaRecall_Rest_Team
     private const ROUTES = [
         ["GET", "/team/state", "state", "require_support"],
         ["PUT", "/team/settings", "save_settings", "require_admin"],
-        ["PUT", "/team/members/(?P<id>\\d+)", "save_member", "require_support"],
+        // Owner 2026-12-13: who receives cases, in which languages and on which topics is the administrators' call.
+        ["PUT", "/team/members/(?P<id>\\d+)", "save_member", "require_admin"],
         ["POST", "/team/presence", "presence", "require_support"],
         ["GET", "/team/targets", "targets", "require_support"],
         ["GET", "/team/alerts", "alerts", "require_support"],
@@ -103,9 +104,6 @@ class AlphaRecall_Rest_Team
         $people = self::people();
         if (!isset($people[$id])) {
             return new WP_REST_Response(["error" => "Questa persona non fa parte del team."], 404);
-        }
-        if ($id !== get_current_user_id() && !self::is_admin_user(wp_get_current_user())) {
-            return new WP_REST_Response(["error" => "Puoi cambiare solo le tue lingue e i tuoi argomenti."], 403);
         }
         $body = $request->get_json_params();
         $body = is_array($body) ? $body : [];

@@ -9,6 +9,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Calendar as CalendarWidget } from "@/components/ui/calendar";
+import { it as itLocale } from "date-fns/locale/it";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -30,14 +31,13 @@ import { apiFetch } from "@/admin/lib/api";
 import { useConversionsData, type AppointmentRecord } from "@/admin/hooks/use-conversions-data";
 import { Avatar, IconButton, PageHead, Segmented, Tag, type Tone } from "@/admin/components/shared/kit";
 import { Bones } from "@/admin/components/shared/bones";
-import { useNav, useNavBadge, useNavIntent, useView } from "@/admin/lib/nav-context";
-import { hrefForRoute } from "@/admin/lib/nav";
+import { NavLink, useNav, useNavBadge, useNavIntent, useView } from "@/admin/lib/nav-context";
 import { cn } from "@/admin/lib/utils";
 import { formatDateKey, getTimezone, toZonedDateKey } from "@/admin/lib/datetime";
 import { moveErrorKey, moveWindow, pickerDate, pickerKey, zonedParts } from "./agenda-logic";
 import { appointmentEmail, appointmentName, appointmentPhone, statusLabel } from "@/admin/lib/record-fields";
 import type { GoogleCalendarConnection } from "@/admin/components/integrations/google-calendar-setup";
-import { googleCalendarErrorCopy, useGoogleCalendarConnect, useGoogleCalendarReturn } from "@/admin/components/integrations/use-google-calendar-connect";
+import { googleCalendarErrorCopy, useGoogleCalendarReturn } from "@/admin/components/integrations/use-google-calendar-connect";
 import { Calendar, CalendarDays, Check, Clock, Download, List, Mail, MoreHorizontal, RefreshCw, Trash2, X } from "@/components/icons";
 import { ConfigureResultsTools, ResultsError, ResultsState } from "./results-state";
 import { ConfirmDialog, LoadMoreBar, applyStatus, exportAll, type ConfirmRequest } from "./parts";
@@ -184,7 +184,6 @@ export function AgendaPage() {
       .catch(() => alive && setGcal(null));
     return () => { alive = false; };
   }, []);
-  const { connect, connecting } = useGoogleCalendarConnect({ en: lang === "en", onConnected: setGcal });
   // Back from Google in this tab (popup blocked): ?google_calendar=connected|error.
   useGoogleCalendarReturn({ en: lang === "en", onConnected: setGcal });
 
@@ -373,6 +372,8 @@ export function AgendaPage() {
           today={pickerDate(today)}
           modifiers={{ hasAppointment: dates }}
           modifiersClassNames={{ hasAppointment: "ar-cal-has-appointment" }}
+          // Month and weekday names in the dashboard's language, not the browser's (it showed "December", "Su Mo").
+          locale={String(lang).startsWith("en") ? undefined : itLocale}
         />
       </div>
       <AgendaGroup label={dayHeading(calKey, today, t)}>
@@ -406,7 +407,7 @@ export function AgendaPage() {
           action={<Button variant="secondary" disabled={!!loadingMore} onClick={() => void loadMore("appointments")}>{t("conversions.loadMore")}</Button>} />;
   } else {
     body = (
-      <div className="a3-agenda-list" data-tour="conversions-table">
+      <div className="a3-agenda-list">
         {view === "list" ? listView : calendarView}
         {loadMoreErrors.appointments ? (
           <ResultsError title={t("conversions.errors.moreTitle")} description={t("conversions.errors.moreDescription")} retryLabel={t("conversions.errors.retry")} onRetry={() => void loadMore("appointments")} loading={loadingMore === "appointments"} />
@@ -426,7 +427,7 @@ export function AgendaPage() {
         subtitle={subtitle}
         actions={
           <>
-            <CalendarState connection={gcal} connecting={connecting} onConnect={connect} t={t} lang={lang} />
+            <CalendarState connection={gcal} t={t} lang={lang} />
             <IconButton icon={RefreshCw} label={t("common.refresh")} onClick={() => void reload()} disabled={loading} className={loading ? "a3-spin" : undefined} />
             {!loading && appointmentsTotal > 0 && (
               <DropdownMenu>
@@ -560,7 +561,7 @@ const AgendaRow = memo(function AgendaRow({ entry, showDay, t, past, busy, on, o
         <span className="sr-only">{entryLabel(entry, past, t)}</span>
       </button>
       {waiting && when && (
-        <Button size="sm" variant={on ? "default" : "secondary"} className="a3-agenda-confirm" disabled={busy} onClick={() => onConfirm(a)}
+        <Button size="sm" variant="secondary" className="a3-agenda-confirm" disabled={busy} onClick={() => onConfirm(a)}
           aria-label={`${t("conversions.agenda.confirm")}: ${name}`}>
           {t("conversions.agenda.confirm")}
         </Button>
@@ -683,46 +684,41 @@ function AgendaDetail({ entry, now, t, busy, onStatus, onCancel, onMove, onDelet
   );
 }
 
-/** The Google Calendar line in the head: connected, needs attention, or a connect button. */
-function CalendarState({ connection, connecting, onConnect, t, lang }: {
+/**
+ * The Google Calendar line in the head: connected, needs attention, or not connected. It only says
+ * the state: the calendar is connected and managed in Integrazioni e canali, where each form opens.
+ */
+function CalendarState({ connection, t, lang }: {
   connection: GoogleCalendarConnection | null | undefined;
-  connecting: boolean;
-  onConnect: () => void;
   t: T;
   lang: string;
 }) {
   if (connection === undefined) return null;
   // Nothing to offer where AlphaRecall has no Google OAuth client yet.
   if (connection && !connection.connected && connection.oauth_ready === false) return null;
-  const settingsHref = hrefForRoute({ section: "assistente", view: "carattere" });
-  const openTools = () => {
-    try {
-      localStorage.setItem("ar-settings-collapse:agent-persona", "0");
-      localStorage.setItem("ar-settings-collapse:agent-tools", "1");
-    } catch { /* the page still opens */ }
-  };
+  const open = { to: "integrazioni/integrazioni", intent: "google-calendar" } as const;
   const live = connection?.connected && connection.status === "enabled" && !connection.error_code;
   if (live) {
     return (
-      <a className="a3-gcal a3-gcal-on" href={settingsHref} onClick={openTools} title={connection!.calendar_name || undefined}>
+      <NavLink {...open} className="a3-gcal a3-gcal-on" title={connection!.calendar_name || undefined}>
         <Check aria-hidden="true" />
         {t("conversions.agenda.gcalConnected")}
-      </a>
+      </NavLink>
     );
   }
   const problem = connection?.connected && connection.error_code ? googleCalendarErrorCopy(connection.error_code, lang === "en") : null;
-  if (connection?.connected && !problem?.reconnect) {
+  if (connection?.connected) {
     return (
-      <a className="a3-gcal a3-gcal-warn" href={settingsHref} onClick={openTools} title={problem?.text}>
-        {problem ? t("conversions.agenda.gcalProblem") : t("conversions.agenda.gcalPaused")}
-      </a>
+      <NavLink {...open} className="a3-gcal a3-gcal-warn" title={problem?.text}>
+        {problem?.reconnect ? t("conversions.agenda.gcalReconnect") : problem ? t("conversions.agenda.gcalProblem") : t("conversions.agenda.gcalPaused")}
+      </NavLink>
     );
   }
   return (
-    <Button variant="ghost" size="sm" className="a3-gcal-connect" onClick={onConnect} disabled={connecting} title={problem?.text}>
+    <NavLink {...open} className="a3-gcal a3-gcal-connect">
       <Calendar aria-hidden="true" />
-      {connecting ? t("conversions.agenda.gcalWaiting") : problem ? t("conversions.agenda.gcalReconnect") : t("conversions.agenda.gcalConnect")}
-    </Button>
+      {t("conversions.agenda.gcalConnect")}
+    </NavLink>
   );
 }
 

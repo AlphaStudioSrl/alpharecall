@@ -13,6 +13,7 @@ import {
   rateLimitedUntil,
 } from "./rate-limit";
 import { SUPPORT_TEAM_PLAN_REQUIRED, reportSupportTeamPlanRequired } from "./support-team";
+import { FRESH_MS, copy, forget, navCacheOff, noteGetRequested, recall, remember, rememberPolled, setScopeGuard } from "./get-memory";
 
 let restUnavailable = false;
 
@@ -34,15 +35,13 @@ export { ApiRequestError, RateLimitError, isMissingRoute, pathFamily, parseRetry
  * Caching here rather than in each hook means every caller benefits, including
  * the ones added later. Only useDashboard had its own cache; the other
  * nineteen hooks had none.
+ *
+ * The answers live in ./get-memory, which keeps them five minutes: past these
+ * 15 seconds apiFetch asks the server again, and only a page that opens reads
+ * the older answer (staleGet), to have something to show meanwhile.
  */
-const GET_TTL_MS = 15000;
+const GET_TTL_MS = FRESH_MS;
 
-interface CacheEntry {
-  at: number;
-  data: unknown;
-}
-
-const getCache = new Map<string, CacheEntry>();
 /** Identical GETs already in flight, so concurrent callers share one request. */
 const inflight = new Map<string, Promise<unknown>>();
 let cacheScope = "";
@@ -59,20 +58,7 @@ function syncCacheScope() {
   return scope;
 }
 
-/**
- * Hand back a copy, never the cached object.
- *
- * Callers do mutate what they get (useDashboard attaches `conversions` to the
- * /dashboard payload), and a shared reference would let one page's edit leak
- * into the next reader's data.
- */
-function copy<T>(value: T): T {
-  try {
-    return structuredClone(value);
-  } catch {
-    return value;
-  }
-}
+setScopeGuard(syncCacheScope);
 
 /**
  * Drop cached GETs. Called automatically after every write (scoped, see
@@ -80,13 +66,10 @@ function copy<T>(value: T): T {
  * through some other channel.
  */
 export function invalidateApiCache(prefix?: string): void {
+  forget(prefix);
   if (!prefix) {
-    getCache.clear();
     inflight.clear();
     return;
-  }
-  for (const key of getCache.keys()) {
-    if (key.startsWith(prefix)) getCache.delete(key);
   }
   for (const key of inflight.keys()) {
     if (key.startsWith(prefix)) inflight.delete(key);
@@ -115,10 +98,25 @@ const SCOPED_WRITES: Array<[RegExp, string[]]> = [
   // in-flight GET on each page load, so the requests a page had just sent
   // could no longer be shared.
   [/^\/license\/refresh$/, ["/license", "/billing", "/dashboard"]],
+  // The Team heartbeat, every 60 seconds while the tab is in front: it says
+  // "I am here" and changes nothing a page shows but who is online. Unlisted,
+  // it emptied the whole memory each minute, so no page ever reopened on its
+  // remembered answer on a plan with the team.
+  [/^\/team\/presence$/, ["/team/state"]],
 ];
+
+const COPILOT_WRITE = /^\/chat-threads\/\d+\/copilot(?=\/|$)/;
 
 function invalidateAfterWrite(path: string): void {
   const route = path.split("?")[0];
+  // The copilot's calls (a suggestion, the summary, a translation, the staff's own wording) change what the
+  // copilot of that conversation answers and nothing a list shows: as /chat-threads writes they emptied the
+  // remembered Messaggi list on every thread opened in another language.
+  const copilot = route.match(COPILOT_WRITE);
+  if (copilot) {
+    invalidateApiCache(copilot[0]);
+    return;
+  }
   const scoped = SCOPED_WRITES.find(([pattern]) => pattern.test(route));
   if (!scoped) {
     invalidateApiCache();
@@ -255,8 +253,8 @@ export function peekGet<T = unknown>(path: string, maxAgeMs = GET_TTL_MS): Promi
   syncCacheScope();
   const pending = inflight.get(path);
   if (pending) return pending.then((data) => copy(data) as T);
-  const hit = getCache.get(path);
-  if (hit && Date.now() - hit.at < Math.min(maxAgeMs, GET_TTL_MS)) return Promise.resolve(copy(hit.data) as T);
+  const hit = recall(path, Math.min(maxAgeMs, GET_TTL_MS));
+  if (hit) return Promise.resolve(copy(hit.data) as T);
   return null;
 }
 
@@ -275,10 +273,16 @@ export async function apiFetch<T = unknown>(
   const reload = options.cache === "reload" || options.cache === "no-store";
   const shared = method === "GET" && !retried;
   const cacheable = shared && !reload;
+  // A poll's answer is the newest there is: it is kept apart, for staleGet
+  // alone, so the page that polled (Messaggi's list, Richieste's pages) has
+  // it to show on a return. It is never a plain GET's cached answer.
+  const polled = shared && options.cache === "reload" && !navCacheOff();
 
+  // lib/page-prefetch learns from this what each page reads when it opens.
+  if (shared) noteGetRequested(path);
   if (cacheable) {
-    const hit = getCache.get(path);
-    if (hit && Date.now() - hit.at < GET_TTL_MS) return copy(hit.data) as T;
+    const hit = recall(path, GET_TTL_MS);
+    if (hit) return copy(hit.data) as T;
   }
   if (shared) {
     if (signal?.aborted) throw abortError();
@@ -304,8 +308,9 @@ export async function apiFetch<T = unknown>(
       (data) => {
         // Store a copy, not the object handed to this caller: they are free to
         // mutate what they received, and that must not reach the next reader.
-        if (cacheable && scope === syncCacheScope() && inflight.get(path) === run) {
-          getCache.set(path, { at: Date.now(), data: copy(data) });
+        if (scope === syncCacheScope() && inflight.get(path) === run) {
+          if (cacheable) remember(path, data);
+          else if (polled) rememberPolled(path, data);
         }
         settle();
       },

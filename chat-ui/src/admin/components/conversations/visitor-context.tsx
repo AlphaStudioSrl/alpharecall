@@ -16,6 +16,8 @@ interface VisitorContextProps {
   onBlacklistVisitor?: (threadId: number, visitorId: string) => void;
   /** Narrow screens: back to the thread. */
   onClose?: () => void;
+  /** Receives the element where the open thread draws its tags, summary and satisfaction answer (under the name). */
+  slotRef?: (element: HTMLElement | null) => void;
 }
 
 /**
@@ -25,7 +27,7 @@ interface VisitorContextProps {
  */
 export const VisitorContext = memo(VisitorContextView);
 
-function VisitorContextView({ thread, messages, onBlacklistVisitor, onClose }: VisitorContextProps) {
+function VisitorContextView({ thread, messages, onBlacklistVisitor, onClose, slotRef }: VisitorContextProps) {
   const { t, isAdmin } = useApp();
   const bot = useBotName();
   const visitorId = thread.visitor?.id ?? null;
@@ -78,9 +80,12 @@ function VisitorContextView({ thread, messages, onBlacklistVisitor, onClose }: V
         <Avatar name={avatarName(thread, t("common.visitor"))} src={thread.visitor?.avatar_url} size="l" />
         <div>
           <h3>{name}</h3>
-          <p className={email ? undefined : "ar-faint"}>{email || (anonymous ? t("inboxPage.noContact") : t("inboxPage.context.anonymous"))}</p>
+          <p className={email ? undefined : "ar-faint"} data-testid="ctx-email">{email || (anonymous ? t("inboxPage.noContact") : t("inboxPage.context.anonymous"))}</p>
         </div>
       </div>
+
+      {/* Filled by the thread (conversation-detail.tsx): the conversation's tags, summary, targets and satisfaction answer. */}
+      {slotRef && <div ref={slotRef} className="ar-ctx-slot" data-testid="thread-details-slot" />}
 
       {facts.length > 0 && <KeyValue items={facts} className="ar-ctx-kv" />}
 

@@ -118,6 +118,25 @@ class AlphaRecall_Chat
         }
     }
 
+    /**
+     * The site's home address and its uploads address (which may sit on another
+     * host, a CDN or a subdomain), as https/http addresses ending in a slash.
+     *
+     * @return string[]
+     */
+    public static function site_image_bases(): array
+    {
+        $uploads = function_exists("wp_upload_dir") ? (array) wp_upload_dir(null, false) : [];
+        $bases = [];
+        foreach ([home_url("/"), (string) ($uploads["baseurl"] ?? "")] as $address) {
+            $address = esc_url_raw(trim((string) $address), ["https", "http"]);
+            if ($address !== "") {
+                $bases[] = rtrim($address, "/") . "/";
+            }
+        }
+        return array_values(array_unique($bases));
+    }
+
     public function enqueue_assets(): void
     {
         $options = AlphaRecall_Settings::get_options();
@@ -204,6 +223,9 @@ class AlphaRecall_Chat
             return;
         }
         $config["features"] = $plan_features["features"];
+        // Where the business's own pictures live: an image in an answer's text is drawn
+        // only from these (and the page's own origin), any other host becomes a link.
+        $config["siteImageBases"] = self::site_image_bases();
         // The credit link shows only where the owner opted in (WordPress.org
         // guideline 10); the plan has no say in it (guideline 5).
         $config["logoRemoval"] = !AlphaRecall_Connect::attribution_allowed();
@@ -1396,7 +1418,9 @@ class AlphaRecall_Chat
 
     private function rate_limit_check(): bool
     {
-        $ip = sanitize_text_field(wp_unslash((string) ($_SERVER["REMOTE_ADDR"] ?? "unknown")));
+        // The address the REST routes count: the visitor's own behind a trusted proxy
+        // (else every visitor of the site shares the proxy's allowance), an IPv6 by its /64.
+        $ip = AlphaRecall_Rest::rate_limit_address($this->client_ip());
         $signature = sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_X_ALPHARECALL_SIGNATURE"] ?? "missing")));
         $salt = wp_salt("nonce");
         $buckets = [

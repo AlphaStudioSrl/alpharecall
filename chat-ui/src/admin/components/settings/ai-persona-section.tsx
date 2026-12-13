@@ -1,19 +1,17 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/admin/lib/datetime";
 import { interpolate } from "@/admin/lib/i18n";
-import { useNavigate } from "@/admin/lib/nav-context";
-import { Group, Row, SelectPill } from "@/admin/components/shared/kit";
-import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
+import { Group, SelectPill } from "@/admin/components/shared/kit";
+import { SettingRow, StackRow } from "./widget-editor-rows";
 import { assistantName } from "@/admin/components/assistant/shared";
-import { Wand2, Loader2, MessageSquare, Pencil, Check, ChevronUp } from "@/components/icons";
+import { Wand2, Loader2, MessageSquare, Check } from "@/components/icons";
 import { clampText, CUSTOM_TONE_MAX, ROLE_MAX, textLength, WELCOME_MESSAGE_MAX } from "@/lib/widget-limits";
 import { isReplyStyle, normalizeReplyStyle, REPLY_STYLES } from "@/admin/lib/reply-style";
 
@@ -25,28 +23,30 @@ const LANGUAGES = [
   { value: "en-US", label: "English" },
 ];
 
-/** First sentence of the role description, short enough for a subtitle. */
-function roleSummary(role: string): string {
-  const first = role.trim().split(/(?<=[.!?])\s/)[0] || "";
-  return first.length > 110 ? `${first.slice(0, 107).trimEnd()}...` : first;
+export interface PersonaFieldsProps {
+  /** tenant_settings as the page shows them. */
+  tenant: Record<string, unknown>;
+  updateTenant: (patch: Record<string, unknown>) => void;
+  /** chat_config edits (the welcome and the starter questions "Genera dal sito" proposes). */
+  updateChat: (patch: Record<string, unknown>) => void;
+  /** The picture field, first row of the identity group: the page owns it (chat_config.logoUrl). */
+  avatarField?: React.ReactNode;
+  /** Drawn between "Come parla" and the special instructions (the chat header's fields). */
+  children?: React.ReactNode;
+  /** Opens the test chat ("Prova"). */
+  onTry?: () => void;
 }
 
 /**
- * Assistente > Carattere: who the assistant is and how it talks, as a persona
- * card. Every field autosaves (useSettings drafts), as before.
- *
- * @param toolsSlot rendered between "how it talks" and the special
- *   instructions: the tools section, so the page reads as one profile.
- * @param onTry opens the test chat ("Prova").
+ * Who the assistant is and how it talks: name, role, language, one of the
+ * four named styles (or a tone of the owner's) and the special instructions.
+ * Lives in Personalizzazione > Assistente, beside the live preview; every
+ * field autosaves through the page's drafts.
  */
-export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.ReactNode; onTry?: () => void } = {}) {
+export function PersonaFields({ tenant, updateTenant: updateTenantDraft, updateChat: updateChatDraft, avatarField, children, onTry }: PersonaFieldsProps) {
   const { t, settings } = useApp();
-  const { updateTenantDraft, updateChatDraft, saving } = useSettings();
-  const nameInputRef = useRef<HTMLInputElement>(null);
   const identityId = useId();
-
-  const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
-  const chat = (settings.chat_config || {}) as Record<string, unknown>;
+  const toneTitleId = useId();
 
   const botName = String(tenant.chatbot_name ?? "AlphaRecall");
   const botRole = String(tenant.chatbot_role ?? tenant.bot_role ?? "");
@@ -54,26 +54,7 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
   const botTone = normalizeReplyStyle(String(tenant.chatbot_tone ?? "professional"));
   const responseLanguage = String(tenant.response_language ?? "it");
   const customPrompt = String(tenant.custom_prompt ?? "");
-  // Counted as the Widget editor counts them: blank entries are not shown.
-  const starterQuestions = ((
-    Array.isArray(chat.starterQuestions)
-      ? chat.starterQuestions
-      : Array.isArray(chat.starter_questions)
-        ? chat.starter_questions
-        : []
-  ) as unknown[]).filter((q): q is string => typeof q === "string" && !!q.trim());
-  const avatarSrc = String(chat.logoUrl || chat.defaultAvatarUrl || "");
   const displayName = assistantName(settings, t("assistant.common.fallbackName"));
-  const navigate = useNavigate();
-  // With no questions chosen the widget shows the published FAQs (chat-customizer.tsx).
-  const [faqCount, setFaqCount] = useState(0);
-  useEffect(() => {
-    let active = true;
-    void apiFetch<Array<{ enabled?: boolean; question?: string }>>("/helpdesk")
-      .then((entries) => { if (active && Array.isArray(entries)) setFaqCount(entries.filter((e) => e.enabled && String(e.question ?? "").trim()).length); })
-      .catch(() => { /* The row then says "Domande di esempio". */ });
-    return () => { active = false; };
-  }, []);
 
   // "custom" is the sentinel written when the Personalizzato preset is picked
   // without a specific tone yet: show an empty input (placeholder) for it, not
@@ -90,9 +71,6 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
   const customInputRef = useRef<HTMLInputElement>(null);
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
-  const [avatarFailed, setAvatarFailed] = useState(false);
-  // The identity fields open by default until the assistant has a name.
-  const [editing, setEditing] = useState(!String(tenant.chatbot_name ?? "").trim() || botName === "AlphaRecall");
 
   const isCustomTone = customOpen || !PERSONALITY_PRESETS.some((p) => p.tone === botTone);
   // Tone radios: presets then "Personalizzato". Roving tabindex, arrows move and select.
@@ -171,7 +149,7 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
       if (Object.keys(chatPatch).length) updateChatDraft(chatPatch);
       toast.success(t("toast.personaGenerated"));
     } catch (e) {
-      setGenerateError(e instanceof Error ? e.message : t("common.generationFailed"));
+      setGenerateError(errorText(e, t("common.generationFailed")));
       toast.error(t("toast.personaFailed"));
     } finally {
       setGenerating(false);
@@ -220,219 +198,162 @@ export function AiPersonaSection({ toolsSlot, onTry }: { toolsSlot?: React.React
     if (previous && previous !== botTone) updateTenantDraft({ chatbot_tone: previous });
   }
 
-  const openIdentity = () => {
-    setEditing(true);
-    window.requestAnimationFrame(() => nameInputRef.current?.focus());
-  };
-
-  const languageLabel = LANGUAGES.find((l) => l.value === responseLanguage)?.label || responseLanguage;
-  const summary = roleSummary(botRole);
-
   return (
-    <div className="as-page">
-      {/* Persona card head */}
-      <div className="as-persona">
-        {avatarSrc && !avatarFailed ? (
-          <img src={avatarSrc} alt="" className="as-persona-av" onError={() => setAvatarFailed(true)} />
-        ) : (
-          <span className="as-persona-av" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span>
-        )}
-        <div className="as-persona-text">
-          <h1 className="as-persona-name">{displayName}</h1>
-          <p className="as-muted text-[13.5px]">
-            {summary || t("assistant.carattere.noRole")} · {interpolate(t("assistant.carattere.speaks"), { language: languageLabel.toLowerCase() })}
-          </p>
-          <p className="as-faint flex flex-wrap items-center gap-x-2 text-xs" aria-live="polite">
-            {autoConfiguredLabel && <span>{t("persona.autoGeneratedOn").replace("%s", autoConfiguredLabel)}</span>}
-            <span>{saving ? t("common.saving") : t("assistant.carattere.autosave")}</span>
-          </p>
-          {generateError && <p className="text-xs text-tone-red">{generateError}</p>}
-        </div>
-        <div className="as-persona-actions">
-          <Button
-            variant="secondary"
-            onClick={() => (editing ? setEditing(false) : openIdentity())}
-            aria-expanded={editing}
-            aria-controls={identityId}
-          >
-            {editing ? <ChevronUp className="size-4" /> : <Pencil className="size-4" />}
-            {editing ? t("assistant.carattere.closeEdit") : t("common.edit")}
+    <>
+      <Group label={t("persona.identityTitle")}>
+        {avatarField}
+        <StackRow label={t("persona.assistantName")} help={t("persona.assistantNameHint")} htmlFor="agent-name">
+          <Input
+            id="agent-name"
+            value={botName}
+            onChange={(e) => updateTenantDraft({ chatbot_name: e.target.value })}
+            placeholder={t("persona.assistantNamePlaceholder")}
+          />
+        </StackRow>
+        <StackRow label={t("persona.roleDescription")} help={t("persona.roleDescriptionHint")} htmlFor="agent-role">
+          <Textarea
+            id="agent-role"
+            rows={4}
+            className="min-h-[96px] resize-y leading-relaxed"
+            value={botRole}
+            maxLength={ROLE_MAX}
+            aria-describedby={`${identityId}-role-count`}
+            onChange={(e) => updateTenantDraft({ chatbot_role: e.target.value, bot_role: e.target.value })}
+            placeholder={t("persona.roleDescriptionPlaceholder")}
+          />
+          <small id={`${identityId}-role-count`} className="we-count">{textLength(botRole)}/{ROLE_MAX}</small>
+        </StackRow>
+        <SettingRow label={t("labels.responseLanguage")} help={interpolate(t("advanced.helpResponseLanguage"), { name: displayName })}>
+          <SelectPill
+            value={responseLanguage}
+            onValueChange={(v) => updateTenantDraft({ response_language: v })}
+            options={LANGUAGES}
+            aria-label={t("labels.responseLanguage")}
+          />
+        </SettingRow>
+        <SettingRow
+          label={t("persona.generateFromWebsite")}
+          help={t("assistant.carattere.generateHint")}
+          description={generateError
+            ? <span className="we-problem">{generateError}</span>
+            : autoConfiguredLabel ? t("persona.autoGeneratedOn").replace("%s", autoConfiguredLabel) : undefined}
+        >
+          <Button variant="secondary" size="sm" onClick={handleGeneratePersona} disabled={generating}>
+            {generating ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
+            {generating ? t("persona.generating") : t("persona.generate")}
           </Button>
+        </SettingRow>
+      </Group>
+
+      {/* How it talks: one of the four styles, each with a line in its voice, or a tone of the owner's. */}
+      <section className="ark-group">
+        <div className="ark-group-head">
+          <h2 id={toneTitleId} className="ark-section-title">{t("assistant.carattere.howItTalks")}</h2>
           {onTry && (
-            <Button onClick={onTry}>
-              <MessageSquare className="size-4" />
+            <button type="button" className="we-group-link" onClick={onTry}>
+              <MessageSquare aria-hidden="true" />
               {interpolate(t("assistant.carattere.try"), { name: displayName })}
-            </Button>
+            </button>
           )}
         </div>
-      </div>
-
-      {/* Identity */}
-      {editing && (
-        <div id={identityId} className="as-suggest">
-          <div className="as-grid2">
-            <div className="flex flex-col gap-1.5">
-              <LabelWithHelp help={t("persona.assistantNameHint")} label={t("persona.assistantName")}>
-                <Label htmlFor="agent-name" className="text-xs text-ink-3">{t("persona.assistantName")}</Label>
-              </LabelWithHelp>
-              <Input
-                id="agent-name"
-                ref={nameInputRef}
-                value={botName}
-                onChange={(e) => updateTenantDraft({ chatbot_name: e.target.value })}
-                placeholder={t("persona.assistantNamePlaceholder")}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <LabelWithHelp help={interpolate(t("advanced.helpResponseLanguage"), { name: displayName })} label={t("labels.responseLanguage")}>
-                <span id="agent-language-label" className="text-xs text-ink-3">{t("labels.responseLanguage")}</span>
-              </LabelWithHelp>
-              <SelectPill
-                value={responseLanguage}
-                onValueChange={(v) => updateTenantDraft({ response_language: v })}
-                options={LANGUAGES}
-                aria-label={t("labels.responseLanguage")}
-                className="self-start"
-              />
-            </div>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <LabelWithHelp help={t("persona.roleDescriptionHint")} label={t("persona.roleDescription")}>
-              <Label htmlFor="agent-role" className="text-xs text-ink-3">{t("persona.roleDescription")}</Label>
-            </LabelWithHelp>
-            <Textarea
-              id="agent-role"
-              rows={5}
-              className="min-h-[120px] resize-y leading-relaxed"
-              value={botRole}
-              maxLength={ROLE_MAX}
-              aria-describedby={`${identityId}-role-count`}
-              onChange={(e) =>
-                updateTenantDraft({
-                  chatbot_role: e.target.value,
-                  bot_role: e.target.value,
-                })
-              }
-              placeholder={t("persona.roleDescriptionPlaceholder")}
-            />
-            <div className="flex items-baseline justify-end gap-3 text-[11.5px] text-ink-3">
-              <small id={`${identityId}-role-count`} className="as-num shrink-0">{textLength(botRole)}/{ROLE_MAX}</small>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="secondary" size="sm" onClick={handleGeneratePersona} disabled={generating}>
-              {generating ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
-              {generating ? t("persona.generating") : t("persona.generateFromWebsite")}
-            </Button>
-            <p className="text-[11.5px] text-ink-3">{t("assistant.carattere.generateHint")}</p>
-          </div>
-        </div>
-      )}
-
-      {/* How it talks: tone chosen by example */}
-      <section className="as-section" aria-labelledby="as-tone-title">
-        <h2 id="as-tone-title" className="ark-section-title px-1">{t("assistant.carattere.howItTalks")}</h2>
-        <div role="radiogroup" aria-labelledby="as-tone-title" className="as-tone-group">
-          <div className="as-grid4 as-tone-grid">
-            {PERSONALITY_PRESETS.map((preset, index) => {
-              const on = botTone === preset.tone && !isCustomTone;
-              return (
-                <button
-                  key={preset.key}
-                  ref={(el) => { toneRefs.current[index] = el; }}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  tabIndex={index === checkedTone || (checkedTone < 0 && index === 0) ? 0 : -1}
-                  className="as-tone"
-                  onClick={() => handleToneSelect(preset.tone)}
-                  onKeyDown={(e) => onToneKey(e, index)}
-                >
-                  <span className="as-tone-top">
-                    <b>{t(`persona.${preset.key}`)}</b>
-                    {on && <span className="as-chk"><Check aria-hidden="true" /></span>}
-                  </span>
-                  <p>{t(`persona.${preset.key}Desc`)}</p>
-                  <p className="as-tone-quote">"{t(`assistant.carattere.example.${preset.key}`)}"</p>
-                </button>
-              );
-            })}
-          </div>
-          <div className="as-tone as-tone-custom" data-on={isCustomTone || undefined}>
+        <div role="radiogroup" aria-labelledby={toneTitleId} className="ark-rows ark-on-fill we-styles">
+          {PERSONALITY_PRESETS.map((preset, index) => {
+            const on = botTone === preset.tone && !isCustomTone;
+            return (
+              <button
+                key={preset.key}
+                ref={(el) => { toneRefs.current[index] = el; }}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                tabIndex={index === checkedTone || (checkedTone < 0 && index === 0) ? 0 : -1}
+                className="ark-row we-style"
+                onClick={() => handleToneSelect(preset.tone)}
+                onKeyDown={(e) => onToneKey(e, index)}
+              >
+                <span className="we-style-mark" aria-hidden="true">{on && <Check />}</span>
+                <span className="we-style-text">
+                  <b>{t(`persona.${preset.key}`)}</b>
+                  <span className="we-style-desc">{t(`persona.${preset.key}Desc`)}</span>
+                  <span className="we-style-quote">"{t(`assistant.carattere.example.${preset.key}`)}"</span>
+                </span>
+              </button>
+            );
+          })}
+          <div className="ark-row we-style we-style-custom" data-on={isCustomTone || undefined}>
             <button
               ref={(el) => { toneRefs.current[PERSONALITY_PRESETS.length] = el; }}
               type="button"
               role="radio"
               aria-checked={isCustomTone}
               tabIndex={isCustomTone ? 0 : -1}
-              className="as-tone-top text-left"
+              className="we-style-pick"
               onClick={selectCustomTone}
               onKeyDown={(e) => onToneKey(e, PERSONALITY_PRESETS.length)}
             >
-              <b>{t("labels.chatbotToneCustom")}</b>
-              {isCustomTone && <span className="as-chk"><Check aria-hidden="true" /></span>}
+              <span className="we-style-mark" aria-hidden="true">{isCustomTone && <Check />}</span>
+              <span className="we-style-text">
+                <b>{t("labels.chatbotToneCustom")}</b>
+                <span className="we-style-desc">{t("assistant.carattere.customToneDesc")}</span>
+              </span>
             </button>
-            <p>{t("labels.chatbotToneCustomLabel")}</p>
             {isCustomTone && (
-              <Input
-                ref={customInputRef}
-                value={customTone}
-                onChange={(e) => handleCustomTone(e.target.value)}
-                maxLength={CUSTOM_TONE_MAX}
-                placeholder={t("assistant.carattere.customTonePlaceholder")}
-                aria-label={t("labels.chatbotToneCustomLabel")}
-                aria-describedby={`${!customTone.trim() ? `${identityId}-tone-hint ` : ""}${identityId}-tone-count`}
-              />
-            )}
-            {isCustomTone && (
-              <small id={`${identityId}-tone-count`} className="as-num as-tone-count">{textLength(customTone)}/{CUSTOM_TONE_MAX}</small>
-            )}
-            {isCustomTone && !customTone.trim() && (
-              <p id={`${identityId}-tone-hint`} className="as-tone-hint" role="status">
-                {botTone === "custom"
-                  ? t("assistant.carattere.customToneEmpty")
-                  : interpolate(t("assistant.carattere.customToneRequired"), { name: displayName })}
-              </p>
+              <div className="we-style-own">
+                <Input
+                  ref={customInputRef}
+                  value={customTone}
+                  onChange={(e) => handleCustomTone(e.target.value)}
+                  maxLength={CUSTOM_TONE_MAX}
+                  placeholder={t("assistant.carattere.customTonePlaceholder")}
+                  aria-label={t("labels.chatbotToneCustomLabel")}
+                  aria-describedby={`${!customTone.trim() ? `${identityId}-tone-hint ` : ""}${identityId}-tone-count`}
+                />
+                <small id={`${identityId}-tone-count`} className="we-count">{textLength(customTone)}/{CUSTOM_TONE_MAX}</small>
+                {!customTone.trim() && (
+                  <p id={`${identityId}-tone-hint`} className="we-style-hint" role="status">
+                    {botTone === "custom"
+                      ? t("assistant.carattere.customToneEmpty")
+                      : interpolate(t("assistant.carattere.customToneRequired"), { name: displayName })}
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </div>
       </section>
 
-      {toolsSlot}
+      {children}
 
-      {/* Special instructions */}
-      <section className="as-section">
-        <LabelWithHelp help={t("persona.specialInstructionsHint")} label={t("persona.specialInstructions")}>
-          <label htmlFor="agent-instructions" className="ark-section-title px-1">{t("persona.specialInstructions")}</label>
-        </LabelWithHelp>
-        <Textarea
-          id="agent-instructions"
-          value={customPrompt}
-          onChange={(e) => updateTenantDraft({ custom_prompt: e.target.value })}
-          placeholder={t("persona.specialInstructionsPlaceholder")}
-          rows={4}
-          className="resize-y bg-fill leading-relaxed"
-        />
-      </section>
-
-      {/* Starter questions: the same list the Widget editor edits (chat_config
-          starterQuestions), which is where it is edited, next to the welcome it
-          sits under and with its FAQ fallback in the live preview. Two editors
-          used to disagree on the empty state ("0/6" here, "Prese dalle domande
-          frequenti" there). */}
-      <Group>
-        <Row
-          label={t("persona.startersTitle")}
-          help={interpolate(t("persona.startersWhere"), { section: t("nav.sections.widget") })}
-          description={starterQuestions.length
-            ? interpolate(t(starterQuestions.length === 1 ? "widget.editor.startersOne" : "widget.editor.startersMany"), { n: starterQuestions.length })
-            : t(faqCount ? "widget.editor.startersFromFaq" : "widget.editor.startersDefault")}
-        >
-          <Button variant="secondary" onClick={() => navigate("widget/widget", { intent: "starters" })}>
-            {interpolate(t("persona.startersEdit"), { section: t("nav.sections.widget") })}
-          </Button>
-        </Row>
+      {/* Special instructions: last and quiet, most sites never need them. */}
+      <Group label={t("persona.specialInstructions")} help={t("persona.specialInstructionsHint")}>
+        <div className="ark-row we-row-stack">
+          <Textarea
+            id="agent-instructions"
+            value={customPrompt}
+            onChange={(e) => updateTenantDraft({ custom_prompt: e.target.value })}
+            placeholder={t("persona.specialInstructionsPlaceholder")}
+            aria-label={t("persona.specialInstructions")}
+            rows={3}
+            className="min-h-[76px] resize-y leading-relaxed"
+          />
+        </div>
       </Group>
+    </>
+  );
+}
+
+/** The persona on its own drafts, outside the widget editor (tests, and any page without the editor's save bar). */
+export function AiPersonaSection({ onTry }: { onTry?: () => void } = {}) {
+  const { settings } = useApp();
+  const { updateTenantDraft, updateChatDraft } = useSettings();
+  return (
+    <div className="we-topic">
+      <PersonaFields
+        tenant={(settings.tenant_settings || {}) as Record<string, unknown>}
+        updateTenant={updateTenantDraft}
+        updateChat={updateChatDraft}
+        onTry={onTry}
+      />
     </div>
   );
 }

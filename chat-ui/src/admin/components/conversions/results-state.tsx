@@ -29,17 +29,10 @@ export function ResultsState({ icon: Icon, title, description, action }: {
 export function ConfigureResultsTools() {
   const { t, isAdmin } = useApp();
   if (!isAdmin) return null;
-  // Carattere e strumenti restores these on mount: open the tools list. A real
-  // link, so it also works from WordPress and from the standalone fixture.
-  const prepareSettings = () => {
-    try {
-      localStorage.setItem("ar-settings-collapse:agent-persona", "0");
-      localStorage.setItem("ar-settings-collapse:agent-tools", "1");
-    } catch { /* The page is still reachable when storage is unavailable. */ }
-  };
+  // A real link (Addestramento > Strumenti), so it also works from WordPress and from the standalone fixture.
   return (
     <Button asChild variant="secondary" className="h-auto min-h-10 w-full whitespace-normal sm:w-auto">
-      <a href={hrefForRoute({ section: "assistente", view: "carattere" })} onClick={prepareSettings}>
+      <a href={hrefForRoute({ section: "assistente", view: "strumenti" })}>
         <Settings2 className="size-4 shrink-0" aria-hidden="true" />
         {t("conversions.empty.configureTools")}
       </a>

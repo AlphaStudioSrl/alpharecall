@@ -15,7 +15,7 @@
  * This file is pure data + URL helpers. The React side (current route, links,
  * intents, badges) lives in lib/nav-context.tsx.
  */
-import {
+import { Plug,
   Bell,
   CalendarDays,
   CreditCard,
@@ -34,6 +34,7 @@ import {
   BarChart3,
   Users,
   Wrench,
+  Zap,
   type LucideIcon,
 } from "@/components/icons";
 import type { AdminTab } from "./config";
@@ -45,6 +46,7 @@ export type SectionId =
   | "statistiche"
   | "assistente"
   | "widget"
+  | "integrazioni"
   | "impostazioni";
 
 /** How the frame lays a leaf out. Pages can override at runtime with useFrameLayout(). */
@@ -89,8 +91,6 @@ export interface NavLeaf {
   unlisted?: boolean;
   /** Extra space above the item in the sub nav (before "Prova Sofia"). */
   gapBefore?: boolean;
-  /** data-tour value put on this leaf's sub nav item (keeps old tour anchors alive). */
-  anchor?: string;
   /** Extra search terms for Ctrl K (Italian and English). */
   keywords: string;
   frame?: FrameOptions;
@@ -102,8 +102,6 @@ export interface NavSection {
   slug: string;
   labelKey: string;
   icon: LucideIcon;
-  /** data-tour value on the top bar tab. */
-  anchor: string;
   leaves: NavLeaf[];
 }
 
@@ -143,7 +141,6 @@ function section(
     slug,
     icon,
     labelKey: `nav.sections.${id}`,
-    anchor: `nav-${id}`,
     leaves: leaves.map((leaf) => ({
       ...leaf,
       id: `${id}/${leaf.key}`,
@@ -171,7 +168,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       icon: MessageSquare,
       tab: "conversations",
       adminOnly: false,
-      anchor: "conversations-tabs",
       keywords: "conversazioni chat messaggi risposte inbox thread conversations replies",
       // What the page asks for itself (useFrameLayout), declared here so the
       // frame has it while the page chunk loads: no restructure on arrival.
@@ -230,11 +226,10 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       keywords: "dati attività indirizzo orari telefono servizi prezzi business info hours address",
     },
     {
-      key: "carattere",
-      icon: Sparkles,
+      key: "strumenti",
+      icon: Zap,
       tab: "settings",
-      anchor: "settings-agent-tab",
-      keywords: "carattere persona nome tono personalità ruolo istruzioni strumenti tools prompt tone",
+      keywords: "strumenti tools cosa può fare contatti newsletter modulo appuntamenti prenotazioni richiamata passa al team negozio prodotti ordini coupon carrello spedizione feedback preventivi domande successive",
     },
     {
       key: "faq",
@@ -259,8 +254,17 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       key: "widget",
       icon: Palette,
       tab: "settings",
-      keywords: "personalizzazione widget aspetto colori logo pulsante posizione benvenuto tema anteprima appearance colors launcher customization",
+      keywords: "personalizzazione widget aspetto colori logo pulsante posizione benvenuto tema anteprima appearance colors launcher customization assistente carattere persona nome ruolo tono personalità stile come parla istruzioni speciali lingua avatar persona tone prompt",
       frame: { fill: true, flush: true },
+    },
+  ]),
+  // Owner 2026-12-13: integrations and channels are a section of their own, not a page of Impostazioni.
+  section("integrazioni", "alpharecall-integrations", Plug, [
+    {
+      key: "integrazioni",
+      icon: Plug,
+      tab: "settings",
+      keywords: "integrazioni canali telegram slack woocommerce negozio google calendar calendly zendesk ticket zapier webhook collega integrations channels",
     },
   ]),
   section("impostazioni", "alpharecall-settings", Settings, [
@@ -268,21 +272,18 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       key: "team",
       icon: Users,
       tab: "settings",
-      anchor: "settings-team-tab",
       keywords: "team accessi membri operatori ruoli invita profili permessi members roles invite",
     },
     {
       key: "notifiche",
       icon: Bell,
       tab: "settings",
-      anchor: "settings-notifications-tab",
       keywords: "notifiche avvisi email escalation alert notifications",
     },
     {
       key: "privacy",
       icon: ShieldCheck,
       tab: "settings",
-      anchor: "settings-privacy-tab",
       keywords: "privacy dati gdpr consenso conservazione cancellazione retention consent",
     },
     {
@@ -295,8 +296,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       key: "avanzate",
       icon: Settings,
       tab: "settings",
-      anchor: "settings-advanced-tab",
-      keywords: "avanzate primi passi configurazione iniziale webhook woocommerce negozio google calendar calendly zendesk ticket integrazioni advanced",
+      keywords: "avanzate primi passi guida configurazione iniziale passaggio al team advanced",
     },
   ]),
 ];
@@ -392,7 +392,9 @@ const LEGACY_TAB_ROUTES: Record<string, NavRoute> = {
 /** Old Impostazioni tabs (`ar-settings-tab`, dev `?settingsTab=`). */
 const LEGACY_SETTINGS_TABS: Record<string, NavRoute> = {
   widget: { section: "widget", view: "widget" },
-  agent: { section: "assistente", view: "carattere" },
+  // The old "Agente" tab held the persona and the tools: the tools kept the page (the persona is
+  // Personalizzazione > Assistente, which that page's links open).
+  agent: { section: "assistente", view: "strumenti" },
   team: { section: "impostazioni", view: "team" },
   notifications: { section: "impostazioni", view: "notifiche" },
   privacy: { section: "impostazioni", view: "privacy" },
@@ -406,6 +408,8 @@ const LEGACY_SETTINGS_TABS: Record<string, NavRoute> = {
  */
 const MOVED_VIEWS: Record<string, { view: string; params: Record<string, string> }> = {
   "assistente/qualita": { view: "prova", params: { panel: "controlli" } },
+  // "Carattere e strumenti" until the persona moved to Personalizzazione > Assistente: the tools kept the page.
+  "assistente/carattere": { view: "strumenti", params: {} },
 };
 
 /** The section a URL names, whatever its view. */
@@ -425,7 +429,6 @@ const LEGACY_SLUGS: Record<string, NavRoute> = {
   alpharecall: { section: "oggi", view: "oggi" },
   "alpharecall-helpdesk": { section: "assistente", view: "faq" },
   "alpharecall-upgrade": { section: "impostazioni", view: "piano" },
-  "alpharecall-integrations": { section: "impostazioni", view: "avanzate" },
 };
 
 /**

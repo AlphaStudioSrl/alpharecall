@@ -788,7 +788,7 @@ class AlphaRecall_Report
             "current_previous_short" => "Attuale / precedente",
             "share_of_actions" => "Peso / variazione",
             "contact_requests" => "Richieste di contatto",
-            "email_leads" => "Lead email",
+            "email_leads" => "Contatti raccolti",
             "appointments" => "Appuntamenti",
             "registrations" => "Registrazioni",
             "efficiency_eyebrow" => "Come sta andando",

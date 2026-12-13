@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { apiFetch } from "../lib/api";
+import { staleGet } from "../lib/get-memory";
 import { postBulk, type BulkResult } from "../components/shared/bulk-select";
 import { useApp } from "../app-context";
 import { faqErrorText, FaqFileTooBig } from "../components/helpdesk/faq-errors";
@@ -18,11 +19,19 @@ export interface HelpdeskItem {
   generated?: boolean;
 }
 
-export function useHelpdesk() {
+/** `enabled` false (a plan without domande frequenti) asks the server nothing. */
+export function useHelpdesk(enabled = true) {
   const { settings, t } = useApp();
-  const [items, setItems] = useState<HelpdeskItem[]>([]);
-  const confirmedItemsRef = useRef<HelpdeskItem[]>([]);
+  // The list of up to five minutes ago, if there is one: on screen at once
+  // while the first load asks again, instead of the skeleton.
+  const [seed] = useState(() => {
+    const kept = settings.tenant_id ? staleGet<HelpdeskItem[]>("/helpdesk") : null;
+    return Array.isArray(kept) ? kept : null;
+  });
+  const [items, setItems] = useState<HelpdeskItem[]>(seed ?? []);
+  const confirmedItemsRef = useRef<HelpdeskItem[]>(seed ?? []);
   const [loading, setLoading] = useState(false);
+  const quietFirst = useRef(seed !== null);
   const [error, setError] = useState<string | null>(null);
   // The callbacks keep their identity (load runs on mount); the error text reads the current language.
   const tRef = useRef(t);
@@ -36,8 +45,10 @@ export function useHelpdesk() {
   }, []);
 
   const load = useCallback(async () => {
-    if (!settings.tenant_id) return;
-    setLoading(true);
+    if (!settings.tenant_id || !enabled) return;
+    const quiet = quietFirst.current;
+    quietFirst.current = false;
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const data = await apiFetch<HelpdeskItem[]>("/helpdesk");
@@ -48,7 +59,7 @@ export function useHelpdesk() {
     } finally {
       setLoading(false);
     }
-  }, [settings.tenant_id, setConfirmedItems]);
+  }, [settings.tenant_id, enabled, setConfirmedItems]);
 
   const add = useCallback(
     async (question: string, answer: string, category?: string, category_id?: number | null) => {

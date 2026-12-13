@@ -34,6 +34,10 @@ export function SurfacePortal({ portal: Portal = DOMPortal, container, children,
       if (!owner) return
       const style = getComputedStyle(owner)
       node.dataset.theme = owner.dataset.theme || (owner.id === "alpharecall-admin-app" ? "dark" : "light")
+      for (const key of ["look", "size"]) {
+        if (owner.dataset[key]) node.dataset[key] = owner.dataset[key]
+        else delete node.dataset[key]
+      }
       // Includes tenant fills, neutral focus, font scaling and Radix tokens.
       for (const property of Array.from(style)) {
         if (property.startsWith("--")) node.style.setProperty(property, style.getPropertyValue(property))
@@ -50,7 +54,7 @@ export function SurfacePortal({ portal: Portal = DOMPortal, container, children,
     const observer = new MutationObserver(sync)
     // Public tenant variables live on #alpharecall-chat-root, above the shell.
     for (let element = owner; element && element !== document.body; element = element.parentElement) {
-      observer.observe(element, { attributes: true, attributeFilter: ["style", "class", "data-theme"] })
+      observer.observe(element, { attributes: true, attributeFilter: ["style", "class", "data-theme", "data-look", "data-size"] })
     }
     // The layer outlives its content (a closed Dialog keeps it), so a modal
     // that opened meanwhile (a Sheet) has marked it aria-hidden through

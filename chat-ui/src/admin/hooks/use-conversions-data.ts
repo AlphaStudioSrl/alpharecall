@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { apiFetch } from "@/admin/lib/api";
+import { staleGet } from "@/admin/lib/get-memory";
 import { asPage, readPages, type PagedRows } from "@/admin/lib/paging";
 
 export interface Lead {
@@ -109,13 +110,67 @@ function asEnvelope<T>(res: unknown): Envelope<T> {
   return { items, total: typeof obj.total === "number" ? obj.total : items.length, counts: asCounts(obj.counts) };
 }
 
-async function fetchPage<T>(path: string, limit: number, offset: number, search = ""): Promise<Envelope<T>> {
+/** The address of one page of a collection. */
+function pagePath(path: string, limit: number, offset: number, search = ""): string {
   const sep = path.includes("?") ? "&" : "?";
   // The search runs on the server, over every record (not the pages loaded),
   // and the counts follow it.
   const query = search ? `&search=${encodeURIComponent(search)}` : "";
+  return `${path}${sep}limit=${limit}&offset=${offset}&with_total=1&with_counts=1${query}`;
+}
+
+/** The collections behind Richieste, each with the route of its records. */
+const COLLECTION_ROUTES = {
+  leads: "/tools/leads",
+  appointments: "/tools/appointments",
+  submissions: "/contact-submissions",
+  feedback: "/feedback",
+  escalations: "/tools/escalations",
+} as const;
+
+/** What Richieste reads when it opens with no search: the first page of each collection (lib/page-prefetch warms them). */
+export const CONVERSIONS_FIRST_PAGES = Object.values(COLLECTION_ROUTES).map((route) => pagePath(route, PAGE_SIZE, 0));
+
+/**
+ * The first pages of up to five minutes ago, when every one the hook is
+ * about to ask for is still remembered: the rows to show at once while the
+ * first load asks again. Null otherwise, and the page loads as it always did.
+ */
+function rememberedPages(only: readonly ConversionCollection[] | undefined) {
+  const wants = (collection: ConversionCollection) => !only || only.includes(collection);
+  const empty = { items: [], total: 0, counts: null };
+  let missing = false;
+  const page = <T,>(collection: ConversionCollection, route: string): Envelope<T> => {
+    if (!wants(collection)) return empty;
+    const kept = staleGet<unknown>(pagePath(route, PAGE_SIZE, 0));
+    if (kept === null) missing = true;
+    return kept === null ? empty : asEnvelope<T>(kept);
+  };
+  const leads = page<Lead>("leads", COLLECTION_ROUTES.leads);
+  const appointments = page<AppointmentRecord>("appointments", COLLECTION_ROUTES.appointments);
+  const subs = page<ContactSubmission>("submissions", COLLECTION_ROUTES.submissions);
+  const feedback = page<FeedbackRecord>("feedback", COLLECTION_ROUTES.feedback);
+  const escs = page<Record<string, unknown>>("submissions", COLLECTION_ROUTES.escalations);
+  if (missing) return null;
+  return {
+    leads,
+    appointments,
+    feedback,
+    subs,
+    escs,
+    submissions: [...subs.items, ...escs.items.map(escalationToSubmission)].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    counts: {
+      leads: leads.counts,
+      appointments: appointments.counts,
+      submissions: mergeSubmissionCounts(subs.counts, escs.counts),
+      feedback: feedback.counts,
+    } as CollectionCounts,
+  };
+}
+
+async function fetchPage<T>(path: string, limit: number, offset: number, search = ""): Promise<Envelope<T>> {
   const res = await apiFetch<unknown>(
-    `${path}${sep}limit=${limit}&offset=${offset}&with_total=1&with_counts=1${query}`,
+    pagePath(path, limit, offset, search),
     // Paged/refreshed reads must not be served from the shared 15s GET cache,
     // or "load more" and post-delete reloads return the page just evicted.
     { cache: "reload" }
@@ -198,16 +253,20 @@ const escalationToSubmission = (e: Record<string, unknown>): ContactSubmission =
 export function useConversionsData({ search = "", only }: { search?: string; only?: readonly ConversionCollection[] } = {}) {
   const onlyRef = useRef(only);
   onlyRef.current = only;
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [leadsTotal, setLeadsTotal] = useState(0);
-  const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
-  const [appointmentsTotal, setAppointmentsTotal] = useState(0);
-  const [submissions, setSubmissions] = useState<ContactSubmission[]>([]);
+  // A return to the page within five minutes (or the warm-up) left the first
+  // pages in memory: they are the first render, and the first load refreshes
+  // them without the skeleton. Not when the page opens on a search.
+  const [seed] = useState(() => (search ? null : rememberedPages(only)));
+  const [leads, setLeads] = useState<Lead[]>(seed?.leads.items ?? []);
+  const [leadsTotal, setLeadsTotal] = useState(seed?.leads.total ?? 0);
+  const [appointments, setAppointments] = useState<AppointmentRecord[]>(seed?.appointments.items ?? []);
+  const [appointmentsTotal, setAppointmentsTotal] = useState(seed?.appointments.total ?? 0);
+  const [submissions, setSubmissions] = useState<ContactSubmission[]>(seed?.submissions ?? []);
   // Real submissions + escalations, so the badge matches the merged tab.
-  const [submissionsTotal, setSubmissionsTotal] = useState(0);
-  const [feedback, setFeedback] = useState<FeedbackRecord[]>([]);
-  const [feedbackTotal, setFeedbackTotal] = useState(0);
-  const [counts, setCounts] = useState<CollectionCounts>(NO_COUNTS);
+  const [submissionsTotal, setSubmissionsTotal] = useState(seed ? seed.subs.total + seed.escs.total : 0);
+  const [feedback, setFeedback] = useState<FeedbackRecord[]>(seed?.feedback.items ?? []);
+  const [feedbackTotal, setFeedbackTotal] = useState(seed?.feedback.total ?? 0);
+  const [counts, setCounts] = useState<CollectionCounts>(seed?.counts ?? NO_COUNTS);
   const [searched, setSearched] = useState("");
   /**
    * Collections whose rows the server filtered by `searched`. An older API
@@ -217,15 +276,15 @@ export function useConversionsData({ search = "", only }: { search?: string; onl
   const [serverFiltered, setServerFiltered] = useState<Record<ConversionCollection, boolean>>(
     { leads: true, appointments: true, submissions: true, feedback: true },
   );
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!seed);
   const [loadingMore, setLoadingMore] = useState<ConversionCollection | null>(null);
   const [errors, setErrors] = useState<Partial<Record<ConversionCollection, boolean>>>({});
   const [loadMoreErrors, setLoadMoreErrors] = useState<Partial<Record<ConversionCollection, boolean>>>({});
   // Independent paging cursors for the two sources merged into "submissions".
-  const [subOffset, setSubOffset] = useState(0);
-  const [escOffset, setEscOffset] = useState(0);
-  const [escTotal, setEscTotal] = useState(0);
-  const [subOnlyTotal, setSubOnlyTotal] = useState(0);
+  const [subOffset, setSubOffset] = useState(seed?.subs.items.length ?? 0);
+  const [escOffset, setEscOffset] = useState(seed?.escs.items.length ?? 0);
+  const [escTotal, setEscTotal] = useState(seed?.escs.total ?? 0);
+  const [subOnlyTotal, setSubOnlyTotal] = useState(seed?.subs.total ?? 0);
   // Collections with a page in flight; state alone cannot stop a second click
   // that lands before React re-renders the disabled button.
   const inFlightRef = useRef<Set<ConversionCollection>>(new Set());
@@ -236,6 +295,7 @@ export function useConversionsData({ search = "", only }: { search?: string; onl
   searchRef.current = search;
   const searchedRef = useRef("");
   const firstLoad = useRef(true);
+  const seeded = useRef(seed !== null);
   // The rows, for the status and delete helpers that adjust the counts.
   const rowsRef = useRef({ leads, appointments, submissions, feedback });
   rowsRef.current = { leads, appointments, submissions, feedback };
@@ -246,7 +306,7 @@ export function useConversionsData({ search = "", only }: { search?: string; onl
     // A new search keeps the current rows on screen until its answer lands;
     // the first load and Aggiorna show the loading state.
     const changed = term !== searchedRef.current;
-    const quiet = !firstLoad.current && changed;
+    const quiet = firstLoad.current ? seeded.current && !changed : changed;
     firstLoad.current = false;
     if (!quiet) setLoading(true);
     setLoadMoreErrors({});
