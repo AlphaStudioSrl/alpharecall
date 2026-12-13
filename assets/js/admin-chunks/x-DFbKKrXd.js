@@ -1,0 +1,1 @@
+import{U as e}from"./icons-B39-obIB.js";var t=e(`X`,[[`path`,{d:`M18 6 6 18`,key:`1bl5f8`}],[`path`,{d:`m6 6 12 12`,key:`d8bk6v`}]]);export{t};

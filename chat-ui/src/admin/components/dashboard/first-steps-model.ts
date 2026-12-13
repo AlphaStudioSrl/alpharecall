@@ -91,11 +91,9 @@ export function firstRows({ state, siteRead, hasSite }: {
   for (const group of FIRST_GROUPS) {
     for (const key of group.steps) {
       if (key === "site" && !hasSite) continue;
-      const done = key === "read"
-        ? siteRead
-        // The setup ends with the assistant configured: this row is the head start.
-        : key === "configured" || Boolean(state.done[key]);
-      rows.push({ key, group: group.key, section: SECTION[key], done, waiting: key === "reply" && !done });
+      // The assistant's name, tone and tools come from the pages: "configured" follows the reading.
+      const done = key === "read" || key === "configured" ? siteRead : Boolean(state.done[key]);
+      rows.push({ key, group: group.key, section: SECTION[key], done, waiting: (key === "reply" || key === "configured") && !done });
     }
   }
   return rows;

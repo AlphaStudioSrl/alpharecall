@@ -292,7 +292,7 @@ export function ToolSettingsSection() {
                 <div className="ark-row as-tool-need" data-testid="tools-shop-need">
                   <span className="as-tool-sub-text">{t(`assistant.tools.shop.${shopNeed}`)}</span>
                   {shopNeed === "setup" && (
-                    <NavLink to="integrazioni/integrazioni" className="as-tool-link">{t("assistant.tools.shop.open")}</NavLink>
+                    <NavLink to="integrazioni/integrazioni" intent="woocommerce" className="as-tool-link">{t("assistant.tools.shop.open")}</NavLink>
                   )}
                 </div>
               )}

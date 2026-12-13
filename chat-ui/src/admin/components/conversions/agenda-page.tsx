@@ -279,12 +279,13 @@ export function AgendaPage() {
     title: t("conversions.agenda.cancelTitle"),
     description: t("conversions.agenda.cancelBody").replace("{name}", appointmentName(a) || appointmentEmail(a) || `#${a.id}`),
     confirmLabel: t("conversions.agenda.cancelConfirm"),
+    dismissLabel: t("conversions.agenda.cancelKeep"),
     run: () => setStatus(a, "cancelled"),
   });
 
   const askDelete = (a: AppointmentRecord) => setConfirm({
-    title: t("conversions.board.deleteTitle"),
-    description: t("conversions.board.deleteBody").replace("{name}", appointmentName(a) || appointmentEmail(a) || `#${a.id}`),
+    title: t("conversions.agenda.deleteTitle"),
+    description: t("conversions.agenda.deleteBody").replace("{name}", appointmentName(a) || appointmentEmail(a) || `#${a.id}`),
     confirmLabel: t("conversions.delete"),
     run: async () => {
       await data.deleteAppointment(a.id);

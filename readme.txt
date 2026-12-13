@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.1
+Stable tag: 0.8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,7 +29,7 @@ AlphaRecall puts an AI assistant on your WordPress site. It learns from the page
 
 1. **Install and connect.** Activate the plugin, open AlphaRecall in the admin menu and connect your site with your company details (Italian businesses only for now). Your account starts with a 15-day free trial.
 2. **Choose what it learns from.** Pick the pages, posts, products, FAQs and documents. The assistant keeps up when they change.
-3. **Make it yours.** Name the assistant, pick its colors, avatar, welcome message and suggested questions, preview it live, then switch it on.
+3. **Make it yours.** Name the assistant, pick its colors, avatar, welcome message and suggested questions and preview it live.
 
 = Answers your visitors can use =
 
@@ -43,6 +43,7 @@ Besides text, the assistant answers with cards: products with their price, booki
 * **Statistics**: conversations, answered questions, handoffs and the questions still without an answer.
 * **Training**: choose the content, add documents and FAQs, and try the assistant: **Try** shows, beside each answer, the pages and FAQs it was written from. With FAQs (Performance plan and up), an unanswered question becomes a new FAQ in one click.
 * **Customization**: the widget's colors, position, avatar, welcome message and suggested questions, with a live preview.
+* **Integrations and channels**: WooCommerce, Google Calendar and the services still to come.
 * **Settings**: team access, notifications, privacy and your plan.
 
 The widget loads its own fonts locally and follows the visitor's light or dark preference. WooCommerce and Google Calendar stay off until you turn them on, and WooCommerce only runs while WooCommerce is active.
@@ -73,7 +74,7 @@ Runs the assistant, stores conversations and requests, powers the dashboard. Ope
 * When you connect: the site address, to create your account. AlphaRecall then calls a public endpoint of your site (`/wp-json/alpharecall/v1/enroll/verify`) once, to confirm the request comes from it. Once connected, the site name too, to label your dashboard and reports. The connection screen also sends the company name, VAT number and billing address you enter and, as proof that the Terms were accepted, the name, e-mail address and IP address of the administrator who accepted them, with the date, time and Terms version.
 * While training: the pages, posts, products and documents you select, and again when they change.
 * When a visitor chats: the messages, the files they attach, the contact details they choose to leave, their IP address (rate limiting and abuse protection) and the page they are on, to generate the answer and store the conversation. The service has the messages processed by AI model providers, some based in the United States, through OpenRouter; the providers neither keep them nor train on them.
-* WooCommerce (off until you turn it on under Settings > Advanced): products and order events (order number, status, totals, product IDs and dates, no customer details). When a visitor asks about an order, the service sends your site the order number and the e-mail the visitor gave; your site answers only if that e-mail matches the order's billing e-mail, with the order number, status, date, items (name, quantity, price, image) and totals with currency. A coupon check sends the code and gets back whether it is valid, its discount, expiry and usage limits; a cart link request gets the product name and an add-to-cart link.
+* WooCommerce (off until you turn it on under Integrations and channels): products and order events (order number, status, totals, product IDs and dates, no customer details). When a visitor asks about an order, the service sends your site the order number and the e-mail the visitor gave; your site answers only if that e-mail matches the order's billing e-mail, with the order number, status, date, items (name, quantity, price, image) and totals with currency. A coupon check sends the code and gets back whether it is valid, its discount, expiry and usage limits; a cart link request gets the product name and an add-to-cart link.
 * Logged-in WordPress users (off by default): with "Recognize WordPress users" on in Settings > Privacy, the widget registers a logged-in user as a visitor when the chat loads, sending their display name, e-mail address, WordPress user ID and avatar URL.
 * In the dashboard: the settings you change and the requests you handle. Each request carries the WordPress user ID, e-mail address and role of the administrator or support team member making it, so the service applies their permissions and records who did what. A team member's name is sent and shown to the visitor with their reply.
 
@@ -92,7 +93,7 @@ Privacy: https://polar.sh/legal/privacy
 
 = Telegram (optional team alerts, Business plan) =
 
-Not switched on yet: shown as coming soon, nothing is sent. Then: off until an administrator connects a chat under Settings > Notifications. The AlphaRecall service, not your site, sends the alerts through its own bot.
+Not switched on yet: shown as coming soon, nothing is sent. Then: off until an administrator connects a chat under Integrations and channels. The AlphaRecall service, not your site, sends the alerts through its own bot.
 
 * Connecting: the plugin shows a link to the bot (`t.me`) with a single-use code valid 15 minutes. Telegram is reached only when the administrator opens it and presses Start; the service then stores that chat's ID, name and type, and reads nothing else written there.
 * Each alert (a handoff and its one reminder, a contact request, a booking, a new lead, a customer's e-mail reply, a reply target close or missed): your site's address, the kind of event, the visitor's request (shortened), the booking time and a dashboard link. The visitor's name, e-mail and phone only if you turn that on.
@@ -103,7 +104,7 @@ Privacy: https://telegram.org/privacy
 
 = Slack (optional team alerts, Business plan) =
 
-Not switched on yet: shown as coming soon, nothing is sent. Then: off until an administrator connects Slack under Settings > Notifications. The AlphaRecall service, not your site, sends the same alerts as for Telegram, with the same opt-in. Two ways to connect:
+Not switched on yet: shown as coming soon, nothing is sent. Then: off until an administrator connects Slack under Integrations and channels. The AlphaRecall service, not your site, sends the same alerts as for Telegram, with the same opt-in. Two ways to connect:
 
 * The AlphaRecall Slack app: the plugin links to Slack's consent page (`slack.com`), where the administrator adds the app to a workspace. The service stores, encrypted, Slack's access token, the workspace's ID and name and the channel you choose; it lists the channels the app was added to and writes to the chosen one only. Disconnecting revokes the token.
 * An incoming webhook: the address you paste (`https://hooks.slack.com/services/...`) is sent once to the service and stored encrypted; the dashboard then shows only its last four characters.
@@ -113,7 +114,7 @@ Privacy: https://slack.com/trust/privacy/privacy-policy
 
 = Calendly, Zendesk and Zapier =
 
-Not switched on yet: shown as coming soon, nothing is sent. Then: only once an administrator connects one in Settings > Advanced. The AlphaRecall service, not your site, calls them and keeps the access token encrypted.
+Not switched on yet: shown as coming soon, nothing is sent. Then: only once an administrator connects one under Integrations and channels. The AlphaRecall service, not your site, calls them and keeps the access token encrypted.
 
 * Calendly: reads free times; a booking sends its time, the visitor's name, e-mail and request.
 * Zendesk: a handoff opens a ticket with the request, name, e-mail and phone.
@@ -140,7 +141,7 @@ With the `ALPHARECALL_MAP_OSM_SELFHOST_URL` constant a developer can point the w
 
 = Google Calendar (optional) =
 
-Off until you connect it under Training > Personality and tools. You sign in on Google's own page; your site never calls Google. The AlphaRecall service then reads your free and busy times and your calendar list, and creates, moves and cancels the events of the appointments visitors book (with the name and contact details the visitor gave). Disconnecting stops it.
+Off until you connect it under Integrations and channels. You sign in on Google's own page; your site never calls Google. The AlphaRecall service then reads your free and busy times and your calendar list, and creates, moves and cancels the events of the appointments visitors book (with the name and contact details the visitor gave). Disconnecting stops it.
 Terms: https://policies.google.com/terms
 Privacy: https://policies.google.com/privacy
 
@@ -189,7 +190,7 @@ The Lexend and Manrope font files in `assets/assets/` (SIL Open Font License 1.1
 1. Install the plugin from **Plugins > Add New** (search for "AlphaRecall") or upload the zip, then activate it.
 2. Open **AlphaRecall** in the admin menu.
 3. Read what the service receives, enter your company name, Italian VAT number (partita IVA) and billing address, tick the two Terms boxes and click **Connect**. Your account is created and linked to this site.
-4. Follow the short setup: the content the assistant learns from and how the chat looks. The widget appears once you switch it on in **Customization**.
+4. Follow the short setup: the content the assistant learns from and how the chat looks. The chat is on your site as soon as the setup ends; in **Customization**, "Who sees the chat" lets you keep it to yourself (Test) until you are ready.
 
 The site must be reachable from the internet while connecting: the service calls it back to confirm the request.
 
@@ -213,7 +214,7 @@ The assistant answers in the language the visitor writes in. The dashboard is in
 
 = Do I need WooCommerce? =
 
-No. The assistant works on any WordPress site. With WooCommerce active you can turn on the store features in Settings > Advanced.
+No. The assistant works on any WordPress site. With WooCommerce active you can turn on the store features under Integrations and channels.
 
 = What happens when the trial ends? =
 
@@ -233,7 +234,7 @@ The widget asks for consent before it stores contact details; you can link your 
 
 = Does the widget show a "Powered by" link? =
 
-Only if you ask for it: the checkbox on the connection screen is optional and off by default. Turn it off or on at any time in **Customization > Widget**, on any plan. Developers can also return `true` or `false` from the `alpharecall_show_attribution` filter.
+Only if you ask for it: the checkbox on the connection screen is optional and off by default. Turn it off or on at any time in **Customization**, on any plan. Developers can also return `true` or `false` from the `alpharecall_show_attribution` filter.
 
 = Where is my data and how do I delete it? =
 
@@ -391,7 +392,10 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.1 =
-* Setup: you can name your assistant in the first step. Leave it empty and the assistant picks a name from your site, as before.
+= 0.8.2 =
+* Fixed: on a new site the setup opened on its second step and skipped your business name, style and the assistant's name.
+* First steps: the alerts step opens the page with the address; "Assistant configured" waits for your site to be read.
+* "Generate from my site" asks first and says it also picks the tools again.
+* Clearer buttons for blocking a contact and cancelling an appointment; a switch that did nothing is gone.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

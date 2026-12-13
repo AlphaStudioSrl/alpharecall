@@ -30,6 +30,11 @@ describe("firstRows", () => {
   it("leaves the site unread when no sync ran", () => {
     expect(firstRows({ state: none, siteRead: false, hasSite: true })[0]).toMatchObject({ key: "read", done: false });
   });
+  it("does not call the assistant configured before the site was read", () => {
+    // Its name, tone and tools come from the pages: the row waits for the one above it.
+    expect(firstRows({ state: none, siteRead: false, hasSite: true })[1]).toMatchObject({ key: "configured", done: false, waiting: true });
+    expect(firstRows({ state: none, siteRead: true, hasSite: true })[1]).toMatchObject({ key: "configured", done: true, waiting: false });
+  });
   it("has no 'open the site' row without a site address", () => {
     expect(firstRows({ state: none, siteRead: true, hasSite: false }).map((r) => r.key)).not.toContain("site");
   });

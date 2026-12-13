@@ -127,6 +127,11 @@ export function OnboardingModal() {
   return <OnboardingSetup key={round} restarted={round > 0} />;
 }
 
+// WordPress keeps the step counted from 1 (a new site has 1, never less); the dialog's steps are 0, 1, 2.
+function stepIndex(stored: number): number {
+  return Math.max(0, Math.min((stored || 1) - 1, 2));
+}
+
 function OnboardingSetup({ restarted }: { restarted: boolean }) {
   const {
     t,
@@ -138,7 +143,7 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
     setOnboardingCompleted,
   } = useApp();
 
-  const [step, setStep] = useState(Math.min(onboardingStep || 0, 2));
+  const [step, setStep] = useState(stepIndex(onboardingStep));
   const [direction, setDirection] = useState(1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,7 +152,7 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
 
   useEffect(() => {
     if (!onboardingCompleted) {
-      setStep(Math.min(onboardingStep || 0, 2));
+      setStep(stepIndex(onboardingStep));
     }
   }, [onboardingStep, onboardingCompleted]);
 
@@ -206,10 +211,8 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
 
   const open = !onboardingCompleted && step < 3;
 
-  const rawSteps = t("steps") as unknown;
-  const stepLabels: string[] = Array.isArray(rawSteps)
-    ? rawSteps
-    : [t("onboarding.stepProfile"), t("onboarding.stepStyling"), t("onboarding.stepContent")];
+  // The stepper names each step as its own title does.
+  const stepLabels: string[] = [t("setupFlow.profileTitle"), t("setupFlow.lookTitle"), t("setupFlow.contentTitle")];
 
   const goTo = useCallback((target: number) => {
     setDirection(target > step ? 1 : -1);
@@ -298,10 +301,10 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
 
       const nextStep = step + 1;
       goTo(nextStep);
-      setOnboardingStep(nextStep);
+      setOnboardingStep(nextStep + 1);
       await apiFetch("/settings", {
         method: "POST",
-        body: JSON.stringify({ onboarding_step: nextStep }),
+        body: JSON.stringify({ onboarding_step: nextStep + 1 }),
       });
     } catch (e) {
       setError(saveErrorText(e, t("setupFlow.saveError")));

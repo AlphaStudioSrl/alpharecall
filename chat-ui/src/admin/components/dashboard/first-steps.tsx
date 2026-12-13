@@ -22,7 +22,7 @@ const TARGETS: Partial<Record<FirstRowKey, { to: string; intent?: string }>> = {
   business: { to: "assistente/dati" },
   prova: { to: "assistente/prova" },
   widget: { to: "widget/widget" },
-  notifications: { to: "impostazioni/notifiche" },
+  notifications: { to: "impostazioni/avanzate" },
   requests: { to: "richieste/elenco" },
   stats: { to: "statistiche/statistiche" },
 };
@@ -89,10 +89,10 @@ export function FirstSteps({ rows, assistant, email, placement = "before" }: {
               <div className="ar-first-panel" aria-hidden={!isOpen} inert={!isOpen}>
           <ul id={`ar-first-${group.key}`} className="ar-first-list" aria-label={t(`firstSteps.groups.${group.key}`)}>
               {group.rows.map((row) => {
-                const todo = row.key === "read" && !row.done;
-                const title = text(todo ? "read.todoTitle" : `${row.key}.title`);
+                const todo = (row.key === "read" || row.key === "configured") && !row.done;
+                const title = text(todo ? `${row.key}.todoTitle` : `${row.key}.title`);
                 const detail = todo
-                  ? text("read.todoDetail")
+                  ? text(`${row.key}.todoDetail`)
                   : row.key === "notifications" && !email
                     ? text("notifications.detailNone")
                     : text(`${row.key}.detail`);

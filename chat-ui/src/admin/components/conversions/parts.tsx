@@ -102,6 +102,8 @@ export interface ConfirmRequest {
   title: string;
   description: string;
   confirmLabel: string;
+  /** The way out, when "Annulla" would read as the action itself (cancelling an appointment). */
+  dismissLabel?: string;
   run: () => Promise<unknown> | void;
   /** What did not happen, when `run` fails; "Non siamo riusciti a eliminare." by default. */
   failed?: string;
@@ -134,7 +136,7 @@ export function ConfirmDialog({ request, onClose, t }: { request: ConfirmRequest
               <DialogDescription>{request.description}</DialogDescription>
             </DialogHeader>
             <div className="a3-confirm-actions">
-              <Button variant="secondary" onClick={onClose} disabled={busy}>{t("common.cancel") || "Annulla"}</Button>
+              <Button variant="secondary" onClick={onClose} disabled={busy}>{request.dismissLabel || t("common.cancel") || "Annulla"}</Button>
               <Button variant={request.destructive === false ? "default" : "destructive"} onClick={() => void confirm()} disabled={busy}>
                 {busy && <RefreshCw className="animate-spin" aria-hidden="true" />}
                 {request.confirmLabel}

@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { useSettings } from "@/admin/hooks/use-settings";
 import { useApp } from "@/admin/app-context";
 import { getConfig } from "@/admin/lib/config";
 import { formatNumber } from "@/admin/lib/format";
@@ -63,6 +64,7 @@ export function ProvaPage() {
   // Fixing an answer writes an FAQ entry, which needs a plan with FAQs.
   const canWriteFaq = licenseTier === "business" || licenseTier === "enterprise";
   const navigate = useNavigate();
+  const { updateChatDraft } = useSettings();
   const name = assistantName(settings, t("assistant.common.fallbackName"));
   const configuredName = assistantName(settings, "");
   const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
@@ -236,8 +238,9 @@ export function ProvaPage() {
                   description={widgetOff ? named(t, "assistant.prova.widgetOffBody", configuredName) : config.chatUnavailableReason || named(t, "assistant.prova.unavailableBody", configuredName)}
                   action={
                     widgetOff ? (
-                      <Button variant="secondary" onClick={() => navigate("widget/widget")}>
-                        {t("assistant.prova.openWidget")}
+                      // No screen has this switch any more: an older version left it off.
+                      <Button variant="secondary" onClick={() => updateChatDraft({ enabled: true })}>
+                        {t("assistant.prova.widgetOffAction")}
                       </Button>
                     ) : undefined
                   }

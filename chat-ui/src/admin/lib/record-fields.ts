@@ -92,6 +92,8 @@ const STATUS_KEYS: Record<string, string> = {
   delivered: "conversions.statusDelivered",
   failed: "conversions.statusFailed",
   resolved: "conversions.statusResolved",
+  // A handoff someone of the team took over (request-model).
+  in_progress: "conversions.statusInProgress",
 };
 
 /** Localized label for a record status; unknown values pass through unchanged. */

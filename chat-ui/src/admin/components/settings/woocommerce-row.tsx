@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavIntent } from "@/admin/lib/nav-context";
 import { useApp } from "@/admin/app-context";
 import { apiFetch } from "@/admin/lib/api";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,8 @@ export function WooCommerceRow() {
   const [connection, setConnection] = useState<WooCommerceConnection | null>(null);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  // Strumenti's "Configura" lands on the dialog, not only on the page that has it.
+  useNavIntent("woocommerce", () => setOpen(true));
 
   useEffect(() => {
     let alive = true;

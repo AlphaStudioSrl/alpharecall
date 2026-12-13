@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
@@ -91,7 +91,9 @@ function EditableRow({
  * columns of groups; the destructive actions sit apart on a red-soft fill.
  */
 export function AdvancedSection({ footer }: { footer?: ReactNode }) {
-  const { t, setOnboardingStep, setOnboardingCompleted, setFirstStepsHidden, settings } = useApp();
+  const { t, setOnboardingStep, setOnboardingCompleted, setFirstStepsHidden, settings, markFirstStep } = useApp();
+  // The first step "Scegli a chi arrivano gli avvisi" is done here, where the address is edited.
+  useEffect(() => markFirstStep("notifications"), [markFirstStep]);
   const { commitTenantSettings } = useSettings();
   const navigate = useNavigate();
   const [restarting, setRestarting] = useState(false);
