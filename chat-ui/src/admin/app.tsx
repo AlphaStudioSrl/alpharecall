@@ -61,7 +61,7 @@ const ConversationsPage = page<{ view?: "conversations" | "visitors" }>(() => im
 const ContentPage = page<{ view?: "knowledge" | "business" }>(() => import("./components/content/content-page"), "ContentPage");
 const HelpdeskPage = page(() => import("./components/helpdesk/helpdesk-page"), "HelpdeskPage");
 const ConversionsPage = page<{ initialTab?: string }>(() => import("./components/conversions/conversions-page"), "ConversionsPage");
-const SettingsView = page<{ view: "widget" | "team" | "messages" | "notifications" | "privacy" | "advanced" | "integrations" }>(
+const SettingsView = page<{ view: "widget" | "team" | "access" | "messages" | "notifications" | "privacy" | "advanced" | "integrations" }>(
   () => import("./components/settings/settings-page"), "SettingsView",
 );
 const StrumentiPage = page(() => import("./components/assistant/strumenti-page"), "StrumentiPage");
@@ -88,6 +88,7 @@ const LEAF_CHUNK: Record<string, { prefetch: () => Promise<unknown> }> = {
   "widget/widget": SettingsView,
   "statistiche/statistiche": StatsPage,
   "impostazioni/team": SettingsView,
+  "impostazioni/accessi": SettingsView,
   "impostazioni/messaggi": SettingsView,
   "impostazioni/notifiche": SettingsView,
   "impostazioni/privacy": SettingsView,
@@ -200,6 +201,8 @@ function LeafPage({ id, params }: { id: string; params: Record<string, string> }
       return <StatsPage />;
     case "impostazioni/team":
       return <SettingsView view="team" />;
+    case "impostazioni/accessi":
+      return <SettingsView view="access" />;
     case "impostazioni/messaggi":
       return <SettingsView view="messages" />;
     case "impostazioni/notifiche":

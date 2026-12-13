@@ -119,7 +119,7 @@ export function SupportTeamSection({ addOpen: addOpenProp, onAddOpenChange, onCo
       label={t("supportTeam.title")}
       help={t("supportTeam.description")}
       action={
-        // Inside Team e accessi the page's "Invita" is the add button.
+        // Inside Accessi the page's "Invita" is the add button.
         onAddOpenChange ? undefined : (
           <Button variant="secondary" size="sm" onClick={() => setAddOpen(true)} data-testid="support-team-add">
             <Plus className="size-4" />

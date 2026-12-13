@@ -481,7 +481,9 @@
       },
       "impostazioni": {
         "team": "Team",
-        "teamDescription": "Chi risponde quando un visitatore chiede una persona, e chi usa il pannello.",
+        "teamDescription": "Chi risponde quando un visitatore chiede una persona e come si assegnano i casi.",
+        "accessi": "Accessi",
+        "accessiDescription": "Chi usa il pannello: il team di supporto e i profili che i visitatori vedono in chat.",
         "notifiche": "Notifiche",
         "notificheDescription": "Quando e come ricevere gli avvisi.",
         "privacy": "Privacy e dati",
@@ -3199,7 +3201,7 @@
     "other": "Altro strumento"
   },
   "supportTeam": {
-    "title": "Team",
+    "title": "Team di supporto",
     "description": "Chi è nel team risponde in Messaggi e gestisce le Richieste. Non vede impostazioni, addestramento e piano.",
     "add": "Aggiungi",
     "empty": "Nessuno fa ancora parte del team di supporto.",

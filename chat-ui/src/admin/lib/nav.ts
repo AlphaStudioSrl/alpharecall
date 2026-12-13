@@ -16,6 +16,7 @@
  * intents, badges) lives in lib/nav-context.tsx.
  */
 import { Plug,
+  KeyRound,
   Bell,
   CalendarDays,
   CreditCard,
@@ -267,7 +268,14 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       key: "team",
       icon: Users,
       tab: "settings",
-      keywords: "team accessi membri operatori ruoli invita profili permessi passa al team passaggio persona email webhook assegnazione orari obiettivi members roles invite handoff routing",
+      keywords: "team passa al team passaggio persona email webhook assegnazione argomenti lingue orari obiettivi handoff routing",
+    },
+    {
+      // Owner's pick (2026-12-13): who uses the dashboard has its own page, apart from the handoff.
+      key: "accessi",
+      icon: KeyRound,
+      tab: "settings",
+      keywords: "accessi membri team di supporto collaboratori operatori ruoli invita profili permessi members roles invite access profiles",
     },
     {
       // Owner's pick 13 (2026-12-13): the inbox's settings in one place.

@@ -98,9 +98,28 @@ function openMediaLibrary(callback: (url: string) => void, labels: { title: stri
   frame.open();
 }
 
-/* ─── Main component ─── */
+/* ─── Impostazioni > Team (owner's pick 2026-12-13: Team and Accessi are two pages) ─── */
 
+/** What happens when a visitor asks for a person, then the Business routing (hours, targets). */
 export function TeamSection() {
+  const { t, licenseTier, isAdmin } = useApp();
+  return (
+    <>
+      <PageHead
+        title={t("nav.leaves.impostazioni.team")}
+        subtitle={interpolate(t("team.page.planLine"), { plan: planLabel(t, licenseTier) })}
+        actions={<SaveNote />}
+      />
+      {isAdmin && <TeamHandoffGroup />}
+      <TeamScaleSection />
+    </>
+  );
+}
+
+/* ─── Impostazioni > Accessi ─── */
+
+/** Who uses the dashboard (Team di supporto, older access rules) and the operator profiles visitors see. */
+export function AccessSection() {
   const { t, licenseTier, isAdmin } = useApp();
   const { profiles, loading, error, setError, add, update, remove } =
     useSupportProfiles();
@@ -259,7 +278,7 @@ export function TeamSection() {
   return (
     <>
       <PageHead
-        title={t("nav.leaves.impostazioni.team")}
+        title={t("nav.leaves.impostazioni.accessi")}
         subtitle={subtitle}
         actions={(
           <>
@@ -283,17 +302,11 @@ export function TeamSection() {
         </div>
       )}
 
-      {/* ─── When a visitor asks for a person (owner pick 9: first on the page) ─── */}
-      {isAdmin && <TeamHandoffGroup />}
-
       {/* ─── Team di supporto: the only role this page grants ─── */}
       {isAdmin && <SupportTeamSection addOpen={inviteOpen} onAddOpenChange={setInviteOpen} onCountChange={setMemberCount} />}
 
       {/* Rules left by the old team panel: only shown while some exist */}
       <LegacyAccessSection />
-
-      {/* ─── Business: routing, the team's hours, targets ─── */}
-      <TeamScaleSection />
 
       {/* ─── Operator profiles: how the team appears in the chat ─── */}
       <Group label={t("team.page.profilesGroup")} state={interpolate(t(profiles.length === 1 ? "team.page.profilesStateOne" : "team.page.profilesStateMany"), { n: profiles.length })}>

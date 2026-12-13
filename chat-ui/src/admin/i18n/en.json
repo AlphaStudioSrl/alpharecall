@@ -481,7 +481,9 @@
       },
       "impostazioni": {
         "team": "Team",
-        "teamDescription": "Who answers when a visitor asks for a person, and who uses the dashboard.",
+        "teamDescription": "Who answers when a visitor asks for a person, and how cases are assigned.",
+        "accessi": "Access",
+        "accessiDescription": "Who uses the dashboard: the support team and the profiles visitors see in the chat.",
         "notifiche": "Notifications and alerts",
         "notificheDescription": "When and how you get alerts.",
         "privacy": "Privacy and data",

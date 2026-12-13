@@ -1,4 +1,11 @@
-AlphaRecall changelog: versions before 0.8.4. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.5. The current version is in readme.txt.
+
+= 0.8.4 =
+* Fixed: clearing the business name in Business data also clears the name your case e-mails go out under.
+* Fixed: a satisfaction question nobody answered no longer stops the case from being asked again later.
+* Fixed: an order code that starts with zero is read correctly; a refused suggested reply no longer counts against the month.
+* A field that cannot be saved shows "Not saved" instead of "Saved"; the alert bell asks the server once instead of three times.
+* The help chat and its guide name the current pages (eight sections, Integrations and channels, Tools); unused code and texts removed.
 
 = 0.8.3 =
 * Settings: a "Team" page holds what happens when a visitor asks for a person; saved replies, tags and the satisfaction question have their own "Messages" page; settings save as you go.
