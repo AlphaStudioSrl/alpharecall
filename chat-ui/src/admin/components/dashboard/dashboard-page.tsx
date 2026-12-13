@@ -66,13 +66,17 @@ type T = (key: string) => string;
 export function ProvisioningCard() {
   const { t, settings, updateSettings } = useApp();
   const failed = t("messages.provisioningFailed");
+  // A refused address is the one failure a retry never fixes: say why instead of "try again".
+  const failure = (code?: string) => (code === "site_address" ? t("messages.provisioningBadAddress") : failed);
   const [retrying, setRetrying] = useState(false);
-  const [lastError, setLastError] = useState<string>(settings.bootstrap_last_error ? failed : "");
+  const [lastError, setLastError] = useState<string>(
+    settings.bootstrap_last_error ? failure(settings.bootstrap_error_code) : "",
+  );
 
   const retry = async () => {
     setRetrying(true);
     try {
-      const res = await apiFetch<{ tenant_id?: string; error?: string }>("/bootstrap", {
+      const res = await apiFetch<{ tenant_id?: string; error?: string; error_code?: string }>("/bootstrap", {
         method: "POST",
       });
       if (res?.tenant_id) {
@@ -84,7 +88,7 @@ export function ProvisioningCard() {
         window.location.reload();
         return;
       }
-      setLastError(failed);
+      setLastError(failure(res?.error_code));
     } catch (e) {
       setLastError(errorText(e, failed));
     } finally {
@@ -98,7 +102,8 @@ export function ProvisioningCard() {
       title={t("messages.provisioningTitle")}
       description={
         <>
-          {t("messages.provisioningHint")}
+          {/* "A few seconds" would contradict a refused address: then only the cause shows. */}
+          {lastError !== t("messages.provisioningBadAddress") && t("messages.provisioningHint")}
           {lastError && <span className="ar-today-error">{lastError}</span>}
         </>
       }

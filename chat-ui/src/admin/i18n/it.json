@@ -857,6 +857,7 @@
     "provisioningTitle": "Il sito non è ancora collegato ad AlphaRecall",
     "provisioningHint": "Stiamo collegando il sito: di solito bastano pochi secondi. Se non si sblocca, scrivi al supporto.",
     "provisioningRetrying": "Connessione in corso...",
+    "provisioningBadAddress": "L'indirizzo del sito contiene caratteri che non possiamo usare: lettere accentate, spazi o simboli nel nome della cartella in cui è installato WordPress. Scrivi al supporto e lo colleghiamo noi.",
     "provisioningFailed": "Non siamo riusciti a collegare il sito. Riprova tra poco.",
     "dashboardError": "Non siamo riusciti a caricare la dashboard.",
     "noData": "Ancora nessun dato.",

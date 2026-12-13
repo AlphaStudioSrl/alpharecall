@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.6
+Stable tag: 0.8.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -392,12 +392,9 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.6 =
-* A WordPress installed in a folder of its domain (example.com/blog/) can now connect: it gets its own account, separate from the main site.
-* Fixed: a site whose first connection attempt failed could later be told its domain was already connected; it now connects on the next try.
-* Fixed: the first setup step no longer stops before the account exists; the assistant's name and style are sent once the site is connected.
-* On the Base plan, the Performance tools show switched off in Tools with a note, instead of looking on while the chat could not use them.
-* Privacy and data: "No map" is saved and applied, and the page says when the per-record retention days are not applied. Save errors are shown in Italian.
-* Fixed: a conversation deleted during a search leaves the results; long case searches no longer fail. Unused code and routes removed.
+= 0.8.7 =
+* Shop: "put it in my cart" for a product with options (colours, sizes) now gives the cart button right away; a visitor writing in another language finds the products of an Italian catalogue.
+* A WordPress in a folder is found whatever the case of the folder name (/Blog and /blog are the same site).
+* A site whose address cannot be used (a WordPress folder with accented letters, spaces or symbols) is told why during setup instead of "try again".
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

@@ -1362,7 +1362,11 @@ class AlphaRecall_Rest
         if (is_wp_error($response)) {
             AlphaRecall_Settings::record_bootstrap_error($options, $response);
             return new WP_REST_Response(
-                ["status" => "pending", "error" => $response->get_error_message()],
+                [
+                    "status" => "pending",
+                    "error" => $response->get_error_message(),
+                    "error_code" => AlphaRecall_Settings::bootstrap_error_code($response),
+                ],
                 202
             );
         }

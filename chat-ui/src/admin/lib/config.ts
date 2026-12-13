@@ -17,6 +17,8 @@ export interface AdminSettings {
   tenant_status: string;
   pending_bootstrap?: boolean;
   bootstrap_last_error?: string;
+  /** "site_address" when the API refused the site's address (a folder name it cannot use): retrying never helps. */
+  bootstrap_error_code?: string;
   onboarding_step: number;
   onboarding_completed: boolean;
   /** The first steps on Oggi: step => unix time it was done, and whether the list is hidden. */

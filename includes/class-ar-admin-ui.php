@@ -503,6 +503,7 @@ class AlphaRecall_Admin_UI
                     // rendering an empty "not ready" card with no cause.
                     "pending_bootstrap" => (bool) ($options["pending_bootstrap"] ?? false),
                     "bootstrap_last_error" => (string) ($options["bootstrap_last_error"] ?? ""),
+                    "bootstrap_error_code" => (string) ($options["bootstrap_error_code"] ?? ""),
                     "onboarding_step" => (int) $options["onboarding_step"],
                     "onboarding_completed" => (bool) $options["onboarding_completed"],
                     "first_steps" => AlphaRecall_Settings::first_steps($options),

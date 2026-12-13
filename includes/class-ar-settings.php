@@ -1363,6 +1363,7 @@ class AlphaRecall_Settings
         $options["pending_bootstrap"] = false;
         $options["bootstrap_last_error"] = "";
         $options["bootstrap_last_error_at"] = 0;
+        $options["bootstrap_error_code"] = "";
 
         // Auto-extract branding from the WordPress site (runs once)
         if (empty($options["branding_auto_applied"])) {
@@ -1499,7 +1500,22 @@ class AlphaRecall_Settings
         $options["pending_bootstrap"] = true;
         $options["bootstrap_last_error"] = $message;
         $options["bootstrap_last_error_at"] = time();
+        $options["bootstrap_error_code"] = self::bootstrap_error_code($error);
         self::persist($options);
+    }
+
+    /**
+     * "site_address" when the API refused the site's address itself (a WordPress folder whose name has accented
+     * letters, spaces or symbols): retrying never helps, so the dashboard says why instead of "try again". Else "".
+     */
+    public static function bootstrap_error_code($error): string
+    {
+        $data = is_wp_error($error) ? $error->get_error_data() : null;
+        if (!is_array($data) || (int) ($data["status"] ?? 0) !== 400) {
+            return "";
+        }
+        $detail = is_array($data["response"] ?? null) ? ($data["response"]["detail"] ?? "") : "";
+        return in_array($detail, ["Invalid domain", "Invalid tenant domain"], true) ? "site_address" : "";
     }
 
     /**
