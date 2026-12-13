@@ -155,6 +155,10 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
   const bp = (settings.business_profile || {}) as Record<string, string>;
   const [bizName, setBizName] = useState(bp.name || "");
   const [bizDesc, setBizDesc] = useState(bp.description || "");
+  // The assistant's name (owner 2026-12-13). Empty leaves it to the assistant, which picks one from the site
+  // after the first content update; "AlphaRecall" is the untouched default, not a choice.
+  const savedBotName = String(((settings.tenant_settings || {}) as Record<string, unknown>).chatbot_name || "").trim();
+  const [botName, setBotName] = useState(savedBotName === "AlphaRecall" ? "" : savedBotName);
   // Automatic unless this install already recorded a deliberate choice; an
   // older choice ("casual", "formal") shows as the style that replaced it.
   const [bizTone, setBizTone] = useState(normalizeReplyStyle(bp.tone) || AUTO_TONE);
@@ -238,10 +242,18 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
           body: JSON.stringify(profile),
         });
         updateSettings({ business_profile: { ...settings.business_profile, ...profile } });
+        let tenantSettings = settings.tenant_settings;
         if (bizTone !== AUTO_TONE) {
           // The same style is the assistant's tone (Come parla): one choice, not two that can disagree.
           await apiFetch("/tenant-settings", { method: "POST", body: JSON.stringify({ chatbot_tone: bizTone }) });
-          updateSettings({ tenant_settings: { ...settings.tenant_settings, chatbot_tone: bizTone } });
+          tenantSettings = { ...tenantSettings, chatbot_tone: bizTone };
+          updateSettings({ tenant_settings: tenantSettings });
+        }
+        const name = botName.trim().slice(0, 80);
+        if (name && name !== savedBotName) {
+          // A name the owner chose is never replaced by the one drawn from the site.
+          await apiFetch("/tenant-settings", { method: "POST", body: JSON.stringify({ chatbot_name: name }) });
+          updateSettings({ tenant_settings: { ...tenantSettings, chatbot_name: name } });
         }
       } else if (step === 1) {
         const patch = {
@@ -337,7 +349,8 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
   };
 
   const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
-  const assistantName = String(tenant.chatbot_name || "").trim();
+  // The name being typed shows in the preview and the next steps' titles at once.
+  const assistantName = botName.trim() || String(tenant.chatbot_name || "").trim();
 
   const previewProps = useMemo(() => {
     const num = (key: string, fallback: number) => (Number.isFinite(Number(cc[key])) && cc[key] !== "" && cc[key] != null ? Number(cc[key]) : fallback);
@@ -487,6 +500,21 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
                       value={bizName}
                       onChange={(e) => setBizName(e.target.value)}
                       placeholder={t("onboarding.businessNamePlaceholder")}
+                    />
+                  </div>
+                  <div className="ars-setup-field">
+                    <LabelWithHelp help={t("onboarding.assistantNameHint")} label={t("onboarding.assistantName")}>
+                      <label htmlFor="ar-setup-bot-name">
+                        {t("onboarding.assistantName")}
+                        <span className="ars-optional">{t("onboarding.optional")}</span>
+                      </label>
+                    </LabelWithHelp>
+                    <Input
+                      id="ar-setup-bot-name"
+                      value={botName}
+                      maxLength={80}
+                      onChange={(e) => setBotName(e.target.value)}
+                      placeholder={t("onboarding.assistantNamePlaceholder")}
                     />
                   </div>
                   <div className="ars-setup-field">

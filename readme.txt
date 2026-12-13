@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.0
+Stable tag: 0.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -391,11 +391,7 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.0 =
-* The dashboard was redrawn: larger text, calmer screens, a new Messaggi, and "Integrazioni e canali" as a section of its own. Pages open without shifting.
-* The assistant's character (name, role, style, special instructions) is now in Personalizzazione > Assistente. Addestramento > Strumenti lists the tools by group, one row each. Google Calendar is connected from Integrazioni e canali.
-* The assistant searches your pages only when the question needs it: a thank-you or a follow-up on what it just said no longer shows a search. Its instructions are written for your kind of business.
-* Permissions: deleting a conversation, choosing who receives cases and privacy requests are for administrators only. Answers show only images from your own site.
-* Many fixes from a full review of security, speed and consistency.
+= 0.8.1 =
+* Setup: you can name your assistant in the first step. Leave it empty and the assistant picks a name from your site, as before.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.
