@@ -23,7 +23,7 @@ export function workspaceName(settings: { business_profile?: Record<string, unkn
   const config = getConfig();
   const fromWp = (config?.siteName || "").trim();
   if (fromWp) return fromWp;
-  const business = String(settings.business_profile?.business_name || "").trim();
+  const business = String(settings.business_profile?.name || "").trim();
   if (business) return business;
   try {
     return new URL(config?.siteUrl || "").hostname.replace(/^www\./, "");

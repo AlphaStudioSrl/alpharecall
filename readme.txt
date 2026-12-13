@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.3
+Stable tag: 0.8.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -392,11 +392,11 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.3 =
-* Settings: a "Team" page holds what happens when a visitor asks for a person; saved replies, tags and the satisfaction question have their own "Messages" page; settings save as you go.
-* FAQ in two panes: the list on the left, one question open on the right.
-* The free trial uses the assistant's tools until its replies or days run out.
-* Store abilities (orders, coupons, cart links) are switched on and off in Tools only.
-* One lock for features of a larger plan, naming the plan; shorter texts, explanations behind "?".
+= 0.8.4 =
+* Fixed: clearing the business name in Business data also clears the name your case e-mails go out under.
+* Fixed: a satisfaction question nobody answered no longer stops the case from being asked again later.
+* Fixed: an order code that starts with zero is read correctly; a refused suggested reply no longer counts against the month.
+* A field that cannot be saved shows "Not saved" instead of "Saved"; the alert bell asks the server once instead of three times.
+* The help chat and its guide name the current pages (eight sections, Integrations and channels, Tools); unused code and texts removed.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

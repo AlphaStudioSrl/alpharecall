@@ -579,7 +579,7 @@ export function ListItem({ leading, title, meta, preview, status, active, onClic
 /**
  * A borderless table with a soft zebra (x-tbl). `columns` is a CSS
  * grid-template-columns value shared by every row, e.g. "2fr 1fr 1fr 40px".
- * Uses ARIA table roles; for sortable or huge data prefer ui/table.
+ * Uses ARIA table roles.
  */
 export function SoftTable({ columns, label, children, className }: { columns: string; label: string; children: React.ReactNode; className?: string }) {
   return (
@@ -616,20 +616,6 @@ export function SoftRow({ head, active, onClick, children, className, dataKey, r
 /** A SoftTable cell (`head` for header cells). */
 export function SoftCell({ head, children, className }: { head?: boolean; children?: React.ReactNode; className?: string }) {
   return <div role={head ? "columnheader" : "cell"} className={cn("ark-td", className)}>{children}</div>;
-}
-
-/** A person cell: avatar, name and a faint second line. */
-export function WhoCell({ name, detail, src }: { name: string; detail?: React.ReactNode; src?: string | null }) {
-  return (
-    <div role="cell" className="ark-td ark-who">
-      <Avatar name={name} src={src} size="s" />
-      {/* A class, not `> span`: the initials avatar is a span too. */}
-      <span className="ark-who-text">
-        <b>{name}</b>
-        {detail && <small>{detail}</small>}
-      </span>
-    </div>
-  );
 }
 
 /* ------------------------------------------------------------------ */

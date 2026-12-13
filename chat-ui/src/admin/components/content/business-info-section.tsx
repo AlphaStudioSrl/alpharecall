@@ -273,7 +273,7 @@ function BusinessInfoForm({ routed = false }: { routed?: boolean }) {
   const showFix = dirty && invalidCount > 0 && touchedInvalid && !autosave.typing;
 
   /* ─── What the visitor's card shows, from the draft ─── */
-  const businessName = String(identity.name || storedProfile.business_name || getConfig()?.siteName || settings.tenant_domain || "").trim();
+  const businessName = String(identity.name || getConfig()?.siteName || settings.tenant_domain || "").trim();
   const name = assistantName(settings, t("assistant.common.fallbackName"));
   const parsed = useMemo(() => {
     const out: Record<string, Range[]> = {};

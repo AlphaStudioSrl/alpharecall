@@ -15,7 +15,7 @@ export interface SupportPlace {
   label: string;
 }
 
-const SECTIONS = new Set(["oggi", "inbox", "richieste", "statistiche", "assistente", "widget", "impostazioni"]);
+const SECTIONS = new Set(["oggi", "inbox", "richieste", "statistiche", "assistente", "widget", "integrazioni", "impostazioni"]);
 const ISSUE_QUESTION: Partial<Record<SupportIssue["id"], string>> = {
   sync_failed: "sync", never_synced: "sync", sync_stale: "sync",
   replies_low: "replies", replies_exhausted: "replies", trial_ended: "replies",

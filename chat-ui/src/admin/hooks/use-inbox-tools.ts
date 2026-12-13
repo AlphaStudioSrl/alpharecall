@@ -38,12 +38,6 @@ async function loadState(): Promise<void> {
   }
 }
 
-/** Dev server and tests: forget what was read. */
-export function resetInboxTools(): void {
-  asked = false;
-  publish(null);
-}
-
 /** The server's own sentence for a refused name or a full list (Italian), else what did not happen. */
 function failureText(error: unknown, action: string): string {
   if (error instanceof ApiRequestError && [403, 409, 422].includes(error.status) && error.message) return error.message;

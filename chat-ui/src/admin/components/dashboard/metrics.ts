@@ -152,14 +152,6 @@ export function analyticsRows(data: DashboardData | null): AnalyticsEntry[] {
   return Object.entries(tools).map(([tool_name, count]) => ({ tool_name, count: toNumber(count) }));
 }
 
-export function messageRatings(data: DashboardData | null): { up: number; down: number } | null {
-  const raw = data?.analytics;
-  if (!raw || Array.isArray(raw)) return null;
-  const r = (raw as AnalyticsPayload).summary?.message_ratings;
-  if (!r) return null;
-  return { up: toNumber(r.up), down: toNumber(r.down) };
-}
-
 /** Open knowledge gaps from the /dashboard summary; null on proxies without it. */
 export function knowledgeGapCount(data: DashboardData | null): { open: number; questions: number } | null {
   const raw = data?.analytics;

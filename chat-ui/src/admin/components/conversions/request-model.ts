@@ -23,7 +23,6 @@ import {
   appointmentName,
   appointmentPhone,
   appointmentTime,
-  leadConsent,
   leadName,
   personName,
 } from "@/admin/lib/record-fields";
@@ -447,10 +446,6 @@ function deliveryLabel(status: string, t: T): string {
   if (status === "resolved" || status === "closed") return t("conversions.board.escalationResolved");
   if (status === "in_progress") return t("conversions.board.escalationTaken");
   return t("conversions.board.escalationWaiting");
-}
-
-export function leadHasConsent(item: RequestItem): boolean {
-  return item.kind === "lead" && leadConsent(item.record);
 }
 
 /* ---------- Dates ---------- */

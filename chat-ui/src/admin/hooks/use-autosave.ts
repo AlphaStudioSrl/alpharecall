@@ -3,12 +3,13 @@
  * a select or a button that changes the values saves right away; a text field saves when it is
  * left (focus goes outside the form's text fields) or on Enter. Nothing is sent while `blocked`
  * (a value the server would refuse: the form shows why), and a save that failed is not tried
- * again until the values change. The page's save note (lib/save-note) says "Salvato".
+ * again until the values change. The page's save note (lib/save-note) says "Salvato", or
+ * "Non salvato" once a blocked value is left (or Enter is pressed on it) until it is saved.
  *
  * The form keeps its own draft; `snapshot` names what a save would send now and `dirty` says
  * whether it differs from what the server holds. `save` sends the draft and throws on failure.
  */
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useSaveNote } from "@/admin/lib/save-note";
 import { useUnsavedChanges } from "@/admin/lib/leave-guard";
 
@@ -42,6 +43,7 @@ export interface Autosave {
 
 export function useAutosave({ ref, snapshot, dirty, blocked = false, save }: AutosaveOptions): Autosave {
   const note = useSaveNote();
+  const noteKey = useId();
   const [typing, setTyping] = useState(false);
   const [enter, setEnter] = useState(0);
   const [settled, setSettled] = useState(0);
@@ -78,6 +80,8 @@ export function useAutosave({ ref, snapshot, dirty, blocked = false, save }: Aut
   useEffect(() => {
     const entered = enter !== usedEnter.current;
     usedEnter.current = enter;
+    // Left (or Enter) with a value that cannot be saved: the head must not keep an earlier "Salvato".
+    if (dirty && blocked && (!typing || entered)) note?.refuse(noteKey);
     if (!dirty || blocked || inFlight.current) return;
     if (typing && !entered) return;
     if (failed.current === snapshot) return;
@@ -93,7 +97,13 @@ export function useAutosave({ ref, snapshot, dirty, blocked = false, save }: Aut
       // Values changed while the request was out: their turn now.
       setSettled((n) => n + 1);
     });
-  }, [dirty, blocked, typing, enter, snapshot, settled, note]);
+  }, [dirty, blocked, typing, enter, snapshot, settled, note, noteKey]);
+
+  // Fixed, or back to what the server holds: the refusal is no longer true.
+  useEffect(() => {
+    if (!dirty || !blocked) note?.clear(noteKey);
+  }, [dirty, blocked, note, noteKey]);
+  useEffect(() => () => note?.clear(noteKey), [note, noteKey]);
 
   // Leaving the page while a text field still holds an edit: it goes out now.
   useEffect(() => () => {

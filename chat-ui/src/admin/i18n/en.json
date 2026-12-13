@@ -130,7 +130,6 @@
       "offLabel": "Off",
       "prepare": "Draft answers",
       "prepareMore": "Draft more",
-      "showFewer": "Show fewer",
       "fromSite": "From your site's pages",
       "approve": "Approve",
       "discard": "Discard",
@@ -394,17 +393,11 @@
       }
     },
     "gaps": {
-      "title": "Unanswered questions",
       "askedOnce": "asked once",
       "asked": "asked {n} times",
       "last": "last {when}",
       "dismissed": "Question ignored",
       "failed": "Could not update the question. Try again.",
-      "showRest": "Show the other {n}",
-      "seeAll": "See all",
-      "empty": "No unanswered questions in the last {days} days.",
-      "openConversation": "Open the latest conversation",
-      "write": "Write answer",
       "dismiss": "Ignore",
       "filtered": "Filtered",
       "filteredHint": "blocked by the safety filter",
@@ -1340,7 +1333,6 @@
       "loadMore": "Load more",
       "loading": "Loading conversations",
       "retry": "Try again",
-      "visitorSearching": "Looking for this person's chats...",
       "searching": "Searching every conversation...",
       "searchFound": "{n} conversations found",
       "searchFoundOne": "1 conversation found"
@@ -1349,7 +1341,6 @@
       "list": "Couldn't load your conversations.",
       "more": "Couldn't load more conversations.",
       "messages": "Couldn't load the messages.",
-      "read": "Couldn't mark the chat as read.",
       "favorite": "Couldn't update your favorites.",
       "reply": "Your reply wasn't sent.",
       "update": "Couldn't update the conversation.",
@@ -1360,7 +1351,6 @@
       "unban": "Couldn't unblock this visitor.",
       "erase": "Couldn't erase the data.",
       "rectify": "Couldn't correct the data.",
-      "updateVisitor": "Couldn't update this person.",
       "export": "The export didn't work.",
       "search": "The search didn't work: you only see the conversations already loaded."
     },
@@ -1496,7 +1486,6 @@
     },
     "context": {
       "label": "Visitor details",
-      "email": "Email",
       "unverified": "Unverified email",
       "chats": "Chats",
       "chatsValue": "{n}, since {date}",
@@ -1591,7 +1580,6 @@
         "person": "Person",
         "status": "Status",
         "chats": "Chats",
-        "lastChat": "Last chat",
         "consent": "Email updates"
       },
       "status": {
@@ -2086,7 +2074,6 @@
     },
     "statusOnline": "Online: we reply right away",
     "appearance": "Chat look",
-    "appearanceHelp": "Fine-tune the chat details. Your brand colors stay as they are.",
     "headerStyle": "Header style",
     "headerSoft": "Minimal",
     "headerBrand": "Brand color",
@@ -2122,16 +2109,11 @@
     "launcherImageCustom": "A different image",
     "launcherImageNone": "Just the chat icon",
     "launcherImageHelp": "Use the chat avatar, choose a different image or show just the icon. The Text style never shows an image.",
-    "imageUrlPlaceholder": "https://... or upload a file",
-    "uploadImage": "Upload",
-    "uploadImageTitle": "Choose or upload an image",
     "uploadImageUse": "Use this image",
-    "removeImage": "Remove image",
     "uploadFailed": "Upload failed. Try again or paste an image link.",
     "uploadNotImage": "Pick an image file (PNG, JPG, SVG, WebP or GIF).",
     "statusDefault": "Here to help",
     "inputDefault": "Write a message...",
-    "dimensionHelp": "The side panel takes the full screen height and has square outer corners. Height and corners apply to the popup.",
     "previewDesktop": "Desktop",
     "previewMobile": "Phone",
     "previewNote": "Interactive preview: replies are just examples.",
@@ -2145,22 +2127,15 @@
     "previewSystemNoteSite": "Automatic: your site is {theme} right now, so the widget here is {theme}. If the site switches between light and dark, the widget follows it.",
     "previewThemeLight": "light",
     "previewThemeDark": "dark",
-    "previewReset": "Restart preview",
     "previewClose": "Close preview",
     "previewThinking": "Thinking...",
-    "launcherDefaultLabel": "Chat",
     "colors": "Colors",
-    "textsTitle": "Text and messages",
-    "dimensionsTitle": "Size and spacing",
     "launcherStyle": "Chat button style",
     "layout": "Layout",
-    "livePreview": "Live preview",
-    "resetBranding": "Use my site's colors",
     "brandingApplied": "We found your site's colors and applied them!",
     "brandingNoneFound": "We couldn't find colors or a logo to use from your site.",
     "brandingNoColor": "We couldn't find a color to use in your site's theme: pick one above.",
     "brandingNeutralColor": "Your site's buttons are black or grey, not a brand color: the widget stays as it is. Pick a color above.",
-    "themeSystem": "Automatic (follows the site)",
     "themeLight": "Light",
     "themeDark": "Dark",
     "soundNone": "None",
@@ -2199,7 +2174,6 @@
     "styleSidepanel": "Side panel",
     "stylePopup": "Popup",
     "helpWidgetStyle": "The side panel slides in from the edge and pushes the page content aside. The popup opens above the chat button.",
-    "engagementTitle": "Grabbing attention",
     "launcherAnimation": "Chat button animation",
     "helpLauncherAnimation": "Animates the chat button while the chat is closed: Pulse draws a ring, Bounce hops it up and down, Wiggle rocks it, Breathe gently grows it and Rubber band stretches it. None keeps it still.",
     "animNone": "None",
@@ -2619,7 +2593,7 @@
       "richieste": {
         "1": "Where do I see the bookings?",
         "2": "How do I connect Google Calendar?",
-        "3": "What is in the Tools log?"
+        "3": "How do I change a request's status?"
       },
       "statistiche": {
         "1": "How do I read the statistics?",
@@ -2635,6 +2609,11 @@
         "1": "How do I change the widget colours?",
         "2": "How do I move the chat button?",
         "3": "Who sees the widget in Test mode?"
+      },
+      "integrazioni": {
+        "1": "How do I connect Google Calendar?",
+        "2": "How do I connect the WooCommerce store?",
+        "3": "Why do some services say Coming soon?"
       },
       "impostazioni": {
         "1": "How do I change plan?",
@@ -3110,7 +3089,7 @@
     "exportAll": "Download ZIP",
     "rightsGroup": "Visitor rights",
     "rightsTitle": "Export or delete a person's data",
-    "rightsDesc": "In Contacts: find the person and choose Export or Delete from their menu",
+    "rightsDesc": "In Messages > People: open the person's card and choose Export data or Erase data",
     "open": "Open",
     "policyText": {
       "group": "Text for your privacy policy",
@@ -3423,18 +3402,6 @@
       "approved": "{n} answers approved",
       "discardedOne": "1 answer discarded",
       "discarded": "{n} answers discarded"
-    },
-    "gaps": {
-      "selectedOne": "1 question selected",
-      "selectedMany": "{n} questions selected",
-      "selectAllLoaded": "Select the questions shown",
-      "selectHint": "Select to ignore several questions at once",
-      "loaded": "All {n} questions shown are selected.",
-      "all": "All {n} questions are selected.",
-      "selectAllN": "Select all {n}",
-      "dismiss": "Ignore",
-      "dismissedOne": "1 question ignored",
-      "dismissed": "{n} questions ignored"
     },
     "stopped": "Stopped after {done} because of an error: the others were left as they were. Try again.",
     "stoppedFailed": "Stopped after {done}: {failed} did not go through, the others were left as they were. Try again.",

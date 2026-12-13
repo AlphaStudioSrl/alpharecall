@@ -399,39 +399,6 @@ class AlphaRecall_Client
         );
     }
 
-    public function gdpr_export_visitor(int $tenant_id, string $visitor_token): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request(
-            "GET",
-            "/gdpr/visitors/" . rawurlencode($visitor_token) . "/export?tenant_id={$tenant_id}",
-            null,
-            $headers
-        );
-    }
-
-    public function gdpr_erase_visitor(int $tenant_id, string $visitor_token): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request(
-            "POST",
-            "/gdpr/visitors/" . rawurlencode($visitor_token) . "/erase?tenant_id={$tenant_id}",
-            null,
-            $headers
-        );
-    }
-
-    public function gdpr_rectify_visitor(int $tenant_id, string $visitor_token, array $payload): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request(
-            "PATCH",
-            "/gdpr/visitors/" . rawurlencode($visitor_token) . "/rectify?tenant_id={$tenant_id}",
-            $payload,
-            $headers
-        );
-    }
-
     public function gdpr_export_visitor_by_id(int $tenant_id, int $visitor_id): array|WP_Error
     {
         $headers = $this->tenant_headers($tenant_id);
@@ -1228,26 +1195,6 @@ class AlphaRecall_Client
             "GET",
             "/tenants/{$tenant_id}/team/members?tenant_id={$tenant_id}",
             null,
-            $this->tenant_headers($tenant_id)
-        );
-    }
-
-    public function add_team_member(int $tenant_id, array $data): array|WP_Error
-    {
-        return $this->request(
-            "POST",
-            "/tenants/{$tenant_id}/team/members?tenant_id={$tenant_id}",
-            $data,
-            $this->tenant_headers($tenant_id)
-        );
-    }
-
-    public function update_team_member(int $tenant_id, int $member_id, array $data): array|WP_Error
-    {
-        return $this->request(
-            "PATCH",
-            "/tenants/{$tenant_id}/team/members/{$member_id}?tenant_id={$tenant_id}",
-            $data,
             $this->tenant_headers($tenant_id)
         );
     }

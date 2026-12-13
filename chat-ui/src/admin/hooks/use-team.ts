@@ -104,9 +104,13 @@ export function useTeamTargets(): Record<string, RowTargets> {
   return useSyncExternalStore(subscribe, snapshot, snapshot).targets;
 }
 
+/** Keeps the bell's target alerts fresh: mounted once, by the bell (its count, rows and "read" only read). */
+export function useTeamAlertsPoll(): void {
+  usePoll(loadAlerts, ALERTS_MS);
+}
+
 /** Targets close to being missed, or missed, that concern this person (the bell). */
 export function useTeamAlerts(): TeamAlert[] {
-  usePoll(loadAlerts, ALERTS_MS);
   return useSyncExternalStore(subscribe, snapshot, snapshot).alerts;
 }
 

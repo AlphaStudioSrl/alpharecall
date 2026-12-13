@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useSaveNote } from "@/admin/lib/save-note";
 
 /**
  * A text setting edited in place that must pass a check first (an email, a
@@ -8,7 +9,9 @@ import { useEffect, useId, useRef, useState } from "react";
  * `commit` saves and resolves once the server has the value; the stored one
  * changes only then. When it throws, the stored value stays as it was and
  * the field keeps the typed text with the reason (`failed`) until the next
- * edit or save: a failed save never looks saved (card o6zjpvqxb2zl).
+ * edit or save: a failed save never looks saved (card o6zjpvqxb2zl). Inside a page's
+ * save note a value refused by the check says "Non salvato" there too, until the field
+ * saves, goes back to the stored value or leaves the page.
  *
  * @param check returns the error to show, or null when the value may be saved.
  * @param describe turns a failed commit into the line shown under the field.
@@ -20,6 +23,7 @@ export function useCheckedField(
   describe: (error: unknown) => string,
 ) {
   const errorId = useId();
+  const note = useSaveNote();
   const [draft, setDraft] = useState(saved);
   const [shown, setShown] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -39,12 +43,16 @@ export function useCheckedField(
 
   const visibleError = failed ?? (shown ? error : null);
 
+  useEffect(() => () => note?.clear(errorId), [note, errorId]);
+
   /** Saves the typed value; true once it is stored (or nothing changed). */
   const save = async (): Promise<boolean> => {
     if (error) {
       setShown(true);
+      note?.refuse(errorId);
       return false;
     }
+    note?.clear(errorId);
     const value = draft.trim();
     if (inFlight.current?.value === value) return inFlight.current.done;
     if (value === saved.trim()) {
@@ -81,7 +89,7 @@ export function useCheckedField(
     /** Show the reason now (a Fatto/Enter on a field that cannot be saved). */
     reveal: () => setShown(true),
     /** Back to the stored value (Escape). */
-    reset: () => { setDraft(saved); setShown(false); setFailed(null); },
+    reset: () => { setDraft(saved); setShown(false); setFailed(null); note?.clear(errorId); },
     inputProps: {
       value: draft,
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => {

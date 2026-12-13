@@ -1,4 +1,11 @@
-AlphaRecall changelog: versions before 0.8.3. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.4. The current version is in readme.txt.
+
+= 0.8.3 =
+* Settings: a "Team" page holds what happens when a visitor asks for a person; saved replies, tags and the satisfaction question have their own "Messages" page; settings save as you go.
+* FAQ in two panes: the list on the left, one question open on the right.
+* The free trial uses the assistant's tools until its replies or days run out.
+* Store abilities (orders, coupons, cart links) are switched on and off in Tools only.
+* One lock for features of a larger plan, naming the plan; shorter texts, explanations behind "?".
 
 = 0.8.2 =
 * Fixed: on a new site the setup opened on its second step and skipped your business name, style and the assistant's name.

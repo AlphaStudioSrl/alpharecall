@@ -169,11 +169,14 @@ export function GdprSettingsSection() {
     const raw = retentionDraft[key];
     if (!validFor(key, raw)) {
       // The reason is under the fields (role="alert"); no toast, however many times.
+      // The head says "Non salvato", never an earlier "Salvato".
       setShownInvalid((prev) => new Set(prev).add(key));
+      note?.refuse(`retention:${key}`);
       rootRef.current?.querySelector<HTMLInputElement>(`#ar-retention-${key}`)?.focus();
       return;
     }
     setShownInvalid((prev) => { const next = new Set(prev); next.delete(key); return next; });
+    note?.clear(`retention:${key}`);
     if (raw.trim() === savedRetention[key].trim()) return;
     const body = buildRetentionPayload({ [key]: raw });
     const job = apiFetch<Record<string, unknown>>("/tenant-retention", { method: "PATCH", body: JSON.stringify(body) });

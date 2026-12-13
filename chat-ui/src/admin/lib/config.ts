@@ -51,7 +51,6 @@ export interface AlphaRecallAdminConfig {
   navMode: string;
   /** Section the page opened on (lib/nav.ts routeFromName); the URL wins when it names one. */
   initialTab: string;
-  initialToolsTab: string | null;
   /** Sections kept out of the product for now (mirrors AlphaRecall_Admin_UI::HIDDEN_SECTIONS). */
   hiddenTabs?: string[];
   /** Whether the public widget is currently served (mirrors the plan cache PHP uses). */

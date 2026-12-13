@@ -6,8 +6,11 @@
  * A page wraps itself in <SaveNoteScope> and shows <SaveNote /> in its head. Anything inside
  * that saves reports through useSaveNote(): `track(promise)` for one request, or `begin(key)` /
  * `end(key, ok)` for a save that starts before its request (an autosave waiting out its
- * debounce). useSettings reports by itself. Outside a scope useSaveNote() is null and callers
- * keep their toasts.
+ * debounce). A value that was left but cannot be saved (a wrong address, more days than the
+ * plan keeps) is `refuse(key)`: the head says "Non salvato" until `clear(key)` (the field
+ * saved, went back to the stored value or left the page), never an earlier "Salvato".
+ * useSettings reports by itself. Outside a scope useSaveNote() is null and callers keep their
+ * toasts.
  */
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Check, Loader2 } from "@/components/icons";
@@ -20,6 +23,9 @@ export interface SaveNoteApi {
   end: (key: string, ok: boolean) => void;
   /** Reports one save; resolves or rejects as the promise does. */
   track: <T>(promise: Promise<T>) => Promise<T>;
+  /** A value left that was not sent because it cannot be saved: "Non salvato" until clear(key). */
+  refuse: (key: string) => void;
+  clear: (key: string) => void;
 }
 
 interface Store extends SaveNoteApi {
@@ -29,12 +35,13 @@ interface Store extends SaveNoteApi {
 
 function createStore(): Store {
   const pending = new Set<string>();
+  const refused = new Set<string>();
   let last: "saved" | "failed" | null = null;
   let shown: Shown = "idle";
   let counter = 0;
   const listeners = new Set<() => void>();
   const publish = () => {
-    const next: Shown = pending.size > 0 ? "saving" : last ?? "idle";
+    const next: Shown = pending.size > 0 ? "saving" : refused.size > 0 ? "failed" : last ?? "idle";
     if (next === shown) return;
     shown = next;
     listeners.forEach((listener) => listener());
@@ -52,6 +59,13 @@ function createStore(): Store {
   return {
     begin,
     end,
+    refuse: (key) => {
+      refused.add(key);
+      publish();
+    },
+    clear: (key) => {
+      if (refused.delete(key)) publish();
+    },
     track: <T,>(promise: Promise<T>) => {
       const key = `track:${++counter}`;
       begin(key);
@@ -79,7 +93,10 @@ export function SaveNoteScope({ children }: { children: ReactNode }) {
 /** The page's save note, or null outside a <SaveNoteScope>. */
 export function useSaveNote(): SaveNoteApi | null {
   const store = useContext(SaveNoteContext);
-  return useMemo(() => (store ? { begin: store.begin, end: store.end, track: store.track } : null), [store]);
+  return useMemo(
+    () => (store ? { begin: store.begin, end: store.end, track: store.track, refuse: store.refuse, clear: store.clear } : null),
+    [store],
+  );
 }
 
 const NONE = () => () => {};

@@ -57,7 +57,12 @@ export function WooCommerceRow() {
         </Button>
       </Row>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent
+          className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+          // The first control is the link to Strumenti mid-sentence (and the setup's "?" tooltips
+          // follow): focus the dialog itself, as Google Calendar's does.
+          onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
+        >
           <DialogHeader>
             <DialogTitle>WooCommerce</DialogTitle>
             <DialogDescription>

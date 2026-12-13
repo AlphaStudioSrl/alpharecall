@@ -8,7 +8,7 @@ import { cn } from "@/admin/lib/utils";
 import { useNav } from "@/admin/lib/nav-context";
 import { SupportReplyRow, useSupportReplyCount } from "@/admin/components/support/support-button";
 import { QualityAlertRow, useQualityAlertCount, useQualityAlertShown } from "@/admin/components/quality/quality-bell";
-import { useTeamPresence } from "@/admin/hooks/use-team";
+import { useTeamAlertsPoll, useTeamPresence } from "@/admin/hooks/use-team";
 import { TeamAlertRows, useMarkTeamAlertsRead, useTeamAlertCount, useTeamAlertsShown } from "@/admin/components/team/team-bell";
 
 const TYPE_CONFIG: Record<string, { icon: typeof Bell; color: string }> = {
@@ -118,6 +118,8 @@ export function NotificationBell() {
   // (what "online" means when a case looks for an owner) and learns whether the plan has the team's targets.
   useTeamPresence();
   // Cases close to a target or past it (Business): one row each, gone once the case is answered.
+  // One poll here; the count, the rows and "Segna tutto come letto" read its store.
+  useTeamAlertsPoll();
   const teamAlerts = useTeamAlertCount();
   const teamShown = useTeamAlertsShown();
   const markTeamRead = useMarkTeamAlertsRead();

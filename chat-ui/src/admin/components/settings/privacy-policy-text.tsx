@@ -78,7 +78,7 @@ export function policyFactsFromSettings(
 ): PolicyFacts {
   const profile = settings.business_profile || {};
   const tenant = settings.tenant_settings || {};
-  const company = [config?.billingCompanyName, profile.name, profile.business_name, config?.siteName]
+  const company = [config?.billingCompanyName, profile.name, config?.siteName]
     .map((value) => String(value ?? "").trim())
     .find(Boolean) || "";
   return { company, days, email: String(tenant.business_email ?? "").trim() };

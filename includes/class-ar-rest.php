@@ -463,32 +463,20 @@ class AlphaRecall_Rest
             "permission_callback" => [$this, "require_admin"],
             "callback"            => [$this, "team_me"],
         ]);
+        // The old team panel's access rows (Impostazioni > Team, legacy-access-section.tsx):
+        // listed and removed only; who is in the team is /support-team, the member's settings
+        // are the PUT of class-ar-rest-team.php.
         register_rest_route("alpharecall/v1", "/team/members", [
-            [
-                // Listing is gated server-side to active members / team.manage.
-                "methods"             => "GET",
-                "permission_callback" => [$this, "require_admin"],
-                "callback"            => [$this, "team_list_members"],
-            ],
-            [
-                // Mutations are owner-only (manage_options) to match the spec; the
-                // backend also enforces team.manage as defense-in-depth.
-                "methods"             => "POST",
-                "permission_callback" => [$this, "require_wp_admin"],
-                "callback"            => [$this, "team_add_member"],
-            ],
+            // Listing is gated server-side to active members / team.manage.
+            "methods"             => "GET",
+            "permission_callback" => [$this, "require_admin"],
+            "callback"            => [$this, "team_list_members"],
         ]);
         register_rest_route("alpharecall/v1", "/team/members/(?P<id>\\d+)", [
-            [
-                "methods"             => "PATCH",
-                "permission_callback" => [$this, "require_wp_admin"],
-                "callback"            => [$this, "team_update_member"],
-            ],
-            [
-                "methods"             => "DELETE",
-                "permission_callback" => [$this, "require_wp_admin"],
-                "callback"            => [$this, "team_delete_member"],
-            ],
+            // Owner-only (manage_options); the backend also enforces team.manage.
+            "methods"             => "DELETE",
+            "permission_callback" => [$this, "require_wp_admin"],
+            "callback"            => [$this, "team_delete_member"],
         ]);
 
         register_rest_route("alpharecall/v1", "/conversations", [
@@ -613,25 +601,7 @@ class AlphaRecall_Rest
         // GDPR Phase 1 — DSR proxy routes.
         // Admin-only: the RBAC model reserves gdpr.manage for owner/admin, so the
         // support role must not be able to export or erase visitor personal data.
-        register_rest_route("alpharecall/v1", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/export", [
-            "methods" => "GET",
-            "permission_callback" => [$this, "require_wp_admin"],
-            "callback" => [$this, "gdpr_export_visitor"],
-        ]);
-
-        register_rest_route("alpharecall/v1", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/erase", [
-            "methods" => "POST",
-            "permission_callback" => [$this, "require_wp_admin"],
-            "callback" => [$this, "gdpr_erase_visitor"],
-        ]);
-
-        register_rest_route("alpharecall/v1", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/rectify", [
-            "methods" => "PATCH",
-            "permission_callback" => [$this, "require_wp_admin"],
-            "callback" => [$this, "gdpr_rectify_visitor"],
-        ]);
-
-        // ID-based GDPR routes keep visitor bearer tokens entirely server-side.
+        // By visitor id: the visitor's bearer token stays server-side, never in a URL.
         register_rest_route("alpharecall/v1", "/gdpr/visitors/by-id/(?P<id>\\d+)/export", [
             "methods" => "GET",
             "permission_callback" => [$this, "require_wp_admin"],
@@ -795,12 +765,6 @@ class AlphaRecall_Rest
             "methods" => "DELETE",
             "permission_callback" => [$this, "require_admin"],
             "callback" => [$this, "delete_all_escalations"],
-        ]);
-
-        register_rest_route("alpharecall/v1", "/tools/products", [
-            "methods" => "GET",
-            "permission_callback" => [$this, "require_admin"],
-            "callback" => [$this, "list_products"],
         ]);
 
         register_rest_route("alpharecall/v1", "/product-sync", [
@@ -1644,8 +1608,6 @@ class AlphaRecall_Rest
         ["DELETE", "/support-profiles/(?P<id>\\d+)", "delete_support_profile", "require_admin"],
         ["GET", "/team/me", "team_me", "require_admin"],
         ["GET", "/team/members", "team_list_members", "require_admin"],
-        ["POST", "/team/members", "team_add_member", "require_wp_admin"],
-        ["PATCH", "/team/members/(?P<id>\\d+)", "team_update_member", "require_wp_admin"],
         ["DELETE", "/team/members/(?P<id>\\d+)", "team_delete_member", "require_wp_admin"],
         ["GET", "/conversations", "list_conversations", "require_support"],
         ["GET", "/chat-threads", "list_chat_threads", "require_support"],
@@ -1664,9 +1626,6 @@ class AlphaRecall_Rest
         ["POST", "/chat-threads/(?P<id>\\d+)/read", "read_chat_thread", "require_support"],
         ["POST", "/chat-threads/(?P<id>\\d+)/messages", "create_chat_thread_message", "require_support"],
         ["POST", "/chat-threads/(?P<id>\\d+)/generate-title", "generate_chat_thread_title", "require_support"],
-        ["GET", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/export", "gdpr_export_visitor", "require_wp_admin"],
-        ["POST", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/erase", "gdpr_erase_visitor", "require_wp_admin"],
-        ["PATCH", "/gdpr/visitors/(?P<token>[A-Za-z0-9_\\-]+)/rectify", "gdpr_rectify_visitor", "require_wp_admin"],
         ["GET", "/gdpr/visitors/by-id/(?P<id>\\d+)/export", "gdpr_export_visitor_by_id", "require_wp_admin"],
         ["POST", "/gdpr/visitors/by-id/(?P<id>\\d+)/erase", "gdpr_erase_visitor_by_id", "require_wp_admin"],
         ["PATCH", "/gdpr/visitors/by-id/(?P<id>\\d+)/rectify", "gdpr_rectify_visitor_by_id", "require_wp_admin"],
@@ -1702,7 +1661,6 @@ class AlphaRecall_Rest
         ["POST", "/tools/escalations/(?P<id>\\d+)", "update_escalation", "require_support"],
         ["DELETE", "/tools/escalations/(?P<id>\\d+)", "delete_escalation", "require_admin"],
         ["DELETE", "/tools/escalations", "delete_all_escalations", "require_admin"],
-        ["GET", "/tools/products", "list_products", "require_admin"],
         ["POST", "/product-sync", "trigger_product_sync", "require_admin"],
         ["GET", "/product-sync-status", "get_product_sync_status", "require_admin"],
         ["POST", "/upgrade-request", "upgrade_request", "require_admin"],
@@ -1757,6 +1715,13 @@ class AlphaRecall_Rest
             if ($share !== null) {
                 $report = AlphaRecall_Report::get_instance();
                 return [[$report, $share], [$report, "can_manage"]];
+            }
+        }
+        // The powered-by switch (Personalizzazione): registered by AlphaRecall_Connect.
+        if ($route === "/branding/attribution" && class_exists("AlphaRecall_Connect")) {
+            $attribution = ["GET" => "attribution_response", "POST" => "save_attribution"][$method] ?? null;
+            if ($attribution !== null) {
+                return [[AlphaRecall_Connect::class, $attribution], [AlphaRecall_Connect::class, "can_manage"]];
             }
         }
         if (class_exists("AlphaRecall_Rest_Team") && ($team = AlphaRecall_Rest_Team::ajax_route($this, $method, $route, $request))) {
@@ -2036,6 +2001,7 @@ class AlphaRecall_Rest
         $options = AlphaRecall_Settings::get_options();
         $tenant_id = (int) ($options["tenant_id"] ?? 0);
         $profile = $this->sanitize_business_profile(self::json_body($request));
+        $previous_name = sanitize_text_field((string) (((array) ($options["business_profile"] ?? []))["name"] ?? ""));
         $options["business_profile"] = $profile;
         AlphaRecall_Settings::persist($options);
         if (!$tenant_id) {
@@ -2045,8 +2011,9 @@ class AlphaRecall_Rest
             );
         }
         // "Nome dell'attività" is also who the e-mails about a support case come from.
-        // Best effort: a failure here must not fail the profile.
-        if ($profile["name"] !== "") {
+        // Best effort: a failure here must not fail the profile. A name the owner
+        // cleared is cleared there too (the e-mails then go out under the site's host).
+        if ($profile["name"] !== "" || $previous_name !== "") {
             AlphaRecall_Client::get_instance()->update_tenant_settings($tenant_id, ["business_name" => mb_substr($profile["name"], 0, 80)]);
         }
         $prompt = AlphaRecall_Settings::build_prompt_from_profile($profile);
@@ -3111,39 +3078,6 @@ class AlphaRecall_Rest
         return new WP_REST_Response($result);
     }
 
-    public function team_add_member(WP_REST_Request $request): WP_REST_Response
-    {
-        $options   = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $body   = self::json_body($request);
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->add_team_member($tenant_id, $body);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result, 201);
-    }
-
-    public function team_update_member(WP_REST_Request $request): WP_REST_Response
-    {
-        $options   = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        $member_id = (int) ($request["id"] ?? 0);
-        if (!$tenant_id || !$member_id) {
-            return new WP_REST_Response(["error" => "Richiesta non valida."], 400);
-        }
-        $body   = self::json_body($request);
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->update_team_member($tenant_id, $member_id, $body);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
     public function team_delete_member(WP_REST_Request $request): WP_REST_Response
     {
         $options   = AlphaRecall_Settings::get_options();
@@ -3481,57 +3415,6 @@ class AlphaRecall_Rest
     }
 
     // GDPR Phase 1 — DSR handlers
-
-    public function gdpr_export_visitor(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        $token = sanitize_text_field((string) ($request["token"] ?? ""));
-        if (!$tenant_id || !$token) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->gdpr_export_visitor($tenant_id, $token);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
-    public function gdpr_erase_visitor(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        $token = sanitize_text_field((string) ($request["token"] ?? ""));
-        if (!$tenant_id || !$token) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->gdpr_erase_visitor($tenant_id, $token);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
-    public function gdpr_rectify_visitor(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        $token = sanitize_text_field((string) ($request["token"] ?? ""));
-        if (!$tenant_id || !$token) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $payload = self::json_body($request);
-        // Only allow the documented mutable fields
-        $allowed = array_intersect_key($payload, array_flip(["display_name", "email", "phone"]));
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->gdpr_rectify_visitor($tenant_id, $token, $allowed);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
 
     public function gdpr_export_visitor_by_id(WP_REST_Request $request): WP_REST_Response
     {
@@ -4523,35 +4406,6 @@ class AlphaRecall_Rest
             return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
         }
         return new WP_REST_Response($result);
-    }
-
-    public function list_products(WP_REST_Request $request): WP_REST_Response
-    {
-        if (!class_exists("WooCommerce")) {
-            return new WP_REST_Response(["items" => []]);
-        }
-        $limit = (int) ($request->get_param("limit") ?? 50);
-        $limit = $limit > 0 ? min(100, $limit) : 50;
-        $products = wc_get_products([
-            "status" => "publish",
-            "limit" => $limit,
-        ]);
-        $items = array_map(function ($product) {
-            if (!$product) {
-                return [];
-            }
-            $image_id = $product->get_image_id();
-            $image = $image_id ? wp_get_attachment_url($image_id) : "";
-            return [
-                "id" => $product->get_id(),
-                "name" => $product->get_name(),
-                "price" => $product->get_price(),
-                "url" => $product->get_permalink(),
-                "image" => $image,
-                "stock_status" => $product->get_stock_status(),
-            ];
-        }, $products);
-        return new WP_REST_Response(["items" => array_values(array_filter($items))]);
     }
 
     public function trigger_product_sync(WP_REST_Request $request): WP_REST_Response

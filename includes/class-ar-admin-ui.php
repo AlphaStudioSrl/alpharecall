@@ -294,7 +294,6 @@ class AlphaRecall_Admin_UI
             return;
         }
         $page = $page ?: self::PAGE_SLUG;
-        $initial_tools_tab = null;
         $is_admin = current_user_can("manage_options") || current_user_can("alpharecall_admin");
         // The section this slug opens; the app reads `view` from the URL itself.
         $initial_tab = self::SUBMENU_SLUGS[$page] ?? "oggi";
@@ -308,7 +307,6 @@ class AlphaRecall_Admin_UI
         $js_version = file_exists(ALPHARECALL_PLUGIN_PATH . "assets/js/admin.js")
             ? filemtime(ALPHARECALL_PLUGIN_PATH . "assets/js/admin.js")
             : ALPHARECALL_PLUGIN_VERSION;
-        wp_enqueue_media();
         wp_enqueue_style(
             "alpharecall-admin",
             ALPHARECALL_PLUGIN_URL . "assets/css/admin.css",
@@ -473,7 +471,6 @@ class AlphaRecall_Admin_UI
                 "navMode" => "wp",
                 "licenseTier" => $license_tier,
                 "initialTab" => $initial_tab,
-                "initialToolsTab" => $initial_tools_tab,
                 "hiddenTabs" => self::HIDDEN_SECTIONS,
                 // Same cached plan the widget's enqueue decision reads, so the
                 // dashboard banner and the site agree on whether chat is on.

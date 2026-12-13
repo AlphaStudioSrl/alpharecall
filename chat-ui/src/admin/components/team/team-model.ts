@@ -6,7 +6,6 @@
 import { interpolate, type TFunction } from "@/admin/lib/i18n";
 import type { Tone } from "@/admin/components/shared/kit";
 
-export const TEAM_PLAN_REQUIRED = "team_scale_plan_required";
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 export type HoursMode = "always" | "business" | "custom";

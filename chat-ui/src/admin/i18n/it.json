@@ -130,7 +130,6 @@
       "offLabel": "Disattivata",
       "prepare": "Prepara le domande frequenti",
       "prepareMore": "Prepara altre",
-      "showFewer": "Mostra meno",
       "fromSite": "Dalle pagine del sito",
       "approve": "Approva",
       "discard": "Scarta",
@@ -394,17 +393,11 @@
       }
     },
     "gaps": {
-      "title": "Domande senza risposta",
       "askedOnce": "chiesto 1 volta",
       "asked": "chiesto {n} volte",
       "last": "ultima {when}",
       "dismissed": "Domanda ignorata",
       "failed": "Non siamo riusciti ad aggiornare la domanda. Riprova.",
-      "showRest": "Mostra le altre {n}",
-      "seeAll": "Vedi tutte",
-      "empty": "Nessuna domanda senza risposta negli ultimi {days} giorni.",
-      "openConversation": "Apri l'ultima conversazione",
-      "write": "Scrivi risposta",
       "dismiss": "Ignora",
       "filtered": "Filtrata",
       "filteredHint": "bloccata dal filtro di sicurezza",
@@ -1340,7 +1333,6 @@
       "loadMore": "Carica altre",
       "loading": "Carico le conversazioni",
       "retry": "Riprova",
-      "visitorSearching": "Cerco le chat di questa persona...",
       "searching": "Cerco in tutte le conversazioni...",
       "searchFound": "{n} conversazioni trovate",
       "searchFoundOne": "1 conversazione trovata"
@@ -1349,7 +1341,6 @@
       "list": "Non riesco a caricare le conversazioni.",
       "more": "Non riesco a caricare altre conversazioni.",
       "messages": "Non riesco a caricare i messaggi.",
-      "read": "Non riesco a segnare la chat come letta.",
       "favorite": "Non riesco ad aggiornare le preferite.",
       "reply": "La risposta non è partita.",
       "update": "Non riesco ad aggiornare la conversazione.",
@@ -1360,7 +1351,6 @@
       "unban": "Non riesco a sbloccare questo visitatore.",
       "erase": "Non riesco a cancellare i dati.",
       "rectify": "Non riesco a correggere i dati.",
-      "updateVisitor": "Non riesco ad aggiornare questa persona.",
       "export": "L'esportazione non è riuscita.",
       "search": "La ricerca non è riuscita: vedi solo le conversazioni già caricate."
     },
@@ -1496,7 +1486,6 @@
     },
     "context": {
       "label": "Dettagli del visitatore",
-      "email": "Email",
       "unverified": "Email non verificata",
       "chats": "Chat",
       "chatsValue": "{n}, dal {date}",
@@ -1591,7 +1580,6 @@
         "person": "Persona",
         "status": "Stato",
         "chats": "Chat",
-        "lastChat": "Ultima chat",
         "consent": "Avvisi email"
       },
       "status": {
@@ -2086,7 +2074,6 @@
     },
     "statusOnline": "Online: rispondiamo subito",
     "appearance": "Aspetto della chat",
-    "appearanceHelp": "Rifinisci i dettagli della chat: i colori del tuo brand restano quelli.",
     "headerStyle": "Stile dell'intestazione",
     "headerSoft": "Minimale",
     "headerBrand": "Colore del brand",
@@ -2122,16 +2109,11 @@
     "launcherImageCustom": "Un'altra immagine",
     "launcherImageNone": "Solo l'icona della chat",
     "launcherImageHelp": "Usa l'avatar della chat, scegli un'altra immagine o mostra solo l'icona. Con lo stile Testo l'immagine non compare mai.",
-    "imageUrlPlaceholder": "https://... oppure carica un file",
-    "uploadImage": "Carica",
-    "uploadImageTitle": "Scegli o carica un'immagine",
     "uploadImageUse": "Usa questa immagine",
-    "removeImage": "Rimuovi immagine",
     "uploadFailed": "Caricamento non riuscito. Riprova o incolla il link di un'immagine.",
     "uploadNotImage": "Scegli un file immagine (PNG, JPG, SVG, WebP o GIF).",
     "statusDefault": "Qui per aiutarti",
     "inputDefault": "Scrivi un messaggio...",
-    "dimensionHelp": "Il pannello laterale occupa tutta l'altezza dello schermo e ha gli angoli esterni dritti. Altezza e angoli valgono per il popup.",
     "previewDesktop": "Computer",
     "previewMobile": "Telefono",
     "previewNote": "Anteprima interattiva: le risposte sono solo di esempio.",
@@ -2145,22 +2127,15 @@
     "previewSystemNoteSite": "Automatico: il tuo sito ora è {theme}, e la chat lo segue.",
     "previewThemeLight": "chiaro",
     "previewThemeDark": "scuro",
-    "previewReset": "Ricomincia l'anteprima",
     "previewClose": "Chiudi l'anteprima",
     "previewThinking": "Sto scrivendo...",
-    "launcherDefaultLabel": "Chat",
     "colors": "Colori",
-    "textsTitle": "Testi e messaggi",
-    "dimensionsTitle": "Dimensioni e spazi",
     "launcherStyle": "Stile del pulsante chat",
     "layout": "Layout",
-    "livePreview": "Anteprima dal vivo",
-    "resetBranding": "Riprendi i colori dal sito",
     "brandingApplied": "Colori del sito applicati.",
     "brandingNoneFound": "Non abbiamo trovato colori o logo da riprendere dal tuo sito.",
     "brandingNoColor": "Nel tema del tuo sito non abbiamo trovato un colore da riprendere: scegline uno qui sopra.",
     "brandingNeutralColor": "Il tuo sito usa pulsanti neri o grigi: scegli un colore qui sopra.",
-    "themeSystem": "Automatico (segue il sito)",
     "themeLight": "Chiaro",
     "themeDark": "Scuro",
     "soundNone": "Nessuno",
@@ -2199,7 +2174,6 @@
     "styleSidepanel": "Pannello laterale",
     "stylePopup": "Finestra",
     "helpWidgetStyle": "Il pannello laterale entra dal bordo e sposta il contenuto della pagina. Il popup si apre sopra il pulsante chat.",
-    "engagementTitle": "Attirare l'attenzione",
     "launcherAnimation": "Animazione del pulsante chat",
     "helpLauncherAnimation": "Come si muove il pulsante quando la chat è chiusa.",
     "animNone": "Nessuna",
@@ -2619,7 +2593,7 @@
       "richieste": {
         "1": "Dove vedo le prenotazioni?",
         "2": "Come collego Google Calendar?",
-        "3": "Cosa trovo nel Registro strumenti?"
+        "3": "Come cambio lo stato di una richiesta?"
       },
       "statistiche": {
         "1": "Come leggo le statistiche?",
@@ -2635,6 +2609,11 @@
         "1": "Come cambio i colori della chat?",
         "2": "Come sposto il pulsante della chat?",
         "3": "Chi vede la chat in modalità Test?"
+      },
+      "integrazioni": {
+        "1": "Come collego Google Calendar?",
+        "2": "Come collego il negozio WooCommerce?",
+        "3": "Perché alcuni servizi dicono In arrivo?"
       },
       "impostazioni": {
         "1": "Come cambio piano?",
@@ -3110,7 +3089,7 @@
     "exportAll": "Scarica ZIP",
     "rightsGroup": "Diritti dei visitatori",
     "rightsTitle": "Esporta o cancella i dati di una persona",
-    "rightsDesc": "In Contatti: cerca la persona e scegli Esporta o Cancella dal suo menu",
+    "rightsDesc": "In Messaggi > Persone: apri la scheda della persona e scegli Esporta dati o Cancella dati",
     "open": "Apri",
     "policyText": {
       "group": "Testo per la tua privacy policy",
@@ -3423,18 +3402,6 @@
       "approved": "{n} risposte approvate",
       "discardedOne": "1 risposta scartata",
       "discarded": "{n} risposte scartate"
-    },
-    "gaps": {
-      "selectedOne": "1 domanda selezionata",
-      "selectedMany": "{n} domande selezionate",
-      "selectAllLoaded": "Seleziona le domande mostrate",
-      "selectHint": "Seleziona per ignorare più domande insieme",
-      "loaded": "Sono selezionate le {n} domande mostrate.",
-      "all": "Sono selezionate tutte le {n} domande.",
-      "selectAllN": "Seleziona tutte le {n}",
-      "dismiss": "Ignora",
-      "dismissedOne": "1 domanda ignorata",
-      "dismissed": "{n} domande ignorate"
     },
     "stopped": "Si è fermata dopo {done} per un errore: le altre sono rimaste come prima. Riprova.",
     "stoppedFailed": "Si è fermata dopo {done}: {failed} non sono andate a buon fine, le altre sono rimaste come prima. Riprova.",

@@ -593,9 +593,9 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-th { font-size: var(--ar-fs-xs); color: var(--ar-ink-3); padding-block: 6px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-td { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-who { display: flex; align-items: center; gap: 10px; }
-/* The text column. Hand-built cells use a bare <span>; the avatar (and any
-   placeholder) is a span too, so skip the decorative aria-hidden ones. */
-:is(#alpharecall-admin-app, [data-ar-portal]) :is(.ark-who-text, .ark-who > span:not([aria-hidden="true"])) { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+/* The text column, a bare <span>; the avatar (and any placeholder) is a span
+   too, so skip the decorative aria-hidden ones. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-who > span:not([aria-hidden="true"]) { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-who b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-who small { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); overflow: hidden; text-overflow: ellipsis; }
 

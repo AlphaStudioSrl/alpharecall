@@ -212,8 +212,6 @@
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
   }
 }
-/* Style a in the shadcn tables (Registro strumenti). */
-#alpharecall-admin-app :is(th.ar-bulk-th, td.ar-bulk-td) { width: 34px; padding-right: 0; }
 #alpharecall-admin-app tr.ar-bulk-row:hover:not(.ar-bulk-on) { background: var(--ar-fill); }
 
 /*
