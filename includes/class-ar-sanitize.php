@@ -192,7 +192,11 @@ final class AlphaRecall_Sanitize
             if (!is_string($pattern)) {
                 continue;
             }
-            $pattern = esc_url_raw($pattern, ["http", "https"]);
+            // A bare WordPress id (AlphaRecall_Content_Sync::exclude_patterns) stays an id:
+            // through esc_url_raw it became "http://12" and matched nothing.
+            $pattern = preg_match('/^[1-9][0-9]{0,19}$/', $pattern) === 1
+                ? $pattern
+                : esc_url_raw($pattern, ["http", "https"]);
             if ($pattern !== "") {
                 $patterns[] = $pattern;
             }

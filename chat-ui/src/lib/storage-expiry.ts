@@ -17,11 +17,13 @@
  * server keeps the chat. Values saved before this existed have no stamp: they are
  * stamped on the first load, not wiped.
  */
+import { deviceIdStorageKey, siteStorageScope } from "@/lib/site-scope";
 
 export const WIDGET_STORAGE_MAX_DAYS = 90;
 const DAY_MS = 86_400_000;
 
-const host = () => window.location.host;
+// The site, not only the host: a WordPress in a folder keeps its own keys (lib/site-scope, S092).
+const host = () => siteStorageScope();
 
 export const stateScope = (): string => {
   if (typeof window === "undefined") return "";
@@ -41,7 +43,7 @@ export const activityKey = () => `alpharecall_activity:${host()}`;
 
 /** Every key that names or identifies the visitor on this site. */
 const identityKeys = () => [
-  "alpharecall_device_id",
+  deviceIdStorageKey(),
   `alpharecall_visitor_token:${host()}`,
   `alpharecall_visitor_name:${host()}`,
   `alpharecall_prechat_gate:${host()}`,

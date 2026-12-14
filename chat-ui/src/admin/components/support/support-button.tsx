@@ -20,8 +20,10 @@ function dotTone(state: SupportState | null): "critical" | "warning" | "reply" |
  * owner, or a person has answered.
  */
 export function SupportButton() {
-  const { t } = useApp();
-  const state = useSupportState({ poll: true });
+  const { t, isAdmin } = useApp();
+  // The help chat is the site owner's: the Team di supporto has no button (S076).
+  const state = useSupportState({ poll: true, enabled: isAdmin });
+  if (!isAdmin) return null;
   const tone = dotTone(state);
   return (
     <button type="button" className="ar-find ar-support-btn" onClick={() => openSupport()}
@@ -37,8 +39,8 @@ export function SupportButton() {
 
 /** The bell's row for an operator's reply not read yet; null when there is none. */
 export function SupportReplyRow({ onOpen }: { onOpen: () => void }) {
-  const { t } = useApp();
-  const reply = useSupportState()?.unseen_reply;
+  const { t, isAdmin } = useApp();
+  const reply = useSupportState({ enabled: isAdmin })?.unseen_reply;
   if (!reply) return null;
   return (
     <button type="button" className="flex items-start gap-2.5 px-3 py-2.5 transition-colors cursor-pointer hover:bg-muted/60 w-full text-left bg-muted/40"
@@ -59,5 +61,6 @@ export function SupportReplyRow({ onOpen }: { onOpen: () => void }) {
 
 /** How many unread things the support adds to the bell's count. */
 export function useSupportReplyCount(): number {
-  return useSupportState()?.unseen_reply ? 1 : 0;
+  const { isAdmin } = useApp();
+  return useSupportState({ enabled: isAdmin })?.unseen_reply ? 1 : 0;
 }

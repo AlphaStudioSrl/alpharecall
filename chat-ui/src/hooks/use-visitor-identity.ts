@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { getGatedItem, removeGatedItem, setGatedItem, writeConsent } from "@/lib/consent-storage";
 import { fetchWithProofOfWork } from "@/lib/pow-fetch";
 import { touchWidgetIdentity } from "@/lib/storage-expiry";
+import { siteStorageScope } from "@/lib/site-scope";
 
 interface WpUser {
   wp_user_id: number;
@@ -61,8 +62,8 @@ interface UseVisitorIdentityReturn {
   renewVisitorToken: () => Promise<string | null>;
 }
 
-const getStorageKey = () => `alpharecall_visitor_token:${window.location.host}`;
-const getNameKey = () => `alpharecall_visitor_name:${window.location.host}`;
+const getStorageKey = () => `alpharecall_visitor_token:${siteStorageScope()}`;
+const getNameKey = () => `alpharecall_visitor_name:${siteStorageScope()}`;
 
 function readStoredToken(): string | null {
   try {

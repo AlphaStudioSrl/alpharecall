@@ -3,13 +3,16 @@
  * Platform connection defaults.
  *
  * The values below are empty in the repository and are filled in at release
- * time by scripts/ci/build-plugin-zip.sh. The zip released to clients
- * (.forgejo/workflows/plugin-release.yml) carries the platform enrolment
- * secret, kept out of version control, so it connects with no manual
- * configuration. The WordPress.org build (wporg-release.yml) is public and
- * never carries the secret: only the API base and the map archive URL are
- * filled in, and the site connects after an administrator agrees on the
- * connection screen (includes/class-ar-connect.php).
+ * time by scripts/ci/build-plugin-zip.sh. No build carries the platform-wide
+ * enrolment secret (S067: anyone holding a client zip could sign for any
+ * domain and take its account before the owner installed): every site gets its
+ * key by proving control of its own address (POST /tenants/enroll). The zip
+ * released to clients (.forgejo/workflows/plugin-release.yml) is marked as a
+ * managed install, so it connects on activation with no consent screen; the
+ * WordPress.org build (wporg-release.yml) connects after an administrator
+ * agrees on the connection screen (includes/class-ar-connect.php). A site run
+ * by the platform may still define ALPHARECALL_AUTO_CREATE_SECRET in
+ * wp-config.php.
  *
  * Precedence, highest first:
  *   1. a constant defined in wp-config.php  (per-site override, e.g. staging)
@@ -27,7 +30,8 @@ if (!defined("ABSPATH")) {
 
 $alpharecall_platform_defaults = [
     "ALPHARECALL_API_BASE" => "https://api.alpharecall.com",
-    "ALPHARECALL_AUTO_CREATE_SECRET" => "",
+    // "1" in the zip handed to clients: connect on activation (AlphaRecall_Connect::is_managed_install).
+    "ALPHARECALL_MANAGED_INSTALL" => "",
     // Self-hosted Protomaps archive the widget maps draw from (an https URL
     // ending in .pmtiles, served with Range requests and CORS for the sites).
     "ALPHARECALL_MAP_PMTILES_URL" => "https://api.alpharecall.com/maps/italy.pmtiles",

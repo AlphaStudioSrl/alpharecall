@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.9
+Stable tag: 0.8.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -392,7 +392,11 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.9 =
-* While the assistant thinks before answering, the chat shows the brain again (the simple loader of 0.8.8 is reverted); searching the site keeps the magnifier.
+= 0.8.10 =
+* Security release after an adversarial review of the whole service and plugin; nothing changes in how the chat looks.
+* Connecting Google Calendar, Slack, Calendly or Zendesk asks for a confirmation on a page of its own, so a consent link sent by someone else cannot connect their account to your site.
+* From the chat a visitor changes only their own details: booking status, tags and team notes are set by your team, and marketing consent can be withdrawn there but never granted.
+* Attachments, e-mail receipts, demo sessions and logins have tighter limits per visitor, per address and per site.
+* Visitor and staff routes check permissions more strictly, and addresses the server must never call (its own, cloud metadata, private networks) are refused everywhere.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

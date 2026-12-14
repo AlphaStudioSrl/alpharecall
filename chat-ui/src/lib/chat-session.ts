@@ -20,6 +20,7 @@
  * older version has them too, and the session route then replaces them.
  */
 import { parsePublicChatSignature, publicSignatureNeedsRefresh, publicSignatureRefreshDelayMs } from "@/lib/public-signature";
+import { siteStorageScope } from "@/lib/site-scope";
 
 export type ChatSessionUser = {
   wp_user_id: number;
@@ -69,7 +70,7 @@ function state(chat: ChatGlobal): SessionState {
 
 const restBase = (chat: ChatGlobal) => String(chat.restUrl || "").replace(/\/$/, "");
 const pageTtl = (chat: ChatGlobal) => (Number(chat.chatSigTtl) > 0 ? Number(chat.chatSigTtl) : 3600);
-const storageKey = () => `alpharecall_chat_session:${window.location.host}`;
+const storageKey = () => `alpharecall_chat_session:${siteStorageScope()}`;
 
 /** WordPress marks a logged-in user's pages (body_class, the toolbar); page caches never serve those. */
 function loggedInPage(): boolean {

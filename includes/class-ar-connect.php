@@ -378,10 +378,15 @@ class AlphaRecall_Connect
         self::store_terms($terms);
     }
 
-    /** The release carries the platform enrolment secret (direct installs only, never WordPress.org). */
+    /**
+     * A client zip (marked ALPHARECALL_MANAGED_INSTALL, never WordPress.org) or a
+     * site the platform runs with its secret in wp-config.php: consented on
+     * install. Either way the key comes from the domain proof unless the
+     * secret is defined (AlphaRecall_Client::fetch_tenant_key).
+     */
     public static function is_managed_install(): bool
     {
-        return AlphaRecall_Settings::has_platform_secret();
+        return AlphaRecall_Settings::has_platform_secret() || AlphaRecall_Settings::is_managed_release();
     }
 
     /**

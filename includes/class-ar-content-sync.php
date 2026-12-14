@@ -43,6 +43,38 @@ class AlphaRecall_Content_Sync
         // transition_post_status.
         add_action("before_delete_post", [$this, "post_deleted"], 20, 2);
         add_action(self::SYNC_HOOK, [$this, "run_sync"]);
+        add_action("rest_api_init", [self::class, "register_types_field"]);
+    }
+
+    /** The field the sync reads on /wp/v2/types (app/ingestion.py PUBLIC_TYPE_FIELD). */
+    public const PUBLIC_TYPE_FIELD = "alpharecall_public";
+
+    /**
+     * Marks each post type listed by /wp/v2/types as public or not. The listing
+     * also names types registered for the REST API only (lead or booking records,
+     * internal notes of a plugin): their items are readable over REST but are on no
+     * page of the site, and the sync must not hand them to the chat.
+     */
+    public static function register_types_field(): void
+    {
+        register_rest_field("type", self::PUBLIC_TYPE_FIELD, [
+            "get_callback" => static function ($item) {
+                return self::post_type_is_public((string) ($item["slug"] ?? ""));
+            },
+            "schema" => [
+                "description" => "Whether the post type has public pages on the site.",
+                "type" => "boolean",
+                "context" => ["view", "edit", "embed"],
+                "readonly" => true,
+            ],
+        ]);
+    }
+
+    /** Public and with its own pages on the site (is_post_type_viewable: publicly queryable). */
+    public static function post_type_is_public(string $slug): bool
+    {
+        $type = $slug !== "" ? get_post_type_object($slug) : null;
+        return $type !== null && !empty($type->public) && is_post_type_viewable($type);
     }
 
     public static function deactivate(): void
@@ -126,18 +158,28 @@ class AlphaRecall_Content_Sync
     }
 
     /**
-     * Page URLs the knowledge sync leaves out: the ones the owner excluded, and
+     * What the knowledge sync leaves out: the pages the owner excluded, and
      * WooCommerce's cart, checkout, account and shop pages. Those hold a store
      * widget, not text, and as sources they were named under answers ("Cart",
-     * "My account"). The products themselves come from the catalog sync. The
-     * API matches each address exactly (or a bare page id). A store page that
-     * is also the front page is still never sent: excluding it would drop the
+     * "My account"). The products themselves come from the catalog sync.
+     *
+     * Each page is sent by its WordPress id (the API drops a REST item with that
+     * id, whatever its address) and, when published, by its address too (the
+     * sitemap path matches addresses only). The id holds when the page is
+     * republished under another slug or was not published at the last sync, and
+     * a page's Polylang translations are left out with it. The API matches each
+     * address exactly (or a bare id). A store page that is also the front page
+     * (or a translation of it) is still never sent: excluding it would drop the
      * site's home page from the knowledge.
      */
     public static function exclude_patterns(array $options): array
     {
         $patterns = [];
-        foreach (self::excluded_page_ids($options) as $page_id) {
+        foreach (self::excluded_ids($options) as $page_id) {
+            $patterns[] = (string) $page_id;
+            if (get_post_status($page_id) !== "publish") {
+                continue;
+            }
             $url = get_permalink($page_id);
             if ($url && !in_array($url, $patterns, true)) {
                 $patterns[] = $url;
@@ -146,8 +188,21 @@ class AlphaRecall_Content_Sync
         return $patterns;
     }
 
-    /** The published pages the sync leaves out (see exclude_patterns), by id. */
+    /** The published pages the sync leaves out (see exclude_patterns), by id: what the counts subtract. */
     public static function excluded_page_ids(array $options): array
+    {
+        return array_values(array_filter(
+            self::excluded_ids($options),
+            static fn (int $page_id): bool => get_post_status($page_id) === "publish"
+        ));
+    }
+
+    /**
+     * Every id the sync leaves out, published or not: the owner's exclusions, the
+     * store pages, and the translations of each (Polylang), never the front page
+     * or a translation of it.
+     */
+    private static function excluded_ids(array $options): array
     {
         $page_ids = array_map("intval", (array) ($options["exclude_page_ids"] ?? []));
         if (function_exists("wc_get_page_id")) {
@@ -155,15 +210,44 @@ class AlphaRecall_Content_Sync
                 $page_ids[] = (int) wc_get_page_id($store_page);
             }
         }
+        $front = array_map("intval", array_merge(
+            [(int) get_option("page_on_front", 0)],
+            self::translations((int) get_option("page_on_front", 0))
+        ));
         $home = untrailingslashit(home_url("/"));
         $ids = [];
-        foreach (array_unique($page_ids) as $page_id) {
-            if ($page_id <= 0 || get_post_status($page_id) !== "publish") {
+        foreach ($page_ids as $page_id) {
+            if ($page_id <= 0) {
                 continue;
             }
-            $url = get_permalink($page_id);
-            if ($url && untrailingslashit($url) !== $home) {
-                $ids[] = $page_id;
+            foreach (array_merge([$page_id], self::translations($page_id)) as $id) {
+                if ($id <= 0 || in_array($id, $ids, true) || in_array($id, $front, true)) {
+                    continue;
+                }
+                if (get_post_status($id) === false) {
+                    continue; // deleted for good: nothing left to index
+                }
+                $url = get_permalink($id);
+                if ($url && untrailingslashit($url) === $home) {
+                    continue;
+                }
+                $ids[] = $id;
+            }
+        }
+        return $ids;
+    }
+
+    /** The other language versions of a page (Polylang), by id; none without Polylang. */
+    private static function translations(int $page_id): array
+    {
+        if ($page_id <= 0 || !function_exists("pll_get_post_translations")) {
+            return [];
+        }
+        $ids = [];
+        foreach ((array) pll_get_post_translations($page_id) as $other_id) {
+            $other_id = (int) $other_id;
+            if ($other_id > 0 && $other_id !== $page_id) {
+                $ids[] = $other_id;
             }
         }
         return $ids;

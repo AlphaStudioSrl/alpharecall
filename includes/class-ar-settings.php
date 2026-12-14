@@ -732,6 +732,12 @@ class AlphaRecall_Settings
         return self::env_setting("ALPHARECALL_AUTO_CREATE_SECRET") !== "";
     }
 
+    /** The zip handed to clients (config.php ALPHARECALL_MANAGED_INSTALL): it carries no secret. */
+    public static function is_managed_release(): bool
+    {
+        return self::env_setting("ALPHARECALL_MANAGED_INSTALL") === "1";
+    }
+
     private static function env_setting(string $key): string
     {
         if (defined($key)) {

@@ -15,6 +15,12 @@ final class AlphaRecall_WooCommerce_Orders
 {
     public const RECENT_LIMIT = 5;
     private const NOT_FOUND = "Order not found or customer verification failed.";
+    /**
+     * States of an order its buyer never sees in the store's own account page:
+     * in the bin, a draft, a block checkout that was never placed. The shopper
+     * paths treat them as no order at all.
+     */
+    private const HIDDEN_FROM_SHOPPER = ["trash", "draft", "auto-draft", "checkout-draft"];
 
     /** Whether Advanced Shipment Tracking is active on this store. */
     public static function tracking_available(): bool
@@ -152,6 +158,25 @@ final class AlphaRecall_WooCommerce_Orders
         return $order instanceof WC_Order ? $order : null;
     }
 
+    /** The store's order states but the hidden ones, as wc_get_orders() takes them ("wc-processing"). */
+    private static function shopper_statuses(): array
+    {
+        if (!function_exists("wc_get_order_statuses")) {
+            return [];
+        }
+        $hidden = array_map(static fn(string $status): string => "wc-" . $status, self::HIDDEN_FROM_SHOPPER);
+        return array_values(array_filter(
+            array_map("strval", array_keys((array) wc_get_order_statuses())),
+            static fn(string $status): bool => !in_array($status, $hidden, true) && !in_array($status, self::HIDDEN_FROM_SHOPPER, true)
+        ));
+    }
+
+    /** Whether the buyer may be shown this order (see HIDDEN_FROM_SHOPPER). */
+    private static function shopper_visible(WC_Order $order): bool
+    {
+        return !in_array((string) $order->get_status(), self::HIDDEN_FROM_SHOPPER, true);
+    }
+
     /**
      * Guest: the order number and the billing e-mail. A miss never says which of the two was wrong.
      *
@@ -170,7 +195,7 @@ final class AlphaRecall_WooCommerce_Orders
         }
         $order = self::find($input["order_id"] ?? null);
         $billing_email = $order ? strtolower((string) $order->get_billing_email()) : "";
-        if (!$order || $billing_email === "" || !hash_equals($billing_email, $email)) {
+        if (!$order || $billing_email === "" || !hash_equals($billing_email, $email) || !self::shopper_visible($order)) {
             return self::not_found();
         }
         return self::view($order);
@@ -189,14 +214,24 @@ final class AlphaRecall_WooCommerce_Orders
         $number = $input["order_id"] ?? null;
         if ($number !== null && $number !== "") {
             $order = self::find($number);
-            if (!$order || (int) $order->get_customer_id() !== $customer_id) {
+            if (!$order || (int) $order->get_customer_id() !== $customer_id || !self::shopper_visible($order)) {
                 return self::not_found();
             }
             return self::view($order);
         }
+        $query = ["customer_id" => $customer_id];
+        $statuses = self::shopper_statuses();
+        if ($statuses !== []) {
+            // Asked of the store, so hidden orders do not use up the five rows.
+            $query["status"] = $statuses;
+        }
+        $orders = array_values(array_filter(
+            self::recent($query),
+            static fn(WC_Order $order): bool => self::shopper_visible($order)
+        ));
         return [
             "verified" => true,
-            "orders" => array_map([self::class, "summary"], self::recent(["customer_id" => $customer_id])),
+            "orders" => array_map([self::class, "summary"], $orders),
         ];
     }
 

@@ -8,12 +8,19 @@ class AlphaRecall_Chat_Attachments
     /** TXT cap, the same as the API's MAX_TEXT_FILE and the widget's. */
     public const MAX_TEXT_BYTES = 262144;
     public const MAX_PIXELS = 16000000;
+    /** Uploads a minute from one address at this bridge (the API allows 10 per visitor, 10 per address, 30 per site for its visitors). */
+    public const UPLOADS_PER_MINUTE_PER_IP = 15;
     private const TYPES = ["jpg" => "image/jpeg", "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp", "txt" => "text/plain", "pdf" => "application/pdf"];
 
     public static function register(): void
     {
         foreach (["chat-attachments", "support-chat/attachments", "operator-chat-attachments"] as $path) {
-            $permission = $path === "chat-attachments" ? [self::class, "public_permission"] : [self::class, "staff_permission"];
+            $permission = match ($path) {
+                "chat-attachments" => [self::class, "public_permission"],
+                // The owner's help chat with AlphaRecall: administrators only (S076).
+                "support-chat/attachments" => [self::class, "admin_permission"],
+                default => [self::class, "staff_permission"],
+            };
             register_rest_route("alpharecall/v1", "/{$path}", [
                 "methods" => "POST", "permission_callback" => $permission, "callback" => [self::class, "proxy"],
             ]);
@@ -28,14 +35,34 @@ class AlphaRecall_Chat_Attachments
         $gate = AlphaRecall_Rest::get_instance()->verify_public_request($request);
         if ($gate !== true) { return $gate; }
         $token = (string) $request->get_header("X-Visitor-Token");
-        return preg_match('/^[A-Za-z0-9_-]{32,128}$/D', $token) === 1
-            ? true : new WP_Error("attachment_session", "Visitor identification required", ["status" => 403]);
+        if (preg_match('/^[A-Za-z0-9_-]{32,128}$/D', $token) !== 1) {
+            return new WP_Error("attachment_session", "Visitor identification required", ["status" => 403]);
+        }
+        // The same per address, signature and device limit as every other public route, before
+        // the 5 MB body is read and relayed: without it one visitor's loop used up the site's
+        // upload allowance at the API and held this site's PHP workers (S079).
+        $post = $request->get_method() === "POST";
+        if (!AlphaRecall_Rest::get_instance()->public_rate_limit_allows(
+            $request,
+            $post ? "chat_attachments" : "chat_attachments_read",
+            $post ? self::UPLOADS_PER_MINUTE_PER_IP : null
+        )) {
+            return new WP_Error("rate_limited", "Rate limit exceeded.", ["status" => 429]);
+        }
+        return true;
     }
 
     public static function staff_permission(WP_REST_Request $request): bool|WP_Error
     {
         $nonce = (string) $request->get_header("X-WP-Nonce");
         return AlphaRecall_Rest::get_instance()->require_support() && $nonce && wp_verify_nonce($nonce, "wp_rest")
+            ? true : new WP_Error("attachment_permission", "Unauthorized", ["status" => 403]);
+    }
+
+    public static function admin_permission(WP_REST_Request $request): bool|WP_Error
+    {
+        $nonce = (string) $request->get_header("X-WP-Nonce");
+        return AlphaRecall_Rest::get_instance()->require_admin() && $nonce && wp_verify_nonce($nonce, "wp_rest")
             ? true : new WP_Error("attachment_permission", "Unauthorized", ["status" => 403]);
     }
 

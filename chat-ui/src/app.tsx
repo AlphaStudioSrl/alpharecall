@@ -67,6 +67,7 @@ import { detectHostTheme, rememberHostTheme, watchHostTheme, type ResolvedTheme 
 import { restEndpoint } from "@/lib/rest-url";
 import { lockPageScroll } from "@/lib/page-scroll-lock";
 import { PHONE_QUERY } from "@/launcher/phone-query";
+import { siteStorageScope } from "@/lib/site-scope";
 
 
 // config.stateScope keeps a second widget on the same host (the alpharecall.com demo) from
@@ -74,7 +75,7 @@ import { PHONE_QUERY } from "@/launcher/phone-query";
 const getStorageKey = chatStateKey;
 
 const PRECHAT_GATE_VERSION = "3";
-const getPreChatGateKey = () => `alpharecall_prechat_gate:${window.location.host}`;
+const getPreChatGateKey = () => `alpharecall_prechat_gate:${siteStorageScope()}`;
 const getConsentGateVersion = (policyVersion?: string) =>
   `${PRECHAT_GATE_VERSION}:${policyVersion?.trim() || "unversioned"}`;
 

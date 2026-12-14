@@ -1,4 +1,5 @@
 import * as React from "react";
+import { siteStorageScope } from "@/lib/site-scope";
 
 /**
  * Tells the operator whether a visitor is still in a chat that waits for them.
@@ -37,7 +38,7 @@ export function sendVisitorPresence({ restBase, headers, conversationId, state }
     .catch(() => false);
 }
 
-const flagKey = (conversationId: number) => `alpharecall_left:${window.location.host}:${conversationId}`;
+const flagKey = (conversationId: number) => `alpharecall_left:${siteStorageScope()}:${conversationId}`;
 const readFlag = (conversationId: number) => {
   try { return localStorage.getItem(flagKey(conversationId)) === "1"; } catch { return false; }
 };

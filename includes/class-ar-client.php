@@ -74,20 +74,49 @@ class AlphaRecall_Client
 
     public function fetch_tenant_key(string $domain): array|WP_Error
     {
-        // Without the platform secret (the WordPress.org build) the site
-        // proves control of its domain instead; an API that predates
-        // /tenants/enroll answers 404/405 and the signed path is tried.
-        if (!AlphaRecall_Settings::has_platform_secret()) {
+        // The site proves control of its domain (POST /tenants/enroll): always
+        // without the platform secret (the WordPress.org build and every client
+        // zip, managed mark or not: no zip carries the secret, S067), and for the
+        // first connection of a site holding the secret too (only a site the
+        // platform runs defines it in wp-config.php), since the API no longer
+        // hands a first key to the secret alone (S022). A connected site holding
+        // the secret refreshes a rotated key on the signed path; an API that
+        // predates /tenants/enroll answers 404/405 and the signed path is tried.
+        $has_secret = AlphaRecall_Settings::has_platform_secret();
+        $connected = !empty(AlphaRecall_Settings::get_options()["tenant_id"]);
+        $proved = false;
+        if ((!$has_secret || !$connected) && class_exists("AlphaRecall_Connect")) {
+            $proved = true;
             $enrolled = AlphaRecall_Connect::enroll($this, $domain);
+            if (!is_wp_error($enrolled)) {
+                return $enrolled;
+            }
             // A transport failure carries no data: reading ["status"] of null warned on every timeout.
-            $error_data = is_wp_error($enrolled) ? $enrolled->get_error_data() : null;
+            $error_data = $enrolled->get_error_data();
             $status = is_array($error_data) ? (int) ($error_data["status"] ?? 0) : 0;
-            if (!is_wp_error($enrolled) || !in_array($status, [404, 405], true)) {
+            // A site holding the secret falls back to the signed path whatever the
+            // refusal: it still answers a key the API keeps in the clear, as before.
+            if (!$has_secret && !in_array($status, [404, 405], true)) {
                 return $enrolled;
             }
         }
         $headers = $this->auto_create_headers($domain);
-        return $this->request("GET", "/tenants/current/key", null, $headers);
+        $signed = $this->request("GET", "/tenants/current/key", null, $headers);
+        // 409: a key for this site is already out. The shared secret proves less than the domain does: when the
+        // key came from the signed bootstrap (this site's lost option, or someone holding the secret who asked
+        // first for this domain), proving control of the domain takes it back. A key from an administrator
+        // still answers 409 there, and the first refusal is what the caller sees. A first connection
+        // proved its domain above already (S022): the same proof is not asked twice.
+        if (!$proved && is_wp_error($signed) && class_exists("AlphaRecall_Connect")) {
+            $error_data = $signed->get_error_data();
+            if (is_array($error_data) && (int) ($error_data["status"] ?? 0) === 409) {
+                $enrolled = AlphaRecall_Connect::enroll($this, $domain);
+                if (!is_wp_error($enrolled)) {
+                    return $enrolled;
+                }
+            }
+        }
+        return $signed;
     }
 
     /** POST /tenants/enroll (see AlphaRecall_Connect::enroll()). The API calls this site back, so allow it time. */

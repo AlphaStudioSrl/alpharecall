@@ -1,0 +1,1 @@
+import{U as e}from"./icons-0r_p2AdK.js";var t=e(`Plus`,[[`path`,{d:`M5 12h14`,key:`1ays0h`}],[`path`,{d:`M12 5v14`,key:`s699le`}]]);export{t};

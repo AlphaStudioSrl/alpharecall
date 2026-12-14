@@ -1,4 +1,5 @@
 import { getGatedItem, hasSessionChoice } from "@/lib/consent-storage";
+import { siteStorageScope } from "@/lib/site-scope";
 
 /**
  * The proactive invite (teaser bubble, or auto-open without a greeting) after
@@ -7,9 +8,9 @@ import { getGatedItem, hasSessionChoice } from "@/lib/consent-storage";
  */
 
 /** Session flag: the invite showed, or the visitor opened the chat, during this visit. */
-export const TEASER_SESSION_KEY = () => `alpharecall_teaser_closed:${window.location.host}`;
+export const TEASER_SESSION_KEY = () => `alpharecall_teaser_closed:${siteStorageScope()}`;
 /** When the invite last showed or was closed: 24 hours of quiet after that. */
-export const TEASER_DISMISSED_KEY = () => `alpharecall_teaser_dismissed:${window.location.host}`;
+export const TEASER_DISMISSED_KEY = () => `alpharecall_teaser_dismissed:${siteStorageScope()}`;
 export const TEASER_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -29,6 +29,7 @@ class AlphaRecall_Rest_Zapier
         ["PUT", "/integrations/zapier", "set_enabled"],
         ["DELETE", "/integrations/zapier", "disconnect"],
         ["POST", "/integrations/zapier/token", "token"],
+        ["DELETE", "/integrations/zapier/token/previous", "revoke_previous"],
         ["GET", "/integrations/zapier/zaps", "zaps"],
         ["GET", "/integrations/zapier/deliveries", "deliveries"],
         ["POST", "/integrations/zapier/deliveries/(?P<id>\\d+)/replay", "replay"],
@@ -81,15 +82,26 @@ class AlphaRecall_Rest_Zapier
         });
     }
 
-    /** Makes the token, or replaces it. The one answer that carries it. */
-    public static function token(): WP_REST_Response
+    /**
+     * Makes the token, or replaces it. The one answer that carries it. `revoke_previous: true`
+     * stops the replaced token at once (a leaked one) instead of leaving it 24 hours.
+     */
+    public static function token(WP_REST_Request $request): WP_REST_Response
     {
-        return self::answer(self::call("POST", "/token", []), static function (array $data): array {
+        $sent = $request->get_json_params();
+        $revoke = is_array($sent) && ($sent["revoke_previous"] ?? false) === true;
+        return self::answer(self::call("POST", "/token" . ($revoke ? "?revoke_previous=true" : ""), []), static function (array $data): array {
             $connection = self::connection($data);
             $token = $data["api_token"] ?? null;
             $connection["api_token"] = is_string($token) && preg_match('/^arz_[A-Za-z0-9_]{1,64}\.[A-Za-z0-9_-]{20,}$/', $token) === 1 ? $token : null;
             return $connection;
         });
+    }
+
+    /** The token replaced last stops working now, the site's Zaps keep running on the new one. */
+    public static function revoke_previous(): WP_REST_Response
+    {
+        return self::answer(self::call("DELETE", "/token/previous"), [self::class, "connection"]);
     }
 
     public static function set_enabled(WP_REST_Request $request): WP_REST_Response
@@ -163,6 +175,7 @@ class AlphaRecall_Rest_Zapier
             "api_token" => null,
             "subscriptions_count" => max(0, (int) ($data["subscriptions_count"] ?? 0)),
             "active_subscriptions_count" => max(0, (int) ($data["active_subscriptions_count"] ?? 0)),
+            "previous_token_expires_at" => self::text_or_null($data["previous_token_expires_at"] ?? null),
             "last_success_at" => self::text_or_null($data["last_success_at"] ?? null),
             "last_error_at" => self::text_or_null($data["last_error_at"] ?? null),
             "created_at" => self::text($data["created_at"] ?? ""),

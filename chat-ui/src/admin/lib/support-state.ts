@@ -76,15 +76,18 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 
-/** The shared state. `poll` (one caller, the top bar) keeps it fresh every five minutes while the tab shows. */
-export function useSupportState({ poll = false }: { poll?: boolean } = {}): SupportState | null {
+/**
+ * The shared state. `poll` (one caller, the top bar) keeps it fresh every five minutes while the tab shows.
+ * `enabled` false (anyone but an administrator: the help chat is the site owner's) reads nothing and gives null.
+ */
+export function useSupportState({ poll = false, enabled = true }: { poll?: boolean; enabled?: boolean } = {}): SupportState | null {
   const state = useSyncExternalStore(subscribe, () => current, () => current);
   usePoll(async ({ init }) => { await refreshSupportState(init); },
-    { enabled: poll, intervalMs: POLL_MS, path: "/support-chat/state" });
+    { enabled: enabled && poll, intervalMs: POLL_MS, path: "/support-chat/state" });
   useEffect(() => {
-    if (!poll && !current) void refreshSupportState().catch(() => {});
-  }, [poll]);
-  return state;
+    if (enabled && !poll && !current) void refreshSupportState().catch(() => {});
+  }, [enabled, poll]);
+  return enabled ? state : null;
 }
 
 /** Something the owner should look at: a problem worse than a hint, or a reply from a person. */

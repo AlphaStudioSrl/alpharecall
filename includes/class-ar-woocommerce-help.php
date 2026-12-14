@@ -21,6 +21,8 @@ if (!defined("ABSPATH")) {
     exit;
 }
 
+require_once __DIR__ . "/class-ar-woocommerce-catalog.php";
+
 class AlphaRecall_WooCommerce_Help
 {
     public const MAX_PRODUCTS = 3;
@@ -46,19 +48,10 @@ class AlphaRecall_WooCommerce_Help
         return new WP_Error("alpharecall_woocommerce_help", "Product help is unavailable.", ["status" => 404]);
     }
 
-    /** A product the shop shows to anyone: published, not hidden, not behind a password. */
+    /** A product the shop shows to anyone (AlphaRecall_WooCommerce_Catalog): a variation also needs its product. */
     private static function public_product(int $product_id): ?object
     {
-        $product = $product_id ? wc_get_product($product_id) : null;
-        if (
-            !$product
-            || $product->get_status() !== "publish"
-            || $product->get_catalog_visibility() === "hidden"
-            || (string) get_post_field("post_password", $product->get_id()) !== ""
-        ) {
-            return null;
-        }
-        return $product;
+        return AlphaRecall_WooCommerce_Catalog::public_product($product_id);
     }
 
     private static function money(mixed $amount): string

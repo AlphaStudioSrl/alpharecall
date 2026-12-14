@@ -14,6 +14,7 @@ if (!defined("ABSPATH")) {
  * the signed-in customer who placed the order (class-ar-woocommerce-orders.php).
  */
 require_once __DIR__ . "/class-ar-woocommerce-orders.php";
+require_once __DIR__ . "/class-ar-woocommerce-catalog.php";
 
 class AlphaRecall_WooCommerce
 {
@@ -736,10 +737,11 @@ class AlphaRecall_WooCommerce
         }
         $product_id = absint($input["product_id"] ?? 0);
         $quantity = max(1, min(100, absint($input["quantity"] ?? 1)));
-        $product = $product_id ? wc_get_product($product_id) : null;
+        // Published, not hidden, no password, and for a variation the same of its product
+        // (the id comes from the model, so from whatever the visitor typed).
+        $product = AlphaRecall_WooCommerce_Catalog::public_product($product_id);
         if (
             !$product
-            || $product->get_status() !== "publish"
             || !$product->is_visible()
             || !$product->is_purchasable()
             || !$product->is_in_stock()

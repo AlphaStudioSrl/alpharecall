@@ -13,11 +13,12 @@
  *                                   behavior to preserve zero-impact)
  *
  * The consent decision itself is stored under a strictly-necessary key
- * (`alpharecall_consent:{host}`) so the helper can bootstrap without
+ * (`alpharecall_consent:{site}`, lib/site-scope) so the helper can bootstrap without
  * infinite recursion.
  */
+import { siteStorageScope } from "@/lib/site-scope";
 
-const CONSENT_KEY = () => `alpharecall_consent:${window.location.host}`;
+const CONSENT_KEY = () => `alpharecall_consent:${siteStorageScope()}`;
 
 export type ConsentState = "granted" | "declined" | null;
 

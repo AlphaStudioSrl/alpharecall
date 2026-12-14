@@ -226,6 +226,12 @@ class AlphaRecall_Chat
         // Where the business's own pictures live: an image in an answer's text is drawn
         // only from these (and the page's own origin), any other host becomes a link.
         $config["siteImageBases"] = self::site_image_bases();
+        // A WordPress in a folder of its host is a site of its own (S092): the widget keeps its
+        // visitor, conversation and consent under keys that name the folder (lib/site-scope.ts).
+        $site_folder = self::site_folder();
+        if ($site_folder !== "") {
+            $config["sitePath"] = strtolower($site_folder);
+        }
         // The credit link shows only where the owner opted in (WordPress.org
         // guideline 10); the plan has no say in it (guideline 5).
         $config["logoRemoval"] = !AlphaRecall_Connect::attribution_allowed();
@@ -346,9 +352,47 @@ class AlphaRecall_Chat
         return hash_equals(self::public_signature_hash($secret, $timestamp, $session), $signature);
     }
 
+    /**
+     * The folder WordPress is in ("/blog", as home_url() has it), or "" for a root install. Two
+     * WordPress of one host share the browser's cookies and storage, yet each is its own site.
+     */
+    public static function site_folder(): string
+    {
+        $folder = trim((string) (wp_parse_url((string) home_url(), PHP_URL_PATH) ?? ""), "/");
+        return $folder === "" ? "" : "/" . $folder;
+    }
+
+    /**
+     * The session cookie's name: the one of before on a root install; a WordPress in a folder has
+     * its own (S092), so the host's root install, or another folder, never overwrites it.
+     */
+    public static function public_session_cookie_name(): string
+    {
+        $folder = self::site_folder();
+        return $folder === ""
+            ? self::PUBLIC_SESSION_COOKIE
+            : self::PUBLIC_SESSION_COOKIE . "_" . substr(hash("sha256", strtolower($folder)), 0, 12);
+    }
+
+    /**
+     * Where the browser sends it: the folder when the REST routes (home_url) and the admin-ajax
+     * fallback (site_url) are both inside it, else the whole host.
+     */
+    public static function public_session_cookie_path(): string
+    {
+        $folder = self::site_folder();
+        if ($folder === "") {
+            return "/";
+        }
+        $core = "/" . trim((string) (wp_parse_url((string) site_url(), PHP_URL_PATH) ?? ""), "/");
+        return str_starts_with(rtrim($core, "/") . "/", $folder . "/") ? $folder . "/" : "/";
+    }
+
     public static function public_session_cookie(): string
     {
-        $name = isset($_COOKIE[self::PUBLIC_SESSION_COOKIE]) ? self::PUBLIC_SESSION_COOKIE : self::LEGACY_PUBLIC_SESSION_COOKIE;
+        $own = self::public_session_cookie_name();
+        // The cookie of before 0.2.7 only ever belonged to a root install.
+        $name = isset($_COOKIE[$own]) || $own !== self::PUBLIC_SESSION_COOKIE ? $own : self::LEGACY_PUBLIC_SESSION_COOKIE;
         $value = isset($_COOKIE[$name])
             ? sanitize_text_field(wp_unslash((string) $_COOKIE[$name]))
             : "";
@@ -405,14 +449,15 @@ class AlphaRecall_Chat
             // Too late for Set-Cookie: only a session the browser already has can be signed.
             return self::public_session_cookie();
         }
-        setcookie(self::PUBLIC_SESSION_COOKIE, $value, [
+        $name = self::public_session_cookie_name();
+        setcookie($name, $value, [
             "expires" => time() + self::PUBLIC_SESSION_COOKIE_TTL,
-            "path" => "/",
+            "path" => self::public_session_cookie_path(),
             "secure" => is_ssl(),
             "httponly" => true,
             "samesite" => "Lax",
         ]);
-        $_COOKIE[self::PUBLIC_SESSION_COOKIE] = $value;
+        $_COOKIE[$name] = $value;
         return $value;
     }
 
@@ -1420,11 +1465,13 @@ class AlphaRecall_Chat
     {
         // The address the REST routes count: the visitor's own behind a trusted proxy
         // (else every visitor of the site shares the proxy's allowance), an IPv6 by its /64.
-        $ip = AlphaRecall_Rest::rate_limit_address($this->client_ip());
+        $address = $this->client_ip();
+        $ip = AlphaRecall_Rest::rate_limit_address($address);
         $signature = sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_X_ALPHARECALL_SIGNATURE"] ?? "missing")));
         $salt = wp_salt("nonce");
         $buckets = [
-            ["alpharecall_rl_ip_" . hash_hmac("sha256", "chat_stream|" . (string) $ip, $salt), 60],
+            // A proxy's own address is every visitor's: a site-wide ceiling there (S077).
+            ["alpharecall_rl_ip_" . hash_hmac("sha256", "chat_stream|" . (string) $ip, $salt), AlphaRecall_Rest::address_limit($address, 60)],
             ["alpharecall_rl_sig_" . hash_hmac("sha256", "chat_stream|" . (string) $signature, $salt), 120],
         ];
         $device_id = sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_X_ALPHARECALL_DEVICE_ID"] ?? "")));

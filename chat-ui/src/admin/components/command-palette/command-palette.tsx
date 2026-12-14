@@ -427,7 +427,7 @@ export function CommandPalette() {
       { id: "act-widget", group: "actions", icon: Palette, label: t("nav.palette.a.editWidget"), keywords: "widget colori aspetto personalizza", target: { kind: "nav", to: "widget/widget" }, leaf: "widget/widget" },
       { id: "act-theme", group: "actions", icon: theme === "dark" ? Sun : Moon, label: theme === "dark" ? t("nav.palette.a.themeLight") : t("nav.palette.a.themeDark"), keywords: "tema scuro chiaro dark light theme", target: { kind: "action", action: "theme" } },
       { id: "act-lang", group: "actions", icon: Languages, label: t("nav.palette.a.language"), keywords: "lingua language english italiano", target: { kind: "action", action: "lang" } },
-      { id: "act-support", group: "actions", icon: LifeBuoy, label: t("nav.palette.a.support"), keywords: "supporto aiuto help assistenza alpharecall", target: { kind: "action", action: "support" } },
+      { id: "act-support", group: "actions", icon: LifeBuoy, label: t("nav.palette.a.support"), keywords: "supporto aiuto help assistenza alpharecall", target: { kind: "action", action: "support" }, adminOnly: true },
       { id: "act-tour", group: "actions", icon: RotateCcw, label: t("nav.palette.a.tour"), keywords: "primi passi guida inizio aiuto tutorial", target: { kind: "action", action: "tour" }, adminOnly: true },
       ...(siteUrl ? [{ id: "act-site", group: "actions" as const, icon: ExternalLink, label: t("nav.palette.a.visitSite"), keywords: "sito apri visita website", target: { kind: "action" as const, action: "site" } }] : []),
     ];

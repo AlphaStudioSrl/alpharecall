@@ -11,6 +11,8 @@ export interface ZapierConnection {
   api_token?: string | null;
   subscriptions_count: number;
   active_subscriptions_count: number;
+  /** Until when the token replaced last still works (24 hours after a new one); null once it does not. */
+  previous_token_expires_at?: string | null;
   last_success_at?: string | null;
   last_error_at?: string | null;
   last_error?: string | null;
@@ -140,4 +142,15 @@ export function appLink(url: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Until when the replaced token still works, or null: none, already expired, or not a time.
+ * The API's times are UTC without a zone.
+ */
+export function previousTokenUntil(connection: ZapierConnection | null | undefined, now: number = Date.now()): Date | null {
+  const raw = connection?.previous_token_expires_at;
+  if (!raw) return null;
+  const at = new Date(/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(raw) ? raw : `${raw}Z`);
+  return Number.isFinite(at.getTime()) && at.getTime() > now ? at : null;
 }

@@ -7,13 +7,14 @@ import { interpolate } from "@/admin/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ExternalLink, Loader2 } from "@/components/icons";
 import { Row, Status, Tag, type Tone } from "@/admin/components/shared/kit";
 import { reason } from "./integration-row-shared";
 import { copyText } from "./privacy-policy-text";
 import {
-  appLink, canResend, deliveryKind, deliveryProblem, rowKind, triggerKey, zapsByTrigger,
+  appLink, canResend, deliveryKind, deliveryProblem, previousTokenUntil, rowKind, triggerKey, zapsByTrigger,
   type DeliveryKind, type ZapDelivery, type ZapierConnection, type ZapierState, type ZapierZap,
 } from "./zapier-model";
 import "./impostazioni.css";
@@ -203,9 +204,12 @@ function Connected({
   const [deliveries, setDeliveries] = useState<ZapDelivery[] | null>(null);
   const [deliveriesFailed, setDeliveriesFailed] = useState(false);
   const [asking, setAsking] = useState<"rotate" | "disconnect" | null>(null);
-  const [busy, setBusy] = useState<"rotate" | "pause" | "disconnect" | null>(null);
+  const [busy, setBusy] = useState<"rotate" | "revoke" | "pause" | "disconnect" | null>(null);
+  // "Disattiva subito il codice attuale": the replaced token stops now, not in 24 hours (a leaked one).
+  const [revokeNow, setRevokeNow] = useState(false);
   const [resending, setResending] = useState<number | null>(null);
   const paused = connection.status !== "enabled";
+  const previousUntil = previousTokenUntil(connection);
 
   const readLists = useCallback(() => {
     apiFetch<{ items: ZapierZap[] }>("/integrations/zapier/zaps", { cache: "reload" })
@@ -236,10 +240,26 @@ function Connected({
   async function rotate() {
     setBusy("rotate");
     try {
-      onToken(await apiFetch<ZapierConnection>("/integrations/zapier/token", { method: "POST" }));
+      onToken(await apiFetch<ZapierConnection>(
+        "/integrations/zapier/token",
+        revokeNow ? { method: "POST", body: JSON.stringify({ revoke_previous: true }) } : { method: "POST" },
+      ));
       setAsking(null);
+      setRevokeNow(false);
     } catch (error) {
       toast.error(reason(error, t("zapier.generateFailed")));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function revokePrevious() {
+    setBusy("revoke");
+    try {
+      onChange(await apiFetch<ZapierConnection>("/integrations/zapier/token/previous", { method: "DELETE" }));
+      toast.success(t("zapier.previousRevoked"));
+    } catch (error) {
+      toast.error(reason(error, t("zapier.previousRevokeFailed")));
     } finally {
       setBusy(null);
     }
@@ -308,8 +328,17 @@ function Connected({
         ) : asking === "rotate" ? (
           <div className="grid gap-3">
             <p id={`${id}-token`} className="text-sm">{t("zapier.rotateConfirm")}</p>
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id={`${id}-revoke-now`}
+                checked={revokeNow}
+                disabled={busy !== null}
+                onCheckedChange={(value) => setRevokeNow(value === true)}
+              />
+              <Label htmlFor={`${id}-revoke-now`} className="font-normal leading-snug">{t("zapier.rotateRevokeNow")}</Label>
+            </div>
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="ghost" disabled={busy !== null} onClick={() => setAsking(null)}>{t("common.cancel")}</Button>
+              <Button variant="ghost" disabled={busy !== null} onClick={() => { setAsking(null); setRevokeNow(false); }}>{t("common.cancel")}</Button>
               <Button disabled={busy !== null} onClick={() => void rotate()}>
                 {busy === "rotate" && <Loader2 className="size-4 animate-spin" />}
                 {t("zapier.rotateDo")}
@@ -326,6 +355,17 @@ function Connected({
               </Button>
             </div>
           </>
+        )}
+        {previousUntil && asking !== "rotate" && (
+          <div className="flex flex-wrap items-center justify-between gap-2" data-testid="zapier-previous-token">
+            <p className="text-sm text-muted-foreground">
+              {interpolate(t("zapier.previousUntil"), { time: formatDateTime(previousUntil) })}
+            </p>
+            <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void revokePrevious()}>
+              {busy === "revoke" && <Loader2 className="size-4 animate-spin" />}
+              {t("zapier.previousRevoke")}
+            </Button>
+          </div>
         )}
         <AppLink url={appUrl} />
       </section>

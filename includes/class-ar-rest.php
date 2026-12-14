@@ -22,6 +22,22 @@ class AlphaRecall_Rest
     // trusted proxy set, every visitor shares one REMOTE_ADDR.
     private const SESSION_RATE_LIMIT_PER_IP = 120;
     private const SESSION_RENEWALS_PER_SESSION = 30;
+    /**
+     * A proxy's own address (no header got past it, see is_proxy_address()) is
+     * every visitor's: its address bucket is a site-wide ceiling this many times
+     * the per-visitor limit, so one client cannot lock the site out (S077). The
+     * signature and device buckets keep the per-visitor limits.
+     */
+    public const SHARED_ADDRESS_FACTOR = 10;
+    /** Peers that are a proxy of the host's own network: nobody on the internet arrives from them. */
+    private const INTERNAL_RANGES = ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7"];
+    /** Cloudflare's edge (https://www.cloudflare.com/ips/): it writes CF-Connecting-IP itself. */
+    private const CLOUDFLARE_RANGES = [
+        "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
+        "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+        "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+        "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
+    ];
     private const PUBLIC_MAX_BODY_BYTES = 262144;
     private const ANALYTICS_KINDS = ["conversation", "tool_use", "workflow_invocation"];
     private const ANALYTICS_MAX_DEPTH = 4;
@@ -976,25 +992,26 @@ class AlphaRecall_Rest
             "callback" => [$this, "assign_profile"],
         ]);
 
-        // Support chat thread management (admin + support agents)
+        // The help chat with AlphaRecall is the site owner's (plan, billing, site
+        // state, attachments): administrators only, never the Team di supporto (S076).
         register_rest_route("alpharecall/v1", "/support-chat/threads", [
             "methods" => "GET",
-            "permission_callback" => [$this, "require_support"],
+            "permission_callback" => [$this, "require_admin"],
             "callback" => [$this, "list_support_threads"],
         ]);
         register_rest_route("alpharecall/v1", "/support-chat/threads/(?P<id>\\d+)/messages", [
             "methods" => "GET",
-            "permission_callback" => [$this, "require_support"],
+            "permission_callback" => [$this, "require_admin"],
             "callback" => [$this, "list_support_thread_messages"],
         ]);
         register_rest_route("alpharecall/v1", "/support-chat/state", [
             "methods" => "GET",
-            "permission_callback" => [$this, "require_support"],
+            "permission_callback" => [$this, "require_admin"],
             "callback" => [$this, "support_chat_state"],
         ]);
         register_rest_route("alpharecall/v1", "/support-chat/threads/(?P<id>\\d+)/close", [
             "methods" => "POST",
-            "permission_callback" => [$this, "require_support"],
+            "permission_callback" => [$this, "require_admin"],
             "callback" => [$this, "close_support_thread"],
         ]);
 
@@ -1147,13 +1164,15 @@ class AlphaRecall_Rest
         // Order lookups: every call comes from the API's one address, so the allowance
         // is per shopper. The API names the visitor (or the conversation) of the chat
         // request; the value is trusted because the call carries the tenant key. A call
-        // without it shares one allowance. A ceiling for the whole site stays.
+        // without it shares one allowance. A ceiling for the whole site stays, and it
+        // is the site's, not one per calling address: whoever holds the key gets no
+        // fresh 120 a minute from each address or requester they rotate through.
         $requester = (string) ($request->get_header("x-alpharecall-requester") ?? "");
         if (preg_match('/^[vc][0-9]{1,12}$/', $requester) !== 1) {
             $requester = "none";
         }
         return $this->rate_limit_check("alpharecall_woo_order_rl_" . md5($ip . "|" . $requester), self::ORDER_LOOKUPS_PER_SHOPPER, 60)
-            && $this->rate_limit_check("alpharecall_woo_order_site_rl_" . md5($ip), self::ORDER_LOOKUPS_PER_SITE, 60);
+            && $this->rate_limit_check("alpharecall_woo_order_site_rl", self::ORDER_LOOKUPS_PER_SITE, 60);
     }
 
     public function health(WP_REST_Request $request): WP_REST_Response
@@ -1672,10 +1691,10 @@ class AlphaRecall_Rest
         ["POST", "/me/support-profile", "create_my_support_profile", "require_support"],
         ["GET", "/wp-users", "list_wp_users", "require_wp_admin"],
         ["POST", "/support-profiles/(?P<id>\\d+)/assign", "assign_profile", "require_admin"],
-        ["GET", "/support-chat/threads", "list_support_threads", "require_support"],
-        ["GET", "/support-chat/threads/(?P<id>\\d+)/messages", "list_support_thread_messages", "require_support"],
-        ["GET", "/support-chat/state", "support_chat_state", "require_support"],
-        ["POST", "/support-chat/threads/(?P<id>\\d+)/close", "close_support_thread", "require_support"],
+        ["GET", "/support-chat/threads", "list_support_threads", "require_admin"],
+        ["GET", "/support-chat/threads/(?P<id>\\d+)/messages", "list_support_thread_messages", "require_admin"],
+        ["GET", "/support-chat/state", "support_chat_state", "require_admin"],
+        ["POST", "/support-chat/threads/(?P<id>\\d+)/close", "close_support_thread", "require_admin"],
         ["GET", "/contact-submissions", "list_contact_submissions", "require_support"],
         ["PATCH", "/contact-submissions/(?P<id>\\d+)", "update_contact_submission", "require_support"],
         ["DELETE", "/contact-submissions/(?P<id>\\d+)", "delete_contact_submission", "require_admin"],
@@ -1813,7 +1832,10 @@ class AlphaRecall_Rest
             }
             wp_send_json_success($response);
         } catch (Throwable $err) {
-            wp_send_json_error(["error" => $err->getMessage()], 500);
+            // The text of an exception (paths, SQL, option names) stays in the
+            // site's debug log; the Team di supporto has this nonce too (S075).
+            AlphaRecall_Log::error("AlphaRecall admin-ajax route failed: " . get_class($err) . ": " . $err->getMessage());
+            wp_send_json_error(["error" => "Errore interno."], 500);
         }
     }
 
@@ -3172,6 +3194,34 @@ class AlphaRecall_Rest
         $profile_id = absint($request["id"]);
         $body = self::json_body($request);
         $wp_user_id = isset($body["wp_user_id"]) ? absint($body["wp_user_id"]) : 0;
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        if (!$tenant_id) {
+            return new WP_REST_Response(["error" => "Website not configured."], 400);
+        }
+        if (!$profile_id) {
+            return new WP_REST_Response(["error" => "Invalid parameters."], 400);
+        }
+
+        // Everything is checked before any link changes (S073): a refused
+        // request leaves the profile where it was. 0 means unassign, which
+        // only clears links and may clear one to a profile already deleted.
+        if ($wp_user_id > 0) {
+            $target_user = get_userdata($wp_user_id);
+            if (!$target_user || (is_multisite() && !is_user_member_of_blog($wp_user_id))) {
+                return new WP_REST_Response(["error" => "User not found"], 404);
+            }
+            if (!$target_user->has_cap("manage_options") && !$target_user->has_cap("alpharecall_support")) {
+                return new WP_REST_Response(["error" => "User does not have support access"], 403);
+            }
+            // Only a profile of this site is stored: reply_attribution() sends it as the signature.
+            $profile = AlphaRecall_Client::get_instance()->get_support_profile($tenant_id, $profile_id);
+            if (is_wp_error($profile)) {
+                if ($profile->get_error_code() === "support_profile_not_found") {
+                    return new WP_REST_Response(["error" => "Support profile not found."], 404);
+                }
+                return new WP_REST_Response(["error" => $profile->get_error_message()], $this->upstream_status($profile));
+            }
+        }
 
         $lock_key = "alpharecall_lock_assign_{$profile_id}";
         if (!self::acquire_lock($lock_key, 15)) {
@@ -3187,18 +3237,8 @@ class AlphaRecall_Rest
             foreach ($old_users as $old_user) {
                 delete_user_meta($old_user->ID, "alpharecall_support_profile_id");
             }
-
-            // Assign to new user (0 means unassign)
             if ($wp_user_id > 0) {
-                $target_user = get_userdata($wp_user_id);
-                if (!$target_user) {
-                    return new WP_REST_Response(["error" => "User not found"], 404);
-                }
-                if (!$target_user->has_cap("manage_options") && !$target_user->has_cap("alpharecall_support")) {
-                    return new WP_REST_Response(["error" => "User does not have support access"], 403);
-                }
-                // Clear any existing profile assignment for this user
-                delete_user_meta($wp_user_id, "alpharecall_support_profile_id");
+                // One profile per account: this replaces the account's previous one.
                 update_user_meta($wp_user_id, "alpharecall_support_profile_id", $profile_id);
             }
         } finally {
@@ -4968,6 +5008,11 @@ class AlphaRecall_Rest
         return new WP_REST_Response(["tier" => $current ?: "free"]);
     }
 
+    /** The consent purposes the API records (keep equal to app/consent.py CONSENT_PURPOSES). */
+    private const CONSENT_PURPOSES = [
+        "chat_processing", "contact_data", "recruiting", "property_inquiry", "marketing", "notifications", "advertising",
+    ];
+
     public function visitor_register(WP_REST_Request $request): WP_REST_Response
     {
         $options = AlphaRecall_Settings::get_options();
@@ -4988,10 +5033,12 @@ class AlphaRecall_Rest
             "anonymous" => !empty($body["anonymous"]),
         ];
         if (isset($body["consent_purposes"]) && is_array($body["consent_purposes"])) {
+            // Only the purposes the API records (app/consent.py CONSENT_PURPOSES): each one is a
+            // consent row, and this route is public (security review S014).
             $data["consent_purposes"] = [];
             foreach ($body["consent_purposes"] as $purpose => $granted) {
                 $key = sanitize_key((string) $purpose);
-                if ($key !== "") {
+                if (in_array($key, self::CONSENT_PURPOSES, true)) {
                     $data["consent_purposes"][$key] = (bool) $granted;
                 }
             }
@@ -5816,6 +5863,12 @@ class AlphaRecall_Rest
      * @param string|null $session a session this site issued, renewed: counted on its
      *                             own bucket, never on the address or the device.
      */
+    /** The public routes' limit (address, signature, device) for a route registered elsewhere: the attachment bridge. */
+    public function public_rate_limit_allows(WP_REST_Request $request, string $scope, ?int $per_ip = null): bool
+    {
+        return $this->enforce_public_rate_limit($request, $scope, $per_ip);
+    }
+
     private function enforce_public_rate_limit(WP_REST_Request $request, string $scope, ?int $per_ip = null, ?string $session = null): bool
     {
         $per_ip = $per_ip ?? self::CHAT_RATE_LIMIT_PER_IP;
@@ -5826,8 +5879,9 @@ class AlphaRecall_Rest
                 ["alpharecall_rl_sess_" . hash_hmac("sha256", $scope . "|" . $session, $salt), self::SESSION_RENEWALS_PER_SESSION],
             ];
         } else {
+            $address = $this->get_client_ip();
             $buckets = [
-                ["alpharecall_rl_ip_" . hash_hmac("sha256", $scope . "|" . self::rate_limit_address($this->get_client_ip()), $salt), $per_ip],
+                ["alpharecall_rl_ip_" . hash_hmac("sha256", $scope . "|" . self::rate_limit_address($address), $salt), self::address_limit($address, $per_ip)],
             ];
         }
         // A request without a signature (the session routes) has no signature
@@ -5856,6 +5910,12 @@ class AlphaRecall_Rest
             }
         }
         return true;
+    }
+
+    /** The address bucket's limit: a proxy's own address is shared by every visitor (SHARED_ADDRESS_FACTOR). */
+    public static function address_limit(string $address, int $per_visitor): int
+    {
+        return self::is_proxy_address($address) ? $per_visitor * self::SHARED_ADDRESS_FACTOR : $per_visitor;
     }
 
     /**
@@ -6149,13 +6209,20 @@ class AlphaRecall_Rest
     }
 
     /**
-     * The visitor's address: REMOTE_ADDR, unless that is a proxy the site
-     * trusts (the alpharecall_trusted_proxies filter, empty by default). Then
-     * X-Forwarded-For is read from the right, past the trusted proxies, and
-     * the first other address is the client's: each proxy appends the address
-     * it saw, while the leftmost entries are whatever the visitor sent. ""
-     * when REMOTE_ADDR is not an address. Shared by the REST routes, the chat
-     * stream (AlphaRecall_Chat) and the Terms acceptance (AlphaRecall_Connect).
+     * The visitor's address: REMOTE_ADDR, unless that is a proxy. Then
+     * X-Forwarded-For is read from the right, past the proxies, and the first
+     * other address is the client's: each proxy appends the address it saw,
+     * while the leftmost entries are whatever the visitor sent. A hop on
+     * Cloudflare's edge answers with CF-Connecting-IP, which Cloudflare writes
+     * itself. "" when REMOTE_ADDR is not an address. Shared by the REST routes,
+     * the chat stream (AlphaRecall_Chat) and the Terms acceptance
+     * (AlphaRecall_Connect).
+     *
+     * A proxy is an address or range of the alpharecall_trusted_proxies filter
+     * and, unless alpharecall_detect_proxies is false (S077: behind a CDN or a
+     * load balancer every visitor had the proxy's address and shared one rate
+     * limit), a private or loopback address (a proxy of the host's own
+     * network) or Cloudflare's edge.
      */
     public static function forwarded_client_ip(): string
     {
@@ -6163,23 +6230,98 @@ class AlphaRecall_Rest
         if (!filter_var($remote, FILTER_VALIDATE_IP)) {
             return "";
         }
-        $trusted = apply_filters("alpharecall_trusted_proxies", []);
-        $trusted = is_array($trusted) ? array_map("strval", $trusted) : [];
-        if (!in_array($remote, $trusted, true)) {
+        $trusted = self::trusted_proxies();
+        $detect = self::detect_proxies();
+        if (!self::is_proxy_hop($remote, $trusted, $detect)) {
             return $remote;
         }
+        // The peer is a proxy: then what each proxy recorded, right to left.
         $forwarded = sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_X_FORWARDED_FOR"] ?? "")));
-        foreach (array_reverse(explode(",", $forwarded)) as $hop) {
+        $hops = array_merge([$remote], array_reverse(explode(",", $forwarded)));
+        foreach ($hops as $i => $hop) {
             $hop = trim($hop);
-            if (!filter_var($hop, FILTER_VALIDATE_IP)) {
-                // A chain a trusted proxy did not write cleanly: keep the proxy's own address.
+            if ($i > 0 && !filter_var($hop, FILTER_VALIDATE_IP)) {
+                // A chain a proxy did not write cleanly (or none): keep the peer's own address.
                 return $remote;
             }
-            if (!in_array($hop, $trusted, true)) {
+            if ($detect && self::ip_in_ranges($hop, self::CLOUDFLARE_RANGES)) {
+                // The request really passed Cloudflare's edge here, so this header is Cloudflare's.
+                $connecting = trim(sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_CF_CONNECTING_IP"] ?? ""))));
+                if (filter_var($connecting, FILTER_VALIDATE_IP)) {
+                    return $connecting;
+                }
+                continue;
+            }
+            if (!self::is_proxy_hop($hop, $trusted, $detect)) {
                 return $hop;
             }
         }
         return $remote;
+    }
+
+    /**
+     * Whether an address is a proxy's: one the site trusts or, with detection
+     * on, a private or loopback address or Cloudflare's edge. A client address
+     * that is one means no header got past the proxy, and the address is every
+     * visitor's (SHARED_ADDRESS_FACTOR).
+     */
+    public static function is_proxy_address(string $ip): bool
+    {
+        return filter_var($ip, FILTER_VALIDATE_IP) !== false
+            && self::is_proxy_hop($ip, self::trusted_proxies(), self::detect_proxies());
+    }
+
+    private static function is_proxy_hop(string $ip, array $trusted, bool $detect): bool
+    {
+        return self::ip_in_ranges($ip, $trusted)
+            || ($detect && (self::ip_in_ranges($ip, self::INTERNAL_RANGES) || self::ip_in_ranges($ip, self::CLOUDFLARE_RANGES)));
+    }
+
+    /** The alpharecall_trusted_proxies filter: addresses or CIDR ranges ("10.0.0.2", "192.0.2.0/24", "2001:db8::/32"). */
+    private static function trusted_proxies(): array
+    {
+        $trusted = apply_filters("alpharecall_trusted_proxies", []);
+        return is_array($trusted) ? array_values(array_filter(array_map(static fn($v): string => trim((string) $v), $trusted))) : [];
+    }
+
+    /** alpharecall_detect_proxies (default true): private, loopback and Cloudflare peers count as proxies. */
+    private static function detect_proxies(): bool
+    {
+        return (bool) apply_filters("alpharecall_detect_proxies", true);
+    }
+
+    /** Whether $ip is one of $ranges (addresses or CIDR ranges, IPv4 or IPv6). */
+    public static function ip_in_ranges(string $ip, array $ranges): bool
+    {
+        $packed = @inet_pton($ip);
+        if ($packed === false) {
+            return false;
+        }
+        foreach ($ranges as $range) {
+            [$base, $bits] = array_pad(explode("/", (string) $range, 2), 2, null);
+            $net = @inet_pton(trim((string) $base));
+            if ($net === false || strlen($net) !== strlen($packed)) {
+                continue;
+            }
+            $max = strlen($net) * 8;
+            $bits = $bits === null ? $max : (ctype_digit(trim($bits)) ? (int) trim($bits) : -1);
+            if ($bits < 0 || $bits > $max) {
+                continue;
+            }
+            $bytes = intdiv($bits, 8);
+            if (substr($packed, 0, $bytes) !== substr($net, 0, $bytes)) {
+                continue;
+            }
+            $rest = $bits % 8;
+            if ($rest === 0) {
+                return true;
+            }
+            $mask = (0xFF << (8 - $rest)) & 0xFF;
+            if ((ord($packed[$bytes]) & $mask) === (ord($net[$bytes]) & $mask)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function sanitize_business_profile(array $profile): array
@@ -6679,12 +6821,18 @@ class AlphaRecall_Rest
             if (!array_key_exists($key, $input)) {
                 continue;
             }
-            $bad = self::split_email_list((string) ($input[$key] ?? ""))["invalid"];
+            $parsed = self::split_email_list((string) ($input[$key] ?? ""));
+            $bad = $parsed["invalid"];
             if ($bad) {
                 $list = implode(", ", array_slice($bad, 0, 5));
                 $errors[$key] = $it
                     ? "Questi indirizzi non sono email valide: {$list}."
                     : "These are not valid email addresses: {$list}.";
+            } elseif ($key === "weekly_report_recipients" && count($parsed["emails"]) > 5) {
+                // Each address confirms before it gets the report (API app/report_recipients.py, S059).
+                $errors[$key] = $it
+                    ? "Puoi indicare al massimo 5 indirizzi per il report settimanale."
+                    : "You can enter at most 5 addresses for the weekly report.";
             }
         }
         return $errors;
@@ -7187,9 +7335,8 @@ class AlphaRecall_Rest
         if (!headers_sent()) {
             header("Content-Type: text/event-stream; charset=utf-8");
         }
-        // Verify admin or support capability (require_support() also marks a
-        // Team di supporto member's call for the API's plan check).
-        if (!$this->require_support()) {
+        // Administrators only: the help chat is the site owner's (S076).
+        if (!$this->require_admin()) {
             status_header(403);
             echo "data: " . wp_json_encode(["error" => "Unauthorized."]) . "\n\n";
             exit;

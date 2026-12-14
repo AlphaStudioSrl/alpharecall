@@ -64,10 +64,15 @@ function splitEmails(value: string): string[] {
   return value.split(",").map((s) => s.trim()).filter(Boolean);
 }
 
+/** The weekly report goes to at most this many addresses, each confirmed first (API: app/report_recipients.py). */
+export const WEEKLY_MAX_RECIPIENTS = 5;
+
 /** The reason a recipients field cannot be saved, naming the entries that are not emails. */
-function recipientsError(t: (key: string) => string, value: string): string | null {
-  const { invalid } = parseEmailList(value);
-  return invalid.length ? interpolate(t("validation.emailList"), { list: invalid.join(", ") }) : null;
+function recipientsError(t: (key: string) => string, value: string, max?: number): string | null {
+  const { emails, invalid } = parseEmailList(value);
+  if (invalid.length) return interpolate(t("validation.emailList"), { list: invalid.join(", ") });
+  if (max && emails.length > max) return interpolate(t("validation.emailListMax"), { max: String(max) });
+  return null;
 }
 
 function MoneySettingInput({
@@ -132,7 +137,7 @@ export function NotificationsSection() {
   const [recipientsFailed, setRecipientsFailed] = useState<string | null>(null);
   const recipientsInvalid = recipientsError(t, recipientsDraft);
   const [weeklyChecked, setWeeklyChecked] = useState(false);
-  const weeklyInvalid = recipientsError(t, weeklyRecipients);
+  const weeklyInvalid = recipientsError(t, weeklyRecipients, WEEKLY_MAX_RECIPIENTS);
   const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
@@ -165,8 +170,17 @@ export function NotificationsSection() {
         body: JSON.stringify({ weekly_report_recipients: weeklyRecipients }),
       });
       updateSettings({ tenant_settings: saved });
-      await apiFetch("/weekly-report/test", { method: "POST" });
-      toast.success(t("settings.weeklyReportTestSent"));
+      const result = await apiFetch<{ status?: string; awaiting_confirmation?: string[] }>("/weekly-report/test", { method: "POST" });
+      // Only confirmed addresses get it; the others got an e-mail to confirm first.
+      const waiting = Array.isArray(result?.awaiting_confirmation) ? result.awaiting_confirmation : [];
+      if (result?.status === "waiting") {
+        toast.info(waiting.length
+          ? interpolate(t("settings.weeklyReportNoneConfirmed"), { list: waiting.join(", ") })
+          : t("settings.weeklyReportNoRecipient"));
+      } else {
+        toast.success(t("settings.weeklyReportTestSent"));
+        if (waiting.length) toast.info(interpolate(t("settings.weeklyReportAwaiting"), { list: waiting.join(", ") }));
+      }
     } catch (error) {
       toast.error(saveErrorText(error, t("settings.weeklyReportTestFailed")));
     } finally {

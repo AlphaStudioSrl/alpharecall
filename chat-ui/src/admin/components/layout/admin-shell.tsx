@@ -45,7 +45,7 @@ class SupportChunkBoundary extends Component<{ onFail: () => void; children: Rea
  */
 function Frame({ children }: { children: React.ReactNode }) {
   useAppViewport();
-  const { t } = useApp();
+  const { t, isAdmin } = useApp();
   const { leaf, route, visit, clearParams } = useNav();
   const frame = useFrame();
   const mainRef = useRef<HTMLDivElement>(null);
@@ -73,6 +73,8 @@ function Frame({ children }: { children: React.ReactNode }) {
   }, [support]);
 
   useEffect(() => {
+    // The help chat is the site owner's: the Team di supporto never opens it (S076).
+    if (!isAdmin) return;
     const open = (event: Event) => {
       const id = Number((event as CustomEvent<{ threadId?: number | null }>).detail?.threadId);
       setSupportThread(Number.isSafeInteger(id) && id > 0 ? id : null);
@@ -87,7 +89,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       setSupport("open");
     }
     return () => window.removeEventListener(OPEN_SUPPORT_EVENT, open);
-  }, [clearParams]);
+  }, [clearParams, isAdmin]);
 
   const layout = { ...leaf.frame, ...(frame?.override ?? {}) };
   const showDefaultHead = !layout.panels && (frame?.ownHeads ?? 0) === 0;

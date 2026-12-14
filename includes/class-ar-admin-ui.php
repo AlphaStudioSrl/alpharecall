@@ -434,7 +434,7 @@ class AlphaRecall_Admin_UI
             $role_perm_map = [
                 "owner"  => ["dashboard.read","conversations.read","conversations.manage","visitors.read","visitors.manage","gdpr.manage","content.manage","helpdesk.manage","tools.read","tools.manage","support_chat.handle","settings.manage","team.manage","billing.manage"],
                 "admin"  => ["dashboard.read","conversations.read","conversations.manage","visitors.read","visitors.manage","gdpr.manage","content.manage","helpdesk.manage","tools.read","tools.manage","support_chat.handle","settings.manage"],
-                "agent"  => ["dashboard.read","conversations.read","conversations.manage","visitors.read","visitors.manage","tools.read","tools.manage","support_chat.handle"],
+                "agent"  => ["dashboard.read","conversations.read","conversations.manage","visitors.read","visitors.manage","tools.read","tools.manage"],
                 "viewer" => ["dashboard.read","conversations.read","visitors.read","tools.read"],
             ];
             $actor_permissions = $role_perm_map[$actor_role] ?? [];

@@ -1,13 +1,13 @@
 import { touchWidgetIdentity } from "@/lib/storage-expiry";
+import { deviceIdStorageKey } from "@/lib/site-scope";
 
-const STORAGE_KEY = "alpharecall_device_id";
 const DEVICE_ID_RE = /^[a-f0-9]{32}$/;
 
 let memoryDeviceId: string | null = null;
 
 function readStoredDeviceId(): string | null {
   try {
-    const value = window.localStorage.getItem(STORAGE_KEY);
+    const value = window.localStorage.getItem(deviceIdStorageKey());
     return value && DEVICE_ID_RE.test(value) ? value : null;
   } catch {
     return null;
@@ -16,7 +16,7 @@ function readStoredDeviceId(): string | null {
 
 function storeDeviceId(value: string): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, value);
+    window.localStorage.setItem(deviceIdStorageKey(), value);
     touchWidgetIdentity();
   } catch {
     // The in-memory copy remains available for this page lifetime.
