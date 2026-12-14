@@ -1,4 +1,10 @@
-AlphaRecall changelog: versions before 0.8.8. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.9. The current version is in readme.txt.
+
+= 0.8.8 =
+* Requests: each card has Elimina in its menu, so a single spam request can be removed without clearing the board.
+* The assistant's face always fits its name: a built-in portrait of the other gender is swapped for a fitting one, and the avatar picker offers only fitting faces.
+* Answers end with the answer: contact details are offered only when something is left open, and not repeated once given.
+* A harmless question about a product ("Which probiotic should I choose for ...") is no longer refused as a safety risk.
 
 = 0.8.7 =
 * Shop: "put it in my cart" for a product with options (colours, sizes) now gives the cart button right away; a visitor writing in another language finds the products of an Italian catalogue.

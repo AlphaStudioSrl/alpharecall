@@ -544,11 +544,8 @@
 @media (prefers-reduced-motion: no-preference) {
   :is(.ar-chat-shell, .lp-root) .ar-working { animation: ar-working-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
   :is(.ar-chat-shell, .lp-root) .ar-working-icon { animation: ar-working-nod 1.2s ease-in-out infinite; }
-  /* Thinking, no tool running: a plain loader that turns (owner 2026-12-14). */
-  :is(.ar-chat-shell, .lp-root) .ar-working[data-kind="thinking"] .ar-working-icon { animation: ar-working-spin 0.9s linear infinite; }
 }
 @keyframes ar-working-in { from { opacity: 0; transform: translateY(4px); } }
-@keyframes ar-working-spin { to { transform: rotate(360deg); } }
 @keyframes ar-working-nod { 0%, 100% { transform: none; } 30% { transform: translateY(-2px) rotate(-8deg); } 60% { transform: translateY(0) rotate(6deg); } }
 
 /* After an action with no card: what was done, with a check that draws itself ("Riga con spunta"). */
