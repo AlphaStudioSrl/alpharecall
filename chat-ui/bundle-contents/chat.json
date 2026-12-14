@@ -124,6 +124,7 @@
         "src/lib/operator-name.ts",
         "src/lib/page-scroll-lock.ts",
         "src/lib/phone-frame.ts",
+        "src/lib/portrait-gender.ts",
         "src/lib/pow-fetch.ts",
         "src/lib/product-format.ts",
         "src/lib/proof-of-work.ts",

@@ -2089,7 +2089,7 @@
     "avatarUrl": "Image URL",
     "invalidAvatarUrl": "Enter the full address, starting with https:// or http://.",
     "avatarPool": "Available avatars",
-    "avatarPoolHelp": "Pick one of the 16 portraits. You can always upload your own logo instead.",
+    "avatarPoolHelp": "Pick a portrait: you see the ones that fit the assistant’s name. You can always upload your own logo instead.",
     "restoreAssignedAvatar": "Back to assigned avatar",
     "launcherImageMode": "Chat button image",
     "launcherImageLogo": "Same as chat avatar",

@@ -9,6 +9,7 @@ import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { isImageFile, uploadImageFile } from "@/admin/lib/wp-media";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AvatarPicker } from "./avatar-picker";
+import { portraitForName } from "@/lib/portrait-gender";
 
 const HTTP_URL = /^https?:\/\//i;
 
@@ -27,6 +28,7 @@ export function ImageField({
   description,
   clearLabel,
   tone,
+  portraitName,
   onChange,
 }: {
   id: string;
@@ -43,6 +45,8 @@ export function ImageField({
   clearLabel?: string;
   /** "dark" shows the thumbnail on a dark tile, as the image will appear. */
   tone?: "dark";
+  /** The assistant's name: a built-in portrait is shown and offered only in the faces that fit it (portrait-gender.ts). */
+  portraitName?: string;
   onChange: (url: string) => void;
 }) {
   const { t } = useApp();
@@ -99,7 +103,7 @@ export function ImageField({
     }
   }
 
-  const image = value || fallbackUrl;
+  const image = portraitForName(value || fallbackUrl, portraitName);
   const showThumb = HTTP_URL.test(image);
   // A settings row (kit .ark-row): label and help on the left, the image and
   // its one action on the right.
@@ -133,7 +137,7 @@ export function ImageField({
               <Button type="button" variant="secondary" disabled={busy} className="h-auto min-h-14 justify-start gap-3 px-4 py-3 text-left whitespace-normal" onClick={() => { setError(""); setView("url"); }}><Link className="size-5 shrink-0" />{t("widget.enterAvatarUrl")}</Button>
               {clearLabel && value && <Button type="button" variant="ghost" disabled={busy} className="h-auto min-h-11 justify-start gap-3 px-4 py-2 text-left whitespace-normal" onClick={() => choose("")}><Undo2 className="size-5 shrink-0" />{clearLabel}</Button>}
             </div>}
-            {view === "presets" && <AvatarPicker value={value} fallbackUrl={fallbackUrl} restoreLabel={clearLabel} onChange={choose} />}
+            {view === "presets" && <AvatarPicker value={value} fallbackUrl={fallbackUrl} name={portraitName} restoreLabel={clearLabel} onChange={choose} />}
             {view === "url" && <form className="space-y-4" onSubmit={(event) => {
               event.preventDefault();
               try {

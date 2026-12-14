@@ -30,7 +30,7 @@ import { ageLabel, COLUMNS, targetStatus, type Column, type ColumnTotals, type R
 
 type T = (key: string) => string;
 
-export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onShowLeads, totals, leadsTotal, leadsOnly = false }: {
+export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onDelete, onShowLeads, totals, leadsTotal, leadsOnly = false }: {
   items: RequestItem[];
   t: T;
   /** Column sizes over the whole collections; null falls back to the cards loaded. */
@@ -43,6 +43,8 @@ export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onShowLeads,
   busy: Set<string>;
   onOpen: (item: RequestItem) => void;
   onSetStatus: (item: RequestItem, status: string) => void;
+  /** Administrators: "Elimina" in each card's menu (owner 2026-12-14: one spam request, not only all). */
+  onDelete?: (item: RequestItem) => void;
   /** "Vedi tutti" on the leads strip: the page filters to leads (LeadGrid). */
   onShowLeads: () => void;
 }) {
@@ -71,7 +73,7 @@ export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onShowLeads,
   }, [items]);
   const leads = byColumn.leads;
   if (leadsOnly) {
-    return <LeadGrid leads={leads} total={leadsTotal ?? leads.length} t={t} onOpen={onOpen} />;
+    return <LeadGrid leads={leads} total={leadsTotal ?? leads.length} t={t} onOpen={onOpen} onDelete={onDelete} />;
   }
 
   return (
@@ -90,6 +92,7 @@ export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onShowLeads,
             dragging={active}
             onOpen={onOpen}
             onSetStatus={onSetStatus}
+            onDelete={onDelete}
           />
         ))}
       </div>
@@ -102,6 +105,9 @@ export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onShowLeads,
 }
 
 const STRIP_PEOPLE = 12;
+
+/** A lead card has no moves: its menu holds only Elimina. */
+const noMove = () => {};
 
 /**
  * Which ends of a horizontal scroller still hide chips, for the fade that
@@ -167,11 +173,12 @@ function LeadStrip({ leads, total, t, onOpen, onShowAll }: {
 }
 
 /** The Lead filter on the board: every loaded lead as a card. */
-function LeadGrid({ leads, total, t, onOpen }: {
+function LeadGrid({ leads, total, t, onOpen, onDelete }: {
   leads: RequestItem[];
   total: number;
   t: T;
   onOpen: (item: RequestItem) => void;
+  onDelete?: (item: RequestItem) => void;
 }) {
   const id = "a3-leads-grid-title";
   return (
@@ -181,7 +188,7 @@ function LeadGrid({ leads, total, t, onOpen }: {
         <span>{total}</span>
       </header>
       <div className="a3-lead-grid-list">
-        {leads.map((lead) => <CardFace key={lead.key} item={lead} t={t} onOpen={onOpen} />)}
+        {leads.map((lead) => <CardFace key={lead.key} item={lead} t={t} onOpen={onOpen} onDelete={onDelete} />)}
       </div>
     </section>
   );
@@ -192,7 +199,7 @@ function LeadGrid({ leads, total, t, onOpen }: {
  * each pointer move of a drag; the card faces are memoised, so a move costs
  * the hooks and a wrapper, not the whole card.
  */
-const BoardColumn = memo(function BoardColumn({ column, items, total, t, busy, dragging, onOpen, onSetStatus }: {
+const BoardColumn = memo(function BoardColumn({ column, items, total, t, busy, dragging, onOpen, onSetStatus, onDelete }: {
   column: Column;
   items: RequestItem[];
   /** The column's size over the whole collections, when known. */
@@ -202,6 +209,7 @@ const BoardColumn = memo(function BoardColumn({ column, items, total, t, busy, d
   dragging: RequestItem | null;
   onOpen: (item: RequestItem) => void;
   onSetStatus: (item: RequestItem, status: string) => void;
+  onDelete?: (item: RequestItem) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: column });
   const accepts = !!dragging && dragging.column !== column && targetStatus(dragging, column) !== null;
@@ -219,7 +227,7 @@ const BoardColumn = memo(function BoardColumn({ column, items, total, t, busy, d
       </header>
       <div className="a3-col-list">
         {items.map((item) => (
-          <BoardCard key={item.key} item={item} t={t} busy={busy.has(item.key)} onOpen={onOpen} onSetStatus={onSetStatus} />
+          <BoardCard key={item.key} item={item} t={t} busy={busy.has(item.key)} onOpen={onOpen} onSetStatus={onSetStatus} onDelete={onDelete} />
         ))}
         {items.length === 0 && <p className="a3-col-empty">{t("conversions.board.emptyColumn")}</p>}
       </div>
@@ -227,30 +235,32 @@ const BoardColumn = memo(function BoardColumn({ column, items, total, t, busy, d
   );
 });
 
-const BoardCard = memo(function BoardCard({ item, t, busy, onOpen, onSetStatus }: {
+const BoardCard = memo(function BoardCard({ item, t, busy, onOpen, onSetStatus, onDelete }: {
   item: RequestItem;
   t: T;
   busy: boolean;
   onOpen: (item: RequestItem) => void;
   onSetStatus: (item: RequestItem, status: string) => void;
+  onDelete?: (item: RequestItem) => void;
 }) {
   const movable = item.kind !== "lead";
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: item.key, disabled: !movable || busy });
   return (
     <div ref={setNodeRef} {...listeners} className={cn("a3-card-slot", isDragging && "a3-card-ghost")}>
-      <CardFace item={item} t={t} busy={busy} onOpen={onOpen} onSetStatus={onSetStatus} />
+      <CardFace item={item} t={t} busy={busy} onOpen={onOpen} onSetStatus={onSetStatus} onDelete={onDelete} />
     </div>
   );
 });
 
-/** The card itself; with `onSetStatus` it carries the status menu. */
-const CardFace = memo(function CardFace({ item, t, busy, overlay, onOpen, onSetStatus }: {
+/** The card itself; with `onSetStatus` or `onDelete` it carries the menu (moves, then Elimina). */
+const CardFace = memo(function CardFace({ item, t, busy, overlay, onOpen, onSetStatus, onDelete }: {
   item: RequestItem;
   t: T;
   busy?: boolean;
   overlay?: boolean;
   onOpen?: (item: RequestItem) => void;
   onSetStatus?: (item: RequestItem, status: string) => void;
+  onDelete?: (item: RequestItem) => void;
 }) {
   // Requests that wait on a person lead with the chat (mockup: Escalation > Apri chat).
   const chatFirst = item.kind === "escalation" && item.column !== "done" && item.conversationId;
@@ -260,12 +270,14 @@ const CardFace = memo(function CardFace({ item, t, busy, overlay, onOpen, onSetS
         <KindTag kind={item.kind} t={t} />
         <span className="a3-sp" />
         <time className="a3-card-age" dateTime={item.createdAt}>{ageLabel(item.createdAt, t)}</time>
-        {onSetStatus && (
+        {(onSetStatus || onDelete) && !overlay && (
           <StatusMenu
             item={item}
             t={t}
-            onSet={onSetStatus}
-            trigger={<IconButton icon={MoreHorizontal} size="sm" className="a3-card-menu" label={`${t("conversions.board.changeStatus")}: ${item.name}`} />}
+            onSet={onSetStatus ?? noMove}
+            onDelete={onDelete}
+            trigger={<IconButton icon={MoreHorizontal} size="sm" className="a3-card-menu"
+              label={`${t(onDelete ? "common.actions" : "conversions.board.changeStatus")}: ${item.name}`} />}
           />
         )}
       </div>

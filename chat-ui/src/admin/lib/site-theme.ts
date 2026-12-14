@@ -3,7 +3,7 @@
  * widget's "Automatico" theme resolves to there (card 1rvmurp2m29a).
  *
  * The editor frames the site's home page at the stage's real size (desktop or
- * phone), as /tryalpharecall/ frames a visitor's site. wp-admin shares the
+ * phone), as /demo/ frames a visitor's site. wp-admin shares the
  * site's origin, so the frame can be read: the admin bar a signed-in owner
  * gets on it is hidden, and its theme is read with the widget's own detection.
  * The real widget on that page stays off (launcher: SITE_PREVIEW_ATTR).

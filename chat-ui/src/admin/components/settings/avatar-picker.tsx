@@ -2,14 +2,15 @@ import { Button } from "@/components/ui/button";
 import { useApp } from "@/admin/app-context";
 import { getConfig } from "@/admin/lib/config";
 import { cn } from "@/lib/utils";
+import { portraitForName, portraitsForName } from "@/lib/portrait-gender";
 
-const PORTRAIT_COUNT = 16;
-
-export function AvatarPicker({ value, fallbackUrl, restoreLabel, onChange }: {
+export function AvatarPicker({ value, fallbackUrl, restoreLabel, name, onChange }: {
   value: string;
   fallbackUrl: string;
   /** The button that clears the choice (onChange("")); defaults to "back to the assigned avatar". */
   restoreLabel?: string;
+  /** The assistant's name: only the faces that fit it are offered (owner 2026-12-14, kanban l2bgf0ltop83). */
+  name?: string;
   onChange: (url: string) => void;
 }) {
   const { t } = useApp();
@@ -19,10 +20,10 @@ export function AvatarPicker({ value, fallbackUrl, restoreLabel, onChange }: {
   return (
     <>
         <div className="grid grid-cols-4 gap-3" role="group" aria-label={t("widget.avatarPool")}>
-          {Array.from({ length: PORTRAIT_COUNT }, (_, i) => {
-            const number = String(i + 1).padStart(2, "0");
+          {portraitsForName(name).map((n) => {
+            const number = String(n).padStart(2, "0");
             const url = `${base}/img/bot-avatars/portrait-${number}.webp`;
-            const selected = (value || fallbackUrl) === url;
+            const selected = portraitForName(value || fallbackUrl, name) === url;
             return (
               <button key={number} type="button" aria-label={`Avatar ${number}`} aria-pressed={selected}
                 onClick={() => onChange(url)}

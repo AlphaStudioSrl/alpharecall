@@ -526,6 +526,7 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
             leadsOnly={filter === "lead"}
             onOpen={openRequest}
             onSetStatus={setStatus}
+            onDelete={isAdmin ? askDelete : undefined}
             onShowLeads={() => setFilter("lead")}
           />
         : (

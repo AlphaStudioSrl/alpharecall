@@ -2089,7 +2089,7 @@
     "avatarUrl": "URL dell'immagine",
     "invalidAvatarUrl": "Inserisci l'indirizzo completo, che inizi con https:// o http://.",
     "avatarPool": "Avatar disponibili",
-    "avatarPoolHelp": "Scegli uno dei 16 ritratti. Se preferisci, puoi sempre caricare il tuo logo.",
+    "avatarPoolHelp": "Scegli un ritratto: vedi quelli adatti al nome dell’assistente. Se preferisci, puoi sempre caricare il tuo logo.",
     "restoreAssignedAvatar": "Torna all'avatar assegnato",
     "launcherImageMode": "Immagine sul pulsante chat",
     "launcherImageLogo": "Stesso avatar della chat",

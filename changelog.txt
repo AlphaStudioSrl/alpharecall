@@ -1,4 +1,9 @@
-AlphaRecall changelog: versions before 0.8.7. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.8. The current version is in readme.txt.
+
+= 0.8.7 =
+* Shop: "put it in my cart" for a product with options (colours, sizes) now gives the cart button right away; a visitor writing in another language finds the products of an Italian catalogue.
+* A WordPress in a folder is found whatever the case of the folder name (/Blog and /blog are the same site).
+* A site whose address cannot be used (a WordPress folder with accented letters, spaces or symbols) is told why during setup instead of "try again".
 
 = 0.8.6 =
 * A WordPress installed in a folder of its domain (example.com/blog/) can now connect: it gets its own account, separate from the main site.

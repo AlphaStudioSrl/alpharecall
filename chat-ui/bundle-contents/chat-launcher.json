@@ -14,6 +14,7 @@
         "src/lib/host-theme.ts",
         "src/lib/invite-gate.ts",
         "src/lib/launcher-style.ts",
+        "src/lib/portrait-gender.ts",
         "src/lib/public-signature.ts",
         "src/lib/shop-nudge.ts",
         "src/lib/storage-expiry.ts",

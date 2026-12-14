@@ -6,9 +6,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tag, type Tone } from "@/admin/components/shared/kit";
@@ -17,7 +19,7 @@ import { statusLabel } from "@/admin/lib/record-fields";
 import { fetchAllRecords } from "@/admin/hooks/use-conversions-data";
 import { errorText } from "@/admin/lib/api";
 import { formatNumber } from "@/admin/lib/format";
-import { RefreshCw } from "@/components/icons";
+import { RefreshCw, Trash2 } from "@/components/icons";
 import { columnFor, kindInfo, statusTone, type Column, type RequestItem, type RequestKind, statusOptions } from "./request-model";
 import { appointmentLabel, appointmentTone } from "./agenda-logic";
 
@@ -79,28 +81,43 @@ export function stageTone(kind: RequestKind, status: string, when?: Date | null)
  * The keyboard (and touch) way to move a card: a menu of the statuses the
  * record can take, each named with the column it lands in.
  */
-export function StatusMenu({ item, t, onSet, trigger, align = "end" }: {
+export function StatusMenu({ item, t, onSet, onDelete, trigger, align = "end" }: {
   item: RequestItem;
   t: T;
   onSet: (item: RequestItem, status: string) => void;
+  /** Administrators: "Elimina" under the moves (the board's cards; it asks before deleting). */
+  onDelete?: (item: RequestItem) => void;
   trigger: ReactNode;
   align?: "start" | "end";
 }) {
   const options = statusOptions(item);
-  if (!options.length) return null;
+  if (!options.length && !onDelete) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="a3-menu min-w-[210px]">
-        <DropdownMenuLabel className="a3-menu-label">{t("conversions.board.moveTo")}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={item.status} onValueChange={(status) => status !== item.status && onSet(item, status)}>
-          {options.map((o) => (
-            <DropdownMenuRadioItem key={o.status} value={o.status} className="a3-menu-item">
-              {/* A booking moves between Agenda's states, not the board's columns. */}
-              <span>{item.kind === "appointment" ? stageLabel(item.kind, o.status, t, item.when) : columnLabel(o.column, t)}</span>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
+        {options.length > 0 && (
+          <>
+            <DropdownMenuLabel className="a3-menu-label">{t("conversions.board.moveTo")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={item.status} onValueChange={(status) => status !== item.status && onSet(item, status)}>
+              {options.map((o) => (
+                <DropdownMenuRadioItem key={o.status} value={o.status} className="a3-menu-item">
+                  {/* A booking moves between Agenda's states, not the board's columns. */}
+                  <span>{item.kind === "appointment" ? stageLabel(item.kind, o.status, t, item.when) : columnLabel(o.column, t)}</span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </>
+        )}
+        {onDelete && (
+          <>
+            {options.length > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuItem className="a3-danger" onSelect={() => onDelete(item)}>
+              <Trash2 aria-hidden="true" />
+              {t("conversions.delete")}
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

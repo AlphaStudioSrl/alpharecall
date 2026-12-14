@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.7
+Stable tag: 0.8.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -392,9 +392,11 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.7 =
-* Shop: "put it in my cart" for a product with options (colours, sizes) now gives the cart button right away; a visitor writing in another language finds the products of an Italian catalogue.
-* A WordPress in a folder is found whatever the case of the folder name (/Blog and /blog are the same site).
-* A site whose address cannot be used (a WordPress folder with accented letters, spaces or symbols) is told why during setup instead of "try again".
+= 0.8.8 =
+* Requests: each card has Elimina in its menu, so a single spam request can be removed without clearing the board.
+* While the assistant thinks before answering, the chat shows a simple turning loader; searching the site keeps the magnifier.
+* The assistant's face always fits its name: a built-in portrait of the other gender is swapped for a fitting one, and the avatar picker offers only fitting faces.
+* Answers end with the answer: contact details are offered only when something is left open, and not repeated once given.
+* A harmless question about a product ("Which probiotic should I choose for ...") is no longer refused as a safety risk.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

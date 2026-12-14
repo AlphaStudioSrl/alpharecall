@@ -388,7 +388,7 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
 
   /* ── Theme ── */
   // The stage shows the tenant's own home page (admin/lib/site-theme), framed
-  // like /tryalpharecall/ frames a visitor's site; a sketch of a page stands in
+  // like /demo/ frames a visitor's site; a sketch of a page stands in
   // while it loads and when the site cannot be framed. "Automatico" follows the
   // site: what the framed page reads as, else what the widget last saw on the
   // site in this browser, else the dashboard's own theme.
@@ -451,7 +451,7 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
   // header avatar, the launcher image is the button (card hgxb1pqqin4t).
   // The avatar of the theme the stage shows, as the widget picks it (card h8dosik1g6ic).
   const launcherImage = launcherImageUrl(props, resolvedTheme);
-  const avatarSrc = avatarImageUrl({ logoUrl, logoUrlDark: props.logoUrlDark, defaultAvatarUrl: props.defaultAvatarUrl }, resolvedTheme);
+  const avatarSrc = avatarImageUrl({ logoUrl, logoUrlDark: props.logoUrlDark, defaultAvatarUrl: props.defaultAvatarUrl, chatbotName: props.chatbotName }, resolvedTheme);
   const avatarUrl = isSafeImageUrl(avatarSrc) ? avatarSrc : null;
   const shape = launcherStyleOf(launcherStyle);
   const launcherText = launcherTexts(shape, { launcherLabel, chatbotName, inputPlaceholder }, strings);

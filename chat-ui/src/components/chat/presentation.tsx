@@ -2,12 +2,12 @@ import * as React from "react";
 import {
   ArrowUp,
   BookOpen,
-  Brain,
   CalendarDays,
   Clock,
   CreditCard,
   FileText,
   Globe,
+  LoaderCircle,
   Mail,
   MapPin,
   MessageCircle,
@@ -57,10 +57,10 @@ export function ChatIdentity({ name, human = false }: { name: string; human?: bo
   );
 }
 
-export type StatusIconKind = "calendar" | "mail" | "send" | "phone" | "search" | "tag" | "person" | "spark" | "brain";
+export type StatusIconKind = "calendar" | "mail" | "send" | "phone" | "search" | "tag" | "person" | "spark" | "thinking";
 
 const STATUS_ICONS: Record<StatusIconKind, LucideIcon> = {
-  calendar: CalendarDays, mail: Mail, send: Send, phone: Phone, search: Search, tag: Tag, person: UserRound, spark: Sparkle, brain: Brain,
+  calendar: CalendarDays, mail: Mail, send: Send, phone: Phone, search: Search, tag: Tag, person: UserRound, spark: Sparkle, thinking: LoaderCircle,
 };
 
 /**
@@ -86,8 +86,8 @@ export const TOOL_STATUS_ICONS: Record<string, StatusIconKind> = {
 /** Which icon stands for the tool that is running: by what it does for the visitor, not by its name. */
 export function statusIconKind(tool: string | null | undefined): StatusIconKind {
   const name = String(tool || "").toLowerCase().replace(/-/g, "_");
-  // No tool: the assistant is thinking.
-  if (!name) return "brain";
+  // No tool: the assistant is thinking, a plain loader (owner 2026-12-14; it was a brain).
+  if (!name) return "thinking";
   const known = Object.prototype.hasOwnProperty.call(TOOL_STATUS_ICONS, name) ? TOOL_STATUS_ICONS[name] : null;
   if (known) return known;
   // A name this build does not know (a newer API, a card type): the nearest family.

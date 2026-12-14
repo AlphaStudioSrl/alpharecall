@@ -528,6 +528,7 @@ export function ChatCustomizer() {
       value={str("logoUrl")}
       fallbackUrl={str("defaultAvatarUrl")}
       avatarPool
+      portraitName={String(tenantSettings.chatbot_name || "")}
       onChange={(url) => update({ logoUrl: url })}
     />
   );
@@ -556,6 +557,7 @@ export function ChatCustomizer() {
         value={str("logoUrlDark")}
         fallbackUrl={str("logoUrl") || str("defaultAvatarUrl")}
         avatarPool
+        portraitName={String(tenantSettings.chatbot_name || "")}
         onChange={(url) => update({ logoUrlDark: url })}
       />
     </Group>
@@ -652,6 +654,7 @@ export function ChatCustomizer() {
         value={str("launcherIconUrl")}
         fallbackUrl={str("defaultAvatarUrl")}
         avatarPool
+        portraitName={String(tenantSettings.chatbot_name || "")}
         actionLabel={t("widget.changeImage")}
         onChange={(url) => update({ launcherIconUrl: url })}
       />}
