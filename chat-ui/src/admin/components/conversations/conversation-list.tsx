@@ -90,7 +90,7 @@ interface ConversationListProps {
 }
 
 const TABS: ConversationFilter[] = ["attention", "ai", "all"];
-const MORE: ConversationFilter[] = ["unread", "favorites", "resolved"];
+const MORE: ConversationFilter[] = ["unread", "favorites", "resolved", "spam", "pitch"];
 
 /** The left pane of the inbox (x-p, 310px): title, tabs, search and the threads. */
 export function ConversationList({
@@ -713,6 +713,9 @@ function EmptyList({ filter, search, operator = null, caseOwner = null, tag = nu
   }
   if (filter === "ai") {
     return <Empty icon={MessageSquare} title={t("inboxPage.empty.handledTitle")} description={tf(t, "inboxPage.empty.handledBody", { bot })} />;
+  }
+  if (filter === "spam" || filter === "pitch") {
+    return <Empty icon={MessageSquare} title={t(`inboxPage.empty.${filter}Title`)} description={t(`inboxPage.empty.${filter}Body`)} action={showAll} />;
   }
   if (filter !== "all") {
     return <Empty icon={MessageSquare} title={t("inboxPage.empty.filteredTitle")} description={t("inboxPage.empty.filteredBody")} />;

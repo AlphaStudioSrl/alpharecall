@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.11
+Stable tag: 0.8.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,7 +46,7 @@ Besides text, the assistant answers with cards: products with their price, booki
 * **Integrations and channels**: WooCommerce, Google Calendar and the services still to come.
 * **Settings**: team access, notifications, privacy and your plan.
 
-The widget loads its own fonts locally and follows the visitor's light or dark preference. WooCommerce and Google Calendar stay off until you turn them on, and WooCommerce only runs while WooCommerce is active.
+The widget loads its own fonts locally and follows the visitor's light or dark preference.
 
 = An AlphaRecall account is required =
 
@@ -73,7 +73,7 @@ Runs the assistant, stores conversations and requests, powers the dashboard. Ope
 
 * When you connect: the site address, to create your account. AlphaRecall then calls a public endpoint of your site (`/wp-json/alpharecall/v1/enroll/verify`) once, to confirm the request comes from it. Once connected, the site name too, to label your dashboard and reports. The connection screen also sends the company name, VAT number and billing address you enter and, as proof that the Terms were accepted, the name, e-mail address and IP address of the administrator who accepted them, with the date, time and Terms version. Before the first paid plan's payment, the e-mail address the administrator confirms with a code sent to it, with the same proof.
 * While training: the pages, posts, products and documents you select, and again when they change.
-* When a visitor chats: the messages, the files they attach, the contact details they choose to leave, their IP address (rate limiting and abuse protection) and the page they are on, to generate the answer and store the conversation. The service has the messages processed by the AI and search providers below, some based in the United States; none of them trains on them.
+* When a visitor chats: the messages, the files they attach, the contact details they choose to leave, their IP address (rate limiting and abuse protection) and the page they are on, to generate the answer and store the conversation. The AI and search providers below, some in the United States, process the messages; none trains on them. The widget also sends typing counts, never the keys, for the API's own spam check.
 * WooCommerce (off until you turn it on under Integrations and channels): products and order events (number, status, totals, product IDs, dates; no customer details). For an order question the service sends your site the order number and the e-mail the visitor gave, and gets the order (number, status, date, items with name, quantity, price and image, totals) only if that e-mail is its billing e-mail. A coupon check sends the code and gets its validity, discount, expiry and usage limits; a cart link request gets the product name and an add-to-cart link.
 * Logged-in WordPress users (off by default): with "Recognize WordPress users" on in Settings > Privacy, the widget registers a logged-in user as a visitor when the chat loads, sending their display name, e-mail address, WordPress user ID and avatar URL.
 * In the dashboard: the settings you change and the requests you handle. Each request carries the WordPress user ID, e-mail address and role of the administrator or support team member making it, so the service applies their permissions and records who did what. A team member's name is sent and shown to the visitor with their reply.
@@ -391,12 +391,10 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.11 =
-* Before a site's first paid plan, the Piano page sends a six-digit code to the administrator's e-mail (editable); the checkout opens once it is confirmed. Renewals and plan changes are never asked.
-* Impostazioni > Privacy e dati has a ready-made text for your privacy policy, copied with its bold headings, that names the providers who process the chat's messages.
-* Every assistant message carries a machine-readable AI mark (`data-ai-generated`), and every answer stream says the answer is AI-generated; no setting removes it.
-* The chat's memory in the visitor's browser expires after 90 days, or the site's shorter retention, on any page.
-* A free trial that ended more than 30 days ago can have its data deleted, after one warning e-mail a week before (switched off for now).
+= 0.8.12 =
+* Spam shield: a small model on our servers stops bots, scams and sales pitches (in any language) before they count against your plan: one fixed reply, no AI answer.
+* Messaggi > Altri filtri has Spam and Proposte, with the reason, "Non è spam" and "Segna come spam / proposta"; Statistiche counts what the filter stopped.
+* Your team's conversations, site administrators and Prova are never checked.
 
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

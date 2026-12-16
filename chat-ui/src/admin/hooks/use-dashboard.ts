@@ -141,6 +141,8 @@ export interface AnalyticsPayload {
      * asks the safety filter refused are not in them but in `filtered`.
      */
     knowledge_gaps?: { open?: number; questions?: number; filtered?: number };
+    /** What the spam shield set aside (still labelled): conversations, and visitor messages it sank. */
+    spam_stopped?: { conversations?: number; messages?: number };
   };
 }
 

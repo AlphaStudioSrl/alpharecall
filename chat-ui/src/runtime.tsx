@@ -1,5 +1,6 @@
 "use client";
 
+import { takeClientSignals } from "./lib/client-signals";
 import { getChatStrings } from "@/strings";
 import * as React from "react";
 import {
@@ -1061,6 +1062,8 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       }
       const turnId = newTurnId();
       payload.turn_id = turnId;
+      // Counts only (keys, paste, pointer, time on page): the spam shield's browser signal.
+      payload.client_signals = takeClientSignals();
 
       const controller = new AbortController();
       const inflight: InflightRequest = {

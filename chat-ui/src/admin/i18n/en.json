@@ -1124,7 +1124,10 @@
     "state_closed": "Resolved",
     "state_handoff": "Passed to the team",
     "state_escalated": "Flagged to the team",
-    "csatHelp": "After each resolved case we ask the customer for a score from 1 to 5."
+    "csatHelp": "After each resolved case we ask the customer for a score from 1 to 5.",
+    "spamTextOne": "The spam filter stopped 1 automated conversation: {replies} replies not counted in the plan.",
+    "spamText": "The spam filter stopped {count} automated conversations: {replies} replies not counted in the plan.",
+    "openSpam": "See the spam"
   },
   "dashboard": {
     "messageUsage": "Replies used",
@@ -1366,7 +1369,9 @@
       "visitor": "Only {name}",
       "operator": "Operator",
       "operatorAll": "All operators",
-      "operatorChip": "Operator: {name}"
+      "operatorChip": "Operator: {name}",
+      "spam": "Spam",
+      "pitch": "Sales pitches"
     },
     "empty": {
       "attentionTitle": "No chat is waiting for you",
@@ -1382,7 +1387,11 @@
       "searchElsewhere": "Show the {n} results in All",
       "searchElsewhereOne": "Show the result in All",
       "operatorTitle": "No chats by {name} here",
-      "operatorBody": "Chats {name} replied in show up here. Try another tab or clear the filter."
+      "operatorBody": "Chats {name} replied in show up here. Try another tab or clear the filter.",
+      "spamTitle": "No spam conversations",
+      "spamBody": "Automated messages the spam filter stops land here: they get no answer and use none of the plan’s replies.",
+      "pitchTitle": "No sales pitches",
+      "pitchBody": "Offers of services written to the chat (websites, SEO, ads) land here: they get no answer and use none of the plan’s replies."
     },
     "visitorLeft": {
       "left": "Closed the chat",
@@ -1769,6 +1778,29 @@
       "settingsQuestion": "Question text",
       "settingsQuestionHint": "Leave empty to use the standard question.",
       "saveFailed": "We could not save the setting."
+    },
+    "spam": {
+      "lineSpam": "Stopped by the spam filter: {reason}.",
+      "linePitch": "Sales pitch set aside: {reason}.",
+      "markedSpam": "Marked as spam by the team.",
+      "markedPitch": "Marked as a sales pitch by the team.",
+      "note": "The assistant answered with a fixed message. These replies are not counted in the plan.",
+      "notSpam": "Not spam",
+      "markSpam": "Mark as spam",
+      "markPitch": "Mark as sales pitch",
+      "reasons": {
+        "foreign_script": "written in a language the site does not use",
+        "campaign": "the same text reached several sites",
+        "contact_in_first": "contact details in the first message",
+        "bot_browser": "written by a program, not a person",
+        "none": "recognised by the filter"
+      },
+      "toast": {
+        "cleared": "Conversation moved back to Messages",
+        "spam": "Conversation moved to Spam",
+        "pitch": "Conversation moved to Sales pitches",
+        "error": "The conversation could not be moved."
+      }
     }
   },
   "conversations": {
@@ -2331,11 +2363,11 @@
     "consentModeJitDescriptionNamed": "The chat stays anonymous; consent is only asked for when {name} needs to save personal data (contacts, appointments, applications, newsletters).",
     "botShieldTitle": "Bot protection",
     "botShieldOff": "Off",
-    "botShieldOffDescription": "No device ID and no automatic checks; only the request rate limits stay on.",
+    "botShieldOffDescription": "No automatic checks: only the message limit stays. The chat's spam filter is off too.",
     "botShieldStandard": "Standard (recommended)",
-    "botShieldStandardDescription": "A random ID stays in the visitor's browser and our servers only see an encrypted version of it. If traffic looks suspicious, the browser quietly solves a small puzzle, no captcha needed.",
+    "botShieldStandardDescription": "Recognises suspicious traffic and slows it down, without asking the visitor anything. The spam filter sets automated messages and sales pitches aside: they get no answer and use none of the plan.",
     "botShieldStrict": "Strict",
-    "botShieldStrictDescription": "Half the limits and a harder puzzle. Only use it if you're under attack.",
+    "botShieldStrictDescription": "Tighter limits and a stricter spam filter. Only if you receive many automated messages.",
     "followupSuggestions": "Suggested follow-ups",
     "followupDesc": "After each reply, suggests a few questions the visitor could ask next.",
     "notificationEmails": "Send to",

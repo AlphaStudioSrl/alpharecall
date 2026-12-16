@@ -52,6 +52,9 @@ export interface ChatThread {
   tags?: { id: number; name: string }[];
   /** Why the search found this row: a message's words, the case reference or a tag. Only on search answers. */
   match?: { kind: "message" | "reference" | "tag"; text: string; start: number; length: number; role?: string } | null;
+  /** Set aside by the spam shield or the team ("Spam" / "Proposte"), and the shield's reasons. */
+  spam_label?: "spam" | "pitch" | null;
+  spam_signals?: string[];
 }
 
 /** Safely extract text from last_message which may be a string or message object */
@@ -100,7 +103,10 @@ export interface ChatMessage {
  * so Da gestire + Gestite = Tutte. "unread" and "favorites" are filtered by
  * the API.
  */
-export type ConversationFilter = "attention" | "ai" | "all" | "unread" | "favorites" | "resolved";
+export type ConversationFilter = "attention" | "ai" | "all" | "unread" | "favorites" | "resolved" | "spam" | "pitch";
+
+/** The spam shield's filters: answered by the API, the only place set-aside conversations show. */
+export const SPAM_FILTERS: ReadonlySet<ConversationFilter> = new Set(["spam", "pitch"]);
 
 /** "I miei" / "Non assegnati": by who owns the conversation's support case (Business plan), answered by the API. */
 export type CaseOwnerFilter = "me" | "none";
@@ -155,7 +161,7 @@ export const FILTER_STATUSES: Partial<Record<ConversationFilter, string>> = {
 };
 
 export function serverQuery(filter: ConversationFilter, offset = 0) {
-  return `/chat-threads?limit=${PAGE}${offset ? `&offset=${offset}` : ""}${filter === "favorites" ? "&favorites_only=true" : ""}${filter === "unread" ? "&unread_only=true" : ""}`;
+  return `/chat-threads?limit=${PAGE}${offset ? `&offset=${offset}` : ""}${filter === "favorites" ? "&favorites_only=true" : ""}${filter === "unread" ? "&unread_only=true" : ""}${SPAM_FILTERS.has(filter) ? `&spam=${filter}` : ""}`;
 }
 
 /**
@@ -172,6 +178,7 @@ export function searchQuery(filter: ConversationFilter, term: string, visitorId:
   if (statuses) params.set("status", statuses);
   if (filter === "favorites") params.set("favorites_only", "true");
   if (filter === "unread") params.set("unread_only", "true");
+  if (SPAM_FILTERS.has(filter)) params.set("spam", filter);
   if (visitorId !== null) params.set("visitor_id", String(visitorId));
   if (operatorId !== null) params.set("operator_id", String(operatorId));
   if (caseOwner) params.set("case_owner", caseOwner);
@@ -667,6 +674,21 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     }
   }, [t]);
 
+  /** "Segna come spam" / "Segna come proposta" / "Non è spam" (null): the row moves to its filter at once. */
+  const labelSpam = useCallback(async (threadId: number, label: "spam" | "pitch" | null) => {
+    try {
+      const res = await apiFetch<{ id: number; spam_label: "spam" | "pitch" | null }>(`/chat-threads/${threadId}/spam`, {
+        method: "POST",
+        body: JSON.stringify({ label }),
+      });
+      const next = res?.spam_label ?? label;
+      setThreads((prev) => prev.map((th) => (th.id === threadId ? { ...th, spam_label: next, spam_signals: next ? th.spam_signals : [] } : th)));
+      toast.success(t(next === null ? "inboxPage.spam.toast.cleared" : next === "pitch" ? "inboxPage.spam.toast.pitch" : "inboxPage.spam.toast.spam"));
+    } catch (err) {
+      toast.error(errorText(err, t("inboxPage.spam.toast.error")));
+    }
+  }, [t]);
+
   /* ---------- send reply ---------- */
 
   const sendReply = useCallback(
@@ -967,6 +989,8 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
   /* ---------- filtered + searched threads ---------- */
 
   const inTab = useCallback((th: ChatThread) => {
+    // A set-aside conversation is only in its own filter; marked or cleared, it moves at once.
+    if (SPAM_FILTERS.has(filter) ? th.spam_label !== filter : !!th.spam_label) return false;
     if (filter === "favorites" && !th.is_favorite) return false;
     if (filter === "unread" && !(th.unread_count ?? 0) && th.id !== selectedThreadId) return false;
     if (filter === "resolved" && !isClosed(th)) return false;
@@ -1026,7 +1050,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
       all: visitorId === null && total !== null ? Math.max(total, scoped.length) : scoped.length,
     };
   }, [threads, total, visitorId]);
-  const serverFiltered = filter === "favorites" || filter === "unread";
+  const serverFiltered = filter === "favorites" || filter === "unread" || SPAM_FILTERS.has(filter);
   const listHasMore = total !== null && pagedCount() < total;
   const hasMore = searchKey ? !!currentResult && currentResult.items.length < currentResult.total : listHasMore;
   // While searching, the tabs count the matches (the last answer's, until the next one lands).
@@ -1106,6 +1130,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     bulkThreads,
     generateTitle,
     toggleFavorite,
+    labelSpam,
     prefetchThread,
     refresh: loadThreads,
   };

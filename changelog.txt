@@ -1,4 +1,11 @@
-AlphaRecall changelog: versions before 0.8.11. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.12. The current version is in readme.txt.
+
+= 0.8.11 =
+* Before a site's first paid plan, the Piano page sends a six-digit code to the administrator's e-mail (editable); the checkout opens once it is confirmed. Renewals and plan changes are never asked.
+* Impostazioni > Privacy e dati has a ready-made text for your privacy policy, copied with its bold headings, that names the providers who process the chat's messages.
+* Every assistant message carries a machine-readable AI mark (`data-ai-generated`), and every answer stream says the answer is AI-generated; no setting removes it.
+* The chat's memory in the visitor's browser expires after 90 days, or the site's shorter retention, on any page.
+* A free trial that ended more than 30 days ago can have its data deleted, after one warning e-mail a week before (switched off for now).
 
 = 0.8.10 =
 * Security release after an adversarial review of the whole service and plugin; nothing changes in how the chat looks.

@@ -1124,7 +1124,10 @@
     "state_closed": "Risolta",
     "state_handoff": "Passata al team",
     "state_escalated": "Segnalata al team",
-    "csatHelp": "Dopo ogni caso risolto chiediamo al cliente un voto da 1 a 5."
+    "csatHelp": "Dopo ogni caso risolto chiediamo al cliente un voto da 1 a 5.",
+    "spamTextOne": "Il filtro antispam ha fermato 1 conversazione automatica: {replies} risposte non conteggiate nel piano.",
+    "spamText": "Il filtro antispam ha fermato {count} conversazioni automatiche: {replies} risposte non conteggiate nel piano.",
+    "openSpam": "Vedi lo spam"
   },
   "dashboard": {
     "messageUsage": "Risposte usate",
@@ -1366,7 +1369,9 @@
       "visitor": "Solo {name}",
       "operator": "Persona del team",
       "operatorAll": "Tutto il team",
-      "operatorChip": "Operatore: {name}"
+      "operatorChip": "Operatore: {name}",
+      "spam": "Spam",
+      "pitch": "Proposte"
     },
     "empty": {
       "attentionTitle": "Nessuna conversazione da gestire",
@@ -1382,7 +1387,11 @@
       "searchElsewhere": "Mostra i {n} risultati in Tutte",
       "searchElsewhereOne": "Mostra il risultato in Tutte",
       "operatorTitle": "Nessuna chat di {name} qui",
-      "operatorBody": "Qui trovi le chat in cui {name} ha risposto. Prova un'altra scheda o togli il filtro."
+      "operatorBody": "Qui trovi le chat in cui {name} ha risposto. Prova un'altra scheda o togli il filtro.",
+      "spamTitle": "Nessuna conversazione di spam",
+      "spamBody": "Qui arrivano i messaggi automatici che il filtro antispam ferma: non ricevono risposta e non consumano risposte del piano.",
+      "pitchTitle": "Nessuna proposta commerciale",
+      "pitchBody": "Qui arrivano le offerte di servizi scritte alla chat (siti, SEO, pubblicità): non ricevono risposta e non consumano risposte del piano."
     },
     "visitorLeft": {
       "left": "Ha chiuso la chat",
@@ -1769,6 +1778,29 @@
       "settingsQuestion": "Testo della domanda",
       "settingsQuestionHint": "Lascia vuoto per usare la domanda standard.",
       "saveFailed": "Non siamo riusciti a salvare l'impostazione."
+    },
+    "spam": {
+      "lineSpam": "Fermata dal filtro antispam: {reason}.",
+      "linePitch": "Proposta commerciale messa da parte: {reason}.",
+      "markedSpam": "Segnata come spam dal team.",
+      "markedPitch": "Segnata come proposta dal team.",
+      "note": "L'assistente ha risposto con un messaggio fisso. Queste risposte non sono conteggiate nel piano.",
+      "notSpam": "Non è spam",
+      "markSpam": "Segna come spam",
+      "markPitch": "Segna come proposta",
+      "reasons": {
+        "foreign_script": "scritta in una lingua che il sito non usa",
+        "campaign": "lo stesso testo è arrivato a più siti",
+        "contact_in_first": "contatti già nel primo messaggio",
+        "bot_browser": "scritta da un programma, non da una persona",
+        "none": "riconosciuta dal filtro"
+      },
+      "toast": {
+        "cleared": "Conversazione riportata in Messaggi",
+        "spam": "Conversazione spostata in Spam",
+        "pitch": "Conversazione spostata in Proposte",
+        "error": "Non è stato possibile spostare la conversazione."
+      }
     }
   },
   "conversations": {
@@ -2331,11 +2363,11 @@
     "consentModeJitDescriptionNamed": "La chat resta anonima; il consenso si chiede solo quando {name} deve salvare dati personali (contatti, appuntamenti, candidature, newsletter).",
     "botShieldTitle": "Protezione anti-bot",
     "botShieldOff": "Disattivata",
-    "botShieldOffDescription": "Nessun controllo automatico: resta solo il limite di messaggi.",
+    "botShieldOffDescription": "Nessun controllo automatico: resta solo il limite di messaggi. Anche il filtro antispam della chat è spento.",
     "botShieldStandard": "Standard (consigliata)",
-    "botShieldStandardDescription": "Riconosce il traffico sospetto e lo rallenta, senza chiedere nulla al visitatore.",
+    "botShieldStandardDescription": "Riconosce il traffico sospetto e lo rallenta, senza chiedere nulla al visitatore. Il filtro antispam mette da parte i messaggi automatici e le offerte commerciali: non ricevono risposta e non consumano il piano.",
     "botShieldStrict": "Rigorosa",
-    "botShieldStrictDescription": "Limiti più stretti. Solo se ricevi molti messaggi automatici.",
+    "botShieldStrictDescription": "Limiti più stretti e filtro antispam più severo. Solo se ricevi molti messaggi automatici.",
     "followupSuggestions": "Domande successive",
     "followupDesc": "Dopo ogni risposta, suggerisce al visitatore qualche domanda da fare.",
     "notificationEmails": "A chi mandarle",

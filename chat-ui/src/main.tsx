@@ -10,6 +10,7 @@ import ReactDOM from "react-dom/client";
 import { App } from "@/app";
 import { expireWidgetStorage } from "@/lib/storage-expiry";
 import { openCaseLink } from "@/lib/case-link";
+import { startClientSignals } from "@/lib/client-signals";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/lexend";
 import "@/index.css";
@@ -23,6 +24,8 @@ if (root && !root.hasAttribute("data-ar-app")) {
   root.setAttribute("data-ar-app", "");
   // Before anything reads it: what this browser keeps goes with the server's chats.
   expireWidgetStorage((window as any).AlphaRecallChat?.config?.storageRetentionDays);
+  // Keys, paste and pointer from here on, for the spam shield's browser signal (counts only).
+  startClientSignals();
   // The launcher's button stays until React's first commit replaces it.
   const start = () => ReactDOM.createRoot(root).render(<App />);
   // Opened from a case e-mail (?alpharecall_case=<token>): the conversation is put in place first,

@@ -585,6 +585,11 @@ class AlphaRecall_Rest
             "permission_callback" => [$this, "require_support"],
             "callback" => [$this, "read_chat_thread"],
         ]);
+        register_rest_route("alpharecall/v1", "/chat-threads/(?P<id>\\d+)/spam", [
+            "methods" => "POST",
+            "permission_callback" => [$this, "require_support"],
+            "callback" => [$this, "label_chat_thread_spam"],
+        ]);
 
         register_rest_route("alpharecall/v1", "/chat-threads/(?P<id>\\d+)/messages", [
             "methods" => "GET",
@@ -1640,6 +1645,7 @@ class AlphaRecall_Rest
         ["GET", "/chat-threads/(?P<id>\\d+)", "get_chat_thread", "require_support"],
         ["PUT", "/chat-threads/(?P<id>\\d+)/favorite", "favorite_chat_thread", "require_support"],
         ["POST", "/chat-threads/(?P<id>\\d+)/read", "read_chat_thread", "require_support"],
+        ["POST", "/chat-threads/(?P<id>\\d+)/spam", "label_chat_thread_spam", "require_support"],
         ["POST", "/chat-threads/(?P<id>\\d+)/messages", "create_chat_thread_message", "require_support"],
         ["POST", "/chat-threads/(?P<id>\\d+)/generate-title", "generate_chat_thread_title", "require_support"],
         ["GET", "/gdpr/visitors/by-id/(?P<id>\\d+)/export", "gdpr_export_visitor_by_id", "require_wp_admin"],
@@ -3299,6 +3305,10 @@ class AlphaRecall_Rest
         if ($tag_id > 0 && $tag_id <= 2147483647) {
             $filters["tag_id"] = $tag_id;
         }
+        // "Spam" / "Proposte": the conversations the spam shield set aside; every other view is the inbox
+        // ("none", which leaves them out). The API shows a plugin that sends nothing everything.
+        $spam = (string) ($request->get_param("spam") ?? "");
+        $filters["spam"] = in_array($spam, ["spam", "pitch"], true) ? $spam : "none";
         $client = AlphaRecall_Client::get_instance();
         $result = $client->list_chat_threads(
             $tenant_id, $limit, max(0, $offset),
@@ -3331,6 +3341,28 @@ class AlphaRecall_Rest
     public function favorite_chat_thread(WP_REST_Request $request): WP_REST_Response
     {
         return $this->update_chat_inbox_state($request, "favorite_chat_thread");
+    }
+
+    /**
+     * The team's call on a conversation: "spam" / "pitch" sets it aside, null ("Non è spam")
+     * brings it back to the inbox for good. Only the label goes up.
+     */
+    public function label_chat_thread_spam(WP_REST_Request $request): WP_REST_Response
+    {
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        $thread_id = (int) $request->get_param("id");
+        if (!$tenant_id || $thread_id <= 0) {
+            return new WP_REST_Response(["error" => "Website not configured."], 400);
+        }
+        $body = self::json_body($request);
+        if (!array_key_exists("label", $body) || !in_array($body["label"], ["spam", "pitch", null], true)) {
+            return new WP_REST_Response(["error" => "Etichetta non valida."], 422);
+        }
+        $result = AlphaRecall_Client::get_instance()->label_chat_thread_spam($tenant_id, $thread_id, $body["label"]);
+        if (is_wp_error($result)) {
+            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
+        }
+        return new WP_REST_Response($result);
     }
 
     public function read_chat_thread(WP_REST_Request $request): WP_REST_Response
@@ -3398,8 +3430,9 @@ class AlphaRecall_Rest
             "submissions" => fn() => $client->list_contact_submissions($tenant_id, ["limit" => 20]),
             "feedback" => fn() => $client->list_feedback($tenant_id, ["limit" => 20]),
             "leads" => fn() => $client->list_leads($tenant_id, 20, 0),
-            "unread" => fn() => $client->list_chat_threads($tenant_id, 200, 0, false, true),
-            "counts" => fn() => $client->chat_thread_counts($tenant_id),
+            // The inbox's, without what the spam shield set aside (as the Messaggi list and counts).
+            "unread" => fn() => $client->list_chat_threads($tenant_id, 200, 0, false, true, ["spam" => "none"]),
+            "counts" => fn() => $client->chat_thread_counts($tenant_id, "none"),
         ];
         $sections = [];
         $forbidden = 0;
@@ -3431,7 +3464,8 @@ class AlphaRecall_Rest
         if (!$tenant_id) {
             return new WP_REST_Response(["error" => "Website not configured."], 400);
         }
-        $result = AlphaRecall_Client::get_instance()->chat_thread_counts($tenant_id);
+        // The inbox's numbers, without what the spam shield set aside (its views have their own counts).
+        $result = AlphaRecall_Client::get_instance()->chat_thread_counts($tenant_id, "none");
         if (is_wp_error($result)) {
             return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
         }
@@ -4086,6 +4120,11 @@ class AlphaRecall_Rest
     public function bulk_chat_threads(WP_REST_Request $request): WP_REST_Response
     {
         $payload = self::bulk_body($request, ["action", "ids", "filter", ...self::BULK_PAGING_KEYS]);
+        // "Seleziona tutte le N" of the inbox: never the conversations the spam shield set aside.
+        if (isset($payload["filter"]) && is_object($payload["filter"])) {
+            $spam = (string) ($payload["filter"]->spam ?? "");
+            $payload["filter"]->spam = in_array($spam, ["spam", "pitch"], true) ? $spam : "none";
+        }
         // The route is the support team's (close, reopen, read ...); deleting is the administrators', as for one conversation.
         if (($payload["action"] ?? "") === "delete" && !$this->require_admin()) {
             return new WP_REST_Response(["error" => "Solo un amministratore può eliminare le conversazioni.", "code" => "rest_forbidden"], 403);

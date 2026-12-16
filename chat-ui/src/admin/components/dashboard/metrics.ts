@@ -161,6 +161,16 @@ export function knowledgeGapCount(data: DashboardData | null): { open: number; q
   return { open: toNumber(g.open), questions: toNumber(g.questions) };
 }
 
+/** What the spam shield set aside, from the /dashboard summary; null on proxies without it or with nothing stopped. */
+export function spamStopped(data: DashboardData | null): { conversations: number; messages: number } | null {
+  const raw = data?.analytics;
+  if (!raw || Array.isArray(raw)) return null;
+  const s = (raw as AnalyticsPayload).summary?.spam_stopped;
+  const conversations = toNumber(s?.conversations);
+  if (!s || conversations <= 0) return null;
+  return { conversations, messages: toNumber(s.messages) };
+}
+
 /* ------------------------------------------------------------------ */
 /*  Period report                                                      */
 /* ------------------------------------------------------------------ */

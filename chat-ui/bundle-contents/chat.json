@@ -105,6 +105,7 @@
         "src/lib/case-link.ts",
         "src/lib/chat-attachments.ts",
         "src/lib/chat-session.ts",
+        "src/lib/client-signals.ts",
         "src/lib/consent-send-gate.ts",
         "src/lib/consent-storage.ts",
         "src/lib/csat.ts",

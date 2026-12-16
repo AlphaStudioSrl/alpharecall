@@ -465,7 +465,8 @@ export function deepLinkView(sectionId: SectionId, params: Record<string, string
   switch (sectionId) {
     case "inbox":
       // An operator filter (`operator`, card gbztrbczsxzr) lives in the conversations only.
-      if (params.thread || params.operator) return "conversazioni";
+      // The spam shield's filters (`spam=spam|pitch`, Statistiche's line) too.
+      if (params.thread || params.operator || params.spam) return "conversazioni";
       if (params.visitor) return "contatti";
       return null;
     case "richieste":

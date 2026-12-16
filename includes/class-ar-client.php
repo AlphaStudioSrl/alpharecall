@@ -396,6 +396,11 @@ class AlphaRecall_Client
         return $this->request("PUT", "/tenants/{$tenant_id}/chat-threads/{$thread_id}/favorite", $payload, $this->tenant_headers($tenant_id));
     }
 
+    public function label_chat_thread_spam(int $tenant_id, int $thread_id, ?string $label): array|WP_Error
+    {
+        return $this->request("POST", "/tenants/{$tenant_id}/chat-threads/{$thread_id}/spam", ["label" => $label], $this->tenant_headers($tenant_id));
+    }
+
     public function read_chat_thread(int $tenant_id, int $thread_id, array $payload): array|WP_Error
     {
         return $this->request("POST", "/tenants/{$tenant_id}/chat-threads/{$thread_id}/read", $payload, $this->tenant_headers($tenant_id));
@@ -407,9 +412,10 @@ class AlphaRecall_Client
         return $this->request("POST", "/tenants/{$tenant_id}/chat-threads/read", $payload, $this->tenant_headers($tenant_id));
     }
 
-    public function chat_thread_counts(int $tenant_id): array|WP_Error
+    public function chat_thread_counts(int $tenant_id, string $spam = ""): array|WP_Error
     {
-        return $this->request("GET", "/tenants/{$tenant_id}/chat-threads/counts", null, $this->tenant_headers($tenant_id));
+        $query = $spam === "none" ? "?spam=none" : "";
+        return $this->request("GET", "/tenants/{$tenant_id}/chat-threads/counts{$query}", null, $this->tenant_headers($tenant_id));
     }
 
     public function list_chat_thread_messages(

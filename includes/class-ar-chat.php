@@ -1069,6 +1069,11 @@ class AlphaRecall_Chat
             // The id the widget's Stop names in /chat/cancel.
             $forwarded["turn_id"] = $turn_id;
         }
+        $signals = self::client_signals($payload["client_signals"] ?? null);
+        if ($signals !== null) {
+            // How the message was written (keys, paste, time on page): the spam shield's browser signal.
+            $forwarded["client_signals"] = $signals;
+        }
         $payload = $forwarded;
         $api_base = $client->get_api_base();
         if (!$api_base) {
@@ -1209,6 +1214,20 @@ class AlphaRecall_Chat
     }
 
     /** The client's id for one question (16-64 of [A-Za-z0-9_-]), or "" when it sent none or a bad one. */
+    /** The widget's typing signals as the API takes them: four bounded fields, nothing else. */
+    public static function client_signals($value): ?array
+    {
+        if (!is_array($value)) {
+            return null;
+        }
+        return [
+            "keys" => max(0, min(100000, (int) ($value["keys"] ?? 0))),
+            "pasted" => !empty($value["pasted"]),
+            "since_load_ms" => max(0, min(86400000, (int) ($value["since_load_ms"] ?? 0))),
+            "pointer" => !empty($value["pointer"]),
+        ];
+    }
+
     public static function normalize_turn_id($turn_id): string
     {
         if (!is_string($turn_id) || preg_match('/^[A-Za-z0-9_-]{16,64}$/', $turn_id) !== 1) {

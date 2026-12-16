@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useLiveParams } from "@/admin/lib/nav-context";
 import { Panel } from "@/admin/components/shared/kit";
-import { FILTER_STATUSES, searchTerm, useConversations, type CaseOwnerFilter, type ChatMessage } from "@/admin/hooks/use-conversations";
+import { FILTER_STATUSES, SPAM_FILTERS, searchTerm, useConversations, type CaseOwnerFilter, type ChatMessage, type ConversationFilter } from "@/admin/hooks/use-conversations";
 import { supportTeamAvailable } from "@/admin/lib/support-team";
 import { apiFetch } from "@/admin/lib/api";
 import { useBlacklist } from "@/admin/hooks/use-blacklist";
@@ -38,6 +38,8 @@ function InboxPanes() {
   // thread in place: remounting would refetch the list and everything around it.
   const { params, visit } = useLiveParams();
   const deepThread = Number(params.thread) || null;
+  // `spam=spam|pitch`: open on the spam shield's filter (Statistiche's "Vedi lo spam").
+  const spamFilter = params.spam === "spam" || params.spam === "pitch" ? params.spam : null;
   const [visitorFilter, setVisitorFilter] = useState<number | null>(Number(params.visitor) || null);
   // "Altri filtri" > Operatore (card gbztrbczsxzr): a support profile id, kept in the URL as `operator`.
   const [operatorFilter, setOperatorFilterState] = useState<number | null>(positiveId(params.operator));
@@ -95,13 +97,14 @@ function InboxPanes() {
     deleteThread,
     generateTitle,
     toggleFavorite,
+    labelSpam,
     prefetchThread,
     updating,
     bulkThreads,
     total,
   } = useConversations(true, {
     // A deep link or a visitor filter must show its thread whatever its status.
-    initialFilter: deepThread || visitorFilter || operatorFilter || caseOwner || tagFilter ? "all" : "attention",
+    initialFilter: spamFilter ?? (deepThread || visitorFilter || operatorFilter || caseOwner || tagFilter ? "all" : "attention"),
     visitorId: visitorFilter,
     operatorId: operatorFilter,
     caseOwner,
@@ -169,7 +172,7 @@ function InboxPanes() {
     return () => { alive = false; };
   }, [needStatusCounts, filter, total]);
   let bulkScope: { total: number; filter: Record<string, unknown> | null } = { total: threads.length, filter: null };
-  const flags = { favorites_only: filter === "favorites" || undefined, unread_only: filter === "unread" || undefined, status: statuses };
+  const flags = bulkFlags(filter);
   if (serverSearch) {
     // "Seleziona tutte le N" has no case-owner filter on the server: with it, only the loaded chats.
     if (searchStatus === "done" && searchTotal !== null && caseOwner === null) {
@@ -326,6 +329,7 @@ function InboxPanes() {
           onDeleteThread={isAdmin ? deleteThread : undefined}
           onGenerateTitle={generateTitle}
           onToggleFavorite={toggleFavorite}
+          onLabelSpam={labelSpam}
           onBlacklistVisitor={handleBlacklistVisitor}
           onBack={closeThread}
           onShowDetails={toggleDetails}
@@ -358,6 +362,20 @@ export function caseOwnerParam(value: string | null | undefined): CaseOwnerFilte
 }
 
 /** A positive integer id from a URL parameter, else null. */
+/**
+ * The list's own filter as the bulk route's filter (app/bulk_actions.ChatThreadFilter). "Spam" and
+ * "Proposte" must travel with it: without them the API reads the inbox, and "Elimina tutte le N" in
+ * the Spam view would reach real conversations.
+ */
+export function bulkFlags(filter: ConversationFilter): Record<string, unknown> {
+  return {
+    favorites_only: filter === "favorites" || undefined,
+    unread_only: filter === "unread" || undefined,
+    status: FILTER_STATUSES[filter],
+    spam: SPAM_FILTERS.has(filter) ? filter : undefined,
+  };
+}
+
 export function positiveId(value: string | null | undefined): number | null {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;

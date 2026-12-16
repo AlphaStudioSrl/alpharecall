@@ -30,7 +30,7 @@ import { OpenSiteButton } from "@/admin/components/shared/open-site";
 import { cn } from "@/admin/lib/utils";
 import {
   DAY_MS, MIN_PERCENT_BASE, NEEDS_PERSON, afterHoursBookings, contacts, hoursSummary, openingGrid,
-  percentChange, timeOf, visitorThreads, withoutYouShare,
+  percentChange, spamStopped, timeOf, visitorThreads, withoutYouShare,
   type HoursGrid, type HoursSummary, type OpeningGrid, type PeriodDays, type PeriodReport,
 } from "./metrics";
 import { usePeriodReport } from "./use-period-report";
@@ -193,6 +193,19 @@ function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant:
         title: interpolate(t("stats.gapsManyTitle"), { count: formatNumber(gaps.questions) }),
         text: interpolate(t("stats.gapsManyText"), { name: assistant }),
         action: { label: t("stats.openFaq"), to: "assistente/faq" },
+      });
+    }
+
+    // What the spam shield stopped: replies the plan did not pay for, and where to check them.
+    const stopped = spamStopped(data);
+    if (stopped) {
+      list.push({
+        key: "spam",
+        title: "",
+        text: interpolate(t(stopped.conversations === 1 ? "stats.spamTextOne" : "stats.spamText"), {
+          count: formatNumber(stopped.conversations), replies: formatNumber(stopped.messages),
+        }),
+        action: { label: t("stats.openSpam"), to: "inbox/conversazioni", params: { spam: "spam" } },
       });
     }
 

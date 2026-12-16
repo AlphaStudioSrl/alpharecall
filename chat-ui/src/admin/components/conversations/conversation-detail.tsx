@@ -40,6 +40,8 @@ import {
   Sparkles,
   Star,
   ShieldBan,
+  ShieldAlert,
+  Megaphone,
   ArrowLeft,
   ArrowUp,
   Bot,
@@ -53,6 +55,7 @@ import {
 } from "@/components/icons";
 import { MessageBubble } from "./message-bubble";
 import { useCase } from "@/admin/hooks/use-case";
+import { SpamLine } from "./spam-line";
 import { CaseLine, CaseMailState, CaseNoteBlock, CaseNoteForm, CaseOwnershipUpsell, caseOwnerPeople } from "./case-panel";
 import { caseView, replyTarget, type CaseExtra, type ReplyVia } from "./case-model";
 import { useCopilot } from "@/admin/hooks/use-copilot";
@@ -88,6 +91,8 @@ interface ConversationDetailProps {
   onDeleteThread?: (threadId: number) => Promise<void>;
   onGenerateTitle?: (threadId: number) => Promise<void>;
   onToggleFavorite?: (threadId: number, favorite: boolean) => Promise<void>;
+  /** "Segna come spam" / "Segna come proposta" / "Non è spam" (null). */
+  onLabelSpam?: (threadId: number, label: "spam" | "pitch" | null) => Promise<void>;
   onBlacklistVisitor?: (threadId: number, visitorId: string) => void;
   /** Phones: back to the list. */
   onBack?: () => void;
@@ -153,6 +158,7 @@ function ConversationDetailView({
   onDeleteThread,
   onGenerateTitle,
   onToggleFavorite,
+  onLabelSpam,
   onBlacklistVisitor,
   onBack,
   onShowDetails,
@@ -583,10 +589,12 @@ function ConversationDetailView({
               {/* One quiet line: the title, the case (reference, state, who has it) or who has the chat, how long it waits. */}
               <p className="ar-thread-sub">
                 {title && <span>{title}</span>}
-                {caseData
-                  ? <CaseLine data={caseData} holder={isClosed ? "" : status.label} />
-                  : <span className="ar-thread-status"><i className="ar-dot" data-tone={status.tone} aria-hidden="true" />{status.label}</span>}
-                {waitingFor && <span>{tf(t, "inboxPage.thread.waiting", { time: waitingFor })}</span>}
+                {thread.spam_label
+                  ? <SpamLine thread={thread} />
+                  : caseData
+                    ? <CaseLine data={caseData} holder={isClosed ? "" : status.label} />
+                    : <span className="ar-thread-status"><i className="ar-dot" data-tone={status.tone} aria-hidden="true" />{status.label}</span>}
+                {waitingFor && !thread.spam_label && <span>{tf(t, "inboxPage.thread.waiting", { time: waitingFor })}</span>}
               </p>
             </>
           )}
@@ -594,6 +602,12 @@ function ConversationDetailView({
 
         <div className="ar-thread-actions">
           {/* One action leads for the state the chat is in; the other most likely one stays beside it, quiet. The rest is in the menu. */}
+          {onLabelSpam && thread.spam_label && (
+            <Button size="sm" variant="secondary" className="ar-thread-primary" data-testid="not-spam"
+              onClick={() => void onLabelSpam(thread.id, null)}>
+              {t("inboxPage.spam.notSpam")}
+            </Button>
+          )}
           {onUpdateThread && takeoverAction === "resume_ai" && (
             <Button
               size="sm"
@@ -694,6 +708,18 @@ function ConversationDetailView({
                   {t("inboxPage.case.assign")}
                 </DropdownMenuItem>
               ))}
+              {onLabelSpam && !thread.spam_label && (
+                <>
+                  <DropdownMenuItem onClick={() => void onLabelSpam(thread.id, "spam")}>
+                    <ShieldAlert className="h-4 w-4 mr-2" />
+                    {t("inboxPage.spam.markSpam")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void onLabelSpam(thread.id, "pitch")}>
+                    <Megaphone className="h-4 w-4 mr-2" />
+                    {t("inboxPage.spam.markPitch")}
+                  </DropdownMenuItem>
+                </>
+              )}
               {onGenerateTitle && (
                 <DropdownMenuItem onClick={() => void onGenerateTitle(thread.id)}>
                   <Sparkles className="h-4 w-4 mr-2" />
