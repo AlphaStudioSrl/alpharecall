@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.12
+Stable tag: 0.8.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -391,10 +391,9 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.12 =
-* Spam shield: a small model on our servers stops bots, scams and sales pitches (in any language) before they count against your plan: one fixed reply, no AI answer.
-* Messaggi > Altri filtri has Spam and Proposte, with the reason, "Non è spam" and "Segna come spam / proposta"; Statistiche counts what the filter stopped.
-* Your team's conversations, site administrators and Prova are never checked.
-
+= 0.8.13 =
+* Messaggi is now a list of people: each visitor with every chat of theirs, their requests, orders and ratings in one timeline. Visitors who proved the same e-mail or WordPress account are one person; a typed address never merges anyone.
+* Da gestire, Gestite dall'assistente and Tutte, with search, Altri filtri (Bloccati too), bulk Risolvi, Segna come lette, Blocca and Sblocca, and the list exported to CSV. Old links to Conversazioni and Contatti open the person.
+* Icons line up with their text everywhere in the dashboard and the chat.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

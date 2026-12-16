@@ -9,9 +9,20 @@
   background: var(--ar-fill);
   min-width: 0;
 }
-#alpharecall-admin-app .ark-lock-icon { width: 16px; height: 16px; flex: none; color: var(--ar-ink-3); }
+/* The icon on the sentence's first line, the pair centred against the button. */
+#alpharecall-admin-app .ark-lock-body {
+  flex: 1 1 266px;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--ar-fs-md);
+  line-height: 1.45;
+}
+#alpharecall-admin-app .ark-lock-icon { width: 16px; height: 16px; flex: none; color: var(--ar-ink-3); line-height: 1.45; margin-top: calc((1lh - 16px) / 2); }
+/* (line-height on the icon itself: an animated icon's div.ar-aicon sets 0, and 1lh is the element's own line.) */
 #alpharecall-admin-app .ark-lock-text {
-  flex: 1 1 240px;
+  flex: 1 1 auto;
   min-width: 0;
   margin: 0;
   color: var(--ar-ink-2);

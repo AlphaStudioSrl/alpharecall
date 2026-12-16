@@ -83,7 +83,7 @@ export function TeamAlertRows({ onOpen }: { onOpen: () => void }) {
             type="button"
             data-team-alert={alert.stage}
             className={cn("flex items-start gap-2.5 px-3 py-2.5 transition-colors cursor-pointer hover:bg-muted/60 w-full text-left", !seen && "bg-muted/40")}
-            onClick={() => { mark([alert.key]); onOpen(); navigate("inbox/conversazioni", { params: { thread: String(alert.conversation_id) } }); }}
+            onClick={() => { mark([alert.key]); onOpen(); navigate("inbox/persone", { params: { thread: String(alert.conversation_id) } }); }}
           >
             <div className={cn("mt-0.5 shrink-0", alert.stage === "missed" ? "text-red-500" : "text-amber-500")}><Clock className="size-4" aria-hidden="true" /></div>
             <div className="flex-1 min-w-0">

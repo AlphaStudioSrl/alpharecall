@@ -4,12 +4,18 @@
  * sources). Shared by the list, the thread and the context panel.
  */
 import { useApp } from "@/admin/app-context";
+
 import { interpolate, type TFunction } from "@/admin/lib/i18n";
+
 import { formatShortDate, formatTime, getLocale, getTimezone, parseApiDate, toZonedDateKey } from "@/admin/lib/datetime";
+
 import type { Tone } from "@/admin/components/shared/kit";
-import { getLastMessageText, isAiOwned, isClosed, needsPerson, type ChatMessage, type ChatThread } from "@/admin/hooks/use-conversations";
+
+import { isAiOwned, isClosed, needsPerson, type ChatMessage, type ChatThread } from "@/admin/hooks/use-conversations";
 import { CalendarDays, FileText, Mail, MessageSquare, Phone, Star, AlertTriangle, type LucideIcon } from "@/components/icons";
+
 import { personName } from "@/admin/lib/record-fields";
+
 
 export const tf = (t: TFunction, key: string, vars: Record<string, string | number> = {}) => interpolate(t(key), vars);
 
@@ -49,24 +55,6 @@ export function visitorName(thread: Pick<ChatThread, "id" | "visitor" | "visitor
 
 export function visitorEmail(thread: Pick<ChatThread, "visitor" | "visitor_email">): string | undefined {
   return thread.visitor?.email || thread.visitor?.unverified_email || thread.visitor_email || undefined;
-}
-
-/** "10:42" today, "Ieri", "sab" this week, "4 ott" before. In the tenant's timezone. */
-export function smartTime(value: string | null | undefined, t: TFunction): string {
-  const date = parseApiDate(value);
-  if (!date) return "";
-  const key = toZonedDateKey(date);
-  const today = toZonedDateKey(new Date());
-  if (key === today) return formatTime(date);
-  if (key === toZonedDateKey(new Date(Date.now() - 86_400_000))) return t("inboxPage.yesterday");
-  if (Date.now() - date.getTime() < 6 * 86_400_000) {
-    try {
-      return new Intl.DateTimeFormat(getLocale(), { timeZone: getTimezone(), weekday: "short" }).format(date);
-    } catch {
-      /* fall through to the date */
-    }
-  }
-  return formatShortDate(date);
 }
 
 /** Day label for the separators in a transcript. */
@@ -162,16 +150,6 @@ export function threadStatus(thread: ChatThread, t: TFunction, bot: string): { t
   const outcome = last?.tool && !last.tool_output?.error ? TOOL_STATUS[last.tool] : undefined;
   if (outcome) return { tone: outcome.tone, label: t(`inboxPage.status.${outcome.key}`) };
   return { tone: "mute", label: tf(t, "inboxPage.status.ai", { bot }) };
-}
-
-/** List preview: what the visitor last wrote (the last message when there is none), as one line. */
-export function previewText(thread: ChatThread): string {
-  return getLastMessageText(thread.last_visitor_message?.content ? thread.last_visitor_message : thread.last_message)
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/\*(.+?)\*/g, "$1")
-    .replace(/^[-#>]+\s*/gm, "")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 /**
@@ -304,122 +282,6 @@ export function toolNote(message: ChatMessage, t: TFunction): { icon: LucideIcon
   }
 }
 
-export interface ChatOutcome {
-  key: string;
-  title: string;
-  status: { tone: Tone; label: string };
-  detail: string;
-  /** Richieste deep link (admins): { tab, item }. */
-  link?: { tab: string; item: string };
-}
-
-const CARD_TOOLS: Record<string, string> = {
-  appointment: "appointment", appointment_update: "appointment", appointment_availability: "slots",
-  email_lead: "lead", email_lead_update: "lead", newsletter_subscribe: "newsletter", quote_request: "quote",
-  contact_form: "contact", callback_request: "callback", feedback: "feedback", event_register: "event",
-  job_application: "job", property_inquiry: "property", escalate: "escalation", order_request: "escalation",
-};
-const ORDER_REQUESTS: Record<string, string> = {
-  return: "inboxPage.orders.request.return", missing: "inboxPage.orders.request.missing", damaged: "inboxPage.orders.request.damaged",
-};
-
-/**
- * The "Passata al team" card. "Gestita" only once someone did something with
- * it: a person from the team answered after the hand-off, or the chat was
- * closed. Taking it over is not an answer: the header still says the visitor
- * is waiting for one, so the card says "Presa in carico" (card o0n6di2fbboa).
- */
-export function escalationStatus(
-  thread: Pick<ChatThread, "status">,
-  messages: ChatMessage[],
-  escalation: ChatMessage,
-  t: TFunction,
-  bot?: string,
-): { tone: Tone; label: string } {
-  if (thread.status === "escalated") return { tone: "warn", label: t("inboxPage.cards.open") };
-  const after = messages.indexOf(escalation);
-  const answered = messages.slice(after < 0 ? 0 : after + 1).some((m) => m.role === "human" || m.role === "admin");
-  if (isClosed(thread as ChatThread) || answered) return { tone: "mute", label: t("inboxPage.cards.handled") };
-  if (thread.status === "handoff") return { tone: "info", label: t("inboxPage.cards.taken") };
-  return { tone: "mute", label: tf(t, "inboxPage.cards.backToBot", { bot: bot || t("common.assistant") }) };
-}
-
-/** "Da questa chat": the records the assistant's tools produced in this thread, newest first. */
-export function chatOutcomes(thread: ChatThread, messages: ChatMessage[], t: TFunction, bot?: string): ChatOutcome[] {
-  const cards: ChatOutcome[] = [];
-  for (const message of messages) {
-    const kind = message.tool ? CARD_TOOLS[message.tool] : undefined;
-    if (!kind || message.role !== "assistant") continue;
-    const out = (message.tool_output ?? {}) as Record<string, unknown>;
-    // An order request that was not passed on (no verified order yet) made nothing.
-    if (message.tool === "order_request" && !isOrderRequest(message)) continue;
-    const failed = Boolean(out.error || out.guard_blocked);
-    const at = formatTime(message.created_at);
-    let status: ChatOutcome["status"] = failed
-      ? { tone: "red", label: t("inboxPage.cards.failed") }
-      : { tone: "accent", label: t("inboxPage.cards.new") };
-    let detail = tf(t, "inboxPage.cards.at", { time: at });
-    let link: ChatOutcome["link"];
-    if (kind === "escalation" && !failed) {
-      status = escalationStatus(thread, messages, message, t, bot);
-      const channel = str(out.channel);
-      const request = ORDER_REQUESTS[str(out.kind)];
-      const about = request
-        ? [t(request), str(out.order_number) ? tf(t, "inboxPage.orders.number", { number: str(out.order_number) }) : ""].filter(Boolean).join(", ")
-        : str(out.issue);
-      detail = [about, channel ? tf(t, "inboxPage.cards.via", { channel, time: at }) : ""].filter(Boolean).join(" · ") || detail;
-    } else if (kind === "appointment" && !failed) {
-      if (out.status === "unavailable") continue;
-      status = { tone: "info", label: t("inboxPage.cards.booked") };
-      detail = when(out.starts_at ?? out.timeslot) || detail;
-      if (out.appointment_id) link = { tab: "appointments", item: String(out.appointment_id) };
-    } else if (kind === "slots" && !failed) {
-      const slots = Array.isArray(out.slots) ? out.slots.length : 0;
-      if (!slots) continue;
-      status = { tone: "info", label: t("inboxPage.cards.proposed") };
-      detail = toolNote(message, t)?.text ?? detail;
-    } else if (kind === "lead" && !failed) {
-      detail = str(out.email) || detail;
-      if (out.lead_id) link = { tab: "leads", item: String(out.lead_id) };
-    }
-    cards.push({ key: `${message.id}`, title: t(`inboxPage.cards.${kind}`), status, detail, link });
-  }
-  return cards.reverse();
-}
-
-export interface SourceRef {
-  title: string;
-  url?: string;
-}
-
-/** Every distinct source the assistant's answers in this thread were built from. */
-export function chatSources(messages: ChatMessage[]): SourceRef[] {
-  const seen = new Map<string, SourceRef>();
-  for (const message of messages) {
-    for (const source of message.sources ?? []) {
-      if (!source || typeof source !== "object") continue;
-      const url = /^https?:\/\//i.test(source.url ?? "") ? source.url : undefined;
-      const title = (source.title || "").trim() || (url ? url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "") : "");
-      if (!title) continue;
-      const key = url || title;
-      if (!seen.has(key)) seen.set(key, { title, url });
-    }
-  }
-  return [...seen.values()];
-}
-
-/** "/sedazione" for a link on the tenant's site, the title otherwise. */
-export function sourceLabel(source: SourceRef): string {
-  if (!source.url) return source.title;
-  try {
-    const url = new URL(source.url);
-    if (url.host === window.location.host || source.title === source.url) return url.pathname || source.title;
-  } catch {
-    /* keep the title */
-  }
-  return source.title;
-}
-
 /** A plain-text transcript for "Scarica la conversazione". */
 export function transcript(thread: ChatThread, messages: ChatMessage[], t: TFunction, bot: string): string {
   const name = visitorName(thread, t);
@@ -433,7 +295,7 @@ export function transcript(thread: ChatThread, messages: ChatMessage[], t: TFunc
 }
 
 /** Writes `thread=` or `visitor=` on the address so a reload or a copied link reopens it. */
-export function syncParam(key: "thread" | "visitor" | "operator" | "owner" | "tag", id: number | string | null) {
+export function syncParam(key: "thread" | "visitor" | "operator" | "owner" | "tag" | "person" | "spam", id: number | string | null) {
   try {
     const url = new URL(window.location.href);
     if (id === null) url.searchParams.delete(key);

@@ -362,7 +362,7 @@ export function GdprSettingsSection() {
 
       <Group label={t("privacyPage.rightsGroup")}>
         <Row label={t("privacyPage.rightsTitle")} help={t("privacyPage.rightsDesc")}>
-          <Button variant="secondary" onClick={() => navigate("inbox/contatti")}>{t("privacyPage.open")}</Button>
+          <Button variant="secondary" onClick={() => navigate("inbox/persone")}>{t("privacyPage.open")}</Button>
         </Row>
       </Group>
     </div>

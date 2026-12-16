@@ -236,7 +236,7 @@ function useRemoteResults(query: string, enabled: boolean, canRequests: boolean)
             label: name,
             detail: v.display_name && v.email ? str(v.email) : seen ? interpolate(t("nav.palette.lastChat"), { date: formatRelativeTime(seen) }) : undefined,
             keywords: `${str(v.email)} ${str(v.unverified_email)} ${str(v.id)}`,
-            target: { kind: "nav", to: "inbox/contatti", params: { visitor: str(v.id) } },
+            target: { kind: "nav", to: "inbox/persone", params: { visitor: str(v.id) } },
           });
         }
       }
@@ -256,7 +256,7 @@ function useRemoteResults(query: string, enabled: boolean, canRequests: boolean)
             label: title ? title : last ? `“${snippet(last)}”` : t("nav.palette.untitled"),
             detail: [who || t("nav.palette.visitor"), th.last_message_at || th.updated_at || th.created_at ? formatRelativeTime(str(th.last_message_at || th.updated_at || th.created_at)) : ""].filter(Boolean).join(" · "),
             keywords: `${who} ${last}`,
-            target: { kind: "nav", to: "inbox/conversazioni", params: { thread: str(th.id) } },
+            target: { kind: "nav", to: "inbox/persone", params: { thread: str(th.id) } },
           });
         }
       }

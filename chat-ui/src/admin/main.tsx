@@ -3,6 +3,7 @@ import { AdminApp } from "./app";
 import { AdminToaster } from "./components/shared/admin-toaster";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/lexend";
+import "@/font-metrics.css";
 import "./admin.css";
 
 // Shared primitives own body-level portal roots and copy their originating

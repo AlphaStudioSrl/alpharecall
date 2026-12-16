@@ -237,7 +237,7 @@ export function buildDecisions({
       title: interpolate(t("today.handoffTitle"), { name: visitorName(t, th) }),
       detail: topic ? `${topic} · ${wait}` : wait,
       action: t("today.openChat"),
-      to: "inbox/conversazioni",
+      to: "inbox/persone",
       params: { thread: String(th.id) },
     });
   }
@@ -252,7 +252,7 @@ export function buildDecisions({
       count: more,
       detail: rest.slice(0, 3).map(({ th }) => visitorName(t, th)).join(" · "),
       action: t("today.openInbox"),
-      to: "inbox/conversazioni",
+      to: "inbox/persone",
     });
   }
 
@@ -524,13 +524,15 @@ function DecisionList({ items, t, assistant }: { items: Decision[]; t: T; assist
         const Icon = item.icon;
         return (
           <li key={item.key} className={cn("ar-today-item", on && "is-on ark-on-fill", item.setup && "is-setup")}>
-            <Icon className={cn("ar-today-icon", `ark-c-${item.tone}`)} aria-hidden="true" />
-            <div className="ar-today-text" role={item.alert ? "alert" : undefined}>
-              <b>
-                {item.title}
-                {item.help && <HelpTooltip text={item.help} label={typeof item.title === "string" ? item.title : item.action} />}
-              </b>
-              {item.detail && <small>{item.detail}</small>}
+            <div className="ar-today-lead">
+              <Icon className={cn("ar-today-icon", `ark-c-${item.tone}`)} aria-hidden="true" />
+              <div className="ar-today-text" role={item.alert ? "alert" : undefined}>
+                <b>
+                  {item.title}
+                  {item.help && <HelpTooltip text={item.help} label={typeof item.title === "string" ? item.title : item.action} />}
+                </b>
+                {item.detail && <small>{item.detail}</small>}
+              </div>
             </div>
             <Button asChild size="sm" variant={on ? "default" : item.setup ? "ghost" : "secondary"} className="ar-today-act">
               <NavLink to={item.to} params={item.params} intent={item.intent}>

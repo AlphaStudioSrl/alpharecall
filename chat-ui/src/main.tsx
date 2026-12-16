@@ -13,6 +13,7 @@ import { openCaseLink } from "@/lib/case-link";
 import { startClientSignals } from "@/lib/client-signals";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/lexend";
+import "@/font-metrics.css";
 import "@/index.css";
 import "@/widget-design.css";
 // leaflet.css is not here: the map code adds it with the first map

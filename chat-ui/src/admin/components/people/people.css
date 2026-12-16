@@ -1,0 +1,121 @@
+/* Le persone: the people column of Messaggi (people-list.tsx). It sits on the inbox list's frame
+   (inbox.css: head, tools, scroll, skeleton, chips, unread badge) and changes only what is its own:
+   the views stacked as a short menu, the group headings, the select boxes. */
+
+/* The three views read as a menu, one per line, count at the right: the chosen one is a filled row
+   (the kit's selected fill), never a ring or a coloured edge. */
+#alpharecall-admin-app .ar-people-views.ark-seg {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  background: none;
+  padding: 0;
+  gap: 1px;
+}
+#alpharecall-admin-app .ar-people-views.ark-seg > button {
+  justify-content: space-between;
+  padding: 8px 10px;
+  font-size: var(--ar-fs-sm);
+  border-radius: 8px;
+}
+#alpharecall-admin-app .ar-people-views.ark-seg > button:hover:not([data-on]) { background: var(--ar-fill-1, hsl(var(--ar-control))); }
+#alpharecall-admin-app .ar-people-views.ark-seg > button[data-on] {
+  background: hsl(var(--ar-control));
+  box-shadow: none !important;
+  font-weight: 600;
+}
+
+#alpharecall-admin-app .ar-people-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#alpharecall-admin-app .ar-people-filter-btn { gap: 6px; color: var(--ar-ink-2); padding-inline: 8px; }
+#alpharecall-admin-app .ar-people-filter-btn svg { width: 14px; height: 14px; }
+
+/* One heading per group; the air above it, not a line, divides the groups. */
+#alpharecall-admin-app .ar-people-group + .ar-people-group { margin-top: 14px; }
+#alpharecall-admin-app .ar-people-group > h3 {
+  margin: 0;
+  padding: 6px 14px 4px;
+  font-size: var(--ar-fs-xs);
+  font-weight: 500;
+  color: var(--ar-ink-3);
+  letter-spacing: 0;
+}
+
+#alpharecall-admin-app .ar-people-row { display: flex; align-items: center; gap: 2px; }
+#alpharecall-admin-app .ar-people-row > .ar-people-item { flex: 1; min-width: 0; }
+#alpharecall-admin-app .ar-people-check { padding-left: 8px; }
+#alpharecall-admin-app .ar-people-item .ark-li-preview { color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-people-tag { margin-top: 3px; align-self: flex-start; }
+#alpharecall-admin-app .ar-people-empty { padding-block: 40px; }
+
+/* ─── The person (person-view.tsx) ───
+   One reading column: who they are, then their timeline. The name is the page's focal point; the
+   facts line and the contact line step down by size and ink, not by boxes. */
+#alpharecall-admin-app .ar-person { flex: 1; min-height: 0; overflow-y: auto; padding: 28px 32px 48px; }
+#alpharecall-admin-app .ar-person > * { max-width: 880px; margin-inline: auto; }
+#alpharecall-admin-app .ar-person-empty { display: grid; place-items: center; }
+#alpharecall-admin-app .ar-person-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 26px; }
+#alpharecall-admin-app .ar-person-back { display: none; margin-left: -6px; }
+#alpharecall-admin-app .ar-person-who { flex: 1; min-width: 0; }
+#alpharecall-admin-app .ar-person-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#alpharecall-admin-app .ar-person-name h2 {
+  margin: 0;
+  font-size: var(--ar-fs-3xl);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  color: var(--ar-ink);
+  overflow-wrap: anywhere;
+}
+#alpharecall-admin-app .ar-person-contact { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: var(--ar-fs-md); color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-person-claim { font-style: italic; }
+#alpharecall-admin-app .ar-person-facts { margin: 10px 0 0; font-size: var(--ar-fs-sm); color: var(--ar-ink-2); line-height: 1.5; }
+#alpharecall-admin-app .ar-person-details:not(:empty) { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+#alpharecall-admin-app .ar-person-actions { flex: none; display: flex; gap: 4px; }
+
+/* The timeline: a quiet rule down the left, a dot per entry; the open chat's dot is solid ink. */
+#alpharecall-admin-app .ar-person-timeline { list-style: none; margin-block: 0; padding: 0 0 0 22px; position: relative; }
+#alpharecall-admin-app .ar-person-timeline::before {
+  content: ""; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 1px; background: var(--ar-line);
+}
+#alpharecall-admin-app .ar-person-entry { position: relative; margin: 0 0 6px; }
+#alpharecall-admin-app .ar-person-entry::before {
+  content: ""; position: absolute; left: -21px; top: 15px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--ar-panel); box-shadow: inset 0 0 0 1.5px var(--ar-ink-3);
+}
+#alpharecall-admin-app .ar-person-entry[data-open]::before { background: var(--ar-ink); box-shadow: none; top: 6px; }
+#alpharecall-admin-app .ar-person-chat[data-open] { margin: 4px 0 18px; }
+#alpharecall-admin-app .ar-person-after:not(:empty) { margin-top: 18px; }
+#alpharecall-admin-app .ar-person-when { margin: 0 0 8px; font-size: var(--ar-fs-xs); color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-person-chat .ar-thread--embedded { background: var(--ar-panel); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--ar-line), var(--ar-sh-card, 0 1px 2px rgba(0, 0, 0, 0.06)); overflow: hidden; }
+
+#alpharecall-admin-app .ar-person-chat-line {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name chev" "meta chev";
+  align-items: center; gap: 2px 10px; width: 100%; padding: 9px 12px; border-radius: 10px;
+  text-align: left; background: none; border: 0; cursor: pointer; color: var(--ar-ink);
+}
+#alpharecall-admin-app .ar-person-chat-line:hover { background: hsl(var(--ar-control)); }
+#alpharecall-admin-app .ar-person-chat-name { grid-area: name; font-weight: 500; font-size: var(--ar-fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#alpharecall-admin-app .ar-person-chat-meta { grid-area: meta; font-size: var(--ar-fs-xs); color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-person-chat-line svg { grid-area: chev; width: 16px; height: 16px; color: var(--ar-ink-3); }
+
+#alpharecall-admin-app .ar-person-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 9px 12px; font-size: var(--ar-fs-sm); }
+#alpharecall-admin-app .ar-person-note::before { width: 7px; height: 7px; left: -20px; top: 14px; }
+#alpharecall-admin-app .ar-person-note-text { flex: 1 1 260px; min-width: 0; color: var(--ar-ink); }
+#alpharecall-admin-app .ar-person-note-meta { display: flex; gap: 10px; align-items: baseline; font-size: var(--ar-fs-xs); color: var(--ar-ink-3); }
+#alpharecall-admin-app .ar-person-link { background: none; border: 0; padding: 0; color: var(--ar-ink-2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font: inherit; }
+#alpharecall-admin-app .ar-person-link:hover { color: var(--ar-ink); }
+
+@media (max-width: 782px) {
+  #alpharecall-admin-app .ar-person { padding: 16px 14px 32px; }
+  #alpharecall-admin-app .ar-person-back { display: inline-flex; }
+  #alpharecall-admin-app .ar-person-name h2 { font-size: var(--ar-fs-2xl); }
+  #alpharecall-admin-app .ar-person-timeline { padding-left: 16px; }
+  #alpharecall-admin-app .ar-person-entry::before { left: -15px; }
+}
+
+#alpharecall-admin-app .ar-people-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}

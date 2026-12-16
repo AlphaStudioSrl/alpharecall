@@ -57,7 +57,7 @@ function page<P extends object>(load: () => Promise<Record<string, unknown>>, na
 }
 
 const StatsPage = page(() => import("./components/dashboard/stats-page"), "StatsPage");
-const ConversationsPage = page<{ view?: "conversations" | "visitors" }>(() => import("./components/conversations/conversations-page"), "ConversationsPage");
+const PeoplePage = page(() => import("./components/people/people-page"), "PeoplePage");
 const ContentPage = page<{ view?: "knowledge" | "business" }>(() => import("./components/content/content-page"), "ContentPage");
 const HelpdeskPage = page(() => import("./components/helpdesk/helpdesk-page"), "HelpdeskPage");
 const ConversionsPage = page<{ initialTab?: string }>(() => import("./components/conversions/conversions-page"), "ConversionsPage");
@@ -76,8 +76,7 @@ const OnboardingModal = lazy(async () => ({
 
 /** The chunk behind each leaf (see LeafPage), for prefetching. */
 const LEAF_CHUNK: Record<string, { prefetch: () => Promise<unknown> }> = {
-  "inbox/conversazioni": ConversationsPage,
-  "inbox/contatti": ConversationsPage,
+  "inbox/persone": PeoplePage,
   "richieste/elenco": ConversionsPage,
   "richieste/agenda": ConversionsPage,
   "assistente/contenuti": ContentPage,
@@ -100,7 +99,7 @@ const LEAF_CHUNK: Record<string, { prefetch: () => Promise<unknown> }> = {
 registerLeafPrefetch((leafId) => LEAF_CHUNK[leafId]?.prefetch());
 
 /** Idle warm-up order: the pages opened most after Oggi, then the rest in menu order. */
-const WARM_FIRST = ["inbox/conversazioni", "richieste/elenco", "assistente/contenuti", "statistiche/statistiche"];
+const WARM_FIRST = ["inbox/persone", "richieste/elenco", "assistente/contenuti", "statistiche/statistiche"];
 /** Leave the landing page's own requests alone for this long before warming. */
 const WARM_DELAY_MS = 3000;
 
@@ -175,10 +174,8 @@ function LeafPage({ id, params }: { id: string; params: Record<string, string> }
   switch (id) {
     case "oggi/oggi":
       return <DashboardPage />;
-    case "inbox/conversazioni":
-      return <ConversationsPage view="conversations" />;
-    case "inbox/contatti":
-      return <ConversationsPage view="visitors" />;
+    case "inbox/persone":
+      return <PeoplePage />;
     case "richieste/elenco":
       // `tab` also arrives as a router param (Ctrl K results), which the dev
       // server cannot put on its URL where `tab` is the section.

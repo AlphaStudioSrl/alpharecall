@@ -147,7 +147,7 @@ function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant:
         // A chat waiting since before the period is not in its numbers: say
         // so, or "100% senza di te" next to "aspetta da 63 giorni" reads as a contradiction.
         text: interpolate(t(oldest < report.start.getTime() ? "stats.waitingTextOld" : "stats.waitingText"), { time: duration(t, Date.now() - oldest) }),
-        action: { label: t("stats.openInbox"), to: "inbox/conversazioni" },
+        action: { label: t("stats.openInbox"), to: "inbox/persone" },
       });
     }
 
@@ -205,7 +205,7 @@ function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant:
         text: interpolate(t(stopped.conversations === 1 ? "stats.spamTextOne" : "stats.spamText"), {
           count: formatNumber(stopped.conversations), replies: formatNumber(stopped.messages),
         }),
-        action: { label: t("stats.openSpam"), to: "inbox/conversazioni", params: { spam: "spam" } },
+        action: { label: t("stats.openSpam"), to: "inbox/persone", params: { spam: "spam" } },
       });
     }
 
@@ -562,7 +562,7 @@ function QuestionsSection({ t, q, gaps, top, assistant }: { t: T; q: Questions; 
             <ul className="ar-stats-rows">
               {q.topics.map((g) => (
                 <li key={g.threadId}>
-                  <NavLink to="inbox/conversazioni" params={{ thread: String(g.threadId) }}>{g.title}</NavLink>
+                  <NavLink to="inbox/persone" params={{ thread: String(g.threadId) }}>{g.title}</NavLink>
                   <b>
                     {g.count > 1
                       ? plural(t, "stats.conversationsOne", "stats.conversationsMany", g.count)
@@ -588,7 +588,7 @@ function QuestionsSection({ t, q, gaps, top, assistant }: { t: T; q: Questions; 
                       {thread !== undefined && (
                         <>
                           {g.last_seen && " · "}
-                          <NavLink to="inbox/conversazioni" params={{ thread: String(thread) }}>{t("stats.openChat")}</NavLink>
+                          <NavLink to="inbox/persone" params={{ thread: String(thread) }}>{t("stats.openChat")}</NavLink>
                         </>
                       )}
                       {(g.last_seen || thread !== undefined) && " · "}

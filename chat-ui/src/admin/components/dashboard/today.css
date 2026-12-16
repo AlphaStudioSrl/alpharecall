@@ -46,11 +46,21 @@
   border-radius: 16px;
 }
 #alpharecall-admin-app .ar-today-item.is-on { background: var(--ar-fill); }
+/* The icon names the title: it sits on the title's line, never in the middle of title and detail. */
+#alpharecall-admin-app .ar-today-lead {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
 #alpharecall-admin-app .ar-today-icon {
   width: 18px;
   height: 18px;
   flex: none;
-  margin: 0 2px;
+  margin: calc((1lh - 18px) / 2) 2px 0;
+  font-size: var(--ar-fs-md);
+  line-height: 1.35;
 }
 #alpharecall-admin-app .ar-today-item.is-setup .ar-today-icon { color: var(--ar-ink-3); }
 #alpharecall-admin-app .ar-today-text {
@@ -210,8 +220,7 @@
   #alpharecall-admin-app .ar-today-hello { margin-bottom: 18px; }
   #alpharecall-admin-app .ar-today-hello .ark-head-title { font-size: var(--ar-fs-2xl); }
   #alpharecall-admin-app .ar-today-item { padding: 12px 10px; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
-  #alpharecall-admin-app .ar-today-icon { margin-top: 1px; }
-  #alpharecall-admin-app .ar-today-text { flex-basis: calc(100% - 44px); }
+  #alpharecall-admin-app .ar-today-lead { flex-basis: 100%; gap: 12px; }
   #alpharecall-admin-app .ar-today-text small { white-space: normal; }
   #alpharecall-admin-app .ar-today-act { margin-left: 32px; }
   #alpharecall-admin-app .ar-today-week { padding: 18px; border-radius: 18px; }

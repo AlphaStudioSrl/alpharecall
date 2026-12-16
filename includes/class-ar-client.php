@@ -380,6 +380,24 @@ class AlphaRecall_Client
         );
     }
 
+    /** Le persone (Messaggi): the inbox read as people (app/people.py). */
+    public function list_people(int $tenant_id, int $limit = 50, int $offset = 0, bool $favorites_only = false, bool $unread_only = false, array $filters = []): array|WP_Error
+    {
+        return $this->request(
+            "GET",
+            "/tenants/{$tenant_id}/people?limit={$limit}&offset={$offset}&favorites_only=" . ($favorites_only ? "true" : "false") . "&unread_only=" . ($unread_only ? "true" : "false")
+                . ($filters ? "&" . http_build_query($filters, "", "&", PHP_QUERY_RFC3986) : ""),
+            null,
+            $this->tenant_headers($tenant_id)
+        );
+    }
+
+    /** One person ("v<visitor id>" or "t<thread id>", checked by the caller) with their timeline. */
+    public function get_person(int $tenant_id, string $person): array|WP_Error
+    {
+        return $this->request("GET", "/tenants/{$tenant_id}/people/{$person}", null, $this->tenant_headers($tenant_id));
+    }
+
     public function get_chat_thread(int $tenant_id, int $thread_id): array|WP_Error
     {
         $headers = $this->tenant_headers($tenant_id);

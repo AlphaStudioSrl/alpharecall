@@ -252,7 +252,7 @@ export function StatsData({
         <div className="ar-stats-lists" style={{ ["--lists" as string]: lists }}>
           {states.length > 0 && (
             <section aria-labelledby="ar-stats-states" data-testid="stats-states">
-              <FigHead as="h2" id="ar-stats-states" title={t("stats.statusTitle")} link={{ label: t("nav.sections.inbox"), to: "inbox/conversazioni" }} />
+              <FigHead as="h2" id="ar-stats-states" title={t("stats.statusTitle")} link={{ label: t("nav.sections.inbox"), to: "inbox/persone" }} />
               <Ledger rows={states} />
             </section>
           )}
@@ -278,7 +278,7 @@ export function StatsData({
             as="h2"
             id="ar-stats-latest"
             title={t("stats.recentTitle")}
-            link={{ label: total > 6 ? interpolate(t("stats.gapsAll"), { count: formatNumber(total) }) : t("stats.recentAll"), to: "inbox/conversazioni" }}
+            link={{ label: total > 6 ? interpolate(t("stats.gapsAll"), { count: formatNumber(total) }) : t("stats.recentAll"), to: "inbox/persone" }}
           />
           <RecentConversations conversations={legacy} threads={threads} />
         </section>

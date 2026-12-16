@@ -293,7 +293,7 @@ const CardFace = memo(function CardFace({ item, t, busy, overlay, onOpen, onSetS
       {chatFirst && !overlay && (
         <div className="a3-card-actions">
           <Button asChild size="sm">
-            <NavLink to="inbox/conversazioni" params={{ thread: String(item.conversationId) }}>{t("conversions.board.openChat")}</NavLink>
+            <NavLink to="inbox/persone" params={{ thread: String(item.conversationId) }}>{t("conversions.board.openChat")}</NavLink>
           </Button>
         </div>
       )}

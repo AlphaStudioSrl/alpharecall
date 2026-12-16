@@ -60,7 +60,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   const label = useLeafLabel();
   const description = useLeafDescription();
   const inboxCount = useInboxCount();
-  useNavBadge("inbox/conversazioni", inboxCount || null);
+  useNavBadge("inbox/persone", inboxCount || null);
   // The support side panel: "closing" keeps it mounted while it slides out.
   const [support, setSupport] = useState<"closed" | "open" | "closing">("closed");
   const [supportThread, setSupportThread] = useState<number | null>(null);

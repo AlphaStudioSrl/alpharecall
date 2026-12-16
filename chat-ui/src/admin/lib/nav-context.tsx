@@ -3,9 +3,9 @@
  * channels pages use to talk to the frame (intents and sub nav badges).
  *
  *   const { view, navigate } = useView();
- *   navigate("inbox/contatti");                         // a leaf
+ *   navigate("inbox/persone");                         // a leaf
  *   navigate("impostazioni");                           // a section (its last or first leaf)
- *   navigate("inbox/conversazioni", { params: { thread: "42" } });
+ *   navigate("inbox/persone", { params: { thread: "42" } });
  *   navigate("assistente/faq", { intent: "add-faq" });  // the page picks it up with useNavIntent
  *   <NavLink to="richieste/agenda">Agenda</NavLink>     // a real link: middle-click opens a tab
  *
@@ -53,7 +53,7 @@ import { prefetchLeaf } from "./page-prefetch";
 /** go() result: the user chose to stay on a page with unsaved changes. */
 const STAY = Symbol("stay");
 
-/** A leaf id ("inbox/contatti"), a section id ("inbox"), a legacy tab name, an admin href, or a route. */
+/** A leaf id ("inbox/persone"), a section id ("inbox"), a legacy tab name, an admin href, or a route. */
 export type NavTarget = string | NavRoute;
 
 export interface NavigateOptions {
@@ -163,7 +163,7 @@ function initialRoute(access: NavAccess): { route: NavRoute; params: Record<stri
   const fromConfig = resolveRoute(routeFromName(getConfig()?.initialTab), access, params);
   if (fromConfig) return { route: fromConfig, params };
   const first = visibleSections(access)[0]?.id ?? "inbox";
-  return { route: resolveRoute({ section: first, view: "" }, access) ?? { section: "inbox", view: "conversazioni" }, params: {} };
+  return { route: resolveRoute({ section: first, view: "" }, access) ?? { section: "inbox", view: "persone" }, params: {} };
 }
 
 export function NavProvider({ children }: { children: React.ReactNode }) {

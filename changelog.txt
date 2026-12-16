@@ -1,4 +1,9 @@
-AlphaRecall changelog: versions before 0.8.12. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.13. The current version is in readme.txt.
+
+= 0.8.12 =
+* Spam shield: a small model on our servers stops bots, scams and sales pitches (in any language) before they count against your plan: one fixed reply, no AI answer.
+* Messaggi > Altri filtri has Spam and Proposte, with the reason, "Non è spam" and "Segna come spam / proposta"; Statistiche counts what the filter stopped.
+* Your team's conversations, site administrators and Prova are never checked.
 
 = 0.8.11 =
 * Before a site's first paid plan, the Piano page sends a six-digit code to the administrator's e-mail (editable); the checkout opens once it is confirmed. Renewals and plan changes are never asked.

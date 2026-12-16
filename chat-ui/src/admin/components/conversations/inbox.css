@@ -168,7 +168,8 @@
 #alpharecall-admin-app .ar-thread-head .ar-thread-back { display: none; margin-left: -6px; }
 #alpharecall-admin-app .ar-thread-who { flex: 1; min-width: 0; }
 #alpharecall-admin-app .ar-thread-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
-#alpharecall-admin-app .ar-thread-name h2 {
+#alpharecall-admin-app .ar-thread-name h2,
+#alpharecall-admin-app .ar-thread-name h3 {
   margin: 0;
   font-size: var(--ar-fs-lg);
   letter-spacing: -0.01em;
@@ -696,3 +697,9 @@
 
 /* Keyboard focus comes from the kit: its components take their hover fill,
    our own controls carry .ark-focus and the composer .ark-focus-within. */
+
+/* Le persone: a chat open inside a person's timeline. Its height is bounded, so the transcript
+   scrolls inside the entry and the composer stays at its foot; the head is one step quieter. */
+#alpharecall-admin-app .ar-thread--embedded { flex: none; height: min(68vh, 680px); min-height: 420px; }
+#alpharecall-admin-app .ar-thread--embedded .ar-thread-head { padding: 12px 16px 10px; }
+#alpharecall-admin-app .ar-thread--embedded .ar-thread-name h3 { font-size: var(--ar-fs-md, 15px); }

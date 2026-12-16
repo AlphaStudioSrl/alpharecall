@@ -104,9 +104,15 @@ interface ConversationDetailProps {
   updating?: string | null;
   /**
    * Where the conversation's tags, summary, satisfaction answer and team targets are drawn: the
-   * details pane's slot (VisitorContext). Without one (the thread on its own) they sit under the head.
+   * person head (Le persone, person-view.tsx). Without one (the thread on its own) they sit under the head.
    */
   detailsSlot?: HTMLElement | null;
+  /**
+   * Inside a person's timeline (Le persone): the person's head above already names them and
+   * carries their marks, so this head names the chat (its title, else its day) and keeps only
+   * the chat's own state and actions; the height is bounded so the transcript scrolls inside.
+   */
+  embedded?: boolean;
 }
 
 /** The composer writes a reply to the visitor or a note for the team. */
@@ -165,6 +171,7 @@ function ConversationDetailView({
   error,
   updating = null,
   detailsSlot,
+  embedded = false,
 }: ConversationDetailProps) {
   const { t, isAdmin, lang, currentUser, linkedProfileId } = useApp();
   // "⌘+Invio" on a Mac, "Ctrl+Invio" elsewhere: the label names the key that sends.
@@ -555,7 +562,7 @@ function ConversationDetailView({
     </>
   ) : null;
   return (
-    <div className="ar-thread">
+    <div className={embedded ? "ar-thread ar-thread--embedded" : "ar-thread"}>
       <header className="ar-thread-head">
         {onBack && (
           <IconButton icon={ArrowLeft} label={t("inboxPage.thread.back")} onClick={onBack} className="ar-thread-back" />
@@ -580,15 +587,17 @@ function ConversationDetailView({
           ) : (
             <>
               <div className="ar-thread-name">
-                <h2>{name}</h2>
+                {embedded
+                  ? <h3>{thread.title || tf(t, "peoplePage.chatOn", { date: dayLabel(thread.created_at, t).toLocaleLowerCase() })}</h3>
+                  : <h2>{name}</h2>}
                 {thread.is_favorite && <Star className="ar-thread-star" aria-label={t("filters.favorites")} />}
-                {thread.visitor?.wp_user_id && <Tag tone="mute">WP</Tag>}
-                {thread.visitor?.is_banned && <Tag tone="red">{t("visitors.statusBanned") || "Banned"}</Tag>}
+                {!embedded && thread.visitor?.wp_user_id && <Tag tone="mute">WP</Tag>}
+                {!embedded && thread.visitor?.is_banned && <Tag tone="red">{t("visitors.statusBanned") || "Banned"}</Tag>}
                 {left && <Tag tone="mute">{t(`inboxPage.visitorLeft.${left.reason}`)}</Tag>}
               </div>
               {/* One quiet line: the title, the case (reference, state, who has it) or who has the chat, how long it waits. */}
               <p className="ar-thread-sub">
-                {title && <span>{title}</span>}
+                {title && !embedded && <span>{title}</span>}
                 {thread.spam_label
                   ? <SpamLine thread={thread} />
                   : caseData

@@ -29,8 +29,10 @@ export function PlanLock({ plan, text, testId, refresh = false, className }: {
   const [refreshing, setRefreshing] = useState(false);
   return (
     <div className={cn("ark-lock", className)} data-testid={testId} data-plan={plan}>
-      <Lock className="ark-lock-icon" aria-hidden="true" />
-      <p className="ark-lock-text">{text}</p>
+      <span className="ark-lock-body">
+        <Lock className="ark-lock-icon" aria-hidden="true" />
+        <p className="ark-lock-text">{text}</p>
+      </span>
       <span className="ark-lock-actions">
         {refresh && refreshLicenseTier && (
           <Button

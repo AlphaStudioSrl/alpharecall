@@ -497,6 +497,19 @@ class AlphaRecall_Rest
             "callback" => [$this, "list_chat_threads"],
         ]);
 
+        // Le persone (Messaggi): the people list and one person with their timeline.
+        register_rest_route("alpharecall/v1", "/people", [
+            "methods" => "GET",
+            "permission_callback" => [$this, "require_support"],
+            "callback" => [$this, "list_people"],
+        ]);
+
+        register_rest_route("alpharecall/v1", "/people/(?P<person>[vt][0-9]{1,10})", [
+            "methods" => "GET",
+            "permission_callback" => [$this, "require_support"],
+            "callback" => [$this, "get_person"],
+        ]);
+
         register_rest_route("alpharecall/v1", "/chat-threads/counts", [
             "methods" => "GET",
             "permission_callback" => [$this, "require_support"],
@@ -1632,6 +1645,8 @@ class AlphaRecall_Rest
         ["GET", "/team/members", "team_list_members", "require_admin"],
         ["DELETE", "/team/members/(?P<id>\\d+)", "team_delete_member", "require_wp_admin"],
         ["GET", "/chat-threads", "list_chat_threads", "require_support"],
+        ["GET", "/people", "list_people", "require_support"],
+        ["GET", "/people/(?P<person>[vt][0-9]{1,10})", "get_person", "require_support"],
         ["GET", "/chat-threads/counts", "chat_thread_counts", "require_support"],
         ["GET", "/notifications/summary", "notifications_summary", "require_support"],
         ["POST", "/chat-threads/read", "read_chat_threads", "require_support"],
@@ -3320,6 +3335,68 @@ class AlphaRecall_Rest
             return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
         }
         return new WP_REST_Response($result);
+    }
+
+    /** Le persone (Messaggi): the people list, with the thread list's filters and a view. */
+    public function list_people(WP_REST_Request $request): WP_REST_Response
+    {
+        $options = AlphaRecall_Settings::get_options();
+        $tenant_id = (int) ($options["tenant_id"] ?? 0);
+        if (!$tenant_id) {
+            return new WP_REST_Response(["error" => "Website not configured."], 400);
+        }
+        $limit = (int) ($request->get_param("limit") ?? 50);
+        $limit = $limit > 0 ? min(200, $limit) : 50;
+        $offset = max(0, (int) ($request->get_param("offset") ?? 0));
+        $filters = array_intersect_key($this->list_filters($request), ["search" => true]);
+        $view = (string) ($request->get_param("view") ?? "");
+        if (in_array($view, ["attention", "ai", "all"], true)) {
+            $filters["view"] = $view;
+        }
+        $operator_id = (int) ($request->get_param("operator_id") ?? 0);
+        if ($operator_id > 0 && $operator_id <= 2147483647) {
+            $filters["operator_id"] = $operator_id;
+        }
+        $case_owner = (string) ($request->get_param("case_owner") ?? "");
+        if (in_array($case_owner, ["me", "none"], true)) {
+            $filters["case_owner"] = $case_owner;
+        }
+        $tag_id = (int) ($request->get_param("tag_id") ?? 0);
+        if ($tag_id > 0 && $tag_id <= 2147483647) {
+            $filters["tag_id"] = $tag_id;
+        }
+        $spam = (string) ($request->get_param("spam") ?? "");
+        $filters["spam"] = in_array($spam, ["spam", "pitch"], true) ? $spam : "none";
+        // Altri filtri > Bloccati.
+        if (in_array((string) ($request->get_param("banned") ?? ""), ["1", "true"], true)) {
+            $filters["banned"] = "true";
+        }
+        $result = AlphaRecall_Client::get_instance()->list_people(
+            $tenant_id, $limit, $offset,
+            rest_sanitize_boolean($request->get_param("favorites_only") ?? false),
+            rest_sanitize_boolean($request->get_param("unread_only") ?? false),
+            $filters
+        );
+        if (is_wp_error($result)) {
+            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
+        }
+        return new WP_REST_Response($this->redact_visitor_tokens($result));
+    }
+
+    /** One person ("v<visitor id>" or "t<thread id>") with every conversation and their timeline. */
+    public function get_person(WP_REST_Request $request): WP_REST_Response
+    {
+        $options = AlphaRecall_Settings::get_options();
+        $tenant_id = (int) ($options["tenant_id"] ?? 0);
+        $person = (string) ($request["person"] ?? "");
+        if (!$tenant_id || preg_match('/^[vt][0-9]{1,10}$/', $person) !== 1) {
+            return new WP_REST_Response(["error" => "Unknown person."], 400);
+        }
+        $result = AlphaRecall_Client::get_instance()->get_person($tenant_id, $person);
+        if (is_wp_error($result)) {
+            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
+        }
+        return new WP_REST_Response($this->redact_visitor_tokens($result));
     }
 
     public function get_chat_thread(WP_REST_Request $request): WP_REST_Response

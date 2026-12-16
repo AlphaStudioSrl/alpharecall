@@ -137,7 +137,7 @@ export function useTeamParts(days: number): TeamParts {
           as="h2"
           id="ar-team-report-title"
           title={t("teamScale.report.perPerson")}
-          link={{ label: t("teamScale.report.linkCases"), to: "inbox/conversazioni" }}
+          link={{ label: t("teamScale.report.linkCases"), to: "inbox/persone" }}
           help={`${t("teamScale.report.medianNote")} ${t(`teamScale.report.hours.${report.hours_mode}`)} ${t("teamScale.report.memberNote")}`}
         />
         <div className="ar-team-table-wrap ar-stats-scroll">

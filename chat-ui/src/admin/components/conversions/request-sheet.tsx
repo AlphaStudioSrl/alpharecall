@@ -235,7 +235,7 @@ function SheetBody({ item, t, botName, onClose, onSetStatus, onDelete }: {
         ))}
 
         {item.conversationId && (
-          <NavLink className="a3-chatlink" to="inbox/conversazioni" params={{ thread: String(item.conversationId) }} onClick={onClose}>
+          <NavLink className="a3-chatlink" to="inbox/persone" params={{ thread: String(item.conversationId) }} onClick={onClose}>
             <MessageCircle aria-hidden="true" />
             <span>{t("conversions.board.chatWith").replace("{name}", botName)}</span>
             <ArrowRight aria-hidden="true" />

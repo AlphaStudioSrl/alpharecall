@@ -164,21 +164,16 @@ export const NAV_SECTIONS: readonly NavSection[] = [
   ]),
   section("inbox", "alpharecall-conversations", MessageSquare, [
     {
-      key: "conversazioni",
+      // Le persone (2026-12-16): the people who wrote, each with every chat of theirs. It replaced
+      // Conversazioni and Contatti, whose links land here (MOVED_VIEWS).
+      key: "persone",
       icon: MessageSquare,
       tab: "conversations",
       adminOnly: false,
-      keywords: "conversazioni chat messaggi risposte inbox thread conversations replies",
+      keywords: "persone conversazioni chat messaggi risposte contatti visitatori clienti bloccati inbox thread people conversations contacts",
       // What the page asks for itself (useFrameLayout), declared here so the
       // frame has it while the page chunk loads: no restructure on arrival.
       frame: { panels: true },
-    },
-    {
-      key: "contatti",
-      icon: Users,
-      tab: "conversations",
-      adminOnly: false,
-      keywords: "contatti visitatori persone utenti bloccati visitors people contacts",
     },
   ]),
   section("richieste", "alpharecall-conversions", List, [
@@ -385,8 +380,8 @@ export function defaultView(sectionId: SectionId, access: NavAccess): string | u
  */
 const LEGACY_TAB_ROUTES: Record<string, NavRoute> = {
   dashboard: { section: "oggi", view: "oggi" },
-  conversations: { section: "inbox", view: "conversazioni" },
-  visitors: { section: "inbox", view: "contatti" },
+  conversations: { section: "inbox", view: "persone" },
+  visitors: { section: "inbox", view: "persone" },
   conversions: { section: "richieste", view: "elenco" },
   // Registro strumenti's tables (removed 2026-12-13): the same records are in Richieste.
   appointments: { section: "richieste", view: "agenda" },
@@ -423,6 +418,9 @@ const MOVED_VIEWS: Record<string, { view: string; params: Record<string, string>
   "assistente/carattere": { view: "strumenti", params: {} },
   // Registro strumenti repeated Richieste; its product searches are in Statistiche > Dati.
   "richieste/registro": { view: "elenco", params: {} },
+  // Conversazioni and Contatti became Le persone (2026-12-16); their thread / visitor parameters open the person.
+  "inbox/conversazioni": { view: "persone", params: {} },
+  "inbox/contatti": { view: "persone", params: {} },
 };
 
 /** The section a URL names, whatever its view. */
@@ -451,7 +449,7 @@ const LEGACY_SLUGS: Record<string, NavRoute> = {
  * `page=alpharecall-conversations&thread=42`). Their view comes from them,
  * never from the one used last.
  */
-export const DEEP_LINK_PARAMS = ["thread", "visitor", "item", "tab", "toolsTab", "gap", "q", "panel"] as const;
+export const DEEP_LINK_PARAMS = ["thread", "visitor", "person", "item", "tab", "toolsTab", "gap", "q", "panel"] as const;
 
 /** Richieste's old `tab` values whose records now live in the Agenda. */
 const AGENDA_TABS = new Set(["appointments"]);
@@ -464,10 +462,9 @@ export function hasDeepLinkParams(params: Record<string, string>): boolean {
 export function deepLinkView(sectionId: SectionId, params: Record<string, string>): string | null {
   switch (sectionId) {
     case "inbox":
-      // An operator filter (`operator`, card gbztrbczsxzr) lives in the conversations only.
-      // The spam shield's filters (`spam=spam|pitch`, Statistiche's line) too.
-      if (params.thread || params.operator || params.spam) return "conversazioni";
-      if (params.visitor) return "contatti";
+      // A chat, a visitor, a person, an operator filter (card gbztrbczsxzr) or the spam shield's
+      // filters (`spam=spam|pitch`, Statistiche's line): all open Le persone.
+      if (params.thread || params.visitor || params.person || params.operator || params.spam) return "persone";
       return null;
     case "richieste":
       // An old Registro link: its table's records, where they live now.

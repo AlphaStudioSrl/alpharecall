@@ -102,7 +102,7 @@ export function RecentConversations({
           {rows.map((row) => (
             <tr key={row.id}>
               <th scope="row">
-                <NavLink to="inbox/conversazioni" params={{ thread: row.id }}>{row.who}</NavLink>
+                <NavLink to="inbox/persone" params={{ thread: row.id }}>{row.who}</NavLink>
               </th>
               <td>{row.text}</td>
               <td><Status tone={TONE[row.status] ?? "mute"}>{statusLabel(row.status)}</Status></td>

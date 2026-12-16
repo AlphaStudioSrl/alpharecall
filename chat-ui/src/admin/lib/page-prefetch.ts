@@ -73,7 +73,8 @@ export function saveDataRequested(): boolean {
  */
 const FIRST_PAGE = "limit=100&offset=0&with_total=1&with_counts=1";
 export const DEFAULT_GETS: Record<string, string[]> = {
-  "inbox/conversazioni": ["/chat-threads?limit=200"],
+  // usePeople's first page on the landing view (people-page.tsx starts on Da gestire).
+  "inbox/persone": ["/people?view=attention&limit=50&offset=0"],
   "richieste/elenco": [
     `/tools/leads?${FIRST_PAGE}`,
     `/tools/appointments?${FIRST_PAGE}`,

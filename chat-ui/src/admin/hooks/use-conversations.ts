@@ -246,6 +246,11 @@ export interface UseConversationsOptions {
   caseOwner?: CaseOwnerFilter | null;
   /** Only the chats that carry this tag: filtered by the API. */
   tagId?: number | null;
+  /**
+   * Le persone: the hook drives the chats it is told to open (transcript, poll, replies, status)
+   * and never asks for the chat list, which the people list already polls.
+   */
+  listless?: boolean;
 }
 
 /**
@@ -292,7 +297,7 @@ class RecentTranscripts {
 
 export function useConversations(isViewing = true, options: UseConversationsOptions = {}) {
   const { t } = useApp();
-  const { visitorId = null, operatorId = null, caseOwner = null, tagId = null } = options;
+  const { visitorId = null, operatorId = null, caseOwner = null, tagId = null, listless = false } = options;
   // The first page of up to five minutes ago, if there is one (a return to
   // Messaggi, or the warm-up of lib/page-prefetch): on screen at once while
   // the first load asks again, instead of the list's skeleton.
@@ -365,6 +370,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
 
   /** Resolves with the error when the list could not be read (the poll backs off on it). */
   const loadThreads = useCallback(async (quiet = false): Promise<unknown> => {
+    if (listless) return undefined;
     const version = ++listVersion.current;
     const revision = threadRevision.current;
     // The remembered list is on screen: its first refresh is a quiet one.
@@ -397,7 +403,7 @@ export function useConversations(isViewing = true, options: UseConversationsOpti
     } finally {
       if (version === listVersion.current) setLoading(false);
     }
-  }, [filter, t]);
+  }, [filter, t, listless]);
 
   const pagedCount = () => new Set([...firstPageIds.current, ...olderIds.current]).size;
 

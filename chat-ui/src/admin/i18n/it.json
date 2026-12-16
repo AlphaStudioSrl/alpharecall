@@ -4039,5 +4039,158 @@
         "generic": "Non siamo riusciti a completare la richiesta. Riprova."
       }
     }
+  },
+  "peoplePage": {
+    "groups": {
+      "waiting": "Aspettano una risposta",
+      "known": "Clienti e contatti",
+      "anonymous": "Visitatori senza nome"
+    },
+    "state": {
+      "waitingFor": "Aspetta da {elapsed}",
+      "lastToday": "Ultima chat oggi alle {time}",
+      "lastYesterday": "Ultima chat ieri alle {time}",
+      "lastOn": "Ultima chat il {date}"
+    },
+    "elapsed": {
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "days": "{n} g"
+    },
+    "facts": {
+      "wroteMany": "Ha scritto {n} volte",
+      "wroteOnce": "Ha scritto una volta",
+      "since": "dal {date}",
+      "on": "il {date}",
+      "lastToday": "Ultimo messaggio oggi alle {time}",
+      "lastYesterday": "Ultimo messaggio ieri alle {time}",
+      "lastOn": "Ultimo messaggio il {date}",
+      "consentYes": "Avvisi e-mail accettati",
+      "consentNo": "Avvisi e-mail non accettati",
+      "account": "Ha un account sul sito"
+    },
+    "chatOn": "Chat di {date}",
+    "list": {
+      "title": "Persone",
+      "views": "Viste",
+      "search": "Cerca per nome, e-mail, telefono o parole dei messaggi",
+      "moreFilters": "Altri filtri",
+      "select": "Seleziona",
+      "selectPerson": "Seleziona {name}",
+      "unread": "{n} messaggi non letti",
+      "unreadOne": "1 messaggio non letto",
+      "loadMore": "Mostra altre {n}",
+      "loading": "Carico le persone",
+      "banned": "Bloccato",
+      "chatVisitor": "Visitatore della chat {id}",
+      "export": "Esporta l'elenco in CSV"
+    },
+    "filters": {
+      "unread": "Non lette",
+      "favorites": "Preferite",
+      "spamLabel": "Spam e proposte",
+      "spamNone": "Nascosti",
+      "spam": "Spam",
+      "pitch": "Proposte",
+      "operator": "Chi ha risposto",
+      "operatorAll": "Tutto il team",
+      "operatorChip": "Risposte di {name}",
+      "tag": "Etichetta",
+      "tagAll": "Tutte le etichette",
+      "tagChip": "Etichetta {name}",
+      "clear": "{label}: togli il filtro",
+      "banned": "Bloccati"
+    },
+    "bulk": {
+      "cancel": "Annulla",
+      "resolve": "Risolvi",
+      "block": "Blocca",
+      "erase": "Cancella i dati",
+      "delete": "Elimina le conversazioni",
+      "selected": {
+        "one": "1 persona selezionata",
+        "many": "{n} persone selezionate"
+      },
+      "chats": {
+        "one": "1 conversazione",
+        "many": "{n} conversazioni"
+      },
+      "people": {
+        "one": "1 persona",
+        "many": "{n} persone"
+      },
+      "resolveTitle": "Risolvere {chats} di {people}?",
+      "resolveConfirm": "Risolvi {chats}",
+      "resolveBody": "Le conversazioni aperte passano tra le risolte. Si possono riaprire in qualsiasi momento.",
+      "resolved": "Conversazioni risolte: {n}",
+      "blockTitle": "Bloccare {people}?",
+      "blockConfirm": "Blocca {people}",
+      "blockBody": "Non potranno più scrivere in chat dai dispositivi che conosciamo. Si sbloccano dalla loro scheda, o insieme da Altri filtri > Bloccati.",
+      "blocked": "Persone bloccate: {n}",
+      "eraseTitle": "Cancellare i dati di {people}?",
+      "eraseConfirm": "Cancella i dati di {people}",
+      "eraseBody": "Conversazioni, richieste e dati di contatto vengono cancellati per sempre, come chiede il diritto all'oblio. Non si può annullare.",
+      "erased": "Dati cancellati: {n}",
+      "deleteTitle": "Eliminare {chats} di {people}?",
+      "deleteConfirm": "Elimina {chats}",
+      "deleteBody": "Le conversazioni e i loro messaggi vengono eliminati. Non si può annullare.",
+      "deleted": "Conversazioni eliminate: {n}",
+      "read": "Segna come lette",
+      "readDone": "Conversazioni segnate come lette: {n}",
+      "unblock": "Sblocca",
+      "unblocked": "Persone sbloccate: {n}",
+      "selectAll": "Seleziona tutte"
+    },
+    "empty": {
+      "attention": "Nessuno aspetta una risposta",
+      "ai": "Nessuna conversazione seguita solo da {bot} in questo momento",
+      "all": "Qui compaiono le persone che scrivono in chat",
+      "search": "Nessuna persona trovata per «{term}»",
+      "filtered": "Nessuna persona con questi filtri"
+    },
+    "timeline": {
+      "label": "Cronologia",
+      "open": "Apri la chat",
+      "when": "{day} alle {time}",
+      "messages": "{n} messaggi",
+      "messagesOne": "1 messaggio",
+      "case": "Caso {reference}",
+      "order": "Ordine #{ref}",
+      "csat": "Valutazione {score} su 5",
+      "request": {
+        "quote": "Richiesta di preventivo",
+        "inquiry": "Richiesta di contatto",
+        "callback": "Richiesta di richiamata",
+        "appointment": "Prenotazione",
+        "lead": "Contatto lasciato",
+        "other": "Richiesta",
+        "job_application": "Candidatura"
+      }
+    },
+    "person": {
+      "claim": "Ha scritto di essere {email}",
+      "actions": "Azioni sulla persona",
+      "back": "Torna alle persone",
+      "block": "Blocca",
+      "unblock": "Sblocca",
+      "blockTitle": "Bloccare {name}?",
+      "blockBody": "Non potrà più scrivere in chat dai dispositivi che conosciamo. Si può sbloccare da qui.",
+      "unblockTitle": "Sbloccare {name}?",
+      "unblockBody": "Potrà di nuovo scrivere in chat.",
+      "blocked": "Persona bloccata",
+      "unblocked": "Persona sbloccata",
+      "eraseTitle": "Cancellare i dati di {name}?",
+      "rectifyBody": "Il nome e l'indirizzo di {name} cambiano in tutte le sue conversazioni.",
+      "rectifyName": "Nome",
+      "rectifyEmail": "E-mail",
+      "rectifySave": "Salva",
+      "loading": "Carico la persona",
+      "loadFailed": "Non siamo riusciti a caricare questa persona.",
+      "gone": "Questa persona non c'è più: le sue conversazioni sono state eliminate o i suoi dati cancellati."
+    },
+    "page": {
+      "personPane": "Persona",
+      "selectTitle": "Scegli una persona"
+    }
   }
 }

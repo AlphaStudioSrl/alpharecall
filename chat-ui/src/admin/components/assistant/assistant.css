@@ -151,8 +151,9 @@
 @container ar-page (max-width: 760px) {
   #alpharecall-admin-app .as-chip-scroll .ark-chips { flex-wrap: nowrap; }
 }
-#alpharecall-admin-app .as-src-icon { color: var(--ar-ink-3); width: 15px; height: 15px; flex: none; }
-#alpharecall-admin-app .as-src-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#alpharecall-admin-app .as-src-icon { color: var(--ar-ink-3); width: 15px; height: 15px; flex: none; line-height: 1.3; margin-top: calc((1lh - 15px) / 2); }
+/* The icon names the title: on its line, not between the title and the address. */
+#alpharecall-admin-app .as-src-title { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
 #alpharecall-admin-app .as-src-title > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 #alpharecall-admin-app .as-src-title b {
   font-weight: 500;

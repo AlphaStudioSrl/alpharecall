@@ -91,7 +91,7 @@ export function HelpTooltip({ text, label, className }: HelpTooltipProps) {
       <button ref={ref} type="button" aria-label={buttonName(label)} aria-describedby={`${id}-text`} aria-expanded={show}
         data-help-tooltip=""
         /* 24 x 24 to tap (WCAG 2.5.8), laid out as the 22 x 22 it was. */
-        className={cn("inline-flex shrink-0 items-center justify-center rounded p-[5px] -m-px text-muted-foreground hover:text-foreground cursor-help", className)}
+        className={cn("inline-flex shrink-0 align-middle items-center justify-center rounded p-[5px] -m-px text-muted-foreground hover:text-foreground cursor-help", className)}
         onMouseEnter={handleEnter} onMouseLeave={handleLeave} onFocus={handleEnter}
         onBlur={() => setShow(false)}
         onPointerDown={(event) => { press.current = { touch: event.pointerType === "touch" || event.pointerType === "pen", open: show }; }}

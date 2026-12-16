@@ -4039,5 +4039,158 @@
         "generic": "We could not complete the request. Try again."
       }
     }
+  },
+  "peoplePage": {
+    "groups": {
+      "waiting": "Waiting for a reply",
+      "known": "Customers and contacts",
+      "anonymous": "Visitors without a name"
+    },
+    "state": {
+      "waitingFor": "Waiting for {elapsed}",
+      "lastToday": "Last chat today at {time}",
+      "lastYesterday": "Last chat yesterday at {time}",
+      "lastOn": "Last chat on {date}"
+    },
+    "elapsed": {
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "days": "{n} d"
+    },
+    "facts": {
+      "wroteMany": "Wrote {n} times",
+      "wroteOnce": "Wrote once",
+      "since": "since {date}",
+      "on": "on {date}",
+      "lastToday": "Last message today at {time}",
+      "lastYesterday": "Last message yesterday at {time}",
+      "lastOn": "Last message on {date}",
+      "consentYes": "E-mail alerts accepted",
+      "consentNo": "E-mail alerts not accepted",
+      "account": "Has an account on the site"
+    },
+    "chatOn": "Chat of {date}",
+    "list": {
+      "title": "People",
+      "views": "Views",
+      "search": "Search by name, e-mail, phone or words in the messages",
+      "moreFilters": "More filters",
+      "select": "Select",
+      "selectPerson": "Select {name}",
+      "unread": "{n} unread messages",
+      "unreadOne": "1 unread message",
+      "loadMore": "Show {n} more",
+      "loading": "Loading people",
+      "banned": "Blocked",
+      "chatVisitor": "Visitor of chat {id}",
+      "export": "Export the list as CSV"
+    },
+    "filters": {
+      "unread": "Unread",
+      "favorites": "Favourites",
+      "spamLabel": "Spam and pitches",
+      "spamNone": "Hidden",
+      "spam": "Spam",
+      "pitch": "Pitches",
+      "operator": "Who replied",
+      "operatorAll": "The whole team",
+      "operatorChip": "Replies by {name}",
+      "tag": "Tag",
+      "tagAll": "All tags",
+      "tagChip": "Tag {name}",
+      "clear": "{label}: clear the filter",
+      "banned": "Blocked"
+    },
+    "bulk": {
+      "cancel": "Cancel",
+      "resolve": "Resolve",
+      "block": "Block",
+      "erase": "Erase the data",
+      "delete": "Delete the conversations",
+      "selected": {
+        "one": "1 person selected",
+        "many": "{n} people selected"
+      },
+      "chats": {
+        "one": "1 conversation",
+        "many": "{n} conversations"
+      },
+      "people": {
+        "one": "1 person",
+        "many": "{n} people"
+      },
+      "resolveTitle": "Resolve {chats} of {people}?",
+      "resolveConfirm": "Resolve {chats}",
+      "resolveBody": "Open conversations move to the resolved ones. They can be reopened at any time.",
+      "resolved": "Conversations resolved: {n}",
+      "blockTitle": "Block {people}?",
+      "blockConfirm": "Block {people}",
+      "blockBody": "They can no longer chat from the devices we know. Unblock them from their page, or together from More filters > Blocked.",
+      "blocked": "People blocked: {n}",
+      "eraseTitle": "Erase the data of {people}?",
+      "eraseConfirm": "Erase the data of {people}",
+      "eraseBody": "Conversations, requests and contact details are erased for good, as the right to be forgotten asks. This cannot be undone.",
+      "erased": "Data erased: {n}",
+      "deleteTitle": "Delete {chats} of {people}?",
+      "deleteConfirm": "Delete {chats}",
+      "deleteBody": "The conversations and their messages are deleted. This cannot be undone.",
+      "deleted": "Conversations deleted: {n}",
+      "read": "Mark as read",
+      "readDone": "Conversations marked as read: {n}",
+      "unblock": "Unblock",
+      "unblocked": "People unblocked: {n}",
+      "selectAll": "Select all"
+    },
+    "empty": {
+      "attention": "Nobody is waiting for a reply",
+      "ai": "No conversation is followed by {bot} alone right now",
+      "all": "The people who write in the chat show up here",
+      "search": "No person found for “{term}”",
+      "filtered": "No person with these filters"
+    },
+    "timeline": {
+      "label": "Timeline",
+      "open": "Open the chat",
+      "when": "{day} at {time}",
+      "messages": "{n} messages",
+      "messagesOne": "1 message",
+      "case": "Case {reference}",
+      "order": "Order #{ref}",
+      "csat": "Rating {score} out of 5",
+      "request": {
+        "quote": "Quote request",
+        "inquiry": "Contact request",
+        "callback": "Call-back request",
+        "appointment": "Booking",
+        "lead": "Contact left",
+        "other": "Request",
+        "job_application": "Job application"
+      }
+    },
+    "person": {
+      "claim": "Says they are {email}",
+      "actions": "Person actions",
+      "back": "Back to people",
+      "block": "Block",
+      "unblock": "Unblock",
+      "blockTitle": "Block {name}?",
+      "blockBody": "They will no longer be able to write in the chat from the devices we know. They can be unblocked here.",
+      "unblockTitle": "Unblock {name}?",
+      "unblockBody": "They will be able to write in the chat again.",
+      "blocked": "Person blocked",
+      "unblocked": "Person unblocked",
+      "eraseTitle": "Erase the data of {name}?",
+      "rectifyBody": "The name and address of {name} change in all their conversations.",
+      "rectifyName": "Name",
+      "rectifyEmail": "E-mail",
+      "rectifySave": "Save",
+      "loading": "Loading the person",
+      "loadFailed": "We could not load this person.",
+      "gone": "This person is no longer here: their conversations were deleted or their data erased."
+    },
+    "page": {
+      "personPane": "Person",
+      "selectTitle": "Pick a person"
+    }
   }
 }
