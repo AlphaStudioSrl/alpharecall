@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.10
+Stable tag: 0.8.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,15 +71,25 @@ None is contacted before a site administrator ticks "I agree" and clicks **Conne
 
 Runs the assistant, stores conversations and requests, powers the dashboard. Operated by AlphaRecall.
 
-* When you connect: the site address, to create your account. AlphaRecall then calls a public endpoint of your site (`/wp-json/alpharecall/v1/enroll/verify`) once, to confirm the request comes from it. Once connected, the site name too, to label your dashboard and reports. The connection screen also sends the company name, VAT number and billing address you enter and, as proof that the Terms were accepted, the name, e-mail address and IP address of the administrator who accepted them, with the date, time and Terms version.
+* When you connect: the site address, to create your account. AlphaRecall then calls a public endpoint of your site (`/wp-json/alpharecall/v1/enroll/verify`) once, to confirm the request comes from it. Once connected, the site name too, to label your dashboard and reports. The connection screen also sends the company name, VAT number and billing address you enter and, as proof that the Terms were accepted, the name, e-mail address and IP address of the administrator who accepted them, with the date, time and Terms version. Before the first paid plan's payment, the e-mail address the administrator confirms with a code sent to it, with the same proof.
 * While training: the pages, posts, products and documents you select, and again when they change.
-* When a visitor chats: the messages, the files they attach, the contact details they choose to leave, their IP address (rate limiting and abuse protection) and the page they are on, to generate the answer and store the conversation. The service has the messages processed by AI model providers, some based in the United States, through OpenRouter; the providers neither keep them nor train on them.
-* WooCommerce (off until you turn it on under Integrations and channels): products and order events (order number, status, totals, product IDs and dates, no customer details). When a visitor asks about an order, the service sends your site the order number and the e-mail the visitor gave; your site answers only if that e-mail matches the order's billing e-mail, with the order number, status, date, items (name, quantity, price, image) and totals with currency. A coupon check sends the code and gets back whether it is valid, its discount, expiry and usage limits; a cart link request gets the product name and an add-to-cart link.
+* When a visitor chats: the messages, the files they attach, the contact details they choose to leave, their IP address (rate limiting and abuse protection) and the page they are on, to generate the answer and store the conversation. The service has the messages processed by the AI and search providers below, some based in the United States; none of them trains on them.
+* WooCommerce (off until you turn it on under Integrations and channels): products and order events (number, status, totals, product IDs, dates; no customer details). For an order question the service sends your site the order number and the e-mail the visitor gave, and gets the order (number, status, date, items with name, quantity, price and image, totals) only if that e-mail is its billing e-mail. A coupon check sends the code and gets its validity, discount, expiry and usage limits; a cart link request gets the product name and an add-to-cart link.
 * Logged-in WordPress users (off by default): with "Recognize WordPress users" on in Settings > Privacy, the widget registers a logged-in user as a visitor when the chat loads, sending their display name, e-mail address, WordPress user ID and avatar URL.
 * In the dashboard: the settings you change and the requests you handle. Each request carries the WordPress user ID, e-mail address and role of the administrator or support team member making it, so the service applies their permissions and records who did what. A team member's name is sent and shown to the visitor with their reply.
 
 Terms: https://alpharecall.com/terms-and-conditions/
 Privacy: https://alpharecall.com/privacy-policy/
+
+= AI and search providers of the AlphaRecall API =
+
+Your site never calls these: the AlphaRecall API sends each one what its step needs, with training denied and Zero Data Retention wherever offered.
+
+* OpenRouter routes every model request below. Terms: https://openrouter.ai/terms Privacy: https://openrouter.ai/privacy
+* Anthropic (Claude) writes the answers and the dashboard's drafts from the messages and the passages of your content they need; it may keep them up to 30 days, never for training. Terms: https://www.anthropic.com/legal/commercial-terms Privacy: https://www.anthropic.com/legal/privacy
+* OpenAI's GPT model answers only the retry after a provider error, with zero retention. Terms: https://openai.com/policies/services-agreement/ Privacy: https://openai.com/policies/privacy-policy/
+* DeepInfra runs Meta's Llama Guard, the safety check of each visitor message (when it fails, OpenAI's open gpt-oss-safeguard model on a zero-retention host), with zero retention. Terms: https://deepinfra.com/terms Privacy: https://deepinfra.com/privacy
+* Nebius (EU) turns your content and each visitor question into search vectors; each question also goes to Prime Intellect (the first answer wins), with zero retention. Terms: https://docs.nebius.com/legal/terms-of-use/ https://www.primeintellect.ai/terms-of-service Privacy: https://docs.nebius.com/legal/privacy/ https://www.primeintellect.ai/privacy-policy
 
 = AlphaRecall map tiles (api.alpharecall.com/maps) =
 
@@ -91,26 +101,16 @@ A plan upgrade sends you to a checkout page hosted by Polar, our payment provide
 Terms: https://polar.sh/legal/terms
 Privacy: https://polar.sh/legal/privacy
 
-= Telegram (optional team alerts, Business plan) =
+= Telegram and Slack (optional team alerts, Business plan) =
 
-Not switched on yet: shown as coming soon, nothing is sent. Then: off until an administrator connects a chat under Integrations and channels. The AlphaRecall service, not your site, sends the alerts through its own bot.
+Not switched on yet: shown as coming soon, nothing is sent. Then: off until an administrator connects one under Integrations and channels; the AlphaRecall service, not your site, sends the alerts.
 
-* Connecting: the plugin shows a link to the bot (`t.me`) with a single-use code valid 15 minutes. Telegram is reached only when the administrator opens it and presses Start; the service then stores that chat's ID, name and type, and reads nothing else written there.
-* Each alert (a handoff and its one reminder, a contact request, a booking, a new lead, a customer's e-mail reply, a reply target close or missed): your site's address, the kind of event, the visitor's request (shortened), the booking time and a dashboard link. The visitor's name, e-mail and phone only if you turn that on.
-* Disconnecting, or writing /stop to the bot, removes the stored chat.
+* Telegram: the plugin links to our bot (`t.me`) with a single-use code valid 15 minutes; after Start the service stores that chat's ID, name and type and reads nothing else there. Disconnecting or /stop removes it.
+* Slack: our Slack app (Slack's consent page; the service stores, encrypted, the token, the workspace's ID and name and the one channel you choose, and writes only there; disconnecting revokes the token) or an incoming webhook you paste (`https://hooks.slack.com/services/...`, stored encrypted).
+* Each alert (handoff and its reminder, contact request, booking, new lead, customer e-mail reply, reply target close or missed): your site's address, the kind of event, the visitor's request (shortened), the booking time and a dashboard link; the visitor's name, e-mail and phone only if you turn that on.
 
-Terms: https://telegram.org/tos
-Privacy: https://telegram.org/privacy
-
-= Slack (optional team alerts, Business plan) =
-
-Not switched on yet: shown as coming soon, nothing is sent. Then: off until an administrator connects Slack under Integrations and channels. The AlphaRecall service, not your site, sends the same alerts as for Telegram, with the same opt-in. Two ways to connect:
-
-* The AlphaRecall Slack app: the plugin links to Slack's consent page (`slack.com`), where the administrator adds the app to a workspace. The service stores, encrypted, Slack's access token, the workspace's ID and name and the channel you choose; it lists the channels the app was added to and writes to the chosen one only. Disconnecting revokes the token.
-* An incoming webhook: the address you paste (`https://hooks.slack.com/services/...`) is sent once to the service and stored encrypted; the dashboard then shows only its last four characters.
-
-Terms: https://slack.com/terms-of-service/user
-Privacy: https://slack.com/trust/privacy/privacy-policy
+Terms: https://telegram.org/tos https://slack.com/terms-of-service/user
+Privacy: https://telegram.org/privacy https://slack.com/trust/privacy/privacy-policy
 
 = Calendly, Zendesk and Zapier =
 
@@ -125,19 +125,19 @@ Privacy: https://calendly.com/privacy https://www.zendesk.com/company/agreements
 
 = Gravatar (avatars) =
 
-WordPress shows profile pictures through Gravatar (Automattic). The plugin calls `get_avatar_url()` for the administrators and team members who answer chats, and for logged-in visitors when "Recognize WordPress users" is on. The image address (it contains a hash of the person's e-mail address) is sent to the AlphaRecall API with the profile; the browser of whoever sees the picture in the dashboard or the chat loads it from Gravatar, which receives that browser's IP address. If your site replaces Gravatar with local avatars, those are used.
+The plugin takes avatars with `get_avatar_url()` (Gravatar, by Automattic, unless your site uses local avatars) for the people who answer chats and, with "Recognize WordPress users" on, for logged-in visitors. The address (it holds a hash of the e-mail) goes to the AlphaRecall API with the profile; the browser that shows the picture loads it from Gravatar, which sees its IP address.
 Terms: https://automattic.com/tos/
 Privacy: https://automattic.com/privacy/
 
 = Google Maps (links only) =
 
-Nothing is loaded from Google Maps. A location card in the chat has a "Directions" link, and the business details card links to the map address you entered (or, with none, to a Google Maps search for your business address). Google receives a request only when a visitor clicks such a link; it contains your business address or coordinates, and nothing about the visitor beyond what any link click sends.
+Nothing is loaded from Google Maps. A location card's "Directions" link and the business details card link to your map address (or a Google Maps search for your business address); Google is reached only when a visitor clicks one, with your address or coordinates.
 Terms: https://policies.google.com/terms
 Privacy: https://policies.google.com/privacy
 
 = Your own map tile server (optional, developers) =
 
-With the `ALPHARECALL_MAP_OSM_SELFHOST_URL` constant a developer can point the widget's maps at a tile server of their choice: the visitor's browser then loads map tiles from that address, which you choose and operate. Not set by default.
+The `ALPHARECALL_MAP_OSM_SELFHOST_URL` constant points the widget's maps at a tile server you choose and operate; the visitor's browser then loads the tiles from it. Not set by default.
 
 = Google Calendar (optional) =
 
@@ -154,7 +154,6 @@ Under Settings > Advanced you can enter an address of your own. When a conversat
 These addresses are in the plugin's files, but the plugin never requests them:
 
 * Map licence notice: maps show "© OpenStreetMap" and "Protomaps" linked to openstreetmap.org and protomaps.com, the attribution the map data licence (ODbL) requires. Nothing is requested until someone clicks.
-* Ready-made privacy text: garanteprivacy.it (the Italian data protection authority) is plain text in the privacy-policy section the dashboard offers you to copy.
 * Examples in form fields: youtube.com, x.com, tiktok.com, linkedin.com, instagram.com, facebook.com, maps.google.com, example.com, esempio.com, tuosito.it and yoursite.com are placeholders where you type your own addresses.
 * Bundled open source libraries: react.dev, github.com, radix-ui.com, leafletjs.com, fb.me and docs.expo.dev occur in the libraries' error messages and comments; w3.org, json-schema.org and ibm.com are XML and JSON schema identifiers.
 
@@ -392,11 +391,12 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.10 =
-* Security release after an adversarial review of the whole service and plugin; nothing changes in how the chat looks.
-* Connecting Google Calendar, Slack, Calendly or Zendesk asks for a confirmation on a page of its own, so a consent link sent by someone else cannot connect their account to your site.
-* From the chat a visitor changes only their own details: booking status, tags and team notes are set by your team, and marketing consent can be withdrawn there but never granted.
-* Attachments, e-mail receipts, demo sessions and logins have tighter limits per visitor, per address and per site.
-* Visitor and staff routes check permissions more strictly, and addresses the server must never call (its own, cloud metadata, private networks) are refused everywhere.
+= 0.8.11 =
+* Before a site's first paid plan, the Piano page sends a six-digit code to the administrator's e-mail (editable); the checkout opens once it is confirmed. Renewals and plan changes are never asked.
+* Impostazioni > Privacy e dati has a ready-made text for your privacy policy, copied with its bold headings, that names the providers who process the chat's messages.
+* Every assistant message carries a machine-readable AI mark (`data-ai-generated`), and every answer stream says the answer is AI-generated; no setting removes it.
+* The chat's memory in the visitor's browser expires after 90 days, or the site's shorter retention, on any page.
+* A free trial that ended more than 30 days ago can have its data deleted, after one warning e-mail a week before (switched off for now).
+
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

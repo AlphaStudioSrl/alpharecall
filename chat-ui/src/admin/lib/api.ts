@@ -412,7 +412,7 @@ async function requestOnce<T = unknown>(
 
     const apiCode = typeof code === "string" ? code : "";
     if (res.status === 403 && apiCode === SUPPORT_TEAM_PLAN_REQUIRED) reportSupportTeamPlanRequired();
-    throw new ApiRequestError(message, res.status, apiCode);
+    throw new ApiRequestError(message, res.status, apiCode, data as Record<string, unknown>);
   }
 
   return data as T;
@@ -503,7 +503,7 @@ export async function adminAjax<T = unknown>(
     }
     const code = typeof data?.data?.code === "string" ? data.data.code : "";
     if (res.status === 403 && code === SUPPORT_TEAM_PLAN_REQUIRED) reportSupportTeamPlanRequired();
-    throw new ApiRequestError(message, res.status, code);
+    throw new ApiRequestError(message, res.status, code, data?.data && typeof data.data === "object" ? data.data : null);
   }
 
   return (data.data || {}) as T;

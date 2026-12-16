@@ -17,9 +17,9 @@ import { interpolate } from "@/admin/lib/i18n";
  */
 
 export const POLICY_PLACEHOLDERS = {
-  company: "[Nome dell'azienda]",
-  days: "[numero]",
-  email: "[email dell'azienda]",
+  company: "[NOME AZIENDA]",
+  days: "[NUMERO]",
+  email: "[EMAIL]",
 } as const;
 
 export interface PolicyFacts {
@@ -39,20 +39,47 @@ function filled(facts: PolicyFacts) {
 
 export const POLICY_TITLE = "Assistente virtuale (chat)";
 
+/**
+ * The owner's text of 2026-12-16 (kanban "Testo da fornire ai clienti AGGIORNATO"), with the two facts the owner
+ * asked to correct: the browser keeps a pointer to the conversation and an anonymous code, not a copy of the
+ * messages (src/lib/storage-expiry.ts: the messages are read again from the server; also the name and consent
+ * choices the visitor gives), and the safety check (Llama Guard on DeepInfra, a second guard as fallback) and the
+ * site search (Nebius embeddings, each question raced on Prime Intellect: EMBEDDING_HEDGE_MS on prod) are named.
+ * Each paragraph after the title opens with its bold lead-in (POLICY_LEADS).
+ */
+export const POLICY_LEADS = [
+  "Quali dati trattiamo.",
+  "Perché.",
+  "Chi tratta i dati.",
+  "Per quanto tempo.",
+  "Memoria nel browser.",
+  "Attenzione.",
+  "I tuoi diritti.",
+] as const;
+
+/** A name that ends a sentence: "S.r.l." keeps its own dot. */
+const sentenceEnd = (name: string) => (name.endsWith(".") ? name : name + ".");
+
 /** The privacy-policy section: its title, then one string per paragraph. */
 export function privacyPolicyParagraphs(facts: PolicyFacts): string[] {
   const { company, email, days } = filled(facts);
   return [
     POLICY_TITLE,
-    "Su questo sito è presente un assistente virtuale basato su intelligenza artificiale, fornito dal servizio Alpha Recall di ALPHA STUDIO S.R.L.S. (www.alpharecall.com). Di norma le risposte sono generate automaticamente; in alcuni casi un operatore di " + company + " può leggere la conversazione e intervenire.",
-    "Dati trattati: i messaggi che scrivi nella chat e gli eventuali dati personali che decidi di inserirvi (ad esempio nome, email o telefono), un identificativo anonimo della conversazione e dati tecnici come indirizzo IP, browser e pagina di provenienza.",
-    "Finalità e base giuridica: rispondere alle tue domande, fornirti le informazioni richieste e permetterci di seguire le conversazioni per migliorare l'assistenza, sulla base della tua richiesta e del nostro legittimo interesse a offrire un servizio di assistenza sul sito.",
-    "Chi tratta i dati: " + company + " è titolare del trattamento. ALPHA STUDIO S.R.L.S. tratta i dati per nostro conto come responsabile del trattamento, su server situati nell'Unione Europea. Per generare le risposte i messaggi sono elaborati da fornitori di modelli di intelligenza artificiale, anche con sede negli Stati Uniti, tramite il servizio OpenRouter, con garanzie adeguate e senza che i dati siano conservati o usati per addestrare i loro modelli.",
-    "Conservazione: le conversazioni sono conservate sui server per " + days + " e poi cancellate automaticamente.",
-    "Memorizzazione sul dispositivo: per mostrarti la conversazione anche se cambi pagina o torni sul sito, l'assistente salva nella memoria locale del tuo browser (localStorage) una copia dei messaggi e un identificativo anonimo. Si tratta di uno strumento tecnico necessario al funzionamento della chat, che non richiede il tuo consenso e non è usato per pubblicità o profilazione. I dati vengono cancellati dopo " + days + ". Puoi eliminarli in qualsiasi momento ricominciando la conversazione dalla chat o cancellando i dati di navigazione del browser. Questo non elimina la conversazione conservata sui server, che viene cancellata automaticamente alla scadenza indicata: per chiederne la cancellazione anticipata puoi scrivere a " + email + ".",
-    "Attenzione: le risposte sono generate automaticamente e potrebbero contenere errori. Ti invitiamo a non inserire nella chat dati sensibili, come informazioni sulla salute.",
-    "I tuoi diritti: puoi chiedere l'accesso ai tuoi dati, la loro rettifica o cancellazione, la limitazione del trattamento e opporti al trattamento scrivendo a " + email + ". Hai inoltre diritto di proporre reclamo al Garante per la protezione dei dati personali (www.garanteprivacy.it).",
+    "Sul nostro sito è presente un assistente virtuale basato su intelligenza artificiale, che risponde automaticamente alle domande dei visitatori. In alcuni casi un membro del nostro staff può intervenire nella conversazione.",
+    "Quali dati trattiamo. I messaggi che scrivi in chat e i dati che scegli di inserire (ad esempio nome, email o telefono), oltre a dati tecnici come indirizzo IP, browser e pagina di provenienza.",
+    "Perché. Per rispondere alle tue domande e fornirti assistenza (base giuridica: esecuzione di misure precontrattuali o contrattuali richieste da te, art. 6.1.b GDPR, e nostro legittimo interesse a fornire assistenza, art. 6.1.f GDPR).",
+    "Chi tratta i dati. Il titolare del trattamento è " + sentenceEnd(company) + " Il servizio di chat è fornito da ALPHA STUDIO S.R.L.S. (Alpha Recall), che agisce come nostro responsabile del trattamento. Per generare le risposte, i messaggi vengono inviati a fornitori di modelli di intelligenza artificiale con sede negli Stati Uniti (Anthropic e, in via di riserva, OpenAI tramite OpenRouter); il controllo di sicurezza dei messaggi è svolto da DeepInfra (Stati Uniti) e, in via di riserva, da altri fornitori, sempre tramite OpenRouter, e la ricerca nei contenuti del sito da Nebius (Unione Europea) e Prime Intellect (Stati Uniti, tramite OpenRouter). Questi fornitori non usano i messaggi per addestrare i propri modelli. Il trasferimento avviene con le garanzie previste dal GDPR (clausole contrattuali tipo della Commissione europea).",
+    "Per quanto tempo. Le conversazioni sono conservate per " + days + " e poi cancellate automaticamente.",
+    "Memoria nel browser. Per mantenere la conversazione se cambi pagina, la chat salva nel tuo browser un riferimento alla conversazione, un codice anonimo e, se li inserisci, il tuo nome e le tue scelte sul consenso. Puoi cancellarli in qualsiasi momento svuotando i dati del sito dal browser.",
+    "Attenzione. Ti chiediamo di non inserire in chat dati sensibili, come informazioni sulla salute.",
+    "I tuoi diritti. Puoi chiedere accesso, rettifica, cancellazione, limitazione e portabilità dei dati, e opporti al trattamento, scrivendo a " + email + ". Hai diritto di proporre reclamo al Garante per la protezione dei dati personali.",
   ];
+}
+
+/** A paragraph split into its bold lead-in (if any) and the rest. */
+export function splitLead(paragraph: string): { lead: string; rest: string } {
+  const lead = POLICY_LEADS.find((item) => paragraph.startsWith(item + " "));
+  return lead ? { lead, rest: paragraph.slice(lead.length + 1) } : { lead: "", rest: paragraph };
 }
 
 /** The whole section as plain text, paragraphs separated by a blank line (pastes as paragraphs). */
@@ -60,10 +87,22 @@ export function privacyPolicyText(facts: PolicyFacts): string {
   return privacyPolicyParagraphs(facts).join("\n\n");
 }
 
+const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** The same section as HTML (title in bold, lead-ins in bold), so a paste into the block editor keeps the look. */
+export function privacyPolicyHtml(facts: PolicyFacts): string {
+  const [title, ...rest] = privacyPolicyParagraphs(facts);
+  const body = rest.map((p) => {
+    const { lead, rest: text } = splitLead(p);
+    return "<p>" + (lead ? "<strong>" + escapeHtml(lead) + "</strong> " : "") + escapeHtml(text) + "</p>";
+  });
+  return ["<p><strong>" + escapeHtml(title) + "</strong></p>", ...body].join("\n");
+}
+
 /** The line for the customer's cookie policy. */
 export function cookiePolicyLine(facts: PolicyFacts): string {
   const { days } = filled(facts);
-  return "Assistente virtuale Alpha Recall – localStorage (copia della conversazione e identificativo anonimo) – strumento tecnico necessario – durata: " + days;
+  return "Assistente virtuale Alpha Recall – localStorage (riferimento alla conversazione, codice anonimo, nome e scelte sul consenso se inseriti) – strumento tecnico necessario – durata: " + days;
 }
 
 /**
@@ -85,7 +124,19 @@ export function policyFactsFromSettings(
 }
 
 /** navigator.clipboard where allowed (https, localhost), else the old selection copy. */
-export async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string, html?: string): Promise<boolean> {
+  try {
+    // With the HTML beside the text, a paste into the block editor keeps the bold lead-ins.
+    if (html && navigator.clipboard?.write && typeof ClipboardItem !== "undefined" && window.isSecureContext) {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/plain": new Blob([text], { type: "text/plain" }),
+        "text/html": new Blob([html], { type: "text/html" }),
+      })]);
+      return true;
+    }
+  } catch {
+    /* fall through to the plain text copy */
+  }
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
@@ -121,13 +172,13 @@ function Marked({ text }: { text: string }) {
   );
 }
 
-function CopyButton({ text, label, doneLabel, id }: { text: string; label: string; doneLabel: string; id: string }) {
+function CopyButton({ text, html, label, doneLabel, id }: { text: string; html?: string; label: string; doneLabel: string; id: string }) {
   const { t } = useApp();
   const [done, setDone] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const onCopy = async () => {
-    if (await copyText(text)) {
+    if (await copyText(text, html)) {
       setDone(true);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setDone(false), 2000);
@@ -171,6 +222,7 @@ export function PrivacyPolicyTextGroup({ days }: { days: number | null }) {
             <CopyButton
               id="ar-copy-policy-text"
               text={privacyPolicyText(facts)}
+              html={privacyPolicyHtml(facts)}
               label={t("privacyPage.policyText.copyText")}
               doneLabel={t("privacyPage.policyText.copied")}
             />
@@ -180,7 +232,10 @@ export function PrivacyPolicyTextGroup({ days }: { days: number | null }) {
           <div className="ars-policy">
             <div id="ar-policy-text" className="ars-policy-text" role="region" aria-labelledby="ar-policy-text-label" tabIndex={0} lang="it">
               <h3>{paragraphs[0]}</h3>
-              {paragraphs.slice(1).map((p, i) => <p key={i}><Marked text={p} /></p>)}
+              {paragraphs.slice(1).map((p, i) => {
+                const { lead, rest } = splitLead(p);
+                return <p key={i}>{lead && <><strong>{lead}</strong>{" "}</>}<Marked text={rest} /></p>;
+              })}
             </div>
           </div>
         )}

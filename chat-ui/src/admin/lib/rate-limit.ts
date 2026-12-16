@@ -36,7 +36,9 @@ export class ApiRequestError extends Error {
     message: string,
     public readonly status: number,
     /** The API's machine code when it sent one ("support_profile_limit", "support_team_plan_required"). */
-    public readonly code = ""
+    public readonly code = "",
+    /** The error body as answered (the e-mail code's "tries_left" rides here). */
+    public readonly body: Record<string, unknown> | null = null
   ) {
     super(message);
     this.name = "ApiRequestError";

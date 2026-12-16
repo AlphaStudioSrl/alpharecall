@@ -36,6 +36,10 @@ export const MessageRoot = React.forwardRef<HTMLDivElement, MessageRootProps>(
     }
 
     const Comp = asChild ? Slot : "div";
+    // Machine-readable AI mark (kanban 344qwl2e5vp9, AI Act art. 50): every message of the assistant, never the
+    // visitor's or a team member's (metadata.human). Written after the caller's props, so no wrapper, setting or
+    // white label can drop it; the server's messages carry the same mark as `ai_generated`.
+    const aiGenerated = role === "assistant" && !(message.metadata as { human?: boolean } | undefined)?.human;
 
     return (
       <MessageRootContext.Provider value={contextValue}>
@@ -45,6 +49,7 @@ export const MessageRoot = React.forwardRef<HTMLDivElement, MessageRootProps>(
           data-message-role={role}
           data-message-id={message.id}
           {...props}
+          data-ai-generated={aiGenerated ? "true" : undefined}
         >
           {children}
         </Comp>

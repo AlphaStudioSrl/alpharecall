@@ -3978,5 +3978,34 @@
     "tagsStateNone": "No tags",
     "csatOn": "On",
     "csatOff": "Off"
+  },
+  "upgradePage": {
+    "purchaseCode": {
+      "title": "Confirm your e-mail address",
+      "intro": "Before the payment for the {plan} plan we send you a 6-digit code. We keep the confirmation with the date, time and the Terms version you accepted.",
+      "emailLabel": "E-mail address",
+      "emailHelp": "This is your WordPress account's address: you can change it.",
+      "send": "Send code",
+      "sending": "Sending",
+      "sentTo": "We sent the code to {email}. It is valid for 10 minutes.",
+      "codeLabel": "6-digit code",
+      "confirm": "Confirm and go to payment",
+      "confirming": "Checking",
+      "resend": "Send again",
+      "resendIn": "Send again in {seconds} s",
+      "resent": "We sent you a new code.",
+      "changeEmail": "Change address",
+      "errors": {
+        "wrong": "The code is not correct.",
+        "wrongLeft": "The code is not correct. Tries left: {n}.",
+        "expired": "The code has expired. Ask for a new one.",
+        "locked": "Too many tries with this code. Ask for a new one.",
+        "rateLimited": "You asked for too many codes. Try again later.",
+        "emailInvalid": "Write a valid e-mail address.",
+        "codeFormat": "The code has 6 digits.",
+        "approvalExpired": "The confirmation is no longer valid. Ask for a new code.",
+        "generic": "We could not complete the request. Try again."
+      }
+    }
   }
 }

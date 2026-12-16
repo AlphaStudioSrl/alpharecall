@@ -1324,6 +1324,17 @@ class AlphaRecall_Client
         return $this->request("POST", "/billing/checkout?tenant_id={$tenant_id}", $payload, $headers);
     }
 
+    /** POST /billing/purchase-code: the e-mail code before the first plan (app/purchase_approval.py). */
+    public function billing_purchase_code(int $tenant_id, array $payload): array|WP_Error
+    {
+        return $this->request("POST", "/billing/purchase-code?tenant_id={$tenant_id}", $payload, $this->tenant_headers($tenant_id));
+    }
+
+    public function billing_purchase_code_verify(int $tenant_id, array $payload): array|WP_Error
+    {
+        return $this->request("POST", "/billing/purchase-code/verify?tenant_id={$tenant_id}", $payload, $this->tenant_headers($tenant_id));
+    }
+
     public function billing_plans(int $tenant_id): array|WP_Error
     {
         $headers = $this->tenant_headers($tenant_id);

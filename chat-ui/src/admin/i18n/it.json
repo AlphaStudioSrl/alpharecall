@@ -3978,5 +3978,34 @@
     "tagsStateNone": "Nessuna etichetta",
     "csatOn": "Attiva",
     "csatOff": "Spenta"
+  },
+  "upgradePage": {
+    "purchaseCode": {
+      "title": "Conferma il tuo indirizzo e-mail",
+      "intro": "Prima del pagamento del piano {plan} ti mandiamo un codice di 6 cifre. Conserviamo la conferma con data, ora e versione dei Termini accettata.",
+      "emailLabel": "Indirizzo e-mail",
+      "emailHelp": "È l'indirizzo del tuo account WordPress: puoi cambiarlo.",
+      "send": "Invia codice",
+      "sending": "Invio in corso",
+      "sentTo": "Abbiamo inviato il codice a {email}. Vale 10 minuti.",
+      "codeLabel": "Codice di 6 cifre",
+      "confirm": "Conferma e vai al pagamento",
+      "confirming": "Verifica in corso",
+      "resend": "Invia di nuovo",
+      "resendIn": "Invia di nuovo tra {seconds} s",
+      "resent": "Ti abbiamo inviato un nuovo codice.",
+      "changeEmail": "Cambia indirizzo",
+      "errors": {
+        "wrong": "Il codice non è corretto.",
+        "wrongLeft": "Il codice non è corretto. Tentativi rimasti: {n}.",
+        "expired": "Il codice è scaduto. Chiedine uno nuovo.",
+        "locked": "Troppi tentativi con questo codice. Chiedine uno nuovo.",
+        "rateLimited": "Hai chiesto troppi codici. Riprova più tardi.",
+        "emailInvalid": "Scrivi un indirizzo e-mail valido.",
+        "codeFormat": "Il codice ha 6 cifre.",
+        "approvalExpired": "La conferma non vale più. Chiedi un nuovo codice.",
+        "generic": "Non siamo riusciti a completare la richiesta. Riprova."
+      }
+    }
   }
 }

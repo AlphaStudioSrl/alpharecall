@@ -14,7 +14,8 @@ import {
 import { cn } from "@/admin/lib/utils";
 import { ArrowRight, Loader2, ExternalLink, CheckCircle2, AlertCircle } from "@/components/icons";
 import { useApp } from "@/admin/app-context";
-import { apiFetch, errorText } from "@/admin/lib/api";
+import { apiFetch, ApiRequestError, errorText } from "@/admin/lib/api";
+import { PurchaseCodeDialog, type CheckoutOutcome } from "./purchase-code-dialog";
 import { publishPlanUsage } from "@/admin/lib/plan-usage";
 import { formatDate } from "@/admin/lib/format";
 import { interpolate, plural } from "@/admin/lib/i18n";
@@ -122,7 +123,13 @@ type Subscription = {
   payment_failed?: boolean;
   payment_grace_until?: string | null;
   pending_update?: { plan: string; billing_interval: string; applies_at: string } | null;
+  /** The site never bought a plan: its first checkout needs the e-mail code (app/purchase_approval.py). */
+  first_purchase?: boolean;
+  purchase_code_required?: boolean;
 };
+
+/** The API's refusal of a first checkout without an e-mail code approval. */
+export const PURCHASE_CODE_REQUIRED = "purchase_code_required";
 
 const PRICE_FORMAT = {
   whole: new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" } as unknown as Intl.NumberFormatOptions),
@@ -147,7 +154,7 @@ type OrderRow = {
 const TIER_ORDER = ["free", "pro", "business", "enterprise"];
 
 export function UpgradePage() {
-  const { upgradeUrl, t, lang, settings: appSettings, licenseTier, refreshLicenseTier } = useApp();
+  const { upgradeUrl, t, lang, settings: appSettings, licenseTier, refreshLicenseTier, currentUser } = useApp();
   const quotaCopy = pricingQuotaCopy[lang];
 
   const [polarConfigured, setPolarConfigured] = useState(false);
@@ -308,7 +315,10 @@ export function UpgradePage() {
     // `sub` (not just its tier) so every billing reload can retry.
   }, [sub, licenseTier, refreshLicenseTier]);
 
-  const handleCheckout = useCallback(async (tier: string) => {
+  // The e-mail code before the first plan: the plan whose dialog is open.
+  const [purchaseCodePlan, setPurchaseCodePlan] = useState<string | null>(null);
+
+  const handleCheckout = useCallback(async (tier: string, approvalId?: number): Promise<CheckoutOutcome> => {
     setCheckoutLoading(tier);
     try {
       // Build success URL from current admin page
@@ -323,18 +333,27 @@ export function UpgradePage() {
           billing_interval: billingInterval,
           request_id: operationId("checkout", tier, billingInterval),
           success_url: checkoutReturnUrl(successUrl),
+          ...(approvalId ? { purchase_approval_id: approvalId } : {}),
         }),
       });
 
       if (isSafeUrl(data.url)) {
         operationId("checkout", tier, billingInterval, true);
         window.location.href = data.url;
-      } else {
-        toast.error(t("billing.checkoutError"));
+        return "redirect";
       }
+      toast.error(t("billing.checkoutError"));
+      return "error";
     } catch (error) {
       if (billingRequestSpent(error)) operationId("checkout", tier, billingInterval, true);
+      // A first plan the page did not know was one (an older answer of /billing/subscription):
+      // the API asks for the e-mail code, so the dialog opens instead of an error.
+      if (error instanceof ApiRequestError && error.code === PURCHASE_CODE_REQUIRED) {
+        if (!approvalId) setPurchaseCodePlan(tier);
+        return "code_required";
+      }
       toast.error(errorText(error, t("billing.checkoutError")));
+      return "error";
     } finally {
       setCheckoutLoading(null);
     }
@@ -418,8 +437,11 @@ export function UpgradePage() {
       // All three paid plans (pro=Base, business=Performance, enterprise=Business) are purchasable
       if (hasSubscription) {
         setConfirmPlan(tier);
+      } else if (sub?.purchase_code_required) {
+        // Owner (Italian legal checklist): the first plan's payment starts after an e-mail code.
+        setPurchaseCodePlan(tier);
       } else {
-        handleCheckout(tier);
+        void handleCheckout(tier);
       }
     } else {
       // Fallback: show contact form when Polar is not configured
@@ -904,6 +926,17 @@ export function UpgradePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PurchaseCodeDialog
+        open={purchaseCodePlan !== null}
+        plan={purchaseCodePlan || "pro"}
+        planName={purchaseCodePlan ? t(`plans.${purchaseCodePlan}`) : ""}
+        interval={billingInterval}
+        defaultEmail={currentUser?.email || ""}
+        t={t}
+        onClose={() => setPurchaseCodePlan(null)}
+        onApproved={(approvalId) => handleCheckout(purchaseCodePlan || "pro", approvalId)}
+      />
 
       {/* Cancel Subscription Confirm Dialog */}
       <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>

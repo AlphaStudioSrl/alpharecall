@@ -240,7 +240,7 @@ Source files:
 
 npm packages: @mapbox/point-geometry@1.1.0, @mapbox/vector-tile@2.0.5, @protomaps/basemaps@5.7.2, color2k@2.0.4, pbf@4.0.2, pmtiles@3.2.1, potpack@1.0.2, protomaps-leaflet@5.1.0, rbush@3.0.1.
 
-## assets/js/admin-chunks/app-CyBdl7Ah.js
+## assets/js/admin-chunks/app-BcoKOcqI.js
 
 Source files:
 
@@ -321,7 +321,7 @@ Source files:
 
 npm packages: @floating-ui/core@1.7.4, @floating-ui/dom@1.7.5, @floating-ui/react-dom@2.1.7, @floating-ui/utils@0.2.10, @radix-ui/number@1.1.1, @radix-ui/react-arrow@1.1.7, @radix-ui/react-checkbox@1.3.3, @radix-ui/react-collection@1.1.7, @radix-ui/react-context@1.1.2, @radix-ui/react-direction@1.1.1, @radix-ui/react-dropdown-menu@2.1.16, @radix-ui/react-menu@2.1.16, @radix-ui/react-popover@1.1.15, @radix-ui/react-popper@1.2.8, @radix-ui/react-presence@1.1.5, @radix-ui/react-primitive@2.1.3, @radix-ui/react-roving-focus@1.1.11, @radix-ui/react-select@2.2.6, @radix-ui/react-slot@1.2.3, @radix-ui/react-slot@1.2.4, @radix-ui/react-switch@1.2.6, @radix-ui/react-use-previous@1.1.1, @radix-ui/react-visually-hidden@1.2.3, boneyard-js@1.9.0, class-variance-authority@0.7.1, lucide-react@0.469.0.
 
-## assets/js/admin-chunks/attachments-BItUwp8v.js
+## assets/js/admin-chunks/attachments-BApiTt_D.js
 
 Source files:
 
@@ -330,7 +330,7 @@ Source files:
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/building-Bih0-MzT.js
+## assets/js/admin-chunks/building-CnBg2G3L.js
 
 npm packages: lucide-react@0.469.0.
 
@@ -347,22 +347,22 @@ Source files:
 - `chat-ui/src/lib/widget-copy.ts`
 
 
-## assets/js/admin-chunks/chart-column-CAVCy-rS.js
+## assets/js/admin-chunks/chart-column-DaJ9WCxZ.js
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/code-block-37QAKDTI-UbqHyplh.js
+## assets/js/admin-chunks/code-block-37QAKDTI-bDzMM1E2.js
 
 npm packages: streamdown@2.1.0.
 
-## assets/js/admin-chunks/command-palette-kcUDv78I.js
+## assets/js/admin-chunks/command-palette-DFpAJoeQ.js
 
 Source files:
 
 - `chat-ui/src/admin/components/command-palette/command-palette.tsx`
 
 
-## assets/js/admin-chunks/content-page-Bus08Kph.js
+## assets/js/admin-chunks/content-page-B6w7AMqZ.js
 
 Source files:
 
@@ -376,7 +376,7 @@ Source files:
 
 npm packages: @radix-ui/react-context@1.1.2, @radix-ui/react-primitive@2.1.3, @radix-ui/react-slot@1.2.3, @radix-ui/react-tabs@1.1.13, lucide-react@0.469.0.
 
-## assets/js/admin-chunks/conversations-page-BkPALPcw.js
+## assets/js/admin-chunks/conversations-page-Bcn4lHL7.js
 
 Source files:
 
@@ -405,7 +405,7 @@ Source files:
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/conversions-page-gwC1PMDg.js
+## assets/js/admin-chunks/conversions-page-B656owkz.js
 
 Source files:
 
@@ -423,7 +423,7 @@ npm packages: @date-fns/tz@1.4.1, date-fns@4.1.0, lucide-react@0.469.0, react-da
 
 npm packages: @dnd-kit/accessibility@3.1.1, @dnd-kit/core@6.3.1, @dnd-kit/utilities@3.2.2.
 
-## assets/js/admin-chunks/dialog-mzg3V1Sz.js
+## assets/js/admin-chunks/dialog-CjREIpfL.js
 
 Source files:
 
@@ -431,18 +431,18 @@ Source files:
 
 npm packages: @radix-ui/react-context@1.1.2, @radix-ui/react-dialog@1.1.15, @radix-ui/react-primitive@2.1.3, @radix-ui/react-slot@1.2.3.
 
-## assets/js/admin-chunks/ellipsis-xh4eCNir.js
+## assets/js/admin-chunks/ellipsis-Bb61HA65.js
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/exports-C2rq_nTN.js
+## assets/js/admin-chunks/exports-B8EyBsvE.js
 
 Source files:
 
 - `chat-ui/src/admin/components/conversions/exports.ts`
 
 
-## assets/js/admin-chunks/format-BgxeGA8k.js
+## assets/js/admin-chunks/format-DivzaUZi.js
 
 Source files:
 
@@ -451,15 +451,15 @@ Source files:
 
 npm packages: sonner@2.0.7.
 
-## assets/js/admin-chunks/globe-BQf_T6O-.js
+## assets/js/admin-chunks/globe-CSB0lEbP.js
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/headset-D9dIlPdx.js
+## assets/js/admin-chunks/headset-BQ_eQCdC.js
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/helpdesk-page-BQcTIry9.js
+## assets/js/admin-chunks/helpdesk-page-CN3oL2yu.js
 
 Source files:
 
@@ -471,7 +471,7 @@ Source files:
 
 npm packages: @dnd-kit/sortable@10.0.0.
 
-## assets/js/admin-chunks/icons-0r_p2AdK.js
+## assets/js/admin-chunks/icons-BgKHFV9x.js
 
 Source files:
 
@@ -535,7 +535,7 @@ Source files:
 
 npm packages: framer-motion@12.38.0, lucide-react@0.469.0, motion-dom@12.38.0, motion-utils@12.36.0.
 
-## assets/js/admin-chunks/inbox-tools-D6ODdXz2.js
+## assets/js/admin-chunks/inbox-tools-CHUgmcsx.js
 
 Source files:
 
@@ -543,21 +543,21 @@ Source files:
 - `chat-ui/src/admin/hooks/use-support-profiles.ts`
 
 
-## assets/js/admin-chunks/inline-select-BoDfuQLX.js
+## assets/js/admin-chunks/inline-select-CnlTwJKy.js
 
 Source files:
 
 - `chat-ui/src/admin/components/shared/inline-select.tsx`
 
 
-## assets/js/admin-chunks/input-HhJFFNml.js
+## assets/js/admin-chunks/input-CD-KCIbO.js
 
 Source files:
 
 - `chat-ui/src/components/ui/input.tsx`
 
 
-## assets/js/admin-chunks/label-BTBgQO4G.js
+## assets/js/admin-chunks/label-DtlI-t0L.js
 
 Source files:
 
@@ -565,7 +565,7 @@ Source files:
 
 npm packages: @radix-ui/react-label@2.1.8, @radix-ui/react-primitive@2.1.4.
 
-## assets/js/admin-chunks/markdown-components-DpctTzpX.js
+## assets/js/admin-chunks/markdown-components-7w5YbkqO.js
 
 Source files:
 
@@ -576,7 +576,7 @@ Source files:
 
 npm packages: @ungap/structured-clone@1.3.0, bail@2.0.2, ccount@2.0.1, comma-separated-tokens@2.0.3, decode-named-character-reference@1.3.0, devlop@1.1.0, entities@6.0.1, escape-string-regexp@5.0.0, estree-util-is-identifier-name@3.0.0, extend@3.0.2, hast-util-from-parse5@8.0.3, hast-util-parse-selector@4.0.0, hast-util-raw@9.1.0, hast-util-sanitize@5.0.2, hast-util-to-jsx-runtime@2.3.6, hast-util-to-parse5@8.0.1, hast-util-whitespace@3.0.0, hastscript@9.0.1, highlight.js@11.11.1, html-void-elements@3.0.0, inline-style-parser@0.2.7, is-plain-obj@4.1.0, longest-streak@3.1.0, markdown-table@3.0.4, marked@17.0.1, mdast-util-find-and-replace@3.0.2, mdast-util-from-markdown@2.0.2, mdast-util-gfm-autolink-literal@2.0.1, mdast-util-gfm-footnote@2.1.0, mdast-util-gfm-strikethrough@2.0.0, mdast-util-gfm-table@2.0.0, mdast-util-gfm-task-list-item@2.0.0, mdast-util-gfm@3.1.0, mdast-util-phrasing@4.1.0, mdast-util-to-hast@13.2.1, mdast-util-to-markdown@2.1.2, mdast-util-to-string@4.0.0, micromark-core-commonmark@2.0.3, micromark-extension-gfm-autolink-literal@2.1.0, micromark-extension-gfm-footnote@2.1.0, micromark-extension-gfm-strikethrough@2.1.0, micromark-extension-gfm-table@2.1.1, micromark-extension-gfm-task-list-item@2.1.0, micromark-extension-gfm@3.0.0, micromark-factory-destination@2.0.1, micromark-factory-label@2.0.1, micromark-factory-space@2.0.1, micromark-factory-title@2.0.1, micromark-factory-whitespace@2.0.1, micromark-util-character@2.1.1, micromark-util-chunked@2.0.1, micromark-util-classify-character@2.0.1, micromark-util-combine-extensions@2.0.1, micromark-util-decode-numeric-character-reference@2.0.2, micromark-util-decode-string@2.0.1, micromark-util-html-tag-name@2.0.1, micromark-util-normalize-identifier@2.0.1, micromark-util-resolve-all@2.0.1, micromark-util-sanitize-uri@2.0.1, micromark-util-subtokenize@2.1.0, micromark@4.0.2, parse5@7.3.0, property-information@7.1.0, rehype-harden@1.1.7, rehype-raw@7.0.0, rehype-sanitize@6.0.0, remark-gfm@4.0.1, remark-parse@11.0.0, remark-rehype@11.1.2, remend@1.1.0, space-separated-tokens@2.0.2, streamdown@2.1.0, style-to-js@1.1.21, style-to-object@1.0.14, trim-lines@3.0.1, trough@2.2.0, unified@11.0.5, unist-util-is@6.0.1, unist-util-position@5.0.0, unist-util-stringify-position@4.0.0, unist-util-visit-parents@6.0.2, unist-util-visit@5.1.0, vfile-location@5.0.3, vfile-message@4.0.3, vfile@6.0.3, web-namespaces@2.0.1, zwitch@2.0.4.
 
-## assets/js/admin-chunks/mermaid-4DMBBIKO-BBRtpiJG.js
+## assets/js/admin-chunks/mermaid-4DMBBIKO-B8j3UYmz.js
 
 No code of its own: it only passes on what another script of this folder exports.
 
@@ -587,7 +587,7 @@ Source files:
 - `chat-ui/src/lib/number-format.ts`
 
 
-## assets/js/admin-chunks/onboarding-modal-BwTBiRKz.js
+## assets/js/admin-chunks/onboarding-modal-Bv6KE_MA.js
 
 Source files:
 
@@ -595,14 +595,14 @@ Source files:
 
 npm packages: framer-motion@12.38.0, motion-dom@12.38.0.
 
-## assets/js/admin-chunks/open-site-CcrwP4zD.js
+## assets/js/admin-chunks/open-site-B97yF5yX.js
 
 Source files:
 
 - `chat-ui/src/admin/components/shared/open-site.tsx`
 
 
-## assets/js/admin-chunks/parts-Ctf5crWu.js
+## assets/js/admin-chunks/parts-B92n2t8t.js
 
 Source files:
 
@@ -610,22 +610,22 @@ Source files:
 - `chat-ui/src/admin/components/conversions/parts.tsx`
 
 
-## assets/js/admin-chunks/pencil-COxQu1Oq.js
+## assets/js/admin-chunks/pencil-D01-2O1k.js
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/plan-lock-BjSqO_KG.js
+## assets/js/admin-chunks/plan-lock-C8VOGrfZ.js
 
 Source files:
 
 - `chat-ui/src/admin/components/shared/plan-lock.tsx`
 
 
-## assets/js/admin-chunks/plus-JdPufmx8.js
+## assets/js/admin-chunks/plus-ou-GJ-fF.js
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/presentation-D41Hc1lo.js
+## assets/js/admin-chunks/presentation-CuK9d9Mr.js
 
 Source files:
 
@@ -634,7 +634,7 @@ Source files:
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/prova-components-LRdQnE-v.js
+## assets/js/admin-chunks/prova-components-1XqPMA2t.js
 
 Source files:
 
@@ -662,7 +662,7 @@ Source files:
 
 npm packages: kdbush@4.0.2, leaflet@1.9.4, supercluster@8.0.1.
 
-## assets/js/admin-chunks/prova-page-CXHgHNs9.js
+## assets/js/admin-chunks/prova-page-Ba-G7VBF.js
 
 Source files:
 
@@ -674,7 +674,7 @@ Source files:
 - `chat-ui/src/lib/turn-cancel.ts`
 
 
-## assets/js/admin-chunks/prova-reply-DtmBnsXt.js
+## assets/js/admin-chunks/prova-reply-1_MrCBgm.js
 
 Source files:
 
@@ -697,7 +697,7 @@ Source files:
 - `chat-ui/src/lib/brand-color.ts`
 
 
-## assets/js/admin-chunks/settings-page-EozZIy-P.js
+## assets/js/admin-chunks/settings-page-BzsVFur4.js
 
 Source files:
 
@@ -745,7 +745,7 @@ Source files:
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/stats-page-CHg1_cmt.js
+## assets/js/admin-chunks/stats-page-DkyrAWTJ.js
 
 Source files:
 
@@ -763,7 +763,7 @@ Source files:
 
 npm packages: d3-array@3.2.4, d3-color@3.1.0, d3-format@3.1.2, d3-interpolate@3.0.1, d3-path@3.1.0, d3-scale@4.0.2, d3-shape@3.2.0, d3-time-format@4.1.0, d3-time@3.1.0, decimal.js-light@2.5.1, eventemitter3@4.0.7, fast-equals@5.4.0, internmap@2.0.3, lodash@4.18.1, prop-types@15.8.1, react-is@18.3.1, react-smooth@4.0.4, recharts-scale@0.4.5, recharts@2.15.4, tiny-invariant@1.3.3, victory-vendor@36.9.2.
 
-## assets/js/admin-chunks/strumenti-page-BqK250jP.js
+## assets/js/admin-chunks/strumenti-page-D7bXx6mS.js
 
 Source files:
 
@@ -773,7 +773,7 @@ Source files:
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/support-chat-popup-KJQGpDfg.js
+## assets/js/admin-chunks/support-chat-popup-B7Tm6ZSe.js
 
 Source files:
 
@@ -788,7 +788,7 @@ Source files:
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/surface-portal-DmkoC9M7.js
+## assets/js/admin-chunks/surface-portal-iNV_PfCx.js
 
 Source files:
 
@@ -796,11 +796,11 @@ Source files:
 
 npm packages: @radix-ui/primitive@1.1.3, @radix-ui/react-compose-refs@1.1.2, @radix-ui/react-dismissable-layer@1.1.11, @radix-ui/react-focus-guards@1.1.3, @radix-ui/react-focus-scope@1.1.7, @radix-ui/react-id@1.1.1, @radix-ui/react-portal@1.1.9, @radix-ui/react-primitive@2.1.3, @radix-ui/react-slot@1.2.3, @radix-ui/react-use-callback-ref@1.1.1, @radix-ui/react-use-controllable-state@1.2.2, @radix-ui/react-use-escape-keydown@1.1.1, @radix-ui/react-use-layout-effect@1.1.1, @radix-ui/react-use-size@1.1.1, aria-hidden@1.2.6, get-nonce@1.0.1, lucide-react@0.469.0, react-remove-scroll-bar@2.3.8, react-remove-scroll@2.7.2, react-style-singleton@2.2.3, tslib@2.8.1, use-callback-ref@1.3.3, use-sidecar@1.1.3.
 
-## assets/js/admin-chunks/tag-DOcdOILJ.js
+## assets/js/admin-chunks/tag-BQDuzQ5a.js
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/team-CbdmBFSp.js
+## assets/js/admin-chunks/team-Cv9V3szE.js
 
 Source files:
 
@@ -808,7 +808,7 @@ Source files:
 - `chat-ui/src/admin/hooks/use-inbox-tools.ts`
 
 
-## assets/js/admin-chunks/team-handoff-36aAowl3.js
+## assets/js/admin-chunks/team-handoff-DVA5Pi1i.js
 
 Source files:
 
@@ -817,14 +817,14 @@ Source files:
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/textarea-CwC9cc6W.js
+## assets/js/admin-chunks/textarea-CEZ_eMf2.js
 
 Source files:
 
 - `chat-ui/src/components/ui/textarea.tsx`
 
 
-## assets/js/admin-chunks/unanswered-questions-ByHcX1Tl.js
+## assets/js/admin-chunks/unanswered-questions-Cx4Fq-_n.js
 
 Source files:
 
@@ -832,16 +832,17 @@ Source files:
 - `chat-ui/src/admin/components/assistant/use-knowledge-gaps.ts`
 
 
-## assets/js/admin-chunks/upgrade-page-CoEpXQbv.js
+## assets/js/admin-chunks/upgrade-page--yXGqpfw.js
 
 Source files:
 
 - `chat-ui/src/admin/components/upgrade/plan-advantage.ts`
 - `chat-ui/src/admin/components/upgrade/pricing-copy.ts`
+- `chat-ui/src/admin/components/upgrade/purchase-code-dialog.tsx`
 - `chat-ui/src/admin/components/upgrade/upgrade-page.tsx`
 
 
-## assets/js/admin-chunks/use-autosave-B07icP7m.js
+## assets/js/admin-chunks/use-autosave-DOIbVasQ.js
 
 Source files:
 
@@ -850,14 +851,14 @@ Source files:
 - `chat-ui/src/admin/lib/week-hours.ts`
 
 
-## assets/js/admin-chunks/use-google-calendar-connect-B-heZ6cu.js
+## assets/js/admin-chunks/use-google-calendar-connect-BK2swDya.js
 
 Source files:
 
 - `chat-ui/src/admin/components/integrations/use-google-calendar-connect.ts`
 
 
-## assets/js/admin-chunks/use-ingestion-CdIrT-SF.js
+## assets/js/admin-chunks/use-ingestion-CYrb1rvu.js
 
 Source files:
 
@@ -865,7 +866,7 @@ Source files:
 
 npm packages: lucide-react@0.469.0.
 
-## assets/js/admin-chunks/use-settings-DgfnKmut.js
+## assets/js/admin-chunks/use-settings-DA1B_Qzm.js
 
 Source files:
 
@@ -881,7 +882,7 @@ Source files:
 - `chat-ui/src/admin/lib/validate.ts`
 
 
-## assets/js/admin-chunks/widget-colors-CxvoheQQ.js
+## assets/js/admin-chunks/widget-colors-BLpEztT1.js
 
 Source files:
 
@@ -918,6 +919,6 @@ Source files:
 - `chat-ui/src/widget-design.css`
 
 
-## assets/js/admin-chunks/x-jUWW0Pno.js
+## assets/js/admin-chunks/x-CK930tBs.js
 
 npm packages: lucide-react@0.469.0.

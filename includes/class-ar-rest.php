@@ -60,6 +60,8 @@ class AlphaRecall_Rest
     private const RATE_LIMIT_CODES = ["rate_limited", "rate_limited_global", "quota_exceeded"];
     /** API 403 codes whose detail is written for the dashboard user (app/security.py, app/main.py). */
     private const USER_FACING_403_CODES = ["support_team_plan_required", "support_profile_limit", "copilot_plan_required", "copilot_cap_reached", "inbox_tools_plan_required", "team_scale_plan_required"];
+    /** Codes of the e-mail code before a first plan (app/purchase_approval.py): their Italian detail and status reach the Piano page. */
+    private const PURCHASE_CODE_CODES = ["purchase_code_required", "purchase_code_rate_limited", "purchase_code_wrong", "purchase_code_expired", "purchase_code_locked", "purchase_email_invalid"];
     /** Seconds until the local limiter that refused this request admits it again. */
     private int $local_retry_after = 0;
 
@@ -805,6 +807,17 @@ class AlphaRecall_Rest
             "methods" => "POST",
             "permission_callback" => [$this, "require_admin"],
             "callback" => [$this, "billing_checkout"],
+        ]);
+        // The e-mail code a first plan needs before its checkout (app/purchase_approval.py).
+        register_rest_route("alpharecall/v1", "/billing/purchase-code", [
+            "methods" => "POST",
+            "permission_callback" => [$this, "require_admin"],
+            "callback" => [$this, "billing_purchase_code"],
+        ]);
+        register_rest_route("alpharecall/v1", "/billing/purchase-code/verify", [
+            "methods" => "POST",
+            "permission_callback" => [$this, "require_admin"],
+            "callback" => [$this, "billing_purchase_code_verify"],
         ]);
 
         register_rest_route("alpharecall/v1", "/billing/plans", [
@@ -1670,6 +1683,8 @@ class AlphaRecall_Rest
         ["GET", "/quota", "quota", "require_admin"],
         ["POST", "/billing/checkout-status", "billing_checkout_status", "require_admin"],
         ["POST", "/billing/checkout", "billing_checkout", "require_admin"],
+        ["POST", "/billing/purchase-code", "billing_purchase_code", "require_admin"],
+        ["POST", "/billing/purchase-code/verify", "billing_purchase_code_verify", "require_admin"],
         ["GET", "/billing/plans", "billing_plans", "require_admin"],
         ["POST", "/billing/portal", "billing_portal", "require_admin"],
         ["POST", "/billing/cancel", "billing_cancel", "require_admin"],
@@ -4812,15 +4827,126 @@ class AlphaRecall_Rest
             "request_id" => sanitize_text_field($body["request_id"] ?? wp_generate_uuid4()),
             "success_url" => admin_url('admin.php?page=alpharecall-upgrade&billing=success&checkout_id={CHECKOUT_ID}'),
         ];
+        // A first plan's checkout needs the approval of the e-mail code (app/purchase_approval.py).
+        $approval = $body["purchase_approval_id"] ?? null;
+        if (is_int($approval) || (is_string($approval) && ctype_digit($approval))) {
+            $approval = (int) $approval;
+            if ($approval > 0) {
+                $payload["purchase_approval_id"] = $approval;
+            }
+        }
         $client = AlphaRecall_Client::get_instance();
         $result = $client->billing_checkout($tenant_id, $payload);
         if (is_wp_error($result)) {
-            return $this->api_error_response($result);
+            return $this->purchase_code_error($result) ?? $this->api_error_response($result);
         }
         // Clear license tier + plan-feature caches so UI/widget reflect the upgrade after checkout
         delete_transient("alpharecall_license_tier");
         delete_transient("alpharecall_plan_features");
         $response = new WP_REST_Response($result);
+        $response->header("Cache-Control", "no-store");
+        return $response;
+    }
+
+    /**
+     * POST /billing/purchase-code: the 6-digit code that confirms an e-mail address before the
+     * first plan's checkout. The address is the one the administrator confirmed on the Piano page
+     * (prefilled with their WordPress e-mail); the evidence beside it (IP, browser, WordPress user,
+     * Terms version) is read here, never taken from the browser, as for the Terms acceptance.
+     */
+    public function billing_purchase_code(WP_REST_Request $request): WP_REST_Response
+    {
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        if (!$tenant_id) {
+            return new WP_REST_Response(["error" => "Website not configured."], 400);
+        }
+        $body = self::json_body($request);
+        $locale = function_exists("get_user_locale") ? (string) get_user_locale() : "it_IT";
+        $payload = [
+            "email" => self::purchase_email($body["email"] ?? ""),
+            "plan" => sanitize_key((string) ($body["plan"] ?? "")),
+            "billing_interval" => sanitize_key((string) ($body["billing_interval"] ?? "month")),
+            "language" => str_starts_with($locale, "en") ? "en" : "it",
+        ] + $this->purchase_evidence();
+        $result = AlphaRecall_Client::get_instance()->billing_purchase_code($tenant_id, $payload);
+        return $this->purchase_code_response($result);
+    }
+
+    /** POST /billing/purchase-code/verify: the code typed; the API answers the approval's id. */
+    public function billing_purchase_code_verify(WP_REST_Request $request): WP_REST_Response
+    {
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        if (!$tenant_id) {
+            return new WP_REST_Response(["error" => "Website not configured."], 400);
+        }
+        $body = self::json_body($request);
+        $code = preg_replace('/\D+/', "", (string) (is_scalar($body["code"] ?? null) ? $body["code"] : ""));
+        $payload = [
+            "email" => self::purchase_email($body["email"] ?? ""),
+            "code" => substr((string) $code, 0, 12),
+        ] + $this->purchase_evidence();
+        $result = AlphaRecall_Client::get_instance()->billing_purchase_code_verify($tenant_id, $payload);
+        return $this->purchase_code_response($result);
+    }
+
+    /** The address as typed (trimmed, bounded): the API checks it letter for letter, never after sanitize_email(). */
+    private static function purchase_email(mixed $value): string
+    {
+        $text = is_scalar($value) ? trim(sanitize_text_field((string) $value)) : "";
+        return mb_substr($text, 0, 320);
+    }
+
+    /** Who is buying and from where, as the Terms acceptance records it (AlphaRecall_Connect). */
+    private function purchase_evidence(): array
+    {
+        $user = wp_get_current_user();
+        $ip = self::forwarded_client_ip();
+        $terms = class_exists("AlphaRecall_Connect") ? AlphaRecall_Connect::terms_record() : null;
+        $terms_version = is_array($terms) && is_string($terms["version"] ?? null) && $terms["version"] !== ""
+            ? $terms["version"]
+            : (class_exists("AlphaRecall_Connect") ? AlphaRecall_Connect::TERMS_VERSION : null);
+        $email = (string) ($user->user_email ?? "");
+        return [
+            "ip_address" => $ip !== "" ? $ip : null,
+            "user_agent" => mb_substr(sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_USER_AGENT"] ?? ""))), 0, 512),
+            "wp_user_id" => (int) ($user->ID ?? 0),
+            "wp_user_email" => $email !== "" && strlen($email) <= 320 ? $email : null,
+            "wp_user_name" => mb_substr((string) ($user->display_name ?? ""), 0, 255),
+            "terms_version" => is_string($terms_version) && preg_match('/^[A-Za-z0-9._-]{1,32}$/', $terms_version) === 1 ? $terms_version : null,
+            "plugin_version" => defined("ALPHARECALL_PLUGIN_VERSION") ? (string) ALPHARECALL_PLUGIN_VERSION : null,
+        ];
+    }
+
+    private function purchase_code_response(array|WP_Error $result): WP_REST_Response
+    {
+        if (is_wp_error($result)) {
+            return $this->purchase_code_error($result) ?? $this->api_error_response($result);
+        }
+        $response = new WP_REST_Response($result);
+        $response->header("Cache-Control", "no-store");
+        return $response;
+    }
+
+    /**
+     * A refusal of the e-mail code flow, with its status, its code and the API's Italian sentence
+     * (and the tries left of a wrong code): the Piano page shows each one in the dialog. Null for
+     * any other error, which keeps the generic answer.
+     */
+    private function purchase_code_error(WP_Error $error): ?WP_REST_Response
+    {
+        $data = $error->get_error_data();
+        $data = is_array($data) ? $data : [];
+        $code = (string) ($data["code"] ?? "");
+        $status = (int) ($data["status"] ?? 0);
+        if (!in_array($code, self::PURCHASE_CODE_CODES, true) || $status < 400 || $status > 499) {
+            return null;
+        }
+        $upstream = is_array($data["response"] ?? null) ? $data["response"] : [];
+        $answer = ["error" => $error->get_error_message(), "code" => $code];
+        if (isset($upstream["tries_left"]) && is_int($upstream["tries_left"])) {
+            $answer["tries_left"] = max(0, min(5, $upstream["tries_left"]));
+        }
+        $response = new WP_REST_Response($answer, $status);
         $response->header("Cache-Control", "no-store");
         return $response;
     }

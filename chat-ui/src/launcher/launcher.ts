@@ -34,7 +34,7 @@
 import { findVisibleDockSlot } from "@/lib/dock-slot-find";
 import { caseLinkParam } from "@/lib/case-link-token";
 import { getGatedItem } from "@/lib/consent-storage";
-import { chatStateKey } from "@/lib/storage-expiry";
+import { chatStateKey, expireWidgetStorage } from "@/lib/storage-expiry";
 import { contrastColor } from "@/lib/brand-color";
 import { widgetNumber } from "@/lib/widget-numbers";
 import { detectHostTheme } from "@/lib/host-theme";
@@ -380,7 +380,7 @@ export function renderLauncher(root: HTMLElement, config: Config, theme: string,
  * button up when each moment comes, so the app's button (which replaces this one) is the one that moves.
  */
 export function schedulePeek(root: HTMLElement, boot: WidgetBoot): void {
-  if (boot.peekPlayed || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (boot.peekPlayed || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
   boot.peekPlayed = true;
   const button = () => root.querySelector<HTMLElement>('.ar-chat-launcher[data-style="peek"]');
   window.setTimeout(() => {
@@ -431,6 +431,9 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
   if (inSitePreviewFrame()) return null;
   root.setAttribute("data-ar-launcher", "");
   const config: Config = chat.config && typeof chat.config === "object" ? chat.config : {};
+  // Every page view, not only one that loads the app (kanban xx35yraqlmko): what the browser keeps is gone
+  // once it is older than the site's retention (90 days at most), and an expired "left open" never reopens it.
+  expireWidgetStorage((config as { storageRetentionDays?: unknown }).storageRetentionDays);
   const boot: WidgetBoot = widgetBoot();
   boot.startedAt = typeof performance !== "undefined" ? performance.now() : 0;
   const urls = appAssetUrls(config, options.scriptSrc, options.appVersion);
