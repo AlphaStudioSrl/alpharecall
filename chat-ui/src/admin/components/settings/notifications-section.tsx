@@ -236,12 +236,6 @@ export function NotificationsSection() {
     ? emails[0]
     : `${emails[0]} +${emails.length - 1}`;
   const weeklyList = splitEmails(configuredWeeklyRecipients);
-  const rulesState = emails.length === 0
-    ? t("notifRules.stateAdmin")
-    : emails.length === 1
-    ? interpolate(t("notifRules.stateOne"), { email: emails[0] })
-    : interpolate(t("notifRules.stateMany"), { n: emails.length });
-
   const openRecipients = () => {
     setRecipientsDraft(notificationEmails);
     setRecipientsChecked(false);
@@ -265,7 +259,7 @@ export function NotificationsSection() {
         }
       />
 
-      <Group label={t("notifRules.rulesGroup")} state={rulesState} className="ark-group-full ars-rules-group">
+      <Group label={t("notifRules.rulesGroup")} className="ark-group-full ars-rules-group">
       <div className="ars-rules" aria-busy={savingPrefs || undefined}>
         {RULES.map(({ type, icon: Icon, tone, email }) => {
           if (type === "escalation") {
@@ -353,7 +347,7 @@ export function NotificationsSection() {
       </div>
       </Group>
 
-      <Group label={t("notifRules.reportsGroup")} state={weeklyReportEnabled && weeklyList.length ? t("notifRules.reportsOn") : t("notifRules.reportsOff")}>
+      <Group label={t("notifRules.reportsGroup")}>
         <Row
           label={t("settings.weeklyReportTitle")}
           htmlFor="ar-weekly-report"

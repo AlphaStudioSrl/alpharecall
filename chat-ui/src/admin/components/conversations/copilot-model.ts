@@ -34,6 +34,8 @@ export interface Suggestion {
   text: string;
   sources: Array<{ title: string; url: string }>;
   no_answer: boolean;
+  /** False when the site's pages said nothing about it and the draft comes from the conversation (an older API sends nothing). */
+  from_pages?: boolean;
 }
 
 export interface TranslatedReply { text: string; language: string; language_name: string }

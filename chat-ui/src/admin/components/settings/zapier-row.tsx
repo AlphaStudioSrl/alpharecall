@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ExternalLink, Loader2 } from "@/components/icons";
 import { Row, Status, Tag, type Tone } from "@/admin/components/shared/kit";
 import { reason } from "./integration-row-shared";
@@ -19,6 +19,7 @@ import {
 } from "./zapier-model";
 import "./impostazioni.css";
 import { IntegrationLogo } from "./integration-logos";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 
 const DELIVERIES_SHOWN = 10;
 const KIND_TONE: Record<DeliveryKind, Tone> = {
@@ -97,10 +98,7 @@ export function ZapierRow() {
       </Row>
       <Dialog open={open} onOpenChange={close}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Zapier</DialogTitle>
-            <DialogDescription>{t("zapier.dialogDesc")}</DialogDescription>
-          </DialogHeader>
+          <DialogHeadingWithHelp title="Zapier" help={t("zapier.dialogDesc")} />
           {connection ? (
             <Connected
               connection={connection}

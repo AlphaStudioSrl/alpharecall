@@ -7,12 +7,13 @@ import { interpolate } from "@/admin/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Loader2 } from "@/components/icons";
 import { Row, Status, Toggle } from "@/admin/components/shared/kit";
 import { ConnectionActions, SELECT_CLASS, reason, usePoll } from "./integration-row-shared";
 import "./impostazioni.css";
 import { IntegrationLogo } from "./integration-logos";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 
 type Priority = "low" | "normal" | "high" | "urgent";
 const PRIORITIES: Priority[] = ["low", "normal", "high", "urgent"];
@@ -125,10 +126,7 @@ export function ZendeskRow() {
       </Row>
       <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setWaiting(false); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Zendesk</DialogTitle>
-            <DialogDescription>{t("zendesk.dialogDesc")}</DialogDescription>
-          </DialogHeader>
+          <DialogHeadingWithHelp title="Zendesk" help={t("zendesk.dialogDesc")} />
           {connection ? (
             <Connected
               connection={connection}

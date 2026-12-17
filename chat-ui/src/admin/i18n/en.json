@@ -1651,7 +1651,7 @@
       "use": "Use this reply",
       "discard": "Discard",
       "sources": "Pages used",
-      "noAnswer": "The site's pages do not hold the answer to this question. Write it yourself, or add the information to the site.",
+      "noAnswer": "A draft could not be written. Write the reply yourself.",
       "summary": {
         "title": "Summary",
         "write": "Summarise",
@@ -1691,7 +1691,9 @@
         "summary": "I could not write the summary. Try again.",
         "saveSummary": "Summary not saved. Try again.",
         "translateReply": "Translation failed. Try again or send without translating."
-      }
+      },
+      "fromChat": "The site does not cover this: draft written from the conversation.",
+      "fillBlanks": "Fill in the parts in square brackets before you send it."
     },
     "inboxTools": {
       "managerTitle": "Saved replies and tags",
@@ -2877,7 +2879,8 @@
         "done": "Done"
       },
       "summary": "{total} in all: {new} new, {doing} in progress and {done} done, plus {leads} collected contacts.",
-      "summaryNoLeads": "{total} in all: {new} new, {doing} in progress and {done} done."
+      "summaryNoLeads": "{total} in all: {new} new, {doing} in progress and {done} done.",
+      "noStatus": "None"
     },
     "agenda": {
       "title": "Agenda",
@@ -4148,25 +4151,6 @@
       "search": "No person found for “{term}”",
       "filtered": "No person with these filters"
     },
-    "timeline": {
-      "label": "Timeline",
-      "open": "Open the chat",
-      "when": "{day} at {time}",
-      "messages": "{n} messages",
-      "messagesOne": "1 message",
-      "case": "Case {reference}",
-      "order": "Order #{ref}",
-      "csat": "Rating {score} out of 5",
-      "request": {
-        "quote": "Quote request",
-        "inquiry": "Contact request",
-        "callback": "Call-back request",
-        "appointment": "Booking",
-        "lead": "Contact left",
-        "other": "Request",
-        "job_application": "Job application"
-      }
-    },
     "person": {
       "claim": "Says they are {email}",
       "actions": "Person actions",
@@ -4191,6 +4175,10 @@
     "page": {
       "personPane": "Person",
       "selectTitle": "Pick a person"
-    }
+    },
+    "when": "{day} at {time}",
+    "messages": "{n} messages",
+    "messagesOne": "1 message",
+    "otherChats": "Other chats"
   }
 }

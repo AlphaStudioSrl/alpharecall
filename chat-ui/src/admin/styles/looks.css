@@ -48,6 +48,11 @@
 :is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-group { gap: 10px; }
 :is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-row { padding: 15px 16px; gap: 12px 20px; }
 :is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-row-text { line-height: 1.45; gap: 2px; }
+/* Whole pixels beside an icon (CLAUDE.md, Conventions): 15px at 1.45 is 21.75px and Chrome drops the fraction of the
+   top half-leading, so the label sat 0.7px high next to its icon. round() per element keeps each size's own 1.45. */
+:is(#alpharecall-admin-app, [data-ar-portal])[data-look] :is(.ark-row-text, .ark-row-text > *, .ark-row-text > * > *) {
+  line-height: round(1.45em, 1px);
+}
 :is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-row-desc { font-size: var(--ar-fs-sm); color: var(--ar-ink-2); }
 :is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-eyebrow { font-size: var(--ar-fs-sm); }
 :is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-head-eyebrow { font-size: var(--ar-fs-sm); }

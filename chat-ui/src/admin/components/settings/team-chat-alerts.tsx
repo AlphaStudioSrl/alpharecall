@@ -22,6 +22,7 @@ import { Group, Row, Toggle } from "@/admin/components/shared/kit";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import "./impostazioni.css";
 import { IntegrationLogo } from "./integration-logos";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 
 export type ChannelName = "telegram" | "slack";
 
@@ -563,12 +564,15 @@ function ChannelSettings({ state, events, planAllowed, onSaved, onDisconnected, 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !working) onClose(); }}>
       <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{interpolate(t("teamAlerts.settingsTitle"), { channel: name })}</DialogTitle>
-          <DialogDescription>
-            {slack && !state.connected ? t("teamAlerts.slackSetupDesc") : t("teamAlerts.settingsDesc")}
-          </DialogDescription>
-        </DialogHeader>
+        {/* The webhook's steps are needed to set it up and stay in sight; what the dialog is for sits behind the "?". */}
+        {slack && !state.connected ? (
+          <DialogHeader>
+            <DialogTitle>{interpolate(t("teamAlerts.settingsTitle"), { channel: name })}</DialogTitle>
+            <DialogDescription>{t("teamAlerts.slackSetupDesc")}</DialogDescription>
+          </DialogHeader>
+        ) : (
+          <DialogHeadingWithHelp title={interpolate(t("teamAlerts.settingsTitle"), { channel: name })} help={t("teamAlerts.settingsDesc")} />
+        )}
         <form
           id={`${id}-form`}
           className="grid gap-4"
@@ -673,10 +677,11 @@ function ChannelSettings({ state, events, planAllowed, onSaved, onDisconnected, 
 
           <div className="grid gap-1">
             <div className="flex items-center justify-between gap-3">
-              <Label htmlFor={`${id}-details`}>{t("teamAlerts.detailsLabel")}</Label>
+              <LabelWithHelp help={interpolate(t("teamAlerts.detailsHint"), { channel: name })} label={t("teamAlerts.detailsLabel")}>
+                <Label htmlFor={`${id}-details`}>{t("teamAlerts.detailsLabel")}</Label>
+              </LabelWithHelp>
               <Toggle id={`${id}-details`} checked={details} onCheckedChange={setDetails} />
             </div>
-            <p className="text-xs text-muted-foreground">{interpolate(t("teamAlerts.detailsHint"), { channel: name })}</p>
           </div>
 
           {undelivered.length > 0 && (

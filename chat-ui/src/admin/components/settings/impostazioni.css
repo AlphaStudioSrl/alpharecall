@@ -26,10 +26,12 @@
   padding: 12px 16px;
   border-radius: 14px;
   font-size: var(--ar-fs-sm);
+  line-height: round(1.5em, 1px);
   background: var(--ar-fill);
   color: var(--ar-ink);
 }
-#alpharecall-admin-app .ars-alert > svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+/* On the first line's middle (1lh is the line the alert sets): 1px from the top left it 1.5px high on 21px. */
+#alpharecall-admin-app .ars-alert > svg { width: 16px; height: 16px; flex: none; margin-top: calc((1lh - 16px) / 2); }
 #alpharecall-admin-app .ars-alert-warn { background: var(--ar-warn-soft); }
 #alpharecall-admin-app .ars-alert-warn > svg { color: var(--ar-warn); }
 #alpharecall-admin-app .ars-alert-red { background: var(--ar-red-soft); }

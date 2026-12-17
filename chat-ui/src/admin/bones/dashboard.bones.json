@@ -4,7 +4,7 @@
       "name": "dashboard",
       "viewportWidth": 331,
       "width": 331,
-      "height": 857,
+      "height": 855,
       "bones": [
         [
           0,
@@ -52,7 +52,7 @@
           0,
           765,
           100,
-          91,
+          90,
           16
         ]
       ]
@@ -172,5 +172,5 @@
       ]
     }
   },
-  "_hash": "66d79ea2d6c43cbb283f5388f8a1192c"
+  "_hash": "80ed31163c6e14022bfaf1c2cec056c3"
 }

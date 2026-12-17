@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createT } from "@/admin/lib/i18n";
 import { formatShortDate } from "@/admin/lib/datetime";
-import { groupPeople, personFacts, personStateLine, timeline, type PersonDetail, type PersonSummary } from "./people-model";
+import { chatsOf, groupPeople, personFacts, personStateLine, type PersonDetail, type PersonSummary } from "./people-model";
 
 const t = createT("it");
 // 16:00 in Rome, the fixtures' and the tests' zone.
@@ -67,16 +67,13 @@ describe("personFacts", () => {
   });
 });
 
-describe("timeline", () => {
-  it("puts conversations and the other entries in one line, newest first", () => {
+describe("chatsOf", () => {
+  it("lists the person's chats newest first, nothing else", () => {
     const thread = (id: number, at: string) => ({ id, status: "closed", last_message_at: at, created_at: at } as PersonDetail["threads"][number]);
-    const entries = timeline(detail({
-      threads: [thread(2, "2026-12-16T10:00:00Z"), thread(1, "2026-12-01T10:00:00Z")],
-      timeline: [
-        { kind: "order", at: "2026-12-10T10:00:00Z", thread_id: 1, data: {} },
-        { kind: "csat", at: "2026-12-16T11:00:00Z", thread_id: 2, data: {} },
-      ],
+    const chats = chatsOf(detail({
+      threads: [thread(1, "2026-12-01T10:00:00Z"), thread(2, "2026-12-16T10:00:00Z")],
+      timeline: [{ kind: "csat", at: "2026-12-16T11:00:00Z", thread_id: 2, data: {} }],
     }));
-    expect(entries.map((e) => e.kind === "thread" ? `thread:${e.thread.id}` : e.kind)).toEqual(["csat", "thread:2", "order", "thread:1"]);
+    expect(chats.map((c) => c.id)).toEqual([2, 1]);
   });
 });

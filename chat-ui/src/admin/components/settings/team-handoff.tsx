@@ -128,10 +128,8 @@ export function TeamHandoffGroup() {
     }
   };
 
-  const state = handoffState(t, tenant);
-
   return (
-    <Group label={t("teamHandoff.group")} help={t("teamHandoff.help")} state={state}>
+    <Group label={t("teamHandoff.group")} help={t("teamHandoff.help")}>
       <Row label={t("teamHandoff.tool")} help={t("teamHandoff.toolHelp")} description={t(toolOn ? "teamHandoff.toolOn" : "teamHandoff.toolOff")}>
         <Button variant="secondary" size="sm" onClick={() => navigate("assistente/strumenti")}>{t("teamHandoff.toolChange")}</Button>
       </Row>

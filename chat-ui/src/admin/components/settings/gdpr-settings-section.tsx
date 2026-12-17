@@ -197,13 +197,6 @@ export function GdprSettingsSection() {
   // Empty means the platform maximum: chats are never kept without a limit.
   const chatDays = Math.min(Number(savedRetention.retention_chat_messages_days || conversationMax), conversationMax);
 
-  const consentState = !privacyNoticeUrl.trim()
-    ? t("privacyPage.stateNoNotice")
-    : privacyPolicyVersion.trim()
-    ? interpolate(t("privacyPage.stateNoticeVersion"), { version: privacyPolicyVersion.trim() })
-    : t("privacyPage.stateNoticeNoVersion");
-  // Conversations are deleted whatever the server's purge does (app/conversation_retention.py).
-  const retentionState = interpolate(t("privacyPage.stateRetention"), { span: retentionSpan(t, chatDays) });
 
   const botOptions = [
     { value: "standard" as const, label: t("settings.botShieldStandard"), description: t("settings.botShieldStandardDescription") },
@@ -220,7 +213,7 @@ export function GdprSettingsSection() {
         actions={<SaveNote />}
       />
 
-      <Group label={t("privacyPage.consentGroup")} state={consentState}>
+      <Group label={t("privacyPage.consentGroup")}>
         {/* Set in Personalizzazione (owner 2026-12-13: one place); here only what is set, and the way there. */}
         <Row
           label={t("settings.consentModeTitle")}
@@ -269,7 +262,6 @@ export function GdprSettingsSection() {
 
       <Group
         label={t("privacyPage.retentionGroup")}
-        state={retentionState}
         help={`${interpolate(t("settings.gdpr.retentionHelp"), { max: conversationMax })} ${t("settings.gdpr.retentionAttachmentsNote")}`}
       >
         {!retentionEnabled && (
@@ -327,7 +319,7 @@ export function GdprSettingsSection() {
 
       <PrivacyPolicyTextGroup days={chatDays > 0 ? chatDays : conversationMax} />
 
-      <Group label={t("privacyPage.securityGroup")} state={interpolate(t("privacyPage.stateBotShield"), { mode: botOptions.find((o) => o.value === botShieldMode)!.label })}>
+      <Group label={t("privacyPage.securityGroup")}>
         <Row label={t("settings.botShieldTitle")} help={botHelp}>
           <SelectPill
             aria-label={t("settings.botShieldTitle")}

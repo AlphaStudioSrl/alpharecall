@@ -1651,7 +1651,7 @@
       "use": "Usa questa risposta",
       "discard": "Scarta",
       "sources": "Pagine usate",
-      "noAnswer": "Nelle pagine del sito non c'è la risposta. Scrivila tu.",
+      "noAnswer": "Non è stato possibile scrivere una bozza. Scrivi tu la risposta.",
       "summary": {
         "title": "Riassunto",
         "write": "Riassumi",
@@ -1691,7 +1691,9 @@
         "summary": "Non siamo riusciti a scrivere il riassunto. Riprova.",
         "saveSummary": "Riassunto non salvato. Riprova.",
         "translateReply": "Traduzione non riuscita. Riprova o invia senza tradurre."
-      }
+      },
+      "fromChat": "Il sito non ne parla: bozza scritta dalla conversazione.",
+      "fillBlanks": "Completa le parti tra parentesi quadre prima di inviarla."
     },
     "inboxTools": {
       "managerTitle": "Risposte salvate ed etichette",
@@ -2877,7 +2879,8 @@
         "done": "Fatta"
       },
       "summary": "{total} in tutto. Nuove: {new}, in corso: {doing}, fatte: {done}. Contatti raccolti: {leads}.",
-      "summaryNoLeads": "{total} in tutto. Nuove: {new}, in corso: {doing}, fatte: {done}."
+      "summaryNoLeads": "{total} in tutto. Nuove: {new}, in corso: {doing}, fatte: {done}.",
+      "noStatus": "Nessuno"
     },
     "agenda": {
       "title": "Agenda",
@@ -4148,25 +4151,6 @@
       "search": "Nessuna persona trovata per «{term}»",
       "filtered": "Nessuna persona con questi filtri"
     },
-    "timeline": {
-      "label": "Cronologia",
-      "open": "Apri la chat",
-      "when": "{day} alle {time}",
-      "messages": "{n} messaggi",
-      "messagesOne": "1 messaggio",
-      "case": "Caso {reference}",
-      "order": "Ordine #{ref}",
-      "csat": "Valutazione {score} su 5",
-      "request": {
-        "quote": "Richiesta di preventivo",
-        "inquiry": "Richiesta di contatto",
-        "callback": "Richiesta di richiamata",
-        "appointment": "Prenotazione",
-        "lead": "Contatto lasciato",
-        "other": "Richiesta",
-        "job_application": "Candidatura"
-      }
-    },
     "person": {
       "claim": "Ha scritto di essere {email}",
       "actions": "Azioni sulla persona",
@@ -4191,6 +4175,10 @@
     "page": {
       "personPane": "Persona",
       "selectTitle": "Scegli una persona"
-    }
+    },
+    "when": "{day} alle {time}",
+    "messages": "{n} messaggi",
+    "messagesOne": "1 messaggio",
+    "otherChats": "Altre chat"
   }
 }

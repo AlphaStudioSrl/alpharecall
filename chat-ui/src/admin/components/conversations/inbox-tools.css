@@ -131,6 +131,7 @@
   font: inherit;
   font-size: var(--ar-fs-sm);
   line-height: 1.45;
+  line-height: round(1.45em, 1px); /* whole pixels: 20.3px put the text 1.3px high */
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) :is(.ar-tags-input, .ar-tools-input):focus { background: var(--ar-fill-2); outline: 0; box-shadow: none; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-choices {

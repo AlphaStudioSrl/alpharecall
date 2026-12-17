@@ -22,6 +22,9 @@
   min-width: 0;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-head-title {
+  /* wp-admin pads every h1 (9px 0 4px): the title sat 2.5px under its "?". */
+  margin: 0;
+  padding: 0;
   font-size: var(--ar-fs-2xl);
   line-height: 1.15;
   letter-spacing: -0.035em;
@@ -399,10 +402,16 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-search:focus-within { background: hsl(var(--ar-control-hover)); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-search svg { width: 14px; height: 14px; flex: none; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-search input {
-  /* The whole pill's height is the field's target, not the 19px line. */
+  /* The whole pill's height is the field's target, not the 19px line. Exactly the pill's: wp-admin gives a search
+     input min-height 30-40px, which stretched it past the 34px pill and drew the text 3px low in it. */
   align-self: stretch;
+  height: auto;
+  min-height: 0;
+  max-height: 100%;
+  margin: 0;
   appearance: none;
   background: transparent !important;
+  box-shadow: none;
   border: 0;
   padding: 0;
   min-width: 0;

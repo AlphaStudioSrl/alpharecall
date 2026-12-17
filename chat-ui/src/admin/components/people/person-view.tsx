@@ -16,8 +16,8 @@ import { tf } from "@/admin/components/conversations/inbox-format";
 import { useConversations, type ChatThread, type ThreadUpdate } from "@/admin/hooks/use-conversations";
 import { usePerson } from "@/admin/hooks/use-people";
 import { ArrowLeft, Users } from "@/components/icons";
-import { personFacts, personLabel, timeline, type PersonSummary } from "./people-model";
-import { PersonTimeline } from "./person-timeline";
+import { chatsOf, personFacts, personLabel, type PersonSummary } from "./people-model";
+import { PersonChats } from "./person-chats";
 import { PersonMenu } from "./person-actions";
 import { OrderPanel } from "@/admin/components/conversations/order-panel";
 import type { ChatMessage } from "@/admin/hooks/use-conversations";
@@ -115,7 +115,7 @@ export function PersonView({ personId, expandThreadId = null, onThreadChange, on
     else changed();
   }, [chats.deleteThread, detail, onGone, changed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const items = useMemo(() => (detail ? timeline(detail) : []), [detail]);
+  const threads = useMemo(() => (detail ? chatsOf(detail) : []), [detail]);
 
   if (!detail) {
     if (loading) return <div className="ar-person ar-person-loading" role="status" aria-label={t("peoplePage.person.loading")} />;
@@ -161,8 +161,8 @@ export function PersonView({ personId, expandThreadId = null, onThreadChange, on
         </div>
       </header>
 
-      <PersonTimeline
-        items={items}
+      <PersonChats
+        chats={threads}
         openId={openId}
         onOpen={open}
         renderOpen={(thread) => (

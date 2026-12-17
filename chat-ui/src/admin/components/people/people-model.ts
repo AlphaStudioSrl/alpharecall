@@ -57,8 +57,6 @@ export interface PersonDetail {
   timeline: TimelineEntry[];
 }
 
-export type TimelineItem = { kind: "thread"; at: string; thread: ChatThread } | TimelineEntry;
-
 const GROUP_ORDER: PersonGroup[] = ["waiting", "known", "anonymous"];
 
 /** The list's three groups in their order, each in the server's order; empty ones dropped. */
@@ -118,10 +116,8 @@ export function personFacts(detail: PersonDetail, now: Date, t: TFunction): stri
 
 const stamp = (value: string | null | undefined) => parseApiDate(value)?.getTime() ?? 0;
 
-/** Conversations and the person's other entries in one line, newest first. */
-export function timeline(detail: PersonDetail): TimelineItem[] {
-  const threads: TimelineItem[] = detail.threads.map((thread) => ({
-    kind: "thread", at: String(thread.last_message_at || thread.created_at || ""), thread,
-  }));
-  return [...threads, ...detail.timeline].sort((a, b) => stamp(b.at) - stamp(a.at));
+/** The person's chats, newest first. Their cases, requests, orders and ratings show in the chat itself. */
+export function chatsOf(detail: PersonDetail): ChatThread[] {
+  const at = (thread: ChatThread) => stamp(thread.last_message_at || thread.created_at);
+  return [...detail.threads].sort((a, b) => at(b) - at(a));
 }

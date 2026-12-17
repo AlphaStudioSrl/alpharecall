@@ -4,7 +4,6 @@
  * the quick way; both draw the same lists from the inbox tools' one store (hooks/use-inbox-tools).
  */
 import { useApp } from "@/admin/app-context";
-import { interpolate } from "@/admin/lib/i18n";
 import { SaveNote } from "@/admin/lib/save-note";
 import { Group, PageHead, Row } from "@/admin/components/shared/kit";
 import { useInboxTools } from "@/admin/hooks/use-inbox-tools";
@@ -12,15 +11,9 @@ import { InboxToolsUpsell, RepliesManager, TagsManager } from "@/admin/component
 import { CsatSettings } from "./csat-settings";
 import "./impostazioni.css";
 
-function countLine(t: (key: string) => string, n: number, keys: { none: string; one: string; many: string }): string {
-  return n === 0 ? t(keys.none) : n === 1 ? t(keys.one) : interpolate(t(keys.many), { n });
-}
-
 export function MessagesSettingsSection() {
   const { t } = useApp();
   const { state } = useInboxTools();
-  const replies = state?.saved_replies.length ?? 0;
-  const tags = state?.tags.length ?? 0;
   return (
     <div className="ars-page ark-split">
       <PageHead title={t("nav.leaves.impostazioni.messaggi")} help={t("messagesSettings.help")} actions={<SaveNote />} />
@@ -33,14 +26,12 @@ export function MessagesSettingsSection() {
           <Group
             label={t("inboxPage.replies.title")}
             help={t("inboxPage.replies.managerHint")}
-            state={countLine(t, replies, { none: "messagesSettings.repliesStateNone", one: "messagesSettings.repliesStateOne", many: "messagesSettings.repliesState" })}
           >
             <div className="ars-tools-host"><RepliesManager /></div>
           </Group>
           <Group
             label={t("inboxPage.tags.title")}
             help={t("inboxPage.tags.managerHint")}
-            state={countLine(t, tags, { none: "messagesSettings.tagsStateNone", one: "messagesSettings.tagsStateOne", many: "messagesSettings.tagsState" })}
           >
             <div className="ars-tools-host"><TagsManager /></div>
           </Group>

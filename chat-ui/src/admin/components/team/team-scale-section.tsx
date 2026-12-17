@@ -237,13 +237,11 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
     { value: "custom", label: t("teamScale.hours.custom") },
   ];
 
-  const targetsSet = [draft.targets.first_reply_minutes, draft.targets.resolution_minutes].filter((m) => m != null && m > 0).length;
-  const targetsState = t(["teamScale.targets.stateNone", "teamScale.targets.stateOne", "teamScale.targets.stateTwo"][targetsSet]);
 
   return (
     <div className="ark-split-groups" data-testid="team-scale-settings" ref={root}>
       {/* ─── Routing ─── */}
-      <Group label={t("teamScale.routing.title")} state={t(draft.routing_enabled ? "teamScale.routing.stateOn" : "teamScale.routing.stateOff")}>
+      <Group label={t("teamScale.routing.title")}>
         <Row label={t("teamScale.routing.switch")} help={t("teamScale.routing.switchDesc")} htmlFor="team-routing-switch">
           <Toggle id="team-routing-switch" checked={draft.routing_enabled} onCheckedChange={(routing_enabled) => patch({ routing_enabled })} />
         </Row>
@@ -332,7 +330,7 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
       </Group>
 
       {/* ─── Hours ─── */}
-      <Group label={t("teamScale.hours.title")} state={t(`teamScale.hours.${draft.hours.mode}`)}>
+      <Group label={t("teamScale.hours.title")}>
         <Row label={t("teamScale.hours.mode")}
           help={interpolate(t(`teamScale.hours.${draft.hours.mode}Desc`), { timezone: state.timezone ?? "" })}>
           <SelectPill aria-label={t("teamScale.hours.mode")} value={draft.hours.mode} options={modes}
@@ -382,7 +380,7 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
       </Group>
 
       {/* ─── Targets ─── */}
-      <Group label={t("teamScale.targets.title")} state={targetsState}>
+      <Group label={t("teamScale.targets.title")}>
         <Row label={t("teamScale.targets.firstReply")} help={t("teamScale.targets.firstReplyDesc")} htmlFor="team-target-first">
           <SpanField id="team-target-first" label={t("teamScale.targets.firstReply")} minutes={draft.targets.first_reply_minutes}
             onChange={(first_reply_minutes) => setTargets({ first_reply_minutes })} />

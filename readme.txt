@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.13
+Stable tag: 0.8.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -391,9 +391,11 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.13 =
-* Messaggi is now a list of people: each visitor with every chat of theirs, their requests, orders and ratings in one timeline. Visitors who proved the same e-mail or WordPress account are one person; a typed address never merges anyone.
-* Da gestire, Gestite dall'assistente and Tutte, with search, Altri filtri (Bloccati too), bulk Risolvi, Segna come lette, Blocca and Sblocca, and the list exported to CSV. Old links to Conversazioni and Contatti open the person.
-* Icons line up with their text everywhere in the dashboard and the chat.
+= 0.8.14 =
+* Suggerisci risposta always writes a draft, also when the site says nothing about the topic: from the conversation, with what neither gives left in [square brackets] to fill in, never guessed.
+* Le persone: the open chat with the other chats under it; the separate timeline beside the chat is gone.
+* Explanations moved behind a "?" next to their title, and repeated status lines removed: settings and dialogs read lighter.
+* The widget editor's settings column is wider.
+* Text sits in the middle of every field and lines up with its icons; the fonts' centring is now built into the font files, which Safari also reads.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

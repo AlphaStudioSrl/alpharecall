@@ -21,6 +21,8 @@
    destructive = red ink on its soft red */
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-button:not(.ar-chat-shell *) {
   border-radius: var(--ar-r-control);
+  /* Whole pixels beside the button's icon (CLAUDE.md, Conventions): 14px at 1.45 is 20.3px. */
+  line-height: round(1.45em, 1px);
   font-weight: 500;
   letter-spacing: -0.005em;
 }

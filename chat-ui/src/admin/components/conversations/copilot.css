@@ -129,6 +129,7 @@
 #alpharecall-admin-app .ar-copilot-card-text::-webkit-scrollbar { display: none; }
 #alpharecall-admin-app .ar-copilot-card-wait { display: flex; align-items: center; gap: 8px; color: var(--ar-ink-2); }
 #alpharecall-admin-app .ar-copilot-card-wait :is(svg, .ar-aicon) { width: 14px; height: 14px; flex: none; }
+#alpharecall-admin-app .ar-copilot-card-note { margin: 0; font-size: var(--ar-fs-xs); line-height: 1.45; color: var(--ar-ink-2); }
 #alpharecall-admin-app .ar-copilot-sources { display: flex; gap: 8px; font-size: var(--ar-fs-xs); color: var(--ar-ink-2); min-width: 0; }
 #alpharecall-admin-app .ar-copilot-sources > span { flex: none; padding-top: 1px; }
 #alpharecall-admin-app .ar-copilot-sources ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }

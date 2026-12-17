@@ -19,6 +19,7 @@ import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { supportTeamAvailable } from "@/admin/lib/support-team";
 import { Avatar, Group, IconButton, SearchField, Segmented, Tag } from "@/admin/components/shared/kit";
 import "./impostazioni.css";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 
 /** A WordPress account as /support-team returns it (AlphaRecall_Support_Role::payload). */
 export interface SupportTeamUser {
@@ -302,10 +303,7 @@ function AddSupportMemberDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!creating && busyId === null) onOpenChange(next); }}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("supportTeam.addTitle")}</DialogTitle>
-          <DialogDescription>{t("supportTeam.addDescription")}</DialogDescription>
-        </DialogHeader>
+        <DialogHeadingWithHelp title={t("supportTeam.addTitle")} help={t("supportTeam.addDescription")} />
         <Segmented<AddMode>
           value={mode}
           onValueChange={setMode}

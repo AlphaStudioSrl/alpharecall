@@ -40,7 +40,7 @@ export function CsatSettings() {
     if (question.trim() !== saved.trim() && !busy) save({ enabled, question: question.trim() });
   };
   return (
-    <Group label={t("inboxPage.csat.settingsGroup")} state={t(enabled ? "messagesSettings.csatOn" : "messagesSettings.csatOff")}>
+    <Group label={t("inboxPage.csat.settingsGroup")}>
       <Row label={t("inboxPage.csat.settingsToggle")} help={t("inboxPage.csat.settingsToggleHint")} htmlFor={toggleId}>
         <Toggle
           id={toggleId}

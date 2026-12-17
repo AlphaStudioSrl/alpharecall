@@ -4,7 +4,7 @@ import { apiFetch } from "@/admin/lib/api";
 import { interpolate } from "@/admin/lib/i18n";
 import { NavLink, useNavIntent } from "@/admin/lib/nav-context";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Loader2 } from "@/components/icons";
 import { Row, Status } from "@/admin/components/shared/kit";
 import {
@@ -18,6 +18,7 @@ import {
 } from "@/admin/components/integrations/use-google-calendar-connect";
 import { IntegrationLogo } from "./integration-logos";
 import "./impostazioni.css";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 
 /**
  * Google Calendar in Integrazioni e canali: one row that says where the chat's
@@ -101,10 +102,7 @@ export function GoogleCalendarRow() {
           // The first control is a "?" whose tooltip would open with the dialog: focus the dialog itself.
           onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
         >
-          <DialogHeader>
-            <DialogTitle>Google Calendar</DialogTitle>
-            <DialogDescription>{t("gcalRow.dialogDesc")}</DialogDescription>
-          </DialogHeader>
+          <DialogHeadingWithHelp title="Google Calendar" help={t("gcalRow.dialogDesc")} />
           {/* The calendar only matters while the assistant books: say so where it is managed. */}
           {toolOff && (
             <p className="ars-alert ars-alert-warn" role="status">

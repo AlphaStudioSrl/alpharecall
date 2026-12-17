@@ -165,7 +165,9 @@
   font-size: var(--ar-fs-md);
   line-height: 1.5;
   letter-spacing: 0;
-  text-rendering: geometricPrecision;
+  /* Not geometricPrecision: Chrome draws every glyph 1px higher with it, so all text but the form controls (which
+     reset it to auto) sat 1px above its icons (scripts/verify-icon-align.mjs, measured from pixels). */
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background: var(--ar-canvas);

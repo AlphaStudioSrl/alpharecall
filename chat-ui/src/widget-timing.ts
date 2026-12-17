@@ -59,11 +59,15 @@ export function startLauncherMotion(button: HTMLElement, animation: string, sett
     }, 1800);
   };
   const visibility = () => (document.visibilityState === "hidden" ? stop() : run());
+  // Safari before 14 has only addListener / removeListener on a MediaQueryList.
+  type OldList = { addListener?: (fn: () => void) => void; removeListener?: (fn: () => void) => void };
+  const listen = () => (media.addEventListener ? media.addEventListener("change", run) : (media as OldList).addListener?.(run));
+  const unlisten = () => (media.removeEventListener ? media.removeEventListener("change", run) : (media as OldList).removeListener?.(run));
   run();
-  media.addEventListener("change", run);
+  listen();
   document.addEventListener("visibilitychange", visibility);
   return {
     played: () => played,
-    dispose: () => { clearTimeout(timer); media.removeEventListener("change", run); document.removeEventListener("visibilitychange", visibility); },
+    dispose: () => { clearTimeout(timer); unlisten(); document.removeEventListener("visibilitychange", visibility); },
   };
 }

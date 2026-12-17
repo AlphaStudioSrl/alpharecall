@@ -309,7 +309,7 @@ export function AccessSection() {
       <LegacyAccessSection />
 
       {/* ─── Operator profiles: how the team appears in the chat ─── */}
-      <Group label={t("team.page.profilesGroup")} state={interpolate(t(profiles.length === 1 ? "team.page.profilesStateOne" : "team.page.profilesStateMany"), { n: profiles.length })}>
+      <Group label={t("team.page.profilesGroup")}>
         <Row
           leading={profiles.length > 0 ? <AvatarStack people={profiles.map((p) => ({ name: p.name, src: p.avatar_url }))} max={4} /> : undefined}
           label={loading && profiles.length === 0 ? t("messages.loading") : profileSummary}

@@ -7,7 +7,7 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Check, Loader2, Pencil, Plus, Star, Tag as TagIcon, Trash2, X, Zap } from "@/components/icons";
 import { useApp } from "@/admin/app-context";
@@ -23,6 +23,7 @@ import {
   type ConversationTag, type CsatAnswer, type FilledReply, type Placeholder, type SavedReply, type SearchMatch,
 } from "./inbox-tools-model";
 import "./inbox-tools.css";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 
 /** The plan note for an administrator on the free trial; the team sees nothing. */
 export function InboxToolsUpsell({ testId = "inbox-tools-plan-note" }: { testId?: string }) {
@@ -373,10 +374,10 @@ export function InboxToolsManager() {
   return (
     <Dialog open={tab !== null} onOpenChange={(open) => { if (!open) openInboxToolsManager(null); }}>
       <DialogContent className="ar-tools-dialog max-w-xl" data-testid="inbox-tools-manager">
-        <DialogHeader>
-          <DialogTitle>{t("inboxPage.inboxTools.managerTitle")}</DialogTitle>
-          <DialogDescription>{t(shown === "replies" ? "inboxPage.replies.managerHint" : "inboxPage.tags.managerHint")}</DialogDescription>
-        </DialogHeader>
+        <DialogHeadingWithHelp
+          title={t("inboxPage.inboxTools.managerTitle")}
+          help={t(shown === "replies" ? "inboxPage.replies.managerHint" : "inboxPage.tags.managerHint")}
+        />
         <Segmented<ManagerTab>
           size="sm"
           aria-label={t("inboxPage.inboxTools.managerTitle")}

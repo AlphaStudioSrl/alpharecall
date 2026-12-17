@@ -31,6 +31,7 @@ import {
   targetStatus,
   type RequestItem,
 } from "./request-model";
+import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 
 type T = (key: string) => string;
 
@@ -254,7 +255,12 @@ function SheetBody({ item, t, botName, onClose, onSetStatus, onDelete }: {
             />
           </div>
         ) : item.kind === "lead" ? (
-          <p className="a3-faint">{t("conversions.board.leadNoStatus")}</p>
+          <div className="a3-sheet-status">
+            <LabelWithHelp help={t("conversions.board.leadNoStatus")} label={t("labels.status")}>
+              <span>{t("labels.status")}</span>
+            </LabelWithHelp>
+            <span className="a3-faint">{t("conversions.board.noStatus")}</span>
+          </div>
         ) : null}
       </div>
 

@@ -61,7 +61,7 @@ export const ACTIVITY_EVENTS = ["pointermove", "pointerdown", "touchstart", "key
 /** The latest the idle prefetch waits for an idle moment. */
 const IDLE_TIMEOUT_MS = 4000;
 /** The widget's Latin font (chat.css's @font-face), the subset an Italian or English page draws in. */
-const FONT_FILE = "../assets/manrope-latin-wght-normal.woff2";
+const FONT_FILE = "../assets/manrope-latin-centred.woff2";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Config = Record<string, any>;

@@ -75,8 +75,7 @@ export function LegacyAccessSection() {
   };
 
   return (
-    <Group label={t("legacyAccess.title")}>
-      <p className="ars-role-empty" style={{ paddingTop: 10 }}>{t("legacyAccess.description")}</p>
+    <Group label={t("legacyAccess.title")} help={t("legacyAccess.description")}>
       <ul className="ars-people" aria-label={t("legacyAccess.title")}>
         {rows.map((row) => (
           <li key={row.id} className="ars-person" data-testid="legacy-access-row">

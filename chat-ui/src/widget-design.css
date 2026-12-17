@@ -828,7 +828,10 @@
   min-width: 0;
   min-height: 36px;
   max-height: 160px;
-  padding: 8px 0;
+  /* 1px more below than above (owner 2026-12-17, "in some inputs text is not aligned"): at 14.5px both engines
+     round Manrope's ascent up and snap the baseline to the pixel grid, which drew the line 1px low in the pill
+     (scripts/verify-input-align.mjs: 1.0px on a site, 1.1-1.7px in the editor's preview; 0 / -0.4 with this). */
+  padding: 7px 0 9px;
   overflow-y: auto;
   resize: none;
   font-family: inherit;

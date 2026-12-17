@@ -218,6 +218,12 @@ export function SuggestionCard({ suggestion, onUse, onDiscard }: { suggestion: S
         <span>{t("inboxPage.copilot.suggestionHint")}</span>
       </div>
       <p className="ar-copilot-card-text">{suggestion.text}</p>
+      {suggestion.from_pages === false && (
+        <p className="ar-copilot-card-note" data-testid="copilot-from-chat">
+          {t("inboxPage.copilot.fromChat")}
+          {/\[[^\]\n]+\]/.test(suggestion.text) && ` ${t("inboxPage.copilot.fillBlanks")}`}
+        </p>
+      )}
       {suggestion.sources.length > 0 && (
         <div className="ar-copilot-sources">
           <span>{t("inboxPage.copilot.sources")}</span>

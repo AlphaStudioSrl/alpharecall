@@ -5,12 +5,13 @@ import { apiFetch } from "@/admin/lib/api";
 import { interpolate } from "@/admin/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Loader2 } from "@/components/icons";
 import { Row, Status } from "@/admin/components/shared/kit";
 import { ConnectionActions, SELECT_CLASS, reason, usePoll } from "./integration-row-shared";
 import "./impostazioni.css";
 import { IntegrationLogo } from "./integration-logos";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 
 /** The connection as the API gives it (app/integrations/calendly_schemas.py); never the token. */
 export interface CalendlyConnection {
@@ -124,10 +125,7 @@ export function CalendlyRow() {
       </Row>
       <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setWaiting(false); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Calendly</DialogTitle>
-            <DialogDescription>{t("calendly.dialogDesc")}</DialogDescription>
-          </DialogHeader>
+          <DialogHeadingWithHelp title="Calendly" help={t("calendly.dialogDesc")} />
           {connection ? (
             <Connected
               connection={connection}

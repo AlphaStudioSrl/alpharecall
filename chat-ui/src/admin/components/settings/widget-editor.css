@@ -7,7 +7,7 @@
 
 #alpharecall-admin-app .we-page {
   display: grid;
-  grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+  grid-template-columns: minmax(380px, 500px) minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   min-width: 0;
