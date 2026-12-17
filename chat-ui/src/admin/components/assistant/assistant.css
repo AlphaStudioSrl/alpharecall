@@ -50,6 +50,9 @@
 }
 @container ar-page (max-width: 560px) {
   #alpharecall-admin-app .as-grid2 { grid-template-columns: minmax(0, 1fr); }
+  /* Contenuti on a phone: "Aggiorna i contenuti" and "Aggiungi contenuto" stacked, both the full width. */
+  #alpharecall-admin-app .as-content-head .ark-head-actions { flex-direction: column; align-items: stretch; width: 100%; }
+  #alpharecall-admin-app .as-content-head .ark-head-actions > * { width: 100%; }
 }
 
 /* ─── Tiles (x-tile): a soft card with a bare icon, a title and a line ─── */
@@ -383,6 +386,9 @@
 }
 
 #alpharecall-admin-app .as-fqp-detail { gap: 14px; padding: 20px 24px 24px; }
+/* A question fits its content and stays beside the list as it scrolls; stretched to the list's height it left
+   ~220px of fill under the buttons. Only the empty state (centred) keeps the whole height. */
+#alpharecall-admin-app .as-fqp-detail:not(:has(> .ark-empty)) { align-self: start; position: sticky; top: 0; }
 #alpharecall-admin-app .as-fqp-detail > .ark-empty { margin: auto; }
 #alpharecall-admin-app .as-fqp-top {
   display: flex;
@@ -421,7 +427,17 @@
   color: var(--ar-ink-2);
 }
 #alpharecall-admin-app .as-fqp-meta dd { margin: 0; min-width: 0; display: flex; }
-#alpharecall-admin-app .as-fqp-meta .as-src { background: var(--ar-panel); }
+/* "Fonte" drawn as the "Categoria" select beside it: one chip style in the list of facts. */
+#alpharecall-admin-app .as-fqp-meta .as-src {
+  min-height: 32px;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: var(--ar-r-control);
+  background: var(--ar-panel);
+  color: var(--ar-ink);
+  font-size: var(--ar-fs-sm);
+}
+#alpharecall-admin-app .as-fqp-meta .as-src > :is(svg, .ar-aicon) { width: 14px; height: 14px; color: var(--ar-ink-2); }
 #alpharecall-admin-app .as-fqp-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; max-width: 66ch; }
 #alpharecall-admin-app .as-fqp-switch { display: flex; align-items: center; gap: 8px; margin-right: 10px; font-size: var(--ar-fs-sm); color: var(--ar-ink-2); }
 
@@ -464,20 +480,23 @@
 @container ar-page (max-width: 760px) {
   #alpharecall-admin-app .as-card-preview { position: static; }
 }
+/* The map's place: a quiet dotted field with a pin and the name over it, no drawn roads. */
 #alpharecall-admin-app .as-map {
   position: relative;
   height: 120px;
   border-radius: 14px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--ar-accent) 8%, var(--ar-panel));
+  display: grid;
+  place-items: center;
+  background-color: var(--ar-panel);
+  background-image: radial-gradient(color-mix(in srgb, var(--ar-ink-3) 22%, transparent) 1px, transparent 1.4px);
+  background-size: 14px 14px;
+  background-position: 7px 7px;
 }
-#alpharecall-admin-app .as-map svg { display: block; width: 100%; height: 100%; }
+#alpharecall-admin-app .as-map-mark { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 80%; min-width: 0; }
+#alpharecall-admin-app .as-map-icon { width: 22px; height: 22px; color: var(--ar-accent); flex: none; }
 #alpharecall-admin-app .as-map-pin {
-  position: absolute;
-  left: 50%;
-  top: 44%;
-  transform: translate(-50%, -50%);
-  max-width: 80%;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -500,6 +519,15 @@
   cursor: pointer;
   overflow-wrap: anywhere;
 }
+#alpharecall-admin-app .as-card-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  font-size: var(--ar-fs-sm);
+  line-height: 21px;
+}
+#alpharecall-admin-app .as-card-status > .ark-status { font-size: inherit; }
 #alpharecall-admin-app .as-card-line:hover { background: color-mix(in srgb, var(--ar-fill-2) 60%, transparent); }
 #alpharecall-admin-app .as-card-name { font-size: var(--ar-fs-lg); font-weight: 600; letter-spacing: -0.01em; }
 #alpharecall-admin-app .as-card-actions { display: flex; gap: 6px; }
@@ -644,10 +672,29 @@
     pointer-events: none;
   }
 }
+/* Narrow: the two panes stack and scroll together above the composer, which stays at the bottom of the page
+   (it floated mid-page with blank space under it on a phone, visual sweep 0.8.16). */
 @container ar-page (max-width: 860px) {
   #alpharecall-admin-app .as-prova-col { overflow: visible; min-height: auto; }
-  #alpharecall-admin-app .as-prova-cols { flex: none; }
+  #alpharecall-admin-app .as-prova-cols { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; overscroll-behavior: contain; }
+  #alpharecall-admin-app .as-composer-wrap { margin-top: auto; }
 }
+/* Nothing asked yet: one centred line and the questions to try. */
+#alpharecall-admin-app .as-prova-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 160px;
+  padding: 12px 0;
+  text-align: center;
+}
+#alpharecall-admin-app .as-prova-empty > p { margin: 0; max-width: 40ch; color: var(--ar-ink-2); }
+#alpharecall-admin-app .as-prova-empty > .as-suggestions { justify-content: center; }
+#alpharecall-admin-app .as-prova-empty .as-suggestion { background: var(--ar-panel); }
+#alpharecall-admin-app .as-prova-empty .as-suggestion:hover:not(:disabled) { background: var(--ar-fill-2); }
 #alpharecall-admin-app .as-prova-col-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 #alpharecall-admin-app .as-prova-col-head :is(b, h2) { margin: 0; font-size: inherit; line-height: inherit; font-weight: 600; }
 /* The right panel's tabs sit on the fill: the track is the panel colour, the chosen tab the deeper fill. */

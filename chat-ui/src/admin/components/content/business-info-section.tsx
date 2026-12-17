@@ -61,15 +61,17 @@ const SOCIAL_PLATFORMS = [
 export { parseHours };
 
 /** A quiet, decorative street map behind the business pin (no real tiles). */
+/**
+ * Where the chat's map goes: a quiet dotted field with a pin and the name, never drawn roads (two white stripes read
+ * as an unfinished stub, visual sweep 2026-12-17). No third-party map service: the real map is the widget's own.
+ */
 function MapSketch({ label }: { label: string }) {
   return (
     <div className="as-map" aria-hidden="true">
-      <svg viewBox="0 0 330 120" preserveAspectRatio="none">
-        <path d="M0 70 L120 40 L330 90" stroke="var(--ar-panel)" strokeWidth="10" fill="none" />
-        <path d="M60 0 L150 120" stroke="var(--ar-panel)" strokeWidth="7" fill="none" />
-        <path d="M230 0 L270 120" stroke="var(--ar-panel)" strokeWidth="4" fill="none" opacity="0.7" />
-      </svg>
-      {label && <span className="as-map-pin">{label}</span>}
+      <span className="as-map-mark">
+        <MapPin className="as-map-icon" />
+        {label && <span className="as-map-pin">{label}</span>}
+      </span>
     </div>
   );
 }
@@ -165,16 +167,15 @@ function BusinessInfoForm({ routed = false }: { routed?: boolean }) {
   const zoneOptions = useMemo(() => timezoneOptions(timezone), [timezone]);
 
   // Live preview of the chosen zone, so picking one is self-evidently right.
+  // "Lì adesso sono le 04:44 di giovedì": the time and the whole weekday apart ("le gio 04:44" read badly).
   const nowInTimezone = useMemo(() => {
     try {
-      return new Intl.DateTimeFormat(getLocale(), {
-        timeZone: timezone,
-        weekday: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(new Date());
+      const now = new Date();
+      const time = new Intl.DateTimeFormat(getLocale(), { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(now);
+      const day = new Intl.DateTimeFormat(getLocale(), { timeZone: timezone, weekday: "long" }).format(now);
+      return { time, day };
     } catch {
-      return "";
+      return null;
     }
   }, [timezone]);
 
@@ -327,7 +328,8 @@ function BusinessInfoForm({ routed = false }: { routed?: boolean }) {
             </button>
           </div>
           {openState && (
-            <button type="button" className="as-card-line flex flex-wrap items-center gap-x-2" onClick={() => focusField("business-hours-mon")}>
+            // One size and one baseline for the whole line ("Chiuso ora" was a step smaller than "apre alle 9:00").
+            <button type="button" className="as-card-line as-card-status" data-testid="card-open-state" onClick={() => focusField("business-hours-mon")}>
               <Status tone={openState.tone}>{openState.label}</Status>
               {openState.detail && <span className="as-faint">· {openState.detail}</span>}
             </button>
@@ -395,11 +397,12 @@ function BusinessInfoForm({ routed = false }: { routed?: boolean }) {
                 value={timezone}
                 onChange={setTimezone}
                 options={zoneOptions}
-                className="max-w-sm"
               />
-              <p className="as-faint text-[length:var(--ar-fs-xs)]">
-                {t("settings.timezoneNow").replace("{time}", nowInTimezone)}
-              </p>
+              {nowInTimezone && (
+                <p className="as-faint text-[length:var(--ar-fs-xs)]" data-testid="timezone-now">
+                  {interpolate(t("settings.timezoneNow"), nowInTimezone)}
+                </p>
+              )}
             </div>
           </section>
 

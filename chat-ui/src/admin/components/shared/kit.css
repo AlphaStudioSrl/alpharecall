@@ -103,6 +103,27 @@
   gap: 2px;
   min-width: 0;
 }
+/* A title that wraps (the 250px column of a split page) breaks into even lines, never one word alone, and its "?"
+   follows the last word: in a flex line the wrapped heading took the whole width and pushed the "?" to the
+   column's right edge (visual sweep 2026-12-17: privacy, team, accessi). The button keeps out of the line height. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-group-title > .ark-section-title,
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-group-title > .ark-help-line { text-wrap: balance; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-group-title > .ark-help-line {
+  display: block;
+  /* the "?" centres on this box's x-height ("vertical-align: middle"): give it the heading's font, or it sits
+     1.7px low (verify-icon-align) */
+  font-family: var(--ar-font-head);
+  font-size: var(--ar-fs-lg);
+  line-height: 1.3;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-group-title > .ark-help-line > .ark-section-title { display: inline; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-group-title > .ark-help-line > button {
+  vertical-align: middle;
+  margin: -6px 0 -6px 3px;
+  /* Lexend's x-height middle is ~1.3px under its letters' optical middle (verify-icon-align, 2026-12-17) */
+  position: relative;
+  top: -1px;
+}
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-group-state {
   font-size: var(--ar-fs-sm);
   color: var(--ar-ink-2);

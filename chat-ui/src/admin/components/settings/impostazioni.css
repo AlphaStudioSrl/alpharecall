@@ -53,6 +53,10 @@
 
 /* A control column on the right of a row, fixed width so selects line up. */
 #alpharecall-admin-app .ars-ctl { display: flex; align-items: center; gap: 8px; flex: none; }
+/* Every label a copy button can show, stacked in one cell: the button is as wide as the widest, whichever it shows. */
+#alpharecall-admin-app .ars-copy-label { display: inline-grid; }
+#alpharecall-admin-app .ars-copy-label > * { grid-area: 1 / 1; text-align: center; }
+#alpharecall-admin-app .ars-copy-ghost { visibility: hidden; }
 /* A row's second line when something went wrong (Avvisi in chat: the last failed send). */
 #alpharecall-admin-app .ars-row-problem { display: block; color: var(--ar-red); overflow-wrap: anywhere; }
 #alpharecall-admin-app .ars-faint { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }
@@ -91,7 +95,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#alpharecall-admin-app .ars-person-meta { width: 96px; flex: none; color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }
+#alpharecall-admin-app .ars-person-meta { min-width: 96px; flex: none; white-space: nowrap; color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }
 @container ar-page (max-width: 640px) {
   #alpharecall-admin-app .ars-person { flex-wrap: wrap; }
   #alpharecall-admin-app .ars-person-text { flex-basis: calc(100% - 90px); }
@@ -165,6 +169,17 @@
   text-overflow: ellipsis;
 }
 #alpharecall-admin-app button.ars-chip { cursor: pointer; }
+/* "In arrivo": a state, not a control. Quiet text with no fill, so it never reads as a button beside "Collega". */
+#alpharecall-admin-app .ars-soon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  font-size: var(--ar-fs-sm);
+  font-weight: 500;
+  line-height: 21px;
+  color: var(--ar-ink-3);
+  white-space: nowrap;
+}
 /* A channel that is on is just part of the sentence, so it keeps the plain pill
    instead of ui-surfaces' generic pressed fill (which page rules outrank). */
 #alpharecall-admin-app .ars-rule button.ars-chip[aria-pressed="true"] {
@@ -174,15 +189,14 @@
 }
 #alpharecall-admin-app button.ars-chip:hover { background: color-mix(in srgb, var(--ar-panel) 70%, var(--ar-fill-2)); }
 #alpharecall-admin-app .ars-rule button.ars-chip[aria-pressed="true"]:hover { background-color: color-mix(in srgb, var(--ar-panel) 70%, var(--ar-fill-2)); }
-/* A channel switched off: no fill, struck through, still a button. */
+/* A channel switched off: a muted chip that says so ("email spenta"), still a button. A strike-through read as
+   an error or deleted text (visual sweep 2026-12-17). */
 #alpharecall-admin-app button.ars-chip[aria-pressed="false"] {
-  background: transparent;
+  background: color-mix(in srgb, var(--ar-panel) 45%, transparent);
   color: var(--ar-ink-3);
   font-weight: 450;
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--ar-ink-3) 60%, transparent);
 }
-#alpharecall-admin-app button.ars-chip[aria-pressed="false"]:hover { background: color-mix(in srgb, var(--ar-panel) 50%, transparent); }
+#alpharecall-admin-app button.ars-chip[aria-pressed="false"]:hover { background: color-mix(in srgb, var(--ar-panel) 75%, transparent); color: var(--ar-ink-2); }
 #alpharecall-admin-app .ars-rule-end { display: flex; align-items: center; gap: 6px; flex: none; }
 #alpharecall-admin-app .ars-rule-link { color: var(--ar-ink-3); font-size: var(--ar-fs-sm); text-decoration: none; }
 #alpharecall-admin-app .ars-rule-link:hover { color: var(--ar-ink); text-decoration: underline; }
@@ -217,28 +231,45 @@
 @container ar-page (max-width: 900px) {
   #alpharecall-admin-app .ars-cols { grid-template-columns: minmax(0, 1fr); }
 }
+/* A sentence with its link: the link never breaks inside ("Apri / Team"); short of room it goes under the sentence. */
+#alpharecall-admin-app .ars-note-wrap { flex-wrap: wrap; row-gap: 2px; column-gap: 6px; }
+#alpharecall-admin-app .ars-note-wrap > a { white-space: nowrap; }
+/* On a phone a service's button stays right of its name (a whole line each under the names was wasted): the name
+   and its state wrap in the room left between the logo and the button. */
+@container ar-page (max-width: 560px) {
+  #alpharecall-admin-app .ars-integrations .ark-row:not(.ark-row-button) { flex-wrap: nowrap; gap: 12px; }
+  #alpharecall-admin-app .ars-integrations .ark-row > .ark-row-text { flex: 1 1 0; }
+  #alpharecall-admin-app .ars-integrations .ark-row > :last-child:not(.ark-row-text) { flex: none; }
+}
 #alpharecall-admin-app .ars-danger .ark-rows { background: var(--ar-red-soft); }
 #alpharecall-admin-app .ars-danger .ark-row + .ark-row { --ark-seam: color-mix(in srgb, var(--ar-red) 12%, transparent); }
 #alpharecall-admin-app .ars-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 4px 10px;
   padding: 4px 4px 0;
   color: var(--ar-ink-3);
   font-size: var(--ar-fs-xs);
 }
+#alpharecall-admin-app .ars-footer p { margin: 0; }
 #alpharecall-admin-app .ars-footer nav { display: flex; align-items: center; gap: 2px; }
+/* Each channel: its icon beside its name, right after the label, underlined like a link. */
 #alpharecall-admin-app .ars-footer a {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: 8px;
   color: var(--ar-ink-2);
+  line-height: 18px;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
 }
-#alpharecall-admin-app .ars-footer a:hover { color: var(--ar-ink); background: var(--ar-fill); }
+#alpharecall-admin-app .ars-footer a svg { flex: none; }
+#alpharecall-admin-app .ars-footer a:hover { color: var(--ar-ink); text-decoration-color: currentColor; }
 
 /* ─── Piano ─── */
 #alpharecall-admin-app .ars-usage {
@@ -372,10 +403,15 @@
   #alpharecall-admin-app .ars-plan-price { width: auto; text-align: left; }
   #alpharecall-admin-app .ars-plan-cta { width: auto; flex: 1 1 160px; }
 }
-#alpharecall-admin-app .ars-orders { display: flex; flex-direction: column; }
+/* One grid for the whole list, each row a subgrid of it: the amount and status columns are as wide as their widest
+   cell in any row, so a wider "Rimborso parziale" chip no longer pushes its row's amount left. */
+#alpharecall-admin-app .ars-orders { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 16px; }
+#alpharecall-admin-app .ars-orders > [role="row"] { grid-column: 1 / -1; }
+#alpharecall-admin-app .ars-order-amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#alpharecall-admin-app .ars-order > [role="cell"]:last-child { justify-self: start; }
 #alpharecall-admin-app .ars-order {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: subgrid;
   gap: 4px 16px;
   align-items: center;
   padding: 10px 14px;

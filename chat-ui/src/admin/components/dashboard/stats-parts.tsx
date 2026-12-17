@@ -64,7 +64,8 @@ export function Ledger({ rows, tone = "accent", className, label }: { rows: Ledg
   return (
     <ul className={cn("ar-stats-ledger", tone === "sand" && "is-sand", className)} aria-label={label}>
       {rows.map((r) => (
-        <li key={r.key} style={{ ["--w" as string]: `${(Math.max(0, r.value) / max) * 100}%` }}>
+        // --f, the bar as a fraction of the label's width (stats.css): it ends where the count's column starts.
+        <li key={r.key} style={{ ["--w" as string]: `${(Math.max(0, r.value) / max) * 100}%`, ["--f" as string]: String(Math.max(0, r.value) / max) }}>
           <span>{r.label}</span>
           <b>{r.text ?? formatNumber(r.value)}</b>
         </li>

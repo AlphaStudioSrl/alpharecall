@@ -17,7 +17,7 @@ import { useApp } from "@/admin/app-context";
 import { apiFetch, ApiRequestError, errorText } from "@/admin/lib/api";
 import { PurchaseCodeDialog, type CheckoutOutcome } from "./purchase-code-dialog";
 import { publishPlanUsage } from "@/admin/lib/plan-usage";
-import { formatDate } from "@/admin/lib/format";
+import { formatDate, formatPayment } from "@/admin/lib/format";
 import { interpolate, plural } from "@/admin/lib/i18n";
 import { toast } from "sonner";
 import { PageHead, Tag, Group, Row } from "@/admin/components/shared/kit";
@@ -883,7 +883,7 @@ export function UpgradePage() {
           <Row
             label={t("billing.invoices")}
             description={lastOrder
-              ? interpolate(t("planPage.lastPayment"), { date: longDate(lastOrder.created_at), amount: `${(lastOrder.amount / 100).toFixed(2)} ${lastOrder.currency.toUpperCase()}` })
+              ? interpolate(t("planPage.lastPayment"), { date: longDate(lastOrder.created_at), amount: formatPayment(lastOrder.amount, lastOrder.currency) })
               : t("billing.noInvoices")}
           />
           {orders.length > 0 && (
@@ -896,9 +896,10 @@ export function UpgradePage() {
               {orders.map((order) => (
                 <div key={order.id} className="ars-order" role="row">
                   <span role="cell" className="ars-muted">{formatDate(order.created_at)}</span>
-                  <span role="cell" className="text-right tabular-nums">
-                    {(order.amount / 100).toFixed(2)} {order.currency.toUpperCase()}
-                    {!!order.refunded_amount && <p>{t("billing.refundedAmount")}: {(((order.refunded_amount || 0) + (order.refunded_tax_amount || 0)) / 100).toFixed(2)} {order.currency.toUpperCase()}</p>}
+                  {/* One column for every row's amount (the list is a subgrid), so the refund row lines up. */}
+                  <span role="cell" className="ars-order-amount" data-testid="order-amount">
+                    <span>{formatPayment(order.amount, order.currency)}</span>
+                    {!!order.refunded_amount && <p data-testid="order-refund">{t("billing.refundedAmount")}: {formatPayment((order.refunded_amount || 0) + (order.refunded_tax_amount || 0), order.currency)}</p>}
                   </span>
                   <span role="cell">
                     <Tag tone={order.status === "paid" || order.status === "succeeded" ? "accent" : "mute"}>

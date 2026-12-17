@@ -285,7 +285,7 @@ export function TeamChatAlerts() {
         <Group label={t("teamAlerts.group")}>
           {(["telegram", "slack"] as const).map((name) => (
             <Row key={name} leading={<IntegrationLogo name={name} />} label={t(`teamAlerts.${name}`)}>
-              <span className="ars-chip" data-testid={`team-alerts-soon-${name}`}>{t("teamAlerts.soon")}</span>
+              <span className="ars-soon" data-testid={`team-alerts-soon-${name}`}>{t("teamAlerts.soon")}</span>
             </Row>
           ))}
         </Group>

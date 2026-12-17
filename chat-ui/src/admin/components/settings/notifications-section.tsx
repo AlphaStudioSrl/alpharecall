@@ -291,7 +291,7 @@ export function NotificationsSection() {
                   aria-label={interpolate(t("notifRules.panelFor"), { event: name })}
                   onClick={() => void setPanel(type, !panelOn)}
                 >
-                  {t("notifRules.inPanel")}
+                  {t(panelOn ? "notifRules.inPanel" : "notifRules.inPanelOff")}
                 </button>
                 {email && (
                   <>
@@ -306,7 +306,7 @@ export function NotificationsSection() {
                       aria-label={interpolate(t("notifRules.emailFor"), { event: name })}
                       onClick={() => updateTenantDraft({ [email]: !emailOn })}
                     >
-                      {t("notifRules.byEmail")}
+                      {t(emailOn ? "notifRules.byEmail" : "notifRules.byEmailOff")}
                     </button>
                   </>
                 )}

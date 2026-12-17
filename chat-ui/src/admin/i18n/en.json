@@ -299,6 +299,8 @@
       "saveTest": "Save as a test question",
       "testKept": "Among the test questions",
       "suggestions": "Starter questions",
+      "emptyLine": "Write a question below to see how {name} answers.",
+      "examples": "What are your opening hours?|Where are you?|How can I contact you?",
       "conversation": "Test conversation",
       "thinking": "{name} is writing",
       "selectAnswer": "Show what {name} used for this answer",
@@ -867,6 +869,7 @@
     "morning": "Good morning",
     "afternoon": "Good afternoon",
     "evening": "Good evening",
+    "night": "Hello",
     "numberWords": "Zero,One,Two,Three,Four,Five,Six,Seven,Eight,Nine,Ten",
     "summaryNone": "Nothing is waiting for you.",
     "summaryOne": "One thing is waiting for you.",
@@ -989,6 +992,7 @@
     "prevSame7": "the week before",
     "prevSame30": "the 30 days before",
     "prevSame90": "the 90 days before",
+    "afterHoursTitle": "Many bookings arrive while you are closed.",
     "afterHoursText": "{count} of {total} bookings were made in the evening or at the weekend.",
     "handoffTitle": "{pct}% of chats were passed to the team.",
     "handoffText": "{count} of {total} conversations reached a person. More answers in the FAQ bring this down.",
@@ -1125,8 +1129,10 @@
     "state_handoff": "Passed to the team",
     "state_escalated": "Flagged to the team",
     "csatHelp": "After each resolved case we ask the customer for a score from 1 to 5.",
-    "spamTextOne": "The spam filter stopped 1 automated conversation: {replies} replies not counted in the plan.",
-    "spamText": "The spam filter stopped {count} automated conversations: {replies} replies not counted in the plan.",
+    "spamTitleOne": "The spam filter stopped 1 conversation.",
+    "spamTitle": "The spam filter stopped {count} conversations.",
+    "spamTextOne": "It was automated: {replies} replies not counted in the plan.",
+    "spamText": "They were automated: {replies} replies not counted in the plan.",
     "openSpam": "See the spam"
   },
   "dashboard": {
@@ -2432,7 +2438,7 @@
     "timezone": "Time zone",
     "timezoneHint": "The time zone used for dates and times in the dashboard, and by the assistant to work out what \"today\" and \"tomorrow\" mean. Times are still saved in UTC.",
     "timezoneHintNamed": "The time zone used for dates and times in the dashboard, and by {name} to work out what \"today\" and \"tomorrow\" mean. Times are still saved in UTC.",
-    "timezoneNow": "It's {time} there right now."
+    "timezoneNow": "It's {day}, {time} there right now."
   },
   "toast": {
     "settingsSaved": "Settings saved",
@@ -2533,7 +2539,7 @@
     "back": "Back to the chat",
     "errorServer": "Support could not answer.",
     "statusLine": {
-      "ai": "AlphaRecall Assistant, answers right away",
+      "ai": "AI assistant, answers right away",
       "waiting": "Waiting for a person",
       "waitingTime": "Waiting for a person, {time}",
       "human": "With {name}, from AlphaRecall support",
@@ -3065,6 +3071,8 @@
     "inPanel": "in the dashboard",
     "and": "and",
     "byEmail": "by email",
+    "inPanelOff": "dashboard off",
+    "byEmailOff": "email off",
     "panelFor": "Dashboard alert: {event}",
     "emailFor": "Email alert: {event}",
     "moreFor": "More actions: {event}",
@@ -3231,6 +3239,7 @@
     "empty": "Nobody is on the support team yet.",
     "loadError": "Couldn't load the support team.",
     "siteAdmin": "Site administrator",
+    "supportRole": "AlphaRecall Support",
     "removeLabel": "Remove {name} from the support team",
     "removeTitle": "Remove {name} from the support team?",
     "removeBody": "They will no longer open Messages and Requests. Their WordPress account and the replies they sent stay.",

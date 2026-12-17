@@ -25,19 +25,26 @@
 #alpharecall-admin-app .we-settings > .ark-head { margin-bottom: -4px; }
 #alpharecall-admin-app .we-preview { margin: 8px; min-height: 0; }
 
+/* Stacked, the page reads: its title, the preview, then the settings. The settings column lends its parts to the
+   page (display: contents) so the title can come before the preview (it came after it, visual sweep 2026-12-17). */
 @container ar-page (max-width: 860px) {
   #alpharecall-admin-app .we-page {
     display: flex;
     flex-direction: column;
+    gap: 22px;
+    padding-bottom: 96px;
     overflow-y: auto;
     overscroll-behavior-y: contain;
   }
-  #alpharecall-admin-app .we-settings { overflow: visible; padding: 22px 18px 96px; }
-  #alpharecall-admin-app .we-preview { order: -1; flex: none; height: 600px; margin: 8px 8px 0; }
+  #alpharecall-admin-app .we-settings { display: contents; }
+  #alpharecall-admin-app .we-settings > * { margin-inline: 18px; }
+  #alpharecall-admin-app .we-settings > .ark-head { order: -2; margin-top: 22px; margin-bottom: -8px; }
+  #alpharecall-admin-app .we-preview { order: -1; flex: none; height: 600px; margin: 0 8px; }
 }
 @container ar-page (max-width: 520px) {
-  #alpharecall-admin-app .we-settings { padding: 18px 12px 96px; }
-  #alpharecall-admin-app .we-preview { height: 540px; margin: 6px 6px 0; }
+  #alpharecall-admin-app .we-settings > * { margin-inline: 12px; }
+  #alpharecall-admin-app .we-settings > .ark-head { margin-top: 18px; }
+  #alpharecall-admin-app .we-preview { height: 540px; margin: 0 6px; }
 }
 
 /* ─── Group action ("Riprendi dal sito") ─── */
@@ -144,7 +151,7 @@
 #alpharecall-admin-app .we-color > button { background: var(--ar-panel); }
 
 /* ─── Margins ─── */
-#alpharecall-admin-app .we-margins { display: inline-flex; gap: 8px; }
+#alpharecall-admin-app .we-margins { display: inline-flex; flex-wrap: wrap; gap: 8px 16px; align-self: flex-start; }
 #alpharecall-admin-app .we-margin {
   display: inline-flex;
   align-items: center;
@@ -155,9 +162,11 @@
 #alpharecall-admin-app .we-margin input { width: 68px; height: 32px; }
 
 /* ─── Launcher shapes ─── */
+/* Each name on one line ("Barra domanda" wrapped while the others did not): a column is never narrower than its
+   name, and the four share what is left. */
 #alpharecall-admin-app .we-shapes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
   gap: 6px;
 }
 #alpharecall-admin-app button.we-shape {
@@ -174,6 +183,7 @@
   font-size: var(--ar-fs-xs);
   cursor: pointer;
 }
+#alpharecall-admin-app button.we-shape > span:last-child { white-space: nowrap; }
 #alpharecall-admin-app button.we-shape:hover { background: color-mix(in srgb, var(--ar-panel) 60%, transparent); }
 #alpharecall-admin-app button.we-shape[aria-pressed="true"] {
   background: var(--ar-panel);
@@ -215,13 +225,6 @@
 /* Above the tabs the state and its switch share one line; the test-mode sentence wraps under them. */
 #alpharecall-admin-app .we-settings .we-visibility-top .ark-row.we-visibility > .ark-row-text { flex-basis: auto; flex: 1 1 12ch; }
 #alpharecall-admin-app .we-settings .we-visibility-top { margin-bottom: 4px; }
-#alpharecall-admin-app .we-visibility-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--ar-fs-sm);
-  color: var(--ar-ink-2);
-}
 #alpharecall-admin-app .we-legend {
   padding: 0;
   font-weight: 500;

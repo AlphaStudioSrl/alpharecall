@@ -294,6 +294,11 @@
 /* The assistant's words on the accent's tint, a person's on the ink: who answered reads from the colour alone. */
 #alpharecall-admin-app .ar-msg-team .ar-msg-bubble { border-radius: 16px 6px 16px 16px; background: var(--ar-accent-soft); }
 #alpharecall-admin-app .ar-msg-human .ar-msg-bubble { background: var(--ar-ink); color: var(--ar-on-ink); }
+/* Dark: the ink is near white there, the brightest thing on screen; a raised grey a step above the visitor's fill. */
+#alpharecall-admin-app:not([data-theme="light"]) .ar-msg-human .ar-msg-bubble {
+  background: color-mix(in srgb, var(--ar-ink) 18%, var(--ar-panel));
+  color: var(--ar-ink);
+}
 #alpharecall-admin-app .ar-msg-human .ar-msg-md a.ar-msg-link { color: inherit; }
 #alpharecall-admin-app .ar-msg-mark { width: 14px; height: 14px; flex: none; color: var(--ar-accent); }
 #alpharecall-admin-app .ar-msg-mark svg { width: 14px; height: 14px; }
@@ -633,7 +638,11 @@
   #alpharecall-admin-app .ar-composer-tools { flex: 1 1 100%; flex-wrap: wrap; }
   #alpharecall-admin-app .ar-composer-tools > .ar-copilot-bar-actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
   /* The second line wraps instead of being cut after the reference. */
-  #alpharecall-admin-app .ar-thread-sub { white-space: normal; line-height: 1.45; max-height: 2.9em; }
+  /* Its parts wrap whole, side by side with a gap and no middle dots: a dot at the end of a line dangled
+     ("Caso T4R-8BNC ·", visual sweep 0.8.16). The case's parts join the line's (display: contents). */
+  #alpharecall-admin-app .ar-thread-sub { display: flex; flex-wrap: wrap; gap: 0 12px; white-space: normal; line-height: 1.45; }
+  #alpharecall-admin-app .ar-thread-sub > .ar-case-line { display: contents; }
+  #alpharecall-admin-app :is(.ar-thread-sub, .ar-case-line) > * + *::before { content: none; }
   #alpharecall-admin-app button.ar-composer-as { max-width: 150px; }
   #alpharecall-admin-app .ar-thread-note,
   #alpharecall-admin-app .ar-thread-extras { width: calc(100% - 24px); }

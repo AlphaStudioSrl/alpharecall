@@ -549,7 +549,7 @@ const AgendaRow = memo(function AgendaRow({ entry, showDay, t, past, busy, on, o
     showDay && when ? shortDay(when) : waiting ? "" : entryLabel(entry, past, t),
   ].filter(Boolean).join(" · ") || (when ? "" : a.timeslot);
   return (
-    <div className={cn("a3-agenda-row", on && "a3-on", entry.status === "cancelled" && "a3-cancelled", busy && "a3-row-busy")} data-appointment-id={a.id}>
+    <div className={cn("a3-agenda-row", on && "a3-on ark-on-fill", entry.status === "cancelled" && "a3-cancelled", busy && "a3-row-busy")} data-appointment-id={a.id}>
       <button type="button" className="a3-agenda-open" aria-current={on || undefined} onClick={() => onSelect(entry)}>
         <span className="a3-agenda-time">{when ? clock(when) : "–"}</span>
         <span className={cn("a3-dot", `ark-c-${tone}`)} aria-hidden="true" />

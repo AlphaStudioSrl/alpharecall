@@ -909,6 +909,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
         <>
           <KnowledgeIntents onSync={handleSync} onUpload={openUpload} onWrite={() => setTextOpen(true)} />
           <PageHead
+            className="as-content-head"
             title={t("nav.leaves.assistente.contenuti")}
             help={interpolate(t("assistant.contenuti.subtitle"), { name })}
             actions={

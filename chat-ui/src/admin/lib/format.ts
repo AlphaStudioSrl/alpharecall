@@ -33,6 +33,30 @@ export function formatNumber(value: number): string {
   return format.format(n);
 }
 
+const moneyFormats = new Map<string, Intl.NumberFormat>();
+
+/**
+ * A payment from its minor units: "129,00 €" in Italian, "€129.00" in English. Always two decimals (a
+ * receipt's amount), the currency the order names; an unknown code falls back to "129,00 XYZ".
+ */
+export function formatPayment(minorUnits: number, currency: string): string {
+  const amount = (Number.isFinite(minorUnits) ? minorUnits : 0) / 100;
+  const code = (currency || "EUR").toUpperCase();
+  const locale = getLocale();
+  const key = `${locale}|${code}`;
+  let format = moneyFormats.get(key);
+  if (!format) {
+    try {
+      format = new Intl.NumberFormat(locale, { style: "currency", currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    } catch {
+      const plain = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return `${plain.format(amount)} ${code}`;
+    }
+    moneyFormats.set(key, format);
+  }
+  return format.format(amount);
+}
+
 /**
  * "4 ago, 15:04" in the tenant's timezone.
  *

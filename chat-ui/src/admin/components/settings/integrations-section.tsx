@@ -20,13 +20,13 @@ export function IntegrationsSection() {
   const { t, settings } = useApp();
   const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
   return (
-    <div className="ars-page">
+    <div className="ars-page ars-integrations">
       <PageHead title={t("nav.leaves.integrazioni.integrazioni")} help={t("integrationsPage.subtitle")} />
       <div className="ars-cols">
         <div className="ars-col">
           <TeamChatAlerts />
           {/* The rest of a handoff (the tool, the address, the bell) is set in Impostazioni > Team (owner pick 9). */}
-          <p className="ars-note" data-testid="integrations-handoff-line">
+          <p className="ars-note ars-note-wrap" data-testid="integrations-handoff-line">
             {interpolate(t("teamHandoff.line"), { state: handoffState(t, tenant) })}.{" "}
             <NavLink to="impostazioni/team" className="ars-rule-link">{t("teamHandoff.openTeam")}</NavLink>
           </p>

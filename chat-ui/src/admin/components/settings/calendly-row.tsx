@@ -84,7 +84,7 @@ export function CalendlyRow() {
   if (!state.available || (!state.oauth_available && !state.connected)) {
     return (
       <Row leading={<IntegrationLogo name="calendly" />} label="Calendly" help={t("calendly.soonBody")}>
-        <span className="ars-chip" data-testid="calendly-soon">{t("calendly.soon")}</span>
+        <span className="ars-soon" data-testid="calendly-soon">{t("calendly.soon")}</span>
       </Row>
     );
   }

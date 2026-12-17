@@ -288,16 +288,21 @@
   padding: 7px 10px;
   border-radius: 8px;
 }
-#alpharecall-admin-app .ar-stats-ledger li::before {
+/* The bar hangs from the label, which takes the room the count leaves: the longest bar ends at the label's edge
+   instead of running under "8 volte" (visual sweep 0.8.16). It reaches out over the row's padding (10px left,
+   7px above and below) so it still starts at the row's edge. */
+#alpharecall-admin-app .ar-stats-ledger span { position: relative; flex: 1 1 auto; min-width: 0; color: var(--ar-ink); overflow-wrap: anywhere; }
+#alpharecall-admin-app .ar-stats-ledger span::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 auto 0 0;
-  width: max(var(--w), 6px);
+  top: -7px;
+  bottom: -7px;
+  left: -10px;
+  width: max(calc((100% + 10px) * var(--f, 1)), 6px);
   border-radius: 8px;
   background: var(--bar);
 }
-#alpharecall-admin-app .ar-stats-ledger span { min-width: 0; color: var(--ar-ink); overflow-wrap: anywhere; }
 #alpharecall-admin-app .ar-stats-ledger b { font-weight: 500; color: var(--ar-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Plain rows on hairlines: the questions left without an answer, the topics. */

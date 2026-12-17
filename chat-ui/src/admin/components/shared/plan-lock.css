@@ -32,6 +32,11 @@
   line-height: round(1.45em, 1px);
 }
 #alpharecall-admin-app .ark-lock-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+/* A lock in a narrow column: the sentence on the whole width, its buttons under it in line with the words
+   (Accessi: the note wrapped to three lines beside "Hai già cambiato piano? Aggiorna"). */
+#alpharecall-admin-app .ark-lock.ark-lock-stack { flex-direction: column; align-items: stretch; gap: 10px; }
+#alpharecall-admin-app .ark-lock-stack > .ark-lock-body { flex: none; }
+#alpharecall-admin-app .ark-lock-stack > .ark-lock-actions { margin-left: 26px; justify-content: flex-start; }
 
 /* Impostazioni > Piano: the plan a lock asked for (?plan=<tier>) stands out like the current one. */
 #alpharecall-admin-app .ars-plan[data-selected="true"] { background: var(--ar-panel); box-shadow: none; }

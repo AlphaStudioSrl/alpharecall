@@ -134,6 +134,10 @@
   line-height: round(1.45em, 1px); /* whole pixels: 20.3px put the text 1.3px high */
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) :is(.ar-tags-input, .ar-tools-input):focus { background: var(--ar-fill-2); outline: 0; box-shadow: none; }
+/* The managers' fields take the control level of their surface, like every other input: the soft fill in the
+   dialog, white (dark: the deep control) on Impostazioni > Messaggi's Group, where the soft fill vanished. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-input { background: hsl(var(--ar-control)); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-input:focus { background: hsl(var(--ar-control-hover)); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-choices {
   list-style: none;
   margin: 0;
@@ -277,6 +281,20 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-form .ar-tools-actions { margin-top: 8px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-inline { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-tools-list .ar-tools-inline .ar-tools-input { background: var(--ar-panel); }
+/* On Impostazioni > Messaggi the lists sit in a Group (one fill): its rows are told apart by the Group's seam, and
+   the add row keeps the rows' inner padding so its button lines up with the pencil / trash column. */
+#alpharecall-admin-app .ars-tools-host { padding: 4px 0 10px; }
+#alpharecall-admin-app .ars-tools-host .ar-tools-list { max-height: none; overflow: visible; gap: 0; }
+#alpharecall-admin-app .ars-tools-host .ar-tools-list > li { background: transparent; border-radius: 11px; padding-left: 14px; }
+#alpharecall-admin-app .ars-tools-host .ar-tools-list > li + li {
+  background-image: linear-gradient(var(--ar-canvas), var(--ar-canvas));
+  background-repeat: no-repeat;
+  background-size: calc(100% - 22px) 1px;
+  background-position: 50% 0;
+}
+#alpharecall-admin-app .ars-tools-host :is(.ar-tools-actions, .ar-tools-new, .ar-tools-pane > .ar-tools-hint) { padding: 0 8px 0 14px; }
+#alpharecall-admin-app .ars-tools-host .ar-tools-empty { background: transparent; padding: 10px 14px; }
+#alpharecall-admin-app .ars-tools-host .ar-tools-list .ar-tools-inline .ar-tools-input { background: hsl(var(--ar-control)); }
 
 @media (max-width: 640px) {
   #alpharecall-admin-app .ar-csat-answer > .ar-csat-when { margin-left: 0; flex: 0 0 100%; }

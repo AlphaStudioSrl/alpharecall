@@ -23,7 +23,6 @@ function IconLink({
       target={isMailto ? undefined : "_blank"}
       rel={isMailto ? undefined : "noopener noreferrer"}
       title={title}
-      aria-label={title}
     >
       {children}
     </a>
@@ -41,12 +40,14 @@ export function SettingsContactFooter() {
     <div className="ars-footer">
       <p>{t("contactSocial.footerTagline")}</p>
       <nav aria-label={t("contactSocial.title")}>
+        {/* The icon beside the address it names, a link you can read (a lone icon sat 800px from its label). */}
         <IconLink
           href={SUPPORT_EMAIL}
           title={`${t("contactSocial.supportLabel")} · ${SUPPORT_EMAIL}`}
           isMailto
         >
-          <Mail className="size-4" />
+          <Mail className="size-4" aria-hidden="true" />
+          <span>{SUPPORT_EMAIL}</span>
         </IconLink>
       </nav>
     </div>

@@ -168,6 +168,8 @@
   /* Not geometricPrecision: Chrome draws every glyph 1px higher with it, so all text but the form controls (which
      reset it to auto) sat 1px above its icons (scripts/verify-icon-align.mjs, measured from pixels). */
   text-rendering: optimizeLegibility;
+  /* No word alone on a paragraph's last line (visual sweep 0.8.16); headings balance their lines below. */
+  text-wrap: pretty;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background: var(--ar-canvas);
@@ -177,6 +179,7 @@
 /* Titles in the title face, whatever component draws them. */
 #alpharecall-admin-app :is(h1, h2, h3, h4, h5, h6) {
   font-family: var(--ar-font-head);
+  text-wrap: balance;
 }
 
 /* Dark: the same structure one step apart, accent lifted for dark surfaces.

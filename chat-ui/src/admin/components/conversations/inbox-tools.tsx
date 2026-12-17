@@ -483,7 +483,8 @@ export function RepliesManager() {
       )}
       <div className="ar-tools-actions">
         {full && <span className="ar-tools-hint">{t("inboxPage.replies.full")}</span>}
-        <Button type="button" size="sm" disabled={full} data-testid="saved-reply-new" onClick={() => setEditing({ name: "", body: "" })}>
+        {/* The same add button as the tags' "Crea": one pattern for both lists. */}
+        <Button type="button" variant="secondary" size="sm" disabled={full} data-testid="saved-reply-new" onClick={() => setEditing({ name: "", body: "" })}>
           <Plus className="size-3.5" aria-hidden="true" />
           {t("inboxPage.replies.new")}
         </Button>
@@ -560,7 +561,7 @@ export function TagsManager() {
         }}
       >
         <input className="ar-tools-input" value={fresh} maxLength={max} disabled={full} placeholder={t("inboxPage.tags.newPlaceholder")} aria-label={t("inboxPage.tags.newPlaceholder")} onChange={(event) => setFresh(event.target.value)} />
-        <Button type="submit" size="sm" disabled={!fresh.trim() || busy !== null || full}>
+        <Button type="submit" variant="secondary" size="sm" disabled={!fresh.trim() || busy !== null || full}>
           <Plus className="size-3.5" aria-hidden="true" />
           {t("inboxPage.tags.new")}
         </Button>

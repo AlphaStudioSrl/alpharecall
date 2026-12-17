@@ -173,7 +173,7 @@ function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant:
     if (late.total >= 3 && late.count / late.total >= 0.4) {
       list.push({
         key: "after-hours",
-        title: "",
+        title: t("stats.afterHoursTitle"),
         text: interpolate(t("stats.afterHoursText"), { count: late.count, total: late.total }),
       });
     }
@@ -201,7 +201,7 @@ function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant:
     if (stopped) {
       list.push({
         key: "spam",
-        title: "",
+        title: interpolate(t(stopped.conversations === 1 ? "stats.spamTitleOne" : "stats.spamTitle"), { count: formatNumber(stopped.conversations) }),
         text: interpolate(t(stopped.conversations === 1 ? "stats.spamTextOne" : "stats.spamText"), {
           count: formatNumber(stopped.conversations), replies: formatNumber(stopped.messages),
         }),

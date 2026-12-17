@@ -1,4 +1,11 @@
-AlphaRecall changelog: versions before 0.8.15. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.16. The current version is in readme.txt.
+
+= 0.8.15 =
+* Dropdowns and menus show their options in full, with one quiet check for the chosen one, grey group headers, and never taller than the window.
+* Closed days and moving an appointment use the dashboard's own calendar in Italian, not the browser's date field.
+* Lists and chats that scroll fade at their edge instead of cutting a line in half; dividers are straight in dark mode.
+* The site name shows in full in the top bar and its menu; exports list each dataset once with CSV and JSON beside it.
+* Phones: the section tabs use the whole width; shorter search and question placeholders.
 
 = 0.8.14 =
 * Suggerisci risposta always writes a draft, also when the site says nothing about the topic: from the conversation, with what neither gives left in [square brackets] to fill in, never guessed.

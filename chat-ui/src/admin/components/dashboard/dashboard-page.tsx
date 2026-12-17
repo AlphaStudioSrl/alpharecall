@@ -27,6 +27,7 @@ import { NavLink, type NavTarget } from "@/admin/lib/nav-context";
 import { FirstSteps } from "./first-steps";
 import { ChatVisibilityLine } from "./chat-visibility-line";
 import { firstRows, firstStepsShown } from "./first-steps-model";
+import { greetingKey, siteHour } from "./greeting";
 import { ingestionFinished, ingestionPages, ingestionStarted, useDashboard, type DashboardData, type DashboardThread, type ConversionRow } from "@/admin/hooks/use-dashboard";
 import { Bones } from "@/admin/components/shared/bones";
 import { Empty, PageHead, ProgressBar, Segmented, Feed, type Tone } from "@/admin/components/shared/kit";
@@ -689,12 +690,7 @@ function RecentActivity({ t, data, assistant, now, collections }: { t: T; data: 
 /* ────────── page ────────── */
 
 function greetingWord(t: T, now: Date): string {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: getTimezone() }).format(now)
-  );
-  if (hour >= 5 && hour < 13) return t("today.morning");
-  if (hour >= 13 && hour < 18) return t("today.afternoon");
-  return t("today.evening");
+  return t(greetingKey(siteHour(now, getTimezone())));
 }
 
 function capitalize(s: string): string {

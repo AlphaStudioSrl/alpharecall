@@ -63,7 +63,7 @@ export function ZapierRow() {
   if (kind === "soon") {
     return (
       <Row leading={<IntegrationLogo name="zapier" />} label="Zapier" help={t("zapier.soonBody")}>
-        <span className="ars-chip" data-testid="zapier-soon">{t("zapier.soon")}</span>
+        <span className="ars-soon" data-testid="zapier-soon">{t("zapier.soon")}</span>
       </Row>
     );
   }

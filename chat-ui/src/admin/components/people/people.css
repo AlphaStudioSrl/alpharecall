@@ -93,6 +93,18 @@
 
 @media (max-width: 782px) {
   #alpharecall-admin-app .ar-person { padding: 16px 14px 32px; }
+  /* The back arrow and the menu on their own line, the head under them at the card's padding: beside the arrow
+     the whole head was indented (visual sweep 0.8.16). */
+  #alpharecall-admin-app .ar-person-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "back actions" "who who";
+    align-items: center;
+    gap: 8px 12px;
+  }
+  #alpharecall-admin-app .ar-person-back { grid-area: back; justify-self: start; }
+  #alpharecall-admin-app .ar-person-actions { grid-area: actions; }
+  #alpharecall-admin-app .ar-person-who { grid-area: who; }
   #alpharecall-admin-app .ar-person-back { display: inline-flex; }
   #alpharecall-admin-app .ar-person-name h2 { font-size: var(--ar-fs-2xl); }
 }

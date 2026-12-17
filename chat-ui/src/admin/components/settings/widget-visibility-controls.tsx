@@ -1,9 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { useApp } from "@/admin/app-context";
 import { apiFetch } from "@/admin/lib/api";
-import { cn } from "@/admin/lib/utils";
-import { HelpTooltip, LabelWithHelp } from "@/admin/components/shared/help-tooltip";
-import { Toggle } from "@/admin/components/shared/kit";
+import { HelpTooltip } from "@/admin/components/shared/help-tooltip";
+import { Segmented } from "@/admin/components/shared/kit";
 
 type WordPressRole = { slug: string; name: string };
 
@@ -12,7 +11,6 @@ export function WidgetVisibilityControls({ chat, onChange }: {
   onChange: (patch: Record<string, unknown>) => void;
 }) {
   const { t } = useApp();
-  const switchId = useId();
   const descriptionId = useId();
   const mode = String(chat.displayMode ?? "production");
   const selected = Array.isArray(chat.demoRoles) ? chat.demoRoles as string[] : ["administrator"];
@@ -38,29 +36,28 @@ export function WidgetVisibilityControls({ chat, onChange }: {
     <>
       <div className="ark-row we-visibility" role="group" aria-label={t("widget.visibility")}>
         <span className="ark-row-text">
-          <span className="ark-row-label">{t(mode === "demo" ? "widget.stateTest" : "widget.statePublic")}</span>
+          <span className="ark-help-line">
+            <span className="ark-row-label">{t(mode === "demo" ? "widget.stateTest" : "widget.statePublic")}</span>
+            <HelpTooltip
+              label={t("widget.visibility")}
+              text={<>{t("widget.modeProduction")}: {t("widget.productionHelp")}<br />{t("widget.modeDemo")}: {t("widget.demoHelp")}</>}
+            />
+          </span>
           {/* "La chat è pubblica" already says it: the sentence is kept for screen readers only. */}
           <small id={descriptionId} className={mode === "demo" ? "ark-row-desc" : "sr-only"}>{t(mode === "demo" ? "widget.demoHelp" : "widget.productionHelp")}</small>
         </span>
-        <div className="we-visibility-switch">
-          <LabelWithHelp help={t("widget.productionHelp")}>
-            <span className={cn(mode === "production" ? "font-medium text-ink" : "text-ink-2")}>
-              {t("widget.modeProduction")}
-            </span>
-          </LabelWithHelp>
-          <Toggle
-            id={switchId}
-            checked={mode === "demo"}
-            onCheckedChange={(demo) => onChange({ displayMode: demo ? "demo" : "production" })}
-            aria-label={t("widget.modeDemo")}
-            aria-describedby={descriptionId}
-          />
-          <LabelWithHelp help={t("widget.demoHelp")}>
-            <label htmlFor={switchId} className={cn("cursor-pointer", mode === "demo" ? "font-medium text-ink" : "text-ink-2")}>
-              {t("widget.modeDemo")}
-            </label>
-          </LabelWithHelp>
-        </div>
+        {/* Two sides of one choice, the chosen one filled: a switch with a label each side read as "off". */}
+        <Segmented
+          aria-label={t("widget.visibility")}
+          aria-describedby={descriptionId}
+          size="sm"
+          value={mode === "demo" ? "demo" : "production"}
+          onValueChange={(value) => onChange({ displayMode: value })}
+          options={[
+            { value: "production", label: t("widget.modeProduction") },
+            { value: "demo", label: t("widget.modeDemo") },
+          ]}
+        />
       </div>
       {mode === "demo" && (
         <fieldset className="ark-row we-row-stack">

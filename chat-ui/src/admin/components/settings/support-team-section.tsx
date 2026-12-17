@@ -49,7 +49,8 @@ export { supportTeamAvailable } from "@/admin/lib/support-team";
  */
 export function SupportTeamPlanNote() {
   const { t } = useApp();
-  return <PlanLock plan="enterprise" text={t("planLock.supportTeam")} testId="support-team-plan-note" refresh />;
+  // Stacked: in the page's narrow column the sentence beside two buttons wrapped to three lines.
+  return <PlanLock plan="enterprise" text={t("planLock.supportTeam")} testId="support-team-plan-note" refresh className="ark-lock-stack" />;
 }
 
 /**
@@ -160,8 +161,11 @@ export function SupportTeamSection({ addOpen: addOpenProp, onAddOpenChange, onCo
               {member.is_site_admin ? (
                 <Tag>{t("supportTeam.siteAdmin")}</Tag>
               ) : member.other_roles && member.other_roles.length > 0 ? (
-                <span className="ars-person-meta" title={member.other_roles.join(", ")}>{member.other_roles.join(", ")}</span>
-              ) : null}
+                <span className="ars-person-meta" data-testid="support-member-role" title={member.other_roles.join(", ")}>{member.other_roles.join(", ")}</span>
+              ) : (
+                // Only the support role: it is their role, so the column is never blank for them.
+                <span className="ars-person-meta" data-testid="support-member-role">{t("supportTeam.supportRole")}</span>
+              )}
               {canRemoveFromSupportTeam(member) ? (
                 <IconButton
                   icon={Trash2}

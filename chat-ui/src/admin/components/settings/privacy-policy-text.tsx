@@ -172,7 +172,11 @@ function Marked({ text }: { text: string }) {
   );
 }
 
-function CopyButton({ text, html, label, doneLabel, id }: { text: string; html?: string; label: string; doneLabel: string; id: string }) {
+/**
+ * A copy button as wide as its widest label among `sizeAs` (every label the copy buttons of a group can show):
+ * "Copia testo" and "Copia riga" are the same width, so the "Leggi" beside each lines up.
+ */
+function CopyButton({ text, html, label, doneLabel, id, sizeAs = [] }: { text: string; html?: string; label: string; doneLabel: string; id: string; sizeAs?: string[] }) {
   const { t } = useApp();
   const [done, setDone] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -189,7 +193,10 @@ function CopyButton({ text, html, label, doneLabel, id }: { text: string; html?:
   return (
     <Button size="sm" variant="secondary" id={id} onClick={() => void onCopy()} aria-live="polite">
       {done ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
-      {done ? doneLabel : label}
+      <span className="ars-copy-label">
+        <span>{done ? doneLabel : label}</span>
+        {[label, doneLabel, ...sizeAs].map((size, i) => <span key={i} className="ars-copy-ghost" aria-hidden="true">{size}</span>)}
+      </span>
     </Button>
   );
 }
@@ -208,6 +215,7 @@ export function PrivacyPolicyTextGroup({ days }: { days: number | null }) {
   const line = cookiePolicyLine(facts);
   const gaps = [...new Set(privacyPolicyText(facts).match(/\[[^\]]+\]/g) ?? [])];
   const toggle = (which: "text" | "line") => setOpen((current) => (current === which ? null : which));
+  const copyLabels = [t("privacyPage.policyText.copyText"), t("privacyPage.policyText.copyLine")];
   return (
     <Group
       label={t("privacyPage.policyText.group")}
@@ -225,6 +233,7 @@ export function PrivacyPolicyTextGroup({ days }: { days: number | null }) {
               html={privacyPolicyHtml(facts)}
               label={t("privacyPage.policyText.copyText")}
               doneLabel={t("privacyPage.policyText.copied")}
+              sizeAs={copyLabels}
             />
           </span>
         </Row>
@@ -249,6 +258,7 @@ export function PrivacyPolicyTextGroup({ days }: { days: number | null }) {
               text={line}
               label={t("privacyPage.policyText.copyLine")}
               doneLabel={t("privacyPage.policyText.copied")}
+              sizeAs={copyLabels}
             />
           </span>
         </Row>

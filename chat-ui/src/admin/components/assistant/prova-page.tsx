@@ -74,6 +74,8 @@ export function ProvaPage() {
   const tone = normalizeReplyStyle(String(tenant.chatbot_tone || ""));
   const toneLabel = isReplyStyle(tone) ? t(`persona.${tone}`) : tone && tone !== "custom" ? tone : "";
   const starters = (Array.isArray(chat.starterQuestions) ? chat.starterQuestions : Array.isArray(chat.starter_questions) ? chat.starter_questions : []) as string[];
+  const ownStarters = starters.map((q) => String(q).trim()).filter(Boolean);
+  const examples = (ownStarters.length ? ownStarters : t("assistant.prova.examples").split("|")).slice(0, 3);
   const config = getConfig();
   // The widget switched off in Widget settings: the site sets no chat session,
   // so there is nothing to test against until it is back on.
@@ -247,16 +249,16 @@ export function ProvaPage() {
                   }
                 />
               ) : turns.length === 0 ? (
-                <div className="flex flex-col gap-3">
-                  {starters.length > 0 && (
-                    <div className="as-suggestions" aria-label={t("assistant.prova.suggestions")} role="group">
-                      {starters.map((q) => (
-                        <button key={q} type="button" className="as-suggestion" onClick={() => void send(q)}>
-                          {q}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                // One centred line and three questions to try (the site's starters first): the pane was a blank box.
+                <div className="as-prova-empty">
+                  <p>{interpolate(t("assistant.prova.emptyLine"), { name })}</p>
+                  <div className="as-suggestions" aria-label={t("assistant.prova.suggestions")} role="group">
+                    {examples.map((q) => (
+                      <button key={q} type="button" className="as-suggestion" onClick={() => void send(q)}>
+                        {q}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <ol className="as-msgs" aria-live="polite" aria-label={t("assistant.prova.conversation")}>

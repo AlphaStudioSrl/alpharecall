@@ -658,7 +658,8 @@ export function ChatCustomizer() {
         actionLabel={t("widget.changeImage")}
         onChange={(url) => update({ launcherIconUrl: url })}
       />}
-      <SettingRow label={t("widget.editor.margins")} help={`${t("widget.helpMarginX")}. ${t("widget.helpMarginY")}.`}
+      {/* The two fields under the label: beside it the label wrapped and its "?" floated away from the words. */}
+      <StackRow label={t("widget.editor.margins")} help={`${t("widget.helpMarginX")}. ${t("widget.helpMarginY")}.`}
         description={marginHint ? <span id="widget-margin-hint" role="status">{marginHint}</span> : undefined}>
         <span className="we-margins">
           <label className="we-margin">
@@ -672,7 +673,7 @@ export function ChatCustomizer() {
               value={num("marginY", 24)} onCommit={(value) => update({ marginY: value })} onHint={setMarginHint} />
           </label>
         </span>
-      </SettingRow>
+      </StackRow>
     </Group>
   );
   const groupInvite = (

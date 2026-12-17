@@ -273,6 +273,8 @@ export interface SegmentedProps<V extends string> {
   onValueChange: (value: V) => void;
   options: Option<V>[];
   "aria-label": string;
+  /** Id of a sentence that describes the choice (the chosen option's effect). */
+  "aria-describedby"?: string;
   /** "chips": separate pills, the chosen one ink (filters). Default: one track (x-seg). */
   variant?: "track" | "chips";
   size?: "sm" | "md";
@@ -307,6 +309,7 @@ export function Segmented<V extends string>({
     <div
       role="radiogroup"
       aria-label={aria["aria-label"]}
+      aria-describedby={aria["aria-describedby"]}
       className={cn(variant === "chips" ? "ark-chips" : "ark-seg", size === "sm" && "ark-seg-sm", className)}
     >
       {options.map((o, i) => {

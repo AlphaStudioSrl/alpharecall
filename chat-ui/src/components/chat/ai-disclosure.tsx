@@ -177,14 +177,16 @@ export function LegalFooter({
 }) {
   const ref = React.useRef<HTMLElement>(null);
   usePinnedStyle(ref, { ...LEGAL_FOOTER_PINS, display: hidden ? "none" : "block" });
-  // The space before each link is where a line may break; the links never wrap inside.
+  // The space before each later link is where a line may break; the links never wrap inside. The first link is
+  // tied to the notice's last word by a no-break space, so "· Privacy" never sits alone on a line of its own: the
+  // line breaks before that word instead (visual sweep 2026-12-17).
   const links = React.Children.toArray(children);
   useTightFooter(ref, !hidden, `${aiDisclosureText(strings, humanHandling)}|${links.length}`);
   const Tag = as as "footer";
   return (
     <Tag ref={ref} className="ar-chat-legal">
       <AiDisclosure strings={strings} humanHandling={humanHandling} />
-      {links.map((link, i) => <React.Fragment key={i}>{" "}{link}</React.Fragment>)}
+      {links.map((link, i) => <React.Fragment key={i}>{i === 0 ? "\u00a0" : " "}{link}</React.Fragment>)}
     </Tag>
   );
 }

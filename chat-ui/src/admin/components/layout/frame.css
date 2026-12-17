@@ -273,25 +273,32 @@
   font-size: var(--ar-fs-xs);
   cursor: pointer;
   flex: none;
-  margin-left: 2px;
+  margin-left: 8px;
 }
 
 #alpharecall-admin-app .ar-bell-count {
   position: absolute;
-  top: 1px;
-  /* From the bell's middle outwards: a two-digit count grows to the right, not over the bell. */
-  left: 50%;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
+  /* On the glyph's top-right corner (the 16px bell spans 8-24px of the 32px button): a two-digit count grows to
+     the right, over the button's own margin, and the avatar keeps a gap (.ar-me margin). */
+  top: 3px;
+  left: 19px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3.5px;
   border-radius: 999px;
   background: var(--ar-red);
   color: var(--ar-panel);
-  font-size: var(--ar-fs-2xs);
+  font-size: 10px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 14px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+/* Dark: the salmon pill was the loudest thing in the bar; a muted red with light digits. */
+#alpharecall-admin-app:not([data-theme="light"]) .ar-bell-count {
+  background: color-mix(in srgb, var(--ar-red) 45%, var(--ar-panel));
+  color: var(--ar-ink);
 }
 
 /* ─── Panel, sub nav, page ─── */

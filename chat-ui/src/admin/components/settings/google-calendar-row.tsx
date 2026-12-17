@@ -62,7 +62,7 @@ export function GoogleCalendarRow() {
   if (!connection?.connected && connection?.oauth_ready === false) {
     return (
       <Row leading={<IntegrationLogo name="google-calendar" />} label="Google Calendar" help={t("gcalRow.soonBody")}>
-        <span className="ars-chip" data-testid="gcal-soon">{t("gcalRow.soon")}</span>
+        <span className="ars-soon" data-testid="gcal-soon">{t("gcalRow.soon")}</span>
       </Row>
     );
   }
