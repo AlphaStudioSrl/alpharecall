@@ -71,7 +71,7 @@
   min-width: 0;
   margin: 0;
 }
-#alpharecall-admin-app .ars-person + .ars-person { box-shadow: 0 -1px 0 0 var(--ar-canvas); }
+#alpharecall-admin-app .ars-person + .ars-person { background-image: linear-gradient(var(--ar-canvas), var(--ar-canvas)); background-repeat: no-repeat; background-size: calc(100% - 24px) 1px; background-position: 50% 0; }
 #alpharecall-admin-app .ars-person-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
 #alpharecall-admin-app .ars-person-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 #alpharecall-admin-app .ars-person-name p {
@@ -194,7 +194,8 @@
 /* Inline fields inside rows (white on the fill). */
 /* Doubled class: the scoped Tailwind .w-full on Input has the same weight and loads later. */
 #alpharecall-admin-app .ars-field.ars-field { width: 300px; max-width: 100%; flex: none; }
-#alpharecall-admin-app .ars-field-sm.ars-field-sm { width: 116px; flex: none; }
+/* 128px: "Per sempre" fits beside the number spinner (116px cut its last letter). */
+#alpharecall-admin-app .ars-field-sm.ars-field-sm { width: 128px; flex: none; }
 #alpharecall-admin-app .ars-days { display: inline-flex; align-items: center; gap: 8px; color: var(--ar-ink-3); font-size: var(--ar-fs-sm); }
 #alpharecall-admin-app .ars-error { color: var(--ar-red); font-size: var(--ar-fs-xs); padding: 0 14px 10px; }
 /* A field with its reason under it (use-checked-field). */
@@ -217,7 +218,7 @@
   #alpharecall-admin-app .ars-cols { grid-template-columns: minmax(0, 1fr); }
 }
 #alpharecall-admin-app .ars-danger .ark-rows { background: var(--ar-red-soft); }
-#alpharecall-admin-app .ars-danger .ark-row + .ark-row { box-shadow: 0 -1px 0 0 color-mix(in srgb, var(--ar-red) 12%, transparent); }
+#alpharecall-admin-app .ars-danger .ark-row + .ark-row { --ark-seam: color-mix(in srgb, var(--ar-red) 12%, transparent); }
 #alpharecall-admin-app .ars-footer {
   display: flex;
   align-items: center;
@@ -314,9 +315,9 @@
   border-radius: 11px;
   min-width: 0;
 }
-#alpharecall-admin-app .ars-plan + .ars-plan { box-shadow: 0 -1px 0 0 var(--ar-canvas); }
+#alpharecall-admin-app .ars-plan + .ars-plan { background-image: linear-gradient(var(--ar-canvas), var(--ar-canvas)); background-repeat: no-repeat; background-size: calc(100% - 24px) 1px; background-position: 50% 0; }
 #alpharecall-admin-app .ars-plan[data-current-plan="true"] { background: var(--ar-panel); box-shadow: none; }
-#alpharecall-admin-app .ars-plan[data-current-plan="true"] + .ars-plan { box-shadow: none; }
+#alpharecall-admin-app .ars-plan[data-current-plan="true"] + .ars-plan { background-image: none; }
 #alpharecall-admin-app .ars-plan-text { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.4; }
 #alpharecall-admin-app .ars-plan-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; font-size: var(--ar-fs-md); color: var(--ar-ink); }
 #alpharecall-admin-app .ars-plan-feat { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }
@@ -380,7 +381,7 @@
   padding: 10px 14px;
   font-size: var(--ar-fs-sm);
 }
-#alpharecall-admin-app .ars-order + .ars-order { box-shadow: 0 -1px 0 0 var(--ar-canvas); }
+#alpharecall-admin-app .ars-order + .ars-order { background-image: linear-gradient(var(--ar-canvas), var(--ar-canvas)); background-repeat: no-repeat; background-size: calc(100% - 24px) 1px; background-position: 50% 0; }
 #alpharecall-admin-app .ars-order p { margin: 0; color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }
 
 /* ─── Configurazione iniziale (full screen) ─── */
@@ -566,6 +567,13 @@ body.wp-admin.folded #alpharecall-admin-app .ars-setup { left: 36px; }
 
 /* A row another page opens (Google Calendar from Oggi, Agenda, Strumenti): the wrapper is only a scroll target. */
 #alpharecall-admin-app .ars-row-anchor { display: contents; }
+/* The row after a wrapped row (Google Calendar's, then Calendly) is not "a row after a row": give it the seam too. */
+#alpharecall-admin-app .ars-row-anchor ~ .ark-row {
+  background-image: linear-gradient(var(--ar-canvas), var(--ar-canvas));
+  background-repeat: no-repeat;
+  background-size: calc(100% - 22px) 1px;
+  background-position: 50% 0;
+}
 :is(#alpharecall-admin-app, [data-ar-portal]) .ars-link {
   align-self: flex-start;
   color: var(--ar-ink);

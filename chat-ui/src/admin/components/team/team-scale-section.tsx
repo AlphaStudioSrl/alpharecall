@@ -7,6 +7,7 @@
  *
  * On another plan an administrator sees one note with what Business adds; nothing is asked.
  */
+import { DateField } from "@/admin/components/shared/date-field";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -135,7 +136,6 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
   const ownSave = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const [busyMember, setBusyMember] = useState<number | null>(null);
-  const [holiday, setHoliday] = useState("");
   const [shownLanguages, setShownLanguages] = useState<number | null>(null);
   // New topics have no id and are keyed by position: after one is removed the rows are
   // drawn again, or the next new topic showed the removed one's words in its (uncontrolled) field.
@@ -225,10 +225,9 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
       setBusyMember(null);
     }
   };
-  const addHoliday = () => {
-    if (!holiday) return;
-    patch({ hours: { ...draft.hours, holidays: cleanHolidays([...draft.hours.holidays, holiday]) } });
-    setHoliday("");
+  const addHoliday = (day: string) => {
+    if (!day || draft.hours.holidays.length >= 60) return;
+    patch({ hours: { ...draft.hours, holidays: cleanHolidays([...draft.hours.holidays, day]) } });
   };
   const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const modes: { value: HoursMode; label: string; disabled?: boolean }[] = [
@@ -367,13 +366,11 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
               </ul>
             )}
             <div className="ar-team-inline">
-              <input className="ar-team-input" type="date" value={holiday} aria-label={t("teamScale.hours.holidayDay")}
-                onChange={(e) => setHoliday(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addHoliday(); } }} />
-              <Button variant="secondary" size="sm" disabled={!holiday || draft.hours.holidays.length >= 60} onClick={addHoliday}>
-                <Plus className="size-4" />
-                {t("teamScale.hours.holidayAdd")}
-              </Button>
+              {/* The dashboard's calendar, not the browser's date input ("mm/dd/yyyy"): a picked day is added. */}
+              {draft.hours.holidays.length < 60 && (
+                <DateField value="" onChange={addHoliday} ariaLabel={t("teamScale.hours.holidayDay")} className="ar-date-add"
+                  trigger={<><Plus aria-hidden="true" className="size-4" />{t("teamScale.hours.holidayAdd")}</>} />
+              )}
             </div>
           </div>
         )}

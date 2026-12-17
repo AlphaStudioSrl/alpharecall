@@ -961,7 +961,9 @@ function ConversationDetailView({
                         <ChevronDown aria-hidden="true" />
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" side="top" className="w-64">
+                    {/* Below the line it belongs to, flipped up by Radix only when there is no room: opened upward it covered the
+                        composer's "Risposta / Nota interna" tabs (visual sweep 2026-12-17). */}
+                    <DropdownMenuContent align="start" side="bottom" collisionPadding={12} className="w-64">
                       <DropdownMenuRadioGroup aria-label={t("inboxPage.case.via")} value={target.via} onValueChange={(value) => setViaChoice(value as ReplyVia)}>
                         <DropdownMenuRadioItem value="chat">{t("inboxPage.case.viaChat")}</DropdownMenuRadioItem>
                         <DropdownMenuRadioItem value="email">{t("inboxPage.case.viaEmail")}</DropdownMenuRadioItem>

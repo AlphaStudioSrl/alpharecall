@@ -44,8 +44,10 @@
 /* ─── Top bar ─── */
 #alpharecall-admin-app .ar-top {
   display: grid;
-  /* The right side never shrinks under its buttons: when room runs out the tabs scroll. */
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  /* The right side never shrinks under its buttons: when room runs out the tabs scroll. It takes less of the spare
+     room than the left (0.6): its buttons left ~60px unused at 1440px while the site name was cut to "Stud..."
+     (visual sweep 2026-12-17); the tabs sit a little right of centre. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, 0.6fr);
   grid-template-areas: "ws tabs rt";
   align-items: center;
   column-gap: 16px;
@@ -404,7 +406,7 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu [role="menuitem"] { gap: 10px; cursor: pointer; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu [role="menuitem"] svg,
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu [role="menuitem"] .ar-aicon { width: 16px; height: 16px; color: var(--ar-ink-2); }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-who { display: flex; flex-direction: column; gap: 1px; font-weight: 400; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-who { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; font-size: var(--ar-fs-sm); font-weight: 400; color: var(--ar-ink); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-who b { font-weight: 600; color: var(--ar-ink); overflow: hidden; text-overflow: ellipsis; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-who small { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); overflow: hidden; text-overflow: ellipsis; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-hint { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }

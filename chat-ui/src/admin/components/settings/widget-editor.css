@@ -359,7 +359,7 @@
   box-shadow: none;
 }
 #alpharecall-admin-app .we-styles > .we-style[aria-checked="true"] + .ark-row,
-#alpharecall-admin-app .we-styles > .ark-row:has(+ .we-style[aria-checked="true"]) + .ark-row { box-shadow: none; }
+#alpharecall-admin-app .we-styles > .ark-row:has(+ .we-style[aria-checked="true"]) + .ark-row { box-shadow: none; background-image: none; }
 #alpharecall-admin-app .we-style-mark {
   flex: none;
   width: 18px;

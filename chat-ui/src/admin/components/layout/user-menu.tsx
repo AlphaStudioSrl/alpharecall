@@ -17,7 +17,7 @@ import { OPEN_SUPPORT_EVENT } from "./frame-events";
  * separate buttons).
  */
 export function UserMenu() {
-  const { t, theme, toggleTheme, lang, toggleLang, currentUser } = useApp();
+  const { t, theme, toggleTheme, toggleLang, currentUser } = useApp();
   const name = currentUser?.name || currentUser?.email || "";
 
   return (
@@ -43,8 +43,9 @@ export function UserMenu() {
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={toggleLang}>
           <Languages aria-hidden="true" />
-          <span className="flex-1">{t("nav.shell.language")}</span>
-          <span className="ar-menu-hint">{lang === "it" ? t("nav.shell.languageIt") : t("nav.shell.languageEn")}</span>
+          {/* The row switches at once: it names the action, as the theme row above does (it read "Lingua  Italiano",
+              a value with no chevron, visual sweep 2026-12-17). Ctrl K uses the same words. */}
+          {t("nav.palette.a.language")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event(OPEN_SUPPORT_EVENT))}>

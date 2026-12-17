@@ -97,13 +97,15 @@
 }
 :is(#alpharecall-admin-app, .ar-chat-shell, .lp-root, [data-ar-portal]) .ar-ui-check[data-state="unchecked"] { background: hsl(var(--ar-check)); }
 :is(#alpharecall-admin-app, .ar-chat-shell, .lp-root, [data-ar-portal]) .ar-ui-menu .ar-ui-option[data-highlighted] {
-  background: hsl(var(--ar-control-hover));
+  background: hsl(var(--ar-control));
   color: hsl(var(--ar-control-text));
 }
+/* The chosen option is marked by its check: a quiet fill, not the active tab's dark one (owner 2026-12-17, "ugly":
+   the open menu's first row read as pressed). */
 :is(#alpharecall-admin-app, .ar-chat-shell, .lp-root, [data-ar-portal]) .ar-ui-menu .ar-ui-option[data-state="checked"] {
-  background: hsl(var(--ar-selected));
+  background: hsl(var(--ar-control));
   color: hsl(var(--ar-control-text));
-  font-weight: 650;
+  font-weight: 500;
 }
 
 /* Cover focus-within/has on containers, not only :focus on the field. Clear

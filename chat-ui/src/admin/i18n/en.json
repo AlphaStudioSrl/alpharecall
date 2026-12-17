@@ -321,7 +321,7 @@
       "componentsTitle": "Elements shown in the chat",
       "fixHint": "Answer not right? Write the correct one in the FAQ.",
       "fix": "Fix this answer",
-      "placeholder": "Write a question like a visitor...",
+      "placeholder": "Ask as a visitor would...",
       "truncated": "The text was shortened to {max} characters.",
       "send": "Try",
       "errorSession": "Could not open a test chat with the site. Reload the page and try again.",
@@ -2047,7 +2047,8 @@
         "balanced": "Balanced",
         "balancedDesc": "Subtle animations and a soft sound when a reply arrives.",
         "expressive": "Expressive",
-        "expressiveDesc": "More animation, plus sounds on open, send and reply."
+        "expressiveDesc": "More animation, plus sounds on open, send and reply.",
+        "customDesc": "Custom: the choices in the rows below. Pick an option for a ready-made set."
       },
       "motion": "Animations",
       "motionStyleHelp": "Off removes every animation. Subtle uses short fades and small movements; Expressive adds more. If a visitor has asked their device for reduced motion, their choice always wins.",
@@ -4076,7 +4077,7 @@
     "list": {
       "title": "People",
       "views": "Views",
-      "search": "Search by name, e-mail, phone or words in the messages",
+      "search": "Search people and messages",
       "moreFilters": "More filters",
       "select": "Select",
       "selectPerson": "Select {name}",
@@ -4089,6 +4090,7 @@
       "export": "Export the list as CSV"
     },
     "filters": {
+      "showOnly": "Show only",
       "unread": "Unread",
       "favorites": "Favourites",
       "spamLabel": "Spam and pitches",

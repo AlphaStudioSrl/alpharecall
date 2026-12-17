@@ -321,7 +321,7 @@
       "componentsTitle": "Elementi mostrati in chat",
       "fixHint": "Se la risposta è sbagliata, scrivi quella giusta nelle domande frequenti.",
       "fix": "Correggi questa risposta",
-      "placeholder": "Scrivi una domanda come un visitatore...",
+      "placeholder": "Fai una domanda da visitatore...",
       "truncated": "Il testo è stato accorciato a {max} caratteri.",
       "send": "Prova",
       "errorSession": "Non siamo riusciti ad aprire la conversazione di prova. Ricarica la pagina.",
@@ -2047,7 +2047,8 @@
         "balanced": "Equilibrato",
         "balancedDesc": "Animazioni discrete e un suono leggero quando arriva la risposta.",
         "expressive": "Espressivo",
-        "expressiveDesc": "Più animazioni e suoni all'apertura, all'invio e alla risposta."
+        "expressiveDesc": "Più animazioni e suoni all'apertura, all'invio e alla risposta.",
+        "customDesc": "Personalizzato: le scelte nelle righe qui sotto. Tocca un'opzione per una combinazione pronta."
       },
       "motion": "Animazioni",
       "motionStyleHelp": "Discreto usa movimenti brevi, Espressivo ne aggiunge. Se il visitatore ha ridotto le animazioni sul suo dispositivo, vale la sua scelta.",
@@ -4076,7 +4077,7 @@
     "list": {
       "title": "Persone",
       "views": "Viste",
-      "search": "Cerca per nome, e-mail, telefono o parole dei messaggi",
+      "search": "Cerca persone e messaggi",
       "moreFilters": "Altri filtri",
       "select": "Seleziona",
       "selectPerson": "Seleziona {name}",
@@ -4089,6 +4090,7 @@
       "export": "Esporta l'elenco in CSV"
     },
     "filters": {
+      "showOnly": "Mostra solo",
       "unread": "Non lette",
       "favorites": "Preferite",
       "spamLabel": "Spam e proposte",

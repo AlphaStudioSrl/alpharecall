@@ -39,7 +39,9 @@ export function WidgetExperienceControls({ chat, update, onDemo }: {
 
   return <>
     <Group label={t("widget.experience.motion")} help={t("widget.experience.motionHint")}>
-      <StackRow label={t("widget.experience.presets")} description={profile ? t(`widget.experience.preset.${profile}Desc`) : undefined}>
+      {/* Settings that match no preset (a new site's defaults do not) say "Personalizzato" under the title: with no
+          segment chosen and no word why, the control read as broken (visual sweep 2026-12-17). */}
+      <StackRow label={t("widget.experience.presets")} description={t(`widget.experience.preset.${profile || "custom"}Desc`)}>
         <Segmented aria-label={t("widget.experience.presets")} value={profile} onValueChange={(id) => {
           const chosen = PROFILES.find((p) => p.id === id);
           if (chosen) update({ ...chosen.patch });

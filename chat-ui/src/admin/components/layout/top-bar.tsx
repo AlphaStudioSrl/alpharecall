@@ -4,6 +4,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useApp } from "@/admin/app-context";
@@ -32,6 +34,16 @@ export function workspaceName(settings: { business_profile?: Record<string, unkn
   }
 }
 
+/** "studiorossi.it" or "example.com/blog" from the site's address; empty when there is none. */
+export function siteHost(url: string | undefined): string {
+  try {
+    const u = new URL(url || "");
+    return (u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/$/, "")).trim();
+  } catch {
+    return "";
+  }
+}
+
 function WorkspaceMenu() {
   const { t, settings, isAdmin } = useApp();
   const { navigate } = useNav();
@@ -46,7 +58,13 @@ function WorkspaceMenu() {
           <ChevronDown aria-hidden="true" className="ar-ws-chevron" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="ar-menu w-56">
+      <DropdownMenuContent align="start" className="ar-menu w-64">
+        {/* The whole name and the address: the bar cuts a long name ("Stud..."), and it showed nowhere else. */}
+        <DropdownMenuLabel className="ar-menu-who">
+          <b>{name}</b>
+          {siteHost(siteUrl) && <small>{siteHost(siteUrl)}</small>}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
         {siteUrl && (
           <DropdownMenuItem asChild>
             <a href={siteUrl} target="_blank" rel="noreferrer">

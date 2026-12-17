@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.14
+Stable tag: 0.8.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -391,11 +391,11 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.14 =
-* Suggerisci risposta always writes a draft, also when the site says nothing about the topic: from the conversation, with what neither gives left in [square brackets] to fill in, never guessed.
-* Le persone: the open chat with the other chats under it; the separate timeline beside the chat is gone.
-* Explanations moved behind a "?" next to their title, and repeated status lines removed: settings and dialogs read lighter.
-* The widget editor's settings column is wider.
-* Text sits in the middle of every field and lines up with its icons; the fonts' centring is now built into the font files, which Safari also reads.
+= 0.8.15 =
+* Dropdowns and menus show their options in full, with one quiet check for the chosen one, grey group headers, and never taller than the window.
+* Closed days and moving an appointment use the dashboard's own calendar in Italian, not the browser's date field.
+* Lists and chats that scroll fade at their edge instead of cutting a line in half; dividers are straight in dark mode.
+* The site name shows in full in the top bar and its menu; exports list each dataset once with CSV and JSON beside it.
+* Phones: the section tabs use the whole width; shorter search and question placeholders.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

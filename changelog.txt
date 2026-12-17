@@ -1,4 +1,11 @@
-AlphaRecall changelog: versions before 0.8.14. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.15. The current version is in readme.txt.
+
+= 0.8.14 =
+* Suggerisci risposta always writes a draft, also when the site says nothing about the topic: from the conversation, with what neither gives left in [square brackets] to fill in, never guessed.
+* Le persone: the open chat with the other chats under it; the separate timeline beside the chat is gone.
+* Explanations moved behind a "?" next to their title, and repeated status lines removed: settings and dialogs read lighter.
+* The widget editor's settings column is wider.
+* Text sits in the middle of every field and lines up with its icons; the fonts' centring is now built into the font files, which Safari also reads.
 
 = 0.8.13 =
 * Messaggi is now a list of people: each visitor with every chat of theirs, their requests, orders and ratings in one timeline. Visitors who proved the same e-mail or WordPress account are one person; a typed address never merges anyone.

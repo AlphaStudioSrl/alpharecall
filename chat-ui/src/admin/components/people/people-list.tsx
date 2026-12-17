@@ -226,6 +226,8 @@ export function PeopleList({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
+              {/* The on/off filters had no header and no mark when off: one could not tell what they were. */}
+              <DropdownMenuLabel>{t("peoplePage.filters.showOnly")}</DropdownMenuLabel>
               <DropdownMenuCheckboxItem checked={!!filters.unread} onCheckedChange={(on) => set("unread", on ? true : null)}>
                 {t("peoplePage.filters.unread")}
               </DropdownMenuCheckboxItem>

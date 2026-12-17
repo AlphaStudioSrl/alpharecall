@@ -21,6 +21,8 @@ interface InlineSelectProps {
 }
 
 const MENU_MAX_HEIGHT = 240;
+/** The menu grows to its longest option up to this (owner 2026-12-17: a short trigger cut "Integrazioni" to "Integraz..."). */
+const MENU_MAX_WIDTH = 360;
 /** Letters typed within this pause make one type-ahead search ("eu" for Europe/...). */
 const TYPEAHEAD_MS = 600;
 
@@ -49,7 +51,7 @@ export function InlineSelect({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", at: 0 });
-  const [pos, setPos] = useState<{ top: number; left: number; width: number; above: boolean } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; right: number; width: number; above: boolean; alignRight: boolean } | null>(null);
   const listId = useId();
   const optionId = (index: number) => `${listId}-o${index}`;
 
@@ -78,11 +80,15 @@ export function InlineSelect({
     const estimated = Math.min(MENU_MAX_HEIGHT, options.length * 36 + 8);
     const spaceBelow = window.innerHeight - rect.bottom;
     const above = spaceBelow < estimated + 8 && rect.top > estimated + 8;
+    // Near the window's right edge a menu wider than its trigger opens towards the left, from the trigger's right side.
+    const alignRight = rect.left + Math.max(rect.width, MENU_MAX_WIDTH) > window.innerWidth - 8;
     setPos({
       top: above ? rect.top - 4 : rect.bottom + 4,
       left: rect.left,
+      right: window.innerWidth - rect.right,
       width: rect.width,
       above,
+      alignRight,
     });
   }, [options.length]);
 
@@ -231,7 +237,7 @@ export function InlineSelect({
         <SurfacePortal>
           <div
             ref={menuRef}
-            className="ar-ui-menu fixed rounded-md border-0 bg-card shadow-lg overflow-hidden animate-in fade-in-0 zoom-in-95"
+            className="ar-ui-menu fixed rounded-md border-0 bg-popover text-popover-foreground shadow-lg overflow-hidden animate-in fade-in-0 zoom-in-95"
             // Inside a modal dialog the body is pointer-events:none and the
             // dialog dismisses on any pointerdown outside its subtree; this
             // menu lives outside it (portal), so opt back in and keep the
@@ -240,8 +246,11 @@ export function InlineSelect({
             style={{
               top: pos.above ? undefined : pos.top,
               bottom: pos.above ? window.innerHeight - pos.top : undefined,
-              left: pos.left,
-              width: pos.width,
+              left: pos.alignRight ? undefined : pos.left,
+              right: pos.alignRight ? pos.right : undefined,
+              minWidth: pos.width,
+              width: "max-content",
+              maxWidth: `min(${MENU_MAX_WIDTH}px, calc(100vw - 16px))`,
               zIndex: 100000,
               pointerEvents: "auto",
             }}
@@ -251,7 +260,7 @@ export function InlineSelect({
               role="listbox"
               aria-labelledby={ariaLabelledby}
               aria-label={ariaLabel}
-              className="max-h-60 overflow-y-auto py-1"
+              className="ar-ui-menu-list max-h-60 overflow-y-auto py-1"
             >
               {options.map((option, index) => (
                 <div
@@ -262,7 +271,7 @@ export function InlineSelect({
                   onClick={() => handleSelect(option.value)}
                   onMouseEnter={() => setActive(index)}
                   className={cn(
-                    "flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-sm transition-colors",
+                    "ar-ui-option flex w-full cursor-pointer items-center gap-2 py-2 pl-3 pr-4 text-sm transition-colors",
                     "hover:bg-muted/50",
                     value === option.value && "bg-muted",
                     index === active && "bg-muted/50"

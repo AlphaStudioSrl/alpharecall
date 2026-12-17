@@ -44,6 +44,12 @@
 #alpharecall-admin-app[data-look] .ar-top-tab { font-size: var(--ar-fs-sm); }
 #alpharecall-admin-app[data-look] .ar-sub { width: 236px; }
 #alpharecall-admin-app[data-look] .ar-sub-item { padding: 9px 12px; font-size: var(--ar-fs-sm); }
+/* On a phone the section list is one row across the page: the 236px column width above outranked frame.css's
+   phone rule, so the row was 216px wide and a long tab ("Domande frequenti") hid its neighbours (sweep 2026-12-17). */
+@container ar-frame (max-width: 759px) {
+  #alpharecall-admin-app[data-look] .ar-sub { width: auto; }
+  #alpharecall-admin-app[data-look] .ar-sub-item { padding: 6px 12px; }
+}
 #alpharecall-admin-app[data-look] .ar-main:not(.ar-main-flush) { gap: 28px; }
 :is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-group { gap: 10px; }
 :is(#alpharecall-admin-app, [data-ar-portal])[data-look] .ark-row { padding: 15px 16px; gap: 12px 20px; }

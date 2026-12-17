@@ -42,7 +42,8 @@ export type LauncherMotionSettings = {
  */
 export function startLauncherMotion(button: HTMLElement, animation: string, settings: LauncherMotionSettings) {
   const { motionStyle = "subtle", launcherRepeat = "once", launcherInterval = 15 } = settings;
-  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // A page (or a test) may stub matchMedia to give back nothing: read it as "no preference", never throw.
+  const media: Partial<MediaQueryList> = window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? { matches: false };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let played = false;
   const set = (value: string) => button.setAttribute("data-animation", value);

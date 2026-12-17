@@ -20,12 +20,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   Headset,
   CalendarDays,
   Star,
@@ -34,12 +28,11 @@ import {
   MessageSquare,
   MessageCircle,
   Mail,
-  MoreHorizontal,
   Loader2,
   type LucideIcon,
 } from "@/components/icons";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
-import { PageHead, Group, Row, Toggle, SelectPill, IconButton, type Tone } from "@/admin/components/shared/kit";
+import { PageHead, Group, Row, Toggle, SelectPill, type Tone } from "@/admin/components/shared/kit";
 import { saveNotificationPreferences, useNotificationPreferences, type NotificationType } from "@/admin/lib/notification-preferences";
 import { handoffState } from "./team-handoff";
 import "./impostazioni.css";
@@ -325,21 +318,8 @@ export function NotificationsSection() {
                   aria-label={name}
                   onCheckedChange={(v) => void setRule(type, email, v)}
                 />
-                {email ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <IconButton icon={MoreHorizontal} size="sm" label={interpolate(t("notifRules.moreFor"), { event: name })} />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={openRecipients}>
-                        <Mail className="size-4" />
-                        {t("notifRules.editRecipients")}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : (
-                  <span style={{ width: 28 }} aria-hidden="true" />
-                )}
+                {/* No "..." menu here: its one item opened the recipients, which the row's chip already does, and the
+                    open menu covered the next row's switch (visual sweep 2026-12-17). */}
               </div>
             </div>
           );

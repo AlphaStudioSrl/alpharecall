@@ -234,6 +234,12 @@
 }
 
 #alpharecall-admin-app .ar-thread-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px; }
+/* Messages scrolled under the head dissolve instead of being cut through a line (visual sweep 2026-12-17:
+   "01:35 Luca" sliced under "Caso T4R-8BNC"). The list starts with 16px of padding, so at the top nothing fades. */
+#alpharecall-admin-app .ar-thread-scroll {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16px);
+  mask-image: linear-gradient(to bottom, transparent, #000 16px);
+}
 #alpharecall-admin-app .ar-thread-msgs {
   display: flex;
   flex-direction: column;
@@ -241,7 +247,7 @@
   width: 100%;
   max-width: 760px;
   margin: 0 auto;
-  padding: 8px 0 16px;
+  padding: 16px 0 16px;
 }
 #alpharecall-admin-app .ar-thread-state {
   display: flex;

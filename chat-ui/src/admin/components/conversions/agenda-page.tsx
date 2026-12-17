@@ -4,6 +4,7 @@
  * the actions that matter: confirm, move, cancel. Google Calendar's
  * connection state sits in the head, with the existing one-click connect.
  */
+import { DateField } from "@/admin/components/shared/date-field";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -774,7 +775,7 @@ function RescheduleDialog({ appointment, onClose, onSave, t }: {
         <div className="a3-move-fields">
           <div>
             <Label htmlFor="a3-move-date">{t("conversions.agenda.moveDate")}</Label>
-            <Input id="a3-move-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField id="a3-move-date" value={date} onChange={setDate} ariaLabel={t("conversions.agenda.moveDate")} className="w-full" />
           </div>
           <div>
             <Label htmlFor="a3-move-time">{t("conversions.agenda.moveTime")}</Label>

@@ -630,6 +630,20 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* The column scrolls with no scrollbar: a fade pinned to its bottom shows there is more below (visual sweep
+   2026-12-17: "Pagine e fonti" sat cut on the edge). Only where the column scrolls by itself. */
+@container ar-page (min-width: 861px) {
+  #alpharecall-admin-app .as-prova-col::after {
+    content: "";
+    position: sticky;
+    bottom: -18px;
+    flex: none;
+    height: 28px;
+    margin: -14px -18px -18px;
+    background: linear-gradient(to bottom, transparent, var(--ar-fill));
+    pointer-events: none;
+  }
+}
 @container ar-page (max-width: 860px) {
   #alpharecall-admin-app .as-prova-col { overflow: visible; min-height: auto; }
   #alpharecall-admin-app .as-prova-cols { flex: none; }

@@ -596,24 +596,18 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
     summary = interpolate(t(vars.leads > 0 ? "conversions.board.summary" : "conversions.board.summaryNoLeads"), shown);
   }
 
-  const exports: { label: string; run: () => void }[] = [];
   const L = (c: ConversionCollection) => t(`conversions.${c}`);
-  // Every collection in both formats, the same columns in each (exports.ts).
+  // One line per dataset with its two formats beside it, the same columns in each (exports.ts).
+  const exports: { name: string; formats: { format: "csv" | "json"; run: () => void }[] }[] = [];
+  const dataset = (name: string, collection: ConversionCollection | "escalations") => exports.push({
+    name,
+    formats: (["csv", "json"] as const).map((format) => ({ format, run: () => void exportAll(EXPORT_PATHS[collection], t, exportWriter(collection, format, t)) })),
+  });
   for (const c of ALL_COLLECTIONS) {
-    if (!visible.includes(c) || whole.current[c] <= 0) continue;
-    for (const format of ["csv", "json"] as const) {
-      exports.push({ label: `${L(c)} · ${format.toUpperCase()}`, run: () => void exportAll(EXPORT_PATHS[c], t, exportWriter(c, format, t)) });
-    }
+    if (visible.includes(c) && whole.current[c] > 0) dataset(L(c), c);
   }
   // Escalations are listed with the requests but are their own records (and file).
-  if (visible.includes("submissions") && whole.current.escalations > 0) {
-    for (const format of ["csv", "json"] as const) {
-      exports.push({
-        label: `${t("conversions.escalations")} · ${format.toUpperCase()}`,
-        run: () => void exportAll(EXPORT_PATHS.escalations, t, exportWriter("escalations", format, t)),
-      });
-    }
-  }
+  if (visible.includes("submissions") && whole.current.escalations > 0) dataset(t("conversions.escalations"), "escalations");
 
   return (
     <div className="a3-req" data-mode={board ? "board" : "list"}>
@@ -633,8 +627,17 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
                     {t("conversions.export")}
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="a3-menu">
-                  {exports.map((e) => <DropdownMenuItem key={e.label} onSelect={e.run}>{e.label}</DropdownMenuItem>)}
+                <DropdownMenuContent align="end" className="a3-menu a3-export-menu">
+                  {exports.map((e) => (
+                    <div key={e.name} className="a3-export-row">
+                      <span>{e.name}</span>
+                      {e.formats.map((f) => (
+                        <DropdownMenuItem key={f.format} className="a3-export-format" aria-label={`${e.name} · ${f.format.toUpperCase()}`} onSelect={f.run}>
+                          {f.format.toUpperCase()}
+                        </DropdownMenuItem>
+                      ))}
+                    </div>
+                  ))}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

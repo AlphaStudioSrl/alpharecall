@@ -187,17 +187,21 @@
   background: transparent;
   font: inherit;
 }
-/* Rows are told apart by a seam of canvas between them, not a rule. */
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-row + .ark-row {
-  box-shadow: 0 -1px 0 0 var(--ar-canvas);
+/* Rows are told apart by a seam of canvas between them, not a rule. A straight line drawn inside the row's top,
+   inset by its corner radius: a box-shadow followed the rounded corners and bent up at both ends (visual sweep
+   2026-12-17, plainly visible in dark). */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-row + .ark-row,
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-row + button.ark-row-button,
+:is(#alpharecall-admin-app, [data-ar-portal]) button.ark-row-button + .ark-row {
+  --ark-seam: var(--ar-canvas);
+  background-image: linear-gradient(var(--ark-seam), var(--ark-seam));
+  background-repeat: no-repeat;
+  background-size: calc(100% - 22px) 1px;
+  background-position: 50% 0;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) button.ark-row-button {
   cursor: pointer;
   box-shadow: none !important;
-}
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-row + button.ark-row-button,
-:is(#alpharecall-admin-app, [data-ar-portal]) button.ark-row-button + .ark-row {
-  box-shadow: 0 -1px 0 0 var(--ar-canvas) !important;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) button.ark-row-button:hover {
   background: color-mix(in srgb, var(--ar-fill-2) 60%, transparent);
@@ -512,8 +516,8 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-s { width: 26px; height: 26px; font-size: var(--ar-fs-2xs); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-m { width: 32px; height: 32px; font-size: var(--ar-fs-xs); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-l { width: 44px; height: 44px; font-size: var(--ar-fs-md); }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-stack { display: inline-flex; }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-stack > * + * { margin-left: -6px; box-shadow: 0 0 0 2px var(--ar-fill); }
+/* Side by side: two-letter initials overlapped by 6px lost a letter ("GF" read "G", visual sweep 2026-12-17). */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-av-stack { display: inline-flex; gap: 3px; }
 
 /* ─── Numbers ─── */
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

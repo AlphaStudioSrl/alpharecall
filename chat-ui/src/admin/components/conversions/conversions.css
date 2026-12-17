@@ -114,7 +114,11 @@
   min-height: 0;
   overflow-y: auto;
   margin: 0 -4px;
-  padding: 0 4px 4px;
+  padding: 0 4px 20px;
+  /* A card sliced by the column's edge read as a rendering bug (visual sweep 2026-12-17): the last 20px fade,
+     and the list ends in 20px of padding, so nothing is faded once it is scrolled to the end. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
   scrollbar-width: thin;
 }
 #alpharecall-admin-app .a3-board {
@@ -153,7 +157,11 @@
   min-height: 0;
   overflow-y: auto;
   margin: 0 -4px;
-  padding: 0 4px 4px;
+  padding: 0 4px 20px;
+  /* A card sliced by the column's edge read as a rendering bug (visual sweep 2026-12-17): the last 20px fade,
+     and the list ends in 20px of padding, so nothing is faded once it is scrolled to the end. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
   scrollbar-width: thin;
 }
 #alpharecall-admin-app .a3-col-empty {
@@ -288,6 +296,10 @@
 #alpharecall-admin-app .a3-more b { font-weight: 500; color: var(--ar-ink); }
 
 /* ─── Menus (portal) ─── */
+:is(#alpharecall-admin-app, [data-ar-portal]) .a3-export-menu { min-width: 260px; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .a3-export-row { display: flex; align-items: center; gap: 4px; padding: 2px 2px 2px 8px; font-size: var(--ar-fs-sm); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .a3-export-row > span { flex: 1; min-width: 0; color: var(--ar-ink); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .a3-export-row .a3-export-format { padding: 4px 9px; font-size: var(--ar-fs-xs); font-weight: 500; color: var(--ar-ink-2); cursor: pointer; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .a3-menu-label { font-size: var(--ar-fs-xs); font-weight: 450; color: var(--ar-ink-3); padding: 6px 8px 4px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .a3-menu-item { display: flex; align-items: baseline; gap: 8px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .a3-menu-item small { margin-left: auto; color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }
@@ -553,7 +565,7 @@
   #alpharecall-admin-app .a3-leads h2 { flex: 1 1 auto; }
   #alpharecall-admin-app .a3-leads ul { order: 3; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
   #alpharecall-admin-app .a3-leads li { flex: none; }
-  #alpharecall-admin-app .a3-col-list { overflow: visible; }
+  #alpharecall-admin-app .a3-col-list { overflow: visible; padding-bottom: 4px; -webkit-mask-image: none; mask-image: none; }
   #alpharecall-admin-app .a3-toolbar { flex-direction: column; align-items: stretch; }
   /* One swipeable line (a <ScrollRow>: faded edges show there are more chips). */
   #alpharecall-admin-app .a3-chips-wrap { flex: none; }

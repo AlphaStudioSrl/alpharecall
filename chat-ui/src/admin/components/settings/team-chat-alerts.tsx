@@ -305,9 +305,9 @@ export function TeamChatAlerts() {
     // Slack through our app when the server has it; else (and as the other way) a webhook.
     const slackApp = !telegram && Boolean(state.oauth_available);
     const connectButton = (label: string) => (
+      // The rows' usual size, as Google Calendar's "Collega" beside it (it was smaller, visual sweep 2026-12-17).
       <Button
         variant="secondary"
-        size="sm"
         disabled={!data.plan_allowed || working}
         onClick={() => (telegram ? void startTelegram() : slackApp ? void startSlack() : setConfiguring("slack"))}
       >
@@ -331,7 +331,7 @@ export function TeamChatAlerts() {
     }
     if (state.mode === "app" && state.needs_channel) {
       return (
-        <Button variant="secondary" size="sm" onClick={() => setConfiguring("slack")}>{t("teamAlerts.chooseChannel")}</Button>
+        <Button variant="secondary" onClick={() => setConfiguring("slack")}>{t("teamAlerts.chooseChannel")}</Button>
       );
     }
     const canReconnect = telegram ? state.available : state.mode === "app" && slackApp;

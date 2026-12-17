@@ -540,27 +540,36 @@
 /* Scroll containers cut the last visible row in half with no visible cue that
    more content follows; a thumb that actually contrasts with the track is that
    cue, so it uses muted-foreground rather than the near-invisible border token. */
-#alpharecall-admin-app ::-webkit-scrollbar {
+/* The portals too (menus, popovers, dialogs live outside the app root): a select menu showed the browser's
+   full scrollbar with arrows (owner 2026-12-17). */
+:is(#alpharecall-admin-app, [data-ar-portal]) ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-#alpharecall-admin-app ::-webkit-scrollbar-track {
+:is(#alpharecall-admin-app, [data-ar-portal]) ::-webkit-scrollbar-track {
   background: transparent;
 }
 
-#alpharecall-admin-app ::-webkit-scrollbar-thumb {
+:is(#alpharecall-admin-app, [data-ar-portal]) ::-webkit-scrollbar-thumb {
   background: hsl(var(--muted-foreground) / 0.35);
   border-radius: 4px;
 }
 
-#alpharecall-admin-app ::-webkit-scrollbar-thumb:hover {
+:is(#alpharecall-admin-app, [data-ar-portal]) ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground) / 0.55);
+}
+/* With custom scrollbars Chrome draws a textarea's resize grip as a striped grey square (glaring in dark, visual
+   sweep 2026-12-17): two short muted strokes in the corner instead. */
+:is(#alpharecall-admin-app, [data-ar-portal]) ::-webkit-resizer {
+  background:
+    linear-gradient(135deg, transparent 0 58%, hsl(var(--muted-foreground) / 0.5) 58% 64%, transparent 64% 76%,
+      hsl(var(--muted-foreground) / 0.5) 76% 82%, transparent 82%);
 }
 
 /* Firefox */
 #alpharecall-admin-app main,
-#alpharecall-admin-app .overflow-y-auto {
+:is(#alpharecall-admin-app, [data-ar-portal]) .overflow-y-auto {
   scrollbar-width: thin;
   scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent;
 }

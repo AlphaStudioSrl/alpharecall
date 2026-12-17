@@ -98,7 +98,8 @@ export function StatusMenu({ item, t, onSet, onDelete, trigger, align = "end" }:
       <DropdownMenuContent align={align} className="a3-menu min-w-[210px]">
         {options.length > 0 && (
           <>
-            <DropdownMenuLabel className="a3-menu-label">{t("conversions.board.moveTo")}</DropdownMenuLabel>
+            {/* A booking's choices are Agenda's states, headed "Stato" as in Agenda; other requests move between columns. */}
+            <DropdownMenuLabel className="a3-menu-label">{t(item.kind === "appointment" ? "labels.status" : "conversions.board.moveTo")}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={item.status} onValueChange={(status) => status !== item.status && onSet(item, status)}>
               {options.map((o) => (
                 <DropdownMenuRadioItem key={o.status} value={o.status} className="a3-menu-item">

@@ -72,7 +72,7 @@
 .ar-support-loading { display: flex; align-items: center; gap: 8px; padding-block: 12px; font-size: var(--ar-fs-sm); color: hsl(var(--muted-foreground)); }
 .ar-support-latest { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-size: var(--ar-fs-xs); border-radius: 12px; background: hsl(var(--ar-control)); }
 /* Menus may be portalled outside the admin root by SurfacePortal. */
-:is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu[data-theme] { z-index: 10001; min-width: 220px; max-width: calc(100vw - 32px); padding: 6px; border: 0; border-radius: 12px; background: hsl(var(--ar-control)); color: hsl(var(--ar-control-text)); box-shadow: 0 8px 28px rgb(0 0 0 / 18%); }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu[data-theme] { z-index: 10001; min-width: 220px; max-width: calc(100vw - 32px); padding: 6px; border: 0; border-radius: 12px; background: hsl(var(--popover)); color: hsl(var(--popover-foreground)); box-shadow: var(--ar-sh-float); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu [role="menuitem"] { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px; border-radius: 8px; font-size: var(--ar-fs-md); line-height: 1.5; cursor: pointer; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu [role="menuitem"] svg { width: 16px; height: 16px; flex-shrink: 0; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu [role="menuitem"][data-highlighted] { background: hsl(var(--ar-control-hover)); color: hsl(var(--ar-control-text)); outline: none; }
