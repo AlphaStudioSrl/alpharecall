@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.16
+Stable tag: 0.8.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -391,11 +391,7 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.16 =
-* Settings: Pubblico or Test is a two-sided choice; payments read "129,00 €" in one aligned column; an e-mail channel that is off says so instead of being struck through; "In arrivo" is a quiet label, not a button.
-* Help "?" sits right after its heading, headings and text wrap without a word alone on the last line.
-* Appointments and FAQ detail panels fit their content; Conferma stays visible on the selected row; Richieste filters stay on one line.
-* Prova shows what to ask when it is empty; the team's replies are readable in dark mode; a smaller bell badge; the greeting follows the hour.
-* Phones: Integrazioni buttons stay beside their names, the person view starts at the edge, and the chat's AI notice keeps "Privacy" with its sentence.
+= 0.8.17 =
+* The ready-made privacy text in Impostazioni > Privacy now lists the conversation rating, order data with its one-time code, conversations kept on servers in the EU, and that linked data is deleted together with each conversation.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

@@ -1,4 +1,11 @@
-AlphaRecall changelog: versions before 0.8.16. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.17. The current version is in readme.txt.
+
+= 0.8.16 =
+* Settings: Pubblico or Test is a two-sided choice; payments read "129,00 €" in one aligned column; an e-mail channel that is off says so instead of being struck through; "In arrivo" is a quiet label, not a button.
+* Help "?" sits right after its heading, headings and text wrap without a word alone on the last line.
+* Appointments and FAQ detail panels fit their content; Conferma stays visible on the selected row; Richieste filters stay on one line.
+* Prova shows what to ask when it is empty; the team's replies are readable in dark mode; a smaller bell badge; the greeting follows the hour.
+* Phones: Integrazioni buttons stay beside their names, the person view starts at the edge, and the chat's AI notice keeps "Privacy" with its sentence.
 
 = 0.8.15 =
 * Dropdowns and menus show their options in full, with one quiet check for the chosen one, grey group headers, and never taller than the window.
