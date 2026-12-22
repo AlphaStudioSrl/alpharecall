@@ -263,8 +263,8 @@
         "desc": "Passes a return request or a missing or damaged parcel to the team, with the order attached. The team always decides"
       },
       "cart_link": {
-        "label": "Cart link",
-        "desc": "Creates safe links that add products to the cart"
+        "label": "Cart in the chat",
+        "desc": "Customers add products to the cart from the chat, choose size or colour and pay at the store's checkout. The assistant sees what is in the cart"
       },
       "product_details": {
         "label": "Variants, stock and comparison",
@@ -1167,7 +1167,10 @@
     "spamTitle": "The spam filter stopped {count} conversations.",
     "spamTextOne": "It was automated: {replies} replies not counted in the plan.",
     "spamText": "They were automated: {replies} replies not counted in the plan.",
-    "openSpam": "See the spam"
+    "openSpam": "See the spam",
+    "cartTitleOne": "1 product added to the cart from the chat.",
+    "cartTitle": "{count} products added to the cart from the chat.",
+    "cartText": "Most added: {products}."
   },
   "dashboard": {
     "messageUsage": "Replies used",
@@ -1514,7 +1517,7 @@
       "appointmentGet": "Looked up the appointment",
       "leadGet": "Looked up the saved contact",
       "leadDeleted": "Deleted the contact",
-      "cart": "Prepared a cart link",
+      "cart": "Prepared the product for the cart",
       "events": "Looked up upcoming events",
       "coupon": "Checked a discount code",
       "productDetails": "Checked variants and stock",
@@ -3093,10 +3096,10 @@
     "active": "Active",
     "integrationsGroup": "Integrations",
     "calendarDesc": "Appointments booked in chat go to your calendar and visitors only see free times.",
-    "wooDesc": "The assistant shows products, tells customers where an order is, checks coupons and prepares cart links.",
+    "wooDesc": "The assistant shows products, tells customers where an order is, checks coupons and puts products in the cart.",
     "wooSetUp": "Set up",
     "wooManage": "Manage",
-    "wooDialogDesc": "Orders, coupons and cart links are switched on in Tools.",
+    "wooDialogDesc": "Orders, coupons and the cart in the chat are switched on in Tools.",
     "wooTools": "Open Tools",
     "guidesGroup": "Guides",
     "dangerGroup": "Danger zone",
@@ -4004,7 +4007,7 @@
     "testQuestions": "With Base you keep test questions: we try them again after every content update.",
     "files": "With Performance you upload files for the assistant to read.",
     "followups": "With Base, after each reply, the assistant suggests a few questions the visitor could ask next.",
-    "tools": "With Performance the assistant prepares quotes, searches the FAQ, shows order status, takes returns and delivery problems, checks coupons and prepares cart links."
+    "tools": "With Performance the assistant prepares quotes, searches the FAQ, shows order status, takes returns and delivery problems, checks coupons and adds products to the cart from the chat."
   },
   "teamHandoff": {
     "group": "When a visitor asks for a person",

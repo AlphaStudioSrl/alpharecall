@@ -738,6 +738,8 @@ class AlphaRecall_WooCommerce
             "name" => $product->get_name(),
             "quantity" => $quantity,
             "url" => esc_url_raw($url),
+            // The product's own page: the chat's card adds the product itself (class-ar-shop-cart.php) and links here.
+            "permalink" => esc_url_raw((string) $product->get_permalink()),
             "price" => AlphaRecall_WooCommerce_Help::display_price($product, (string) $product->get_price()),
             "currency" => get_woocommerce_currency(),
             "requires_options" => $requires_options,
@@ -887,7 +889,7 @@ class AlphaRecall_WooCommerce
         return absint(AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
     }
 
-    private function is_available(): bool
+    public function is_available(): bool
     {
         return class_exists("WooCommerce") && function_exists("wc_get_product") && function_exists("wc_get_order");
     }

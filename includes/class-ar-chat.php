@@ -6,6 +6,7 @@ if (!defined("ABSPATH")) {
 
 // The shop nudge settings (0.5.0) are sanitized, stripped and read for the page here.
 require_once __DIR__ . "/class-ar-shop-nudge.php";
+require_once __DIR__ . "/class-ar-shop-cart.php";
 
 class AlphaRecall_Chat
 {
@@ -292,6 +293,11 @@ class AlphaRecall_Chat
         $config = self::without_editor_settings($config);
         if ($shop_nudge) {
             $config["shopNudge"] = $shop_nudge;
+        }
+        // The cart in the chat (0.8.19): where the store is, on a page where the chat may fill the cart.
+        $shop_cart = AlphaRecall_Shop_Cart::for_page();
+        if ($shop_cart) {
+            $config["shopCart"] = $shop_cart;
         }
 
         $tenant_id = (int) ($options["tenant_id"] ?? 0);
@@ -1108,6 +1114,11 @@ class AlphaRecall_Chat
         if ($signals !== null) {
             // How the message was written (keys, paste, time on page): the spam shield's browser signal.
             $forwarded["client_signals"] = $signals;
+        }
+        // What the visitor has in the shop's cart, read here from WooCommerce (never from the browser's message).
+        $shop_cart = AlphaRecall_Shop_Cart::for_turn();
+        if ($shop_cart) {
+            $forwarded["shop_cart"] = $shop_cart;
         }
         $payload = $forwarded;
         $api_base = $client->get_api_base();

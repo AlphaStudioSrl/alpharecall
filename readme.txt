@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.18
+Stable tag: 0.8.19
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ AlphaRecall puts an AI assistant on your WordPress site. It learns from the page
 
 * **It answers from your site, not from the internet.** Prices, hours, services and policies come from your own content. When the answer is not there, the assistant says so and offers to put the visitor in touch with you, instead of guessing.
 * **It gets things done.** Booking, contact, quote and callback forms open in the chat, filled in from the conversation. Nothing is sent until the visitor confirms.
-* **It knows your store and your calendar.** With WooCommerce it shows products, checks an order's status and coupon codes, and builds a cart link. With Google Calendar it offers only free slots and writes the booking to your calendar.
+* **It knows your store and your calendar.** With WooCommerce it shows products, checks an order's status and coupon codes, and fills the cart from the chat. With Google Calendar it offers only free slots and writes the booking to your calendar.
 * **Your team stays in charge.** Take over any chat from wp-admin: the assistant steps aside while you reply. Questions it could not answer are collected, so you can teach it the missing answer.
 * **It is light on your pages.** A page loads only the chat button (17 KB, deferred); the chat starts when a visitor reaches for it. On our test page, Lighthouse mobile went from 53 to 94.
 * **Privacy first.** Nothing is sent until an administrator connects the site and agrees. The widget asks for consent before keeping contact details, and you set how long conversations are kept.
@@ -58,7 +58,7 @@ The AlphaRecall service applies the plan. The plugin's own settings (colors, ava
 
 * **Trial**: answers from your content, with tables and charts.
 * **Base**: contact, callback and booking forms, product cards, your address on a map, newsletter sign-ups, WooCommerce product answers, and suggested follow-up questions under each answer.
-* **Performance**: quote requests, WooCommerce order status, coupon checks and cart links, and FAQs, including the one-click FAQ from an unanswered question.
+* **Performance**: quote requests, WooCommerce order status, coupon checks and the cart in the chat, and FAQs, including the one-click FAQ from an unanswered question.
 * **Business**: the support team role, for people who are not administrators, and team alerts on Telegram and Slack (coming soon).
 
 == External services ==
@@ -74,7 +74,7 @@ Runs the assistant, stores conversations and requests, powers the dashboard. Ope
 * When you connect: the site address, to create your account. AlphaRecall then calls a public endpoint of your site (`/wp-json/alpharecall/v1/enroll/verify`) once, to confirm the request comes from it. Once connected, the site name too, to label your dashboard and reports. The connection screen also sends the company name, VAT number and billing address you enter and, as proof that the Terms were accepted, the name, e-mail address and IP address of the administrator who accepted them, with the date, time and Terms version. Before the first paid plan's payment, the e-mail address the administrator confirms with a code sent to it, with the same proof.
 * While training: the pages, posts, products and documents you select, and again when they change.
 * When a visitor chats: the messages, the files they attach, the contact details they choose to leave, their IP address (rate limiting and abuse protection) and the page they are on, to generate the answer and store the conversation. The AI and search providers below, some in the United States, process the messages; none trains on them. The widget also sends typing counts, never the keys, for the API's own spam check.
-* WooCommerce (off until you turn it on under Integrations and channels): products and order events (number, status, totals, product IDs, dates; no customer details). For an order question the service sends your site the order number and the e-mail the visitor gave, and gets the order (number, status, date, items with name, quantity, price and image, totals) only if that e-mail is its billing e-mail. A coupon check sends the code and gets its validity, discount, expiry and usage limits; a cart link request gets the product name and an add-to-cart link.
+* WooCommerce (off until you turn it on under Integrations and channels): products and order events (number, status, totals, product IDs, dates; no customer details). For an order question the service sends your site the order number and the e-mail the visitor gave, and gets the order (number, status, date, items with name, quantity, price and image, totals) only if that e-mail is its billing e-mail. A coupon check sends the code and gets its validity, discount, expiry and usage limits; with "Cart in the chat" on, each message also sends what is in the visitor's cart (products, options, quantities, amounts). Adding to the cart stays between the browser and your shop; payment is on your checkout.
 * Logged-in WordPress users (off by default): with "Recognize WordPress users" on in Settings > Privacy, the widget registers a logged-in user as a visitor when the chat loads, sending their display name, e-mail address, WordPress user ID and avatar URL.
 * In the dashboard: the settings you change and the requests you handle. Each request carries the WordPress user ID, e-mail address and role of the administrator or support team member making it, so the service applies their permissions and records who did what. A team member's name is sent and shown to the visitor with their reply.
 
@@ -391,14 +391,12 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.18 =
-A full review of the plugin, with about 750 fixes.
-
-* The report you share with a client, and the weekly e-mail, are now a short written report with one chart and one comparison.
-* Contenuti lists every page of large sites, not only the newest 200; importing FAQs from a file keeps the existing ones on screen and accepts long files.
-* Messaggi: a slow connection no longer leaves a chat loading or drops the reply you typed; blocking and deleting say when they failed; a reply can be sent untranslated when the translation fails.
-* Oggi no longer lists chats the team has already answered; Agenda shows every upcoming booking; a callback's preferred time is shown.
-* The greeting and starters generated from your site reach visitors; a message that cannot be sent says so.
-* The clauses to approve on the connection screen name the articles of the Terms they are in.
+= 0.8.19 =
+* Cart in the chat (WooCommerce): products shown by the assistant have an "Aggiungi" button, with size, colour and quantity on the card. The cart total and "Vai alla cassa" lead to your own checkout.
+* The assistant knows what is in the cart: it answers how much it comes to and what is missing for free shipping.
+* Asking for several products shows them all in one row.
+* Statistiche says how many products were added from the chat.
+* The ready-made privacy text covers the cart.
+* When the assistant cannot see room availability it says so, never that you are full.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

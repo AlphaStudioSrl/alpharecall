@@ -6,6 +6,7 @@ if (!defined("ABSPATH")) {
 
 // The shop nudge settings (0.5.0) are sanitized, stripped and read for the page here.
 require_once __DIR__ . "/class-ar-shop-nudge.php";
+require_once __DIR__ . "/class-ar-shop-cart.php";
 
 class AlphaRecall_Rest
 {
@@ -280,6 +281,10 @@ class AlphaRecall_Rest
         ]);
         register_rest_route("alpharecall/v1", "/integrations/woocommerce/customer-orders", [
             "methods" => "POST", "permission_callback" => [$this, "verify_woocommerce_tool_request"], "callback" => [$this, "woocommerce_customer_orders"],
+        ]);
+        // Statistiche: products the visitors added to the cart from the chat, counted in this site.
+        register_rest_route("alpharecall/v1", "/shop-cart/stats", [
+            "methods" => "GET", "permission_callback" => [$this, "require_support"], "callback" => [$this, "shop_cart_stats"],
         ]);
         register_rest_route("alpharecall/v1", "/integrations/woocommerce/cart-link", [
             "methods" => "POST", "permission_callback" => [$this, "verify_woocommerce_tool_request"], "callback" => [$this, "woocommerce_cart_link"],
@@ -1563,6 +1568,7 @@ class AlphaRecall_Rest
         ["POST", "/settings", "update_settings", "require_admin"],
         ["POST", "/bootstrap", "bootstrap_website", "require_admin"],
         ["GET", "/dashboard", "dashboard", "require_admin"],
+        ["GET", "/shop-cart/stats", "shop_cart_stats", "require_support"],
         ["GET", "/performance-report", "performance_report", "require_admin"],
         ["GET", "/knowledge-gaps", "knowledge_gaps", "require_admin"],
         ["POST", "/knowledge-gaps/status", "update_knowledge_gaps", "require_admin"],
@@ -2449,6 +2455,11 @@ class AlphaRecall_Rest
             static fn($link): bool => is_array($link) && ($link["commerce_platform"] ?? "woocommerce") === "woocommerce"
         ));
         return new WP_REST_Response(AlphaRecall_WooCommerce_Orders::staff_panel($links));
+    }
+
+    public function shop_cart_stats(WP_REST_Request $request): WP_REST_Response
+    {
+        return new WP_REST_Response(AlphaRecall_Shop_Cart::stats((int) ($request->get_param("days") ?? 30)));
     }
 
     public function woocommerce_cart_link(WP_REST_Request $request): WP_REST_Response
@@ -4665,6 +4676,12 @@ class AlphaRecall_Rest
         $tenant_key = $client->get_tenant_key();
         if (!$tenant_key) {
             return new WP_REST_Response(["error" => "Tenant API key unavailable."], 502);
+        }
+        // The visitor's cart, as in the stream (AlphaRecall_Chat::handle_chat_stream); a test turn has none.
+        $shop_cart = AlphaRecall_Chat::wants_full_chat_reply($request) ? null : AlphaRecall_Shop_Cart::for_turn();
+        unset($payload["shop_cart"]);
+        if ($shop_cart) {
+            $payload["shop_cart"] = $shop_cart;
         }
         // Prova's questions are a test, not a conversation of the site.
         $prova = AlphaRecall_Chat::wants_full_chat_reply($request);

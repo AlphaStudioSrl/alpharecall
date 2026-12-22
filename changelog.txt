@@ -1,4 +1,14 @@
-AlphaRecall changelog: versions before 0.8.18. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.19. The current version is in readme.txt.
+
+= 0.8.18 =
+A full review of the plugin, with about 750 fixes.
+
+* The report you share with a client, and the weekly e-mail, are now a short written report with one chart and one comparison.
+* Contenuti lists every page of large sites, not only the newest 200; importing FAQs from a file keeps the existing ones on screen and accepts long files.
+* Messaggi: a slow connection no longer leaves a chat loading or drops the reply you typed; blocking and deleting say when they failed; a reply can be sent untranslated when the translation fails.
+* Oggi no longer lists chats the team has already answered; Agenda shows every upcoming booking; a callback's preferred time is shown.
+* The greeting and starters generated from your site reach visitors; a message that cannot be sent says so.
+* The clauses to approve on the connection screen name the articles of the Terms they are in.
 
 = 0.8.17 =
 * The ready-made privacy text in Impostazioni > Privacy now lists the conversation rating, order data with its one-time code, conversations kept on servers in the EU, and that linked data is deleted together with each conversation.

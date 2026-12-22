@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useState } from "react";
-import { Search, ShoppingBag, type LucideIcon } from "lucide-react";
+import { Search, type LucideIcon } from "lucide-react";
 import { CardHead } from "@/components/generative-ui/card-head";
 import { DrawnCheck } from "@/lib/card-motion";
 import {
@@ -30,6 +30,7 @@ import { widgetCopy } from "@/lib/widget-copy";
 import { cardCopy, widgetNames } from "@/lib/card-copy";
 import { sendRequestDraftDecision, type DraftDecisionResult } from "@/lib/request-draft-sender";
 import { formatProductPrice, priceAmount, productLink } from "@/lib/product-format";
+import { shopCartConfig } from "@/lib/shop-cart";
 import { moneyDecimals, widgetLocale } from "@/lib/number-format";
 import "@/widget-cards.css";
 
@@ -61,6 +62,12 @@ type Product = {
   url: string;
   badge: string;
   ctaLabel: string;
+  /** The product's number in the store when the server says the card may put it in the cart, else 0. */
+  cartId: number;
+  /** The product's own page when `url` is a link that fills the cart (cart_link). */
+  page: string;
+  quantity: number;
+  choose: boolean;
 };
 
 type FormField = {
@@ -96,7 +103,6 @@ export interface GenerativeToolRendererParams {
 }
 
 const DEFAULT_MAX_PRODUCTS = 12;
-const CHECKOUT_COMPONENT_TYPES = new Set(["fast_checkout", "checkout_form"]);
 const PRODUCT_COMPONENT_TYPES = new Set(["product_list", "product_carousel", "product_suggestions", "products"]);
 // English subjects the backend generates for its own records, never the visitor's words.
 const GENERATED_SUBJECT = /^((quote|callback) request from|richiesta di (preventivo|richiamata) da)\b/i;
@@ -140,10 +146,6 @@ const isEcommerceTool = (tool: string) => {
     tool.includes("product") ||
     tool.includes("checkout")
   );
-};
-
-const isCheckoutComponentType = (type: string) => {
-  return CHECKOUT_COMPONENT_TYPES.has(type) || type.includes("checkout");
 };
 
 export const extractToolNarrative = (result: unknown, toolName?: string | null) => {
@@ -225,16 +227,33 @@ const normalizeProduct = (item: unknown): Product => {
     url: toText(source.url) || toText(source.link) || toText(source.permalink),
     badge: toText(source.badge),
     ctaLabel: toText(source.cta_label) || toText(source.cta),
+    cartId: source.cart === true && typeof source.id === "number" && source.id > 0 ? source.id : 0,
+    page: toText(source.page),
+    quantity: Math.max(1, Math.floor(Number(source.quantity)) || 1),
+    choose: source.choose === true,
   };
 };
 
 const normalizeProductItems = (components: ToolComponent[], toolOutput: Record<string, any> | null) => {
-  for (const component of components) {
-    const type = toText(component.type).trim().toLowerCase();
-    if (!PRODUCT_COMPONENT_TYPES.has(type)) continue;
-    if (Array.isArray(component.items) && component.items.length > 0) {
-      return component.items.slice(0, DEFAULT_MAX_PRODUCTS).map(normalizeProduct);
+  // A turn that looked for several products has a list for each search: one row with all of them, each once.
+  const lists = components
+    .filter((component) => PRODUCT_COMPONENT_TYPES.has(toText(component.type).trim().toLowerCase()))
+    .map((component) => asArray(component.items).map(normalizeProduct))
+    .filter((items) => items.length > 0);
+  if (lists.length > 0) {
+    const seen = new Set<string>();
+    const found: Product[] = [];
+    // The first of every search, then the second of every search: none is cut off by a long list before it.
+    for (let i = 0; i < Math.max(...lists.map((items) => items.length)); i += 1) {
+      for (const items of lists) {
+        const product = items[i];
+        const key = product && (product.url || `${product.id}|${product.title}`);
+        if (!product || seen.has(key)) continue;
+        seen.add(key);
+        found.push(product);
+      }
     }
+    return found.slice(0, DEFAULT_MAX_PRODUCTS);
   }
 
   if (toolOutput) {
@@ -251,50 +270,6 @@ const normalizeProductItems = (components: ToolComponent[], toolOutput: Record<s
   return [] as Product[];
 };
 
-const normalizeFormFields = (value: unknown): FormField[] => {
-  // Two labels that read the same once accents go ("Città", "Cittá") must not
-  // share one id: the inputs would share one value.
-  const seen = new Set<string>();
-  return asArray(value)
-    .map((raw, idx): FormField | null => {
-      if (!isRecord(raw)) return null;
-      const label = toText(raw.label || raw.name || raw.id || widgetCopy().formField(idx + 1)).trim();
-      if (!label) return null;
-      const sourceType = toText(raw.type || "text").toLowerCase();
-      let id = slug(toText(raw.id) || label, `field-${idx + 1}`);
-      if (seen.has(id)) id = `${id}-${idx + 1}`;
-      seen.add(id);
-
-      const field: FormField = {
-        id,
-        type:
-          sourceType === "textarea" ||
-          sourceType === "email" ||
-          sourceType === "tel" ||
-          sourceType === "number" ||
-          sourceType === "select"
-            ? (sourceType as FormField["type"])
-            : "text",
-        label,
-      };
-
-      const placeholder = toText(raw.placeholder || raw.hint || "").trim();
-      if (placeholder) field.placeholder = placeholder;
-      if (typeof raw.required === "boolean") field.required = raw.required;
-      const description = toText(raw.description || "").trim();
-      if (description) field.description = description;
-      const options = asArray(raw.options).map((item) => toText(item)).filter(Boolean);
-      if (options.length > 0 && field.type === "select") {
-        field.options = options;
-      }
-      const submitAutocomplete = toText(raw.autoComplete || raw.autocomplete).trim();
-      if (submitAutocomplete) field.autoComplete = submitAutocomplete;
-
-      return field;
-    })
-    .filter((field): field is FormField => Boolean(field));
-};
-
 const toToolComponents = (payload: ToolPayload | null): ToolComponent[] => {
   if (!payload) return [];
   return asArray(payload.components).filter(isRecord) as ToolComponent[];
@@ -308,22 +283,6 @@ const resolveTool = (toolName: string | null | undefined, components: ToolCompon
     if (candidate) return candidate;
   }
   return "tool";
-};
-
-const composeFastCheckoutMessage = (values: Record<string, string>, labels: Record<string, string> = {}) => {
-  const entries = Object.entries(values)
-    .map(([key, value]) => [key, toText(value).trim()] as const)
-    .filter(([, value]) => Boolean(value));
-
-  if (entries.length === 0) return null;
-
-  if (entries.length === 1 && entries[0][0].toLowerCase() === "query") {
-    return widgetCopy().searchFor(entries[0][1]);
-  }
-
-  // The visitor's labels ("Città: Milano"), not the field ids ("citta").
-  const lines = entries.map(([key, value]) => `${labels[key] || key}: ${value}`);
-  return widgetCopy().checkoutWith(lines.join("\n- "));
 };
 
 /** A short form on the card fill (product search refinement, quick checkout). */
@@ -393,10 +352,14 @@ function productCards(items: Product[]): CarouselCard[] {
   // every price shows them ("89,90 €" next to "20,00 €").
   const amounts = items.map((p) => priceAmount(p.price)).filter((v): v is number => v != null);
   const decimals = moneyDecimals(amounts);
+  const shop = shopCartConfig();
   return items.map((p, i) => {
     const price = formatProductPrice(p.price, p.currency, locale, decimals);
-    const link = productLink(p.url);
-    const label = p.ctaLabel && p.ctaLabel.length <= 18 ? p.ctaLabel : copy.open;
+    // A card that sells: its button is ProductBuy's, the picture and the text only open the product's page.
+    const page = shop && p.cartId > 0 ? productLink(p.page || p.url) : null;
+    const sells = !!page?.sameSite && !/[?&]add-to-cart=/.test(page.href);
+    const link = sells ? page : productLink(p.url);
+    const label = !sells && p.ctaLabel && p.ctaLabel.length <= 18 ? p.ctaLabel : copy.open;
     return {
       id: `${p.id || i}-${p.title}`,
       title: p.title,
@@ -410,6 +373,9 @@ function productCards(items: Product[]): CarouselCard[] {
       action: link ? { label } : undefined,
       link: link
         ? { href: link.href, sameSite: link.sameSite, ariaLabel: [`${label} ${p.title}`, price].filter(Boolean).join(", ") }
+        : undefined,
+      buy: sells && link
+        ? { id: p.cartId, quantity: p.quantity, choose: p.choose, title: p.title, price: price || undefined, href: link.href }
         : undefined,
     };
   });
@@ -856,54 +822,29 @@ export function buildGenerativeToolComponent({
   }
 
   const productItems = normalizeProductItems(components, toolOutput);
-  const blocks: React.ReactNode[] = [];
+  if (productItems.length === 0) return null;
+  const cards = productCards(productItems);
 
-  if (productItems.length > 0) {
-    blocks.push(
-      <CardCarousel key="tool-product-search" items={productCards(productItems)} label={widgetCopy().productResults} />,
-      <CardForm
-        key="tool-product-refine"
-        icon={Search}
-        title={widgetCopy().refineSearch}
-        fields={[{ id: "query", type: "text", label: widgetCopy().search, placeholder: toText(toolOutput?.query) || widgetCopy().searchAnother }]}
-        submitText={widgetCopy().search}
-        onSubmit={(values) => {
-          const query = toText(values.query).trim();
-          if (!query) return false;
-          onSendMessage(widgetCopy().searchFor(query));
-          return true;
-        }}
-      />,
-    );
-  }
-
-  components.forEach((component, idx) => {
-    const type = toText(component.type).trim().toLowerCase();
-    if (!type || !isCheckoutComponentType(type)) return;
-    const fields = normalizeFormFields(component.fields);
-    if (fields.length === 0) return;
-
-    blocks.push(
-      <CardForm
-        key={`fast-checkout-${idx}`}
-        icon={ShoppingBag}
-        title={toText(component.title) || widgetCopy().quickCheckout}
-        description={toText(component.description) || widgetCopy().quickCheckoutHint}
-        fields={fields}
-        submitText={toText((component as any).submitText || (component as any).submit_text) || widgetCopy().continue}
-        onSubmit={(values) => {
-          const message = composeFastCheckoutMessage(values, Object.fromEntries(fields.map((field) => [field.id, field.label])));
-          if (!message) return false;
-          onSendMessage(message);
-          return true;
-        }}
-      />,
-    );
-  });
-
-  if (blocks.length === 0) return null;
-
-  return <>{blocks}</>;
+  return (
+    <>
+      <CardCarousel items={cards} label={widgetCopy().productResults} />
+      {/* Cards that sell lead to the checkout: a second button under it would compete, the message box searches too. */}
+      {cards.some((card) => card.buy) ? null : (
+        <CardForm
+          icon={Search}
+          title={widgetCopy().refineSearch}
+          fields={[{ id: "query", type: "text", label: widgetCopy().search, placeholder: toText(toolOutput?.query) || widgetCopy().searchAnother }]}
+          submitText={widgetCopy().search}
+          onSubmit={(values) => {
+            const query = toText(values.query).trim();
+            if (!query) return false;
+            onSendMessage(widgetCopy().searchFor(query));
+            return true;
+          }}
+        />
+      )}
+    </>
+  );
   } catch (err) {
     if (typeof console !== "undefined") console.warn("GenUI render error:", err);
     return <ErrorFallback />;

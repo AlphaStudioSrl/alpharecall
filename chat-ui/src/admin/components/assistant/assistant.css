@@ -405,7 +405,7 @@
 #alpharecall-admin-app .as-fqp-q {
   margin: 0;
   font-size: var(--ar-fs-xl);
-  line-height: 1.3;
+  line-height: 27px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ar-ink);
@@ -414,7 +414,7 @@
 #alpharecall-admin-app .as-fqp-a {
   max-width: 66ch;
   font-size: var(--ar-fs-lg);
-  line-height: 1.6;
+  line-height: 27px;
   color: var(--ar-ink);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

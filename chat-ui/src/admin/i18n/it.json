@@ -263,8 +263,8 @@
         "desc": "Passa al team una richiesta di reso o un pacco non arrivato o danneggiato, con l'ordine allegato. Decide sempre il team"
       },
       "cart_link": {
-        "label": "Link al carrello",
-        "desc": "Crea link sicuri che aggiungono prodotti al carrello"
+        "label": "Carrello in chat",
+        "desc": "I clienti aggiungono i prodotti al carrello dalla chat, scelgono taglia o colore e pagano alla cassa del negozio. L'assistente vede cosa c'è nel carrello"
       },
       "product_details": {
         "label": "Varianti, disponibilità e confronto",
@@ -1167,7 +1167,10 @@
     "spamTitle": "Il filtro antispam ha fermato {count} conversazioni.",
     "spamTextOne": "Era automatica: {replies} risposte non conteggiate nel piano.",
     "spamText": "Erano automatiche: {replies} risposte non conteggiate nel piano.",
-    "openSpam": "Vedi lo spam"
+    "openSpam": "Vedi lo spam",
+    "cartTitleOne": "1 prodotto aggiunto al carrello dalla chat.",
+    "cartTitle": "{count} prodotti aggiunti al carrello dalla chat.",
+    "cartText": "I più aggiunti: {products}."
   },
   "dashboard": {
     "messageUsage": "Risposte usate",
@@ -1514,7 +1517,7 @@
       "appointmentGet": "Ha controllato l'appuntamento",
       "leadGet": "Ha controllato il recapito salvato",
       "leadDeleted": "Ha cancellato il recapito",
-      "cart": "Ha preparato il link al carrello",
+      "cart": "Ha preparato il prodotto per il carrello",
       "events": "Ha cercato gli eventi in programma",
       "coupon": "Ha verificato un codice sconto",
       "productDetails": "Ha controllato varianti e disponibilità",
@@ -3093,10 +3096,10 @@
     "active": "Attivo",
     "integrationsGroup": "Integrazioni",
     "calendarDesc": "Gli appuntamenti presi in chat finiscono nel tuo calendario e i visitatori vedono solo gli orari liberi.",
-    "wooDesc": "L'assistente mostra i prodotti, dice a che punto è un ordine, controlla i coupon e prepara link al carrello.",
+    "wooDesc": "L'assistente mostra i prodotti, dice a che punto è un ordine, controlla i coupon e mette i prodotti nel carrello.",
     "wooSetUp": "Configura",
     "wooManage": "Gestisci",
-    "wooDialogDesc": "Ordini, coupon e link al carrello si attivano in Strumenti.",
+    "wooDialogDesc": "Ordini, coupon e carrello in chat si attivano in Strumenti.",
     "wooTools": "Apri Strumenti",
     "guidesGroup": "Guide",
     "dangerGroup": "Configurazione iniziale",
@@ -4004,7 +4007,7 @@
     "testQuestions": "Con Base salvi le domande di prova: le riproviamo dopo ogni aggiornamento dei contenuti.",
     "files": "Con Performance carichi file da far leggere all'assistente.",
     "followups": "Con Base, dopo ogni risposta, l'assistente suggerisce al visitatore qualche domanda da fare.",
-    "tools": "Con Performance l'assistente prepara preventivi, cerca nelle domande frequenti, mostra lo stato degli ordini, raccoglie resi e problemi di consegna, verifica i coupon e prepara il link al carrello."
+    "tools": "Con Performance l'assistente prepara preventivi, cerca nelle domande frequenti, mostra lo stato degli ordini, raccoglie resi e problemi di consegna, verifica i coupon e aggiunge i prodotti al carrello dalla chat."
   },
   "teamHandoff": {
     "group": "Quando un visitatore chiede una persona",

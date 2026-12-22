@@ -22,7 +22,7 @@ const STATS = new Set(["stats", "stats_display"]);
 const INTERACTIVE = new Set([
   "consent_required", "appointment_slots", "event_list", "geo_map", "map", "locations",
   "message_draft", "draft", "order_summary", "cart", "product_list", "product_carousel",
-  "product_suggestions", "products", "fast_checkout", "checkout_form",
+  "product_suggestions", "products",
 ]);
 
 /** The type as the widget's renderer reads it (tool-generative-renderer.tsx). */

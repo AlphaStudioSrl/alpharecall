@@ -337,7 +337,7 @@
 /* Underline on a mouse hover only: on a phone a tap leaves :hover stuck on that
    one card, and its title would stay underlined while the others are not. */
 @media (hover: hover) and (pointer: fine) {
-  :is(#alpharecall-chat-root, .lp-root) a.ar-carousel-link:hover .ar-carousel-title { text-decoration: underline; text-underline-offset: 2px; }
+  :is(#alpharecall-chat-root, .lp-root) a.ar-carousel-link:hover .ar-carousel-title { text-decoration: underline solid 1px !important; text-underline-offset: 3px; }
 }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-img { display: block; width: 100%; height: 100px; max-width: none; margin: 0; object-fit: cover; border-radius: 0; background: var(--ar-fill-2); }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; padding: 11px 12px 12px; line-height: 1.3; }
@@ -1016,6 +1016,49 @@
   :is(#alpharecall-chat-root, .lp-root) :is(a.ar-carousel-link:hover .ar-carousel-cta, .ar-carousel-cta:hover) { filter: brightness(1.06); }
 }
 :is(#alpharecall-chat-root, .lp-root) :is(a.ar-carousel-link:active .ar-carousel-cta, .ar-carousel-cta:active) { scale: 0.96; }
+
+/* ── The cart in the chat (0.8.19) ──────────────────────────────────────
+   The picture and text of a product open its page; below them the card sells: options as pills, the price of
+   the chosen one, "Aggiungi", then the quantity. One line under the cards says what is in the cart and leads to
+   the shop's checkout. */
+:is(#alpharecall-chat-root, .lp-root) .ar-shop-cards { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-card--buy a.ar-carousel-link { flex: 0 0 auto; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-card--buy .ar-carousel-body { padding-bottom: 0; }
+/* The side panel's thread is tinted: a product card is white on it like every other card, its controls take the tint. */
+:is(#alpharecall-chat-root, .lp-root) [data-widget-style="sidepanel"] .ar-chat-body .ar-carousel--wide .ar-carousel-card { background: var(--ar-fill); }
+:is(#alpharecall-chat-root, .lp-root) [data-widget-style="sidepanel"] .ar-chat-body :is(button.ar-buy-term:not([aria-checked="true"], :disabled), .ar-buy .ar-ticket-step) { background: var(--ar-panel); }
+/* A card with its options open is taller: the others keep their own height. */
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-track:has(.ar-buy-options) { align-items: flex-start; }
+:is(#alpharecall-chat-root, .lp-root) .ar-buy { display: flex; flex: 1 1 auto; flex-direction: column; padding: 2px 14px 14px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-buy .ar-carousel-foot { align-items: center; min-height: 48px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-buy-options { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-buy-option { display: flex; flex-direction: column; gap: 6px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-buy-label { color: var(--ar-ink-2); font-size: calc(12.5px * var(--ar-font-scale, 1)); font-weight: 500; line-height: 16px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-buy-terms { display: flex; flex-wrap: wrap; gap: 6px; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-buy-term {
+  min-width: 40px; max-width: 100%; min-height: 36px; margin: 0; padding: 7px 12px; border: 0; border-radius: 12px;
+  background: var(--ar-fill); color: var(--ar-ink); font: inherit; font-size: calc(13.5px * var(--ar-font-scale, 1)); font-weight: 400; line-height: 20px;
+  overflow-wrap: anywhere; cursor: pointer;
+}
+:is(#alpharecall-chat-root, .lp-root) button.ar-buy-term:hover:not(:disabled) { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-buy-term:not(:disabled) { background: var(--ar-panel); }
+:is(#alpharecall-chat-root, .lp-root) button.ar-buy-term[aria-checked="true"] { background: var(--ar-me, var(--ar-brand)) !important; color: var(--ar-me-ink, var(--ar-brand-ink)); font-weight: 500; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-buy-term:disabled { background: transparent; color: var(--ar-ink-3); box-shadow: inset 0 0 0 1px var(--ar-fill-2); cursor: default; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-buy-term[data-state="soldout"] { text-decoration: line-through; }
+:is(#alpharecall-chat-root, .lp-root) .ar-buy .ar-ticket-step button { width: 34px; height: 34px; }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-buy .ar-ticket-step { background: var(--ar-panel); }
+:is(#alpharecall-chat-root, .lp-root) .ar-buy .ar-carousel-cta[aria-busy="true"] { opacity: 0.6; }
+/* A digit has no body below its middle as letters do: level with the minus and plus. */
+:is(#alpharecall-chat-root, .lp-root) .ar-buy .ar-ticket-qty { position: relative; top: 0.1em; }
+:is(#alpharecall-chat-root, .lp-root) .ar-buy-out { color: var(--ar-ink-3); font-size: calc(13px * var(--ar-font-scale, 1)); }
+:is(#alpharecall-chat-root, .lp-root) p.ar-buy-note { margin: 0; color: var(--ar-ink-2); font-size: calc(12.5px * var(--ar-font-scale, 1)); line-height: 18px; }
+:is(#alpharecall-chat-root, .lp-root) p.ar-buy-note:not(:empty) { margin-top: 8px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-buy-note a { color: var(--ar-ink); text-decoration: underline solid 1px !important; text-underline-offset: 3px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-cart-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-cart-bar-text { display: flex; min-width: 0; flex-direction: column; font-size: calc(13.5px * var(--ar-font-scale, 1)); line-height: 20px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-cart-bar-text b { color: var(--ar-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-cart-bar-text a { align-self: flex-start; color: var(--ar-ink-2); font-size: calc(12.5px * var(--ar-font-scale, 1)); text-decoration: underline solid 1px !important; text-underline-offset: 3px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-cart-bar a.ar-btn { display: inline-flex; flex: none; align-items: center; text-decoration: none; }
 
 /* ── Business info (picker C: Settimana a pillole) ──────────────────────
    Seven day pills with today chosen; the chosen day's slots in large type. */

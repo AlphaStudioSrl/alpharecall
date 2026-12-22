@@ -23,6 +23,7 @@ import { formatDateKey, formatShortDate, getLocale, toZonedDateKey } from "@/adm
 import { NavLink, useNavigate, type NavTarget } from "@/admin/lib/nav-context";
 import { saveNotificationPreferences, useNotificationPreferences } from "@/admin/lib/notification-preferences";
 import { useDashboard, type DashboardData } from "@/admin/hooks/use-dashboard";
+import { useCartStats, type CartStats } from "@/admin/hooks/use-cart-stats";
 import { useCsatStats } from "@/admin/hooks/use-inbox-tools";
 import { Bones } from "@/admin/components/shared/bones";
 import { HelpTooltip } from "@/admin/components/shared/help-tooltip";
@@ -129,7 +130,7 @@ interface Insight {
 
 const quoted = (text: string) => `\u201C${text}\u201D`;
 
-function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant: string, gaps: GapList | null | undefined): Insight[] {
+function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant: string, gaps: GapList | null | undefined, cart: CartStats | null): Insight[] {
   const prefs = useNotificationPreferences();
   const { settings } = useApp();
   const inboxWaiting = useWaitingThreads(Boolean(settings.tenant_id));
@@ -208,6 +209,17 @@ function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant:
           count: formatNumber(stopped.conversations), replies: formatNumber(stopped.messages),
         }),
         action: { label: t("stats.openSpam"), to: "inbox/persone", params: { spam: "spam" } },
+      });
+    }
+
+    // What the chat put in the shop's cart (counted in this site: class-ar-shop-cart.php).
+    if (cart?.available && cart.added > 0) {
+      list.push({
+        key: "cart",
+        title: interpolate(t(cart.added === 1 ? "stats.cartTitleOne" : "stats.cartTitle"), { count: formatNumber(cart.added) }),
+        text: cart.products.length
+          ? interpolate(t("stats.cartText"), { products: cart.products.map((p) => `${p.name} (${formatNumber(p.count)})`).join(", ") })
+          : "",
       });
     }
 
@@ -649,7 +661,8 @@ export function StatsPage() {
   const top = useTopQuestions(days);
   const csat = useCsatStats(days);
   const team = useTeamParts(days);
-  const insights = useInsights(t, data ?? {}, report ?? emptyReport(days), assistant, gaps);
+  const cart = useCartStats(days);
+  const insights = useInsights(t, data ?? {}, report ?? emptyReport(days), assistant, gaps, cart);
   // The booking tool is on (or was, and left bookings): only then is "visite" a number to show.
   const bookings = ((tenant.enabled_tools ?? {}) as Record<string, boolean>).appointment !== false;
   // The opening hours of Dati attività, when the site has them: closed days in the chart, closed hours in the heatmap.
@@ -745,7 +758,7 @@ export function StatsPage() {
 
   // What to do goes in "Da fare"; what is only worth knowing is told in the article.
   const todo = insights.filter((item) => item.action).slice(0, TODO_SHOWN);
-  const notes = ["after-hours", "contacts", "feedback"]
+  const notes = ["after-hours", "contacts", "feedback", "cart"]
     .map((key) => insights.find((item) => item.key === key && !item.action))
     .filter((item): item is Insight => Boolean(item));
   const hours = report.hours ? hoursSummary(report.hours, open) : null;

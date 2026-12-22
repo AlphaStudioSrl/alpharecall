@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cardCopy } from "@/lib/card-copy";
 import { PRODUCT_LINK_EVENT } from "@/lib/product-format";
 import { NumberTicker } from "@/lib/card-motion";
+import { CartBar, ProductBuy, useCartBar, type BuyableProduct } from "./product-buy";
 
 export type CarouselCard = {
   id: string;
@@ -19,6 +20,8 @@ export type CarouselCard = {
    * only labels the link.
    */
   link?: { href: string; sameSite: boolean; ariaLabel?: string };
+  /** The shop's own product on the shop's own page: the card fills the cart, and only its picture and text are the link. */
+  buy?: BuyableProduct;
 };
 
 const safeHref = (value?: string) => {
@@ -217,7 +220,7 @@ export function CarouselFrame({ label, meta, className, trackClassName, count, c
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-    if ((event.target as HTMLElement).closest?.("input, textarea, select, [contenteditable='true']")) return;
+    if ((event.target as HTMLElement).closest?.("input, textarea, select, [contenteditable='true'], [role='radiogroup']")) return;
     event.preventDefault();
     goTo(page + (event.key === "ArrowRight" ? 1 : -1));
   };
@@ -268,10 +271,11 @@ export function CarouselFrame({ label, meta, className, trackClassName, count, c
  * bleeds to the panel edge, snaps per card and shows where you are with dots.
  */
 export function CardCarousel({ items, label, meta }: { items: CarouselCard[]; label?: string; meta?: string }) {
+  const cartBar = useCartBar(items.some((item) => item.buy));
   if (!items.length) return null;
 
   // Picker A "Schede larghe": nearly full-width cards (the next one peeks in), a bar above.
-  return (
+  const cards = (
     <CarouselFrame label={label} meta={meta} count={items.length} className="ar-carousel--wide">
       {items.map((item) => {
         const href = safeHref(item.action?.href);
@@ -279,7 +283,7 @@ export function CardCarousel({ items, label, meta }: { items: CarouselCard[]; la
         if (item.link && cardHref) {
           const sameSite = item.link.sameSite;
           return (
-            <li key={item.id} className="ar-carousel-card">
+            <li key={item.id} className={`ar-carousel-card${item.buy ? " ar-carousel-card--buy" : ""}`}>
               <a
                 className="ar-carousel-link"
                 href={cardHref}
@@ -296,12 +300,15 @@ export function CardCarousel({ items, label, meta }: { items: CarouselCard[]; la
                   {item.badge ? <span className="ar-carousel-badge">{item.badge}</span> : null}
                   <b className="ar-carousel-title">{item.title}</b>
                   {item.sub ? <small className="ar-carousel-sub">{item.sub}</small> : null}
-                  <span className="ar-carousel-foot">
-                    <CardPrice price={item.price} />
-                    {item.action?.label ? <span className="ar-carousel-cta" aria-hidden="true">{item.action.label}</span> : null}
-                  </span>
+                  {item.buy ? null : (
+                    <span className="ar-carousel-foot">
+                      <CardPrice price={item.price} />
+                      {item.action?.label ? <span className="ar-carousel-cta" aria-hidden="true">{item.action.label}</span> : null}
+                    </span>
+                  )}
                 </span>
               </a>
+              {item.buy ? <ProductBuy product={item.buy} onUse={cartBar.take} /> : null}
             </li>
           );
         }
@@ -334,4 +341,5 @@ export function CardCarousel({ items, label, meta }: { items: CarouselCard[]; la
       })}
     </CarouselFrame>
   );
+  return cartBar.shown ? <div className="ar-shop-cards">{cards}<CartBar /></div> : cards;
 }
