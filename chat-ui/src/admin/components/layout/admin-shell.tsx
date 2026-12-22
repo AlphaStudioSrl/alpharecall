@@ -6,6 +6,8 @@ import { useAppViewport } from "@/admin/hooks/use-app-viewport";
 import { PaletteLauncher } from "./palette-launcher";
 import { PageHeadView } from "@/admin/components/shared/kit";
 import { cn } from "@/admin/lib/utils";
+import { plural } from "@/admin/lib/i18n";
+import { setWpMenuCount } from "@/admin/lib/wp-nav";
 import { TopBar } from "./top-bar";
 import { SubNav, useLeafDescription, useLeafLabel } from "./sub-nav";
 import { FrameProvider, useFrame } from "./frame-context";
@@ -61,6 +63,9 @@ function Frame({ children }: { children: React.ReactNode }) {
   const description = useLeafDescription();
   const inboxCount = useInboxCount();
   useNavBadge("inbox/persone", inboxCount || null);
+  useEffect(() => {
+    setWpMenuCount("inbox", inboxCount, inboxCount ? plural(t, "nav.shell.inboxWaitingOne", "nav.shell.inboxWaiting", inboxCount) : "");
+  }, [inboxCount, t]);
   // The support side panel: "closing" keeps it mounted while it slides out.
   const [support, setSupport] = useState<"closed" | "open" | "closing">("closed");
   const [supportThread, setSupportThread] = useState<number | null>(null);
@@ -103,7 +108,7 @@ function Frame({ children }: { children: React.ReactNode }) {
     // 32px on desktop but 46px under 783px, so a hardcoded calc cuts off the
     // bottom of the app on narrow viewports.
     <div className="ar-frame ar-shell-height">
-      <TopBar inboxCount={inboxCount} supportOpen={support === "open"} onCloseSupport={closeSupport} />
+      <TopBar supportOpen={support === "open"} onCloseSupport={closeSupport} />
       {/* The page and the support panel share the space under the top bar: the bar never narrows. */}
       <div className="ar-stage" data-support={support === "open" ? "open" : undefined}>
       {/* One tree for every layout: a page that switches to `panels` from

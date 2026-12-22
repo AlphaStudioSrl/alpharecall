@@ -1,4 +1,12 @@
-AlphaRecall changelog: versions before 0.8.19. The current version is in readme.txt.
+AlphaRecall changelog: versions before 0.8.20. The current version is in readme.txt.
+
+= 0.8.19 =
+* Cart in the chat (WooCommerce): products shown by the assistant have an "Aggiungi" button, with size, colour and quantity on the card. The cart total and "Vai alla cassa" lead to your own checkout.
+* The assistant knows what is in the cart: it answers how much it comes to and what is missing for free shipping.
+* Asking for several products shows them all in one row.
+* Statistiche says how many products were added from the chat.
+* The ready-made privacy text covers the cart.
+* When the assistant cannot see room availability it says so, never that you are full.
 
 = 0.8.18 =
 A full review of the plugin, with about 750 fixes.

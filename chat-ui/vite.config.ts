@@ -5,7 +5,6 @@ import tailwindcss from "tailwindcss";
 import autoprefixer from "autoprefixer";
 import { recordBundleContents } from "./build-tools/record-bundle-contents";
 import { normalizeGeneratedAssets } from "./build-tools/normalize-generated-assets";
-import { stripTamboHostsPlugin } from "./build-tools/strip-tambo-hosts";
 import { buildCardBundles } from "./build-tools/card-bundles";
 // The launcher's rules of chat.css, which the launcher build (run next) inlines into chat.js.
 import { launcherStylesheet } from "./build-tools/launcher-css.ts";
@@ -20,7 +19,6 @@ export default defineConfig({
   // Font URLs must resolve inside the WordPress plugin, including subdirectory installs.
   base: "./",
   plugins: [
-    stripTamboHostsPlugin(),
     react(),
     recordBundleContents("chat"),
     normalizeGeneratedAssets(

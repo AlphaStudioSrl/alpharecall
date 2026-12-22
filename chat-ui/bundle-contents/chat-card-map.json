@@ -14,16 +14,16 @@
         "src/lib/number-format.ts"
       ],
       "packages": [
-        "kdbush@4.0.2",
+        "kdbush@4.1.0",
         "leaflet@1.9.4",
-        "supercluster@8.0.1"
+        "supercluster@9.1.0"
       ]
     }
   },
   "packages": [
     {
       "name": "kdbush",
-      "version": "4.0.2",
+      "version": "4.1.0",
       "license": "ISC",
       "repository": "https://github.com/mourner/kdbush"
     },
@@ -35,7 +35,7 @@
     },
     {
       "name": "supercluster",
-      "version": "8.0.1",
+      "version": "9.1.0",
       "license": "ISC",
       "repository": "https://github.com/mapbox/supercluster"
     }

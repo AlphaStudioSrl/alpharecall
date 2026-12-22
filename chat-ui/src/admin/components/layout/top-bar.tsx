@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useApp } from "@/admin/app-context";
 import { useNav, NavLink } from "@/admin/lib/nav-context";
-import { interpolate, plural } from "@/admin/lib/i18n";
+import { interpolate } from "@/admin/lib/i18n";
 import { loadPlanUsage, usePlanUsage } from "@/admin/lib/plan-usage";
 import { getConfig } from "@/admin/lib/config";
 import { NotificationBell } from "./notification-bell";
@@ -18,7 +18,6 @@ import { BackgroundJobsIndicator } from "./background-jobs-indicator";
 import { UserMenu } from "./user-menu";
 import { SupportButton } from "@/admin/components/support/support-button";
 import { openCommandPalette, paletteShortcutLabel } from "./frame-events";
-import { fadeAttrs, useCenterCurrent, useScrollEdges } from "@/admin/components/shared/scroll-row";
 
 /** The site's display name: WordPress title, then the business name, then the host. */
 export function workspaceName(settings: { business_profile?: Record<string, unknown> }): string {
@@ -178,46 +177,20 @@ export function PlanChip() {
 }
 
 /**
- * The top bar (x-top): workspace on the left, the seven sections centred,
- * search, background jobs, notifications and the account on the right. On
- * a narrow frame the sections drop to a second, horizontally scrolling row
- * whose cut-off edge fades, so a phone shows there are more sections to
- * swipe to (Statistiche and Impostazioni were off screen at 390px).
+ * The top bar: the workspace and the plan on the left; search, background jobs, notifications and the account on the
+ * right. The sections are the WordPress menu's (owner 2026-12-22: "there's already the navigation from wordpress
+ * itself"), which also carries the count of the conversations waiting (setWpMenuCount).
  */
-export function TopBar({ inboxCount, supportOpen, onCloseSupport }: { inboxCount: number | null; supportOpen?: boolean; onCloseSupport?: () => void }) {
+export function TopBar({ supportOpen, onCloseSupport }: { supportOpen?: boolean; onCloseSupport?: () => void }) {
   const { t, isAdmin } = useApp();
-  const { sections, route } = useNav();
-  const { ref: tabsRef, el: tabs, edges } = useScrollEdges<HTMLElement>();
-
-  // On the scrolling phone row keep the open section in view.
-  useCenterCurrent(tabs, route.section);
-
   const shortcut = paletteShortcutLabel();
 
   return (
-    <div className="ar-top" data-few={sections.length <= 3 || undefined}>
+    <div className="ar-top">
       <div className="ar-top-ws">
         <WorkspaceMenu />
         {isAdmin && <PlanChip />}
       </div>
-      <nav ref={tabsRef} className="ar-top-tabs scrollbar-none" aria-label={t("nav.shell.sectionsLabel")} {...fadeAttrs(edges)}>
-        {sections.map((s) => {
-          const on = s.id === route.section;
-          const showCount = s.id === "inbox" && !!inboxCount;
-          return (
-            <NavLink
-              key={s.id}
-              to={s.id}
-              className="ar-top-tab"
-              aria-current={on ? "page" : undefined}
-              aria-label={showCount ? `${t(s.labelKey)}, ${plural(t, "nav.shell.inboxWaitingOne", "nav.shell.inboxWaiting", inboxCount!)}` : undefined}
-            >
-              {t(s.labelKey)}
-              {showCount && <em aria-hidden="true">{inboxCount! > 99 ? "99+" : inboxCount}</em>}
-            </NavLink>
-          );
-        })}
-      </nav>
       <div className="ar-top-rt">
         <button
           type="button"

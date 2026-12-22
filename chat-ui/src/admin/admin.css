@@ -709,7 +709,7 @@
 }
 /* Keyboard only: focus handed back by a menu after a mouse pick draws nothing (lib/input-modality.ts). */
 html[data-ar-pointer] { --ar-focus-ring: transparent; }
-:is(#alpharecall-admin-app, [data-ar-portal]) :is(.ar-sub-list, .ar-top-tabs, .ar-inbox-scroll, .ark-tbl, .ark-chips, .ark-seg) :is(button, a, [role="tab"], [tabindex]):focus-visible {
+:is(#alpharecall-admin-app, [data-ar-portal]) :is(.ar-sub-list, .ar-inbox-scroll, .ark-tbl, .ark-chips, .ark-seg) :is(button, a, [role="tab"], [tabindex]):focus-visible {
   outline-offset: -2px !important;
 }
 

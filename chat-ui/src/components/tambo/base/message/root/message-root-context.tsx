@@ -1,4 +1,4 @@
-import { TamboThreadMessage } from "@tambo-ai/react";
+import type { ChatThreadMessage } from "@/lib/chat-thread-types";
 import React from "react";
 
 /**
@@ -6,7 +6,7 @@ import React from "react";
  */
 interface MessageRootContextValue {
   role: "user" | "assistant";
-  message: TamboThreadMessage;
+  message: ChatThreadMessage;
   isLoading?: boolean;
 }
 

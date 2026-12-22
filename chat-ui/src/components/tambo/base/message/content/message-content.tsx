@@ -1,5 +1,5 @@
 import { Slot } from "@radix-ui/react-slot";
-import { TamboThreadMessage } from "@tambo-ai/react";
+import type { ChatThreadMessage } from "@/lib/chat-thread-types";
 import {
   checkHasContent,
   convertContentToMarkdown,
@@ -32,7 +32,7 @@ export interface MessageContentProps extends Omit<
   "content" | "children"
 > {
   /** Optional override for the message content. */
-  content?: string | TamboThreadMessage["content"];
+  content?: string | ChatThreadMessage["content"];
   /** Whether to render as Markdown. Default is true. */
   markdown?: boolean;
 }

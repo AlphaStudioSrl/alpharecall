@@ -8,8 +8,8 @@ export function resetInboxCountRoute() {
 
 /**
  * How many conversations are waiting for a person: visitor threads the
- * assistant handed off (status handoff/escalated). Shown next to "Inbox" in
- * the top bar. Read with the bell, in the same request every 30 s
+ * assistant handed off (status handoff/escalated). Shown next to "Messaggi" in
+ * the WordPress menu. Read with the bell, in the same request every 30 s
  * (GET /notifications/summary, section `counts`: `waiting` from one COUNT on
  * the server over every thread). An older API without /chat-threads/counts
  * falls back to counting the first 200 threads of the list. Null until the

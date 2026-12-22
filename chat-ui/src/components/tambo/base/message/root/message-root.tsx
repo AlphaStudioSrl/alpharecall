@@ -1,5 +1,5 @@
 import { Slot } from "@radix-ui/react-slot";
-import { TamboThreadMessage } from "@tambo-ai/react";
+import type { ChatThreadMessage } from "@/lib/chat-thread-types";
 import * as React from "react";
 import { BaseProps } from "../../types/component-render-or-children";
 import { MessageRootContext } from "./message-root-context";
@@ -9,7 +9,7 @@ export type MessageRootProps = BaseProps<
     /** The role of the message sender ('user' or 'assistant'). */
     role: "user" | "assistant";
     /** The full Tambo thread message object. */
-    message: TamboThreadMessage;
+    message: ChatThreadMessage;
     /** Optional flag to indicate if the message is in a loading state. */
     isLoading?: boolean;
   }

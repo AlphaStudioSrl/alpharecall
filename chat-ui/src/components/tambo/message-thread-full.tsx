@@ -17,7 +17,7 @@ import { useFollowups } from "@/followups";
 import { cn } from "@/lib/utils";
 import { useChatRuntime, type RuntimeMessage } from "@/runtime";
 import { NO_REPLY_ERROR } from "@/lib/reply-errors";
-import type { TamboThreadMessage } from "@tambo-ai/react";
+import type { ChatThreadMessage } from "@/lib/chat-thread-types";
 import type { VariantProps } from "class-variance-authority";
 import { ArrowDown, Check, Copy, RefreshCw, RotateCcw } from "lucide-react";
 import {
@@ -54,7 +54,7 @@ export interface MessageThreadFullProps extends React.HTMLAttributes<HTMLDivElem
 const toTamboMessage = (
   message: RuntimeMessage,
   renderedComponent?: React.ReactNode,
-): TamboThreadMessage => {
+): ChatThreadMessage => {
   return {
     id: message.id,
     role: message.role,
@@ -66,7 +66,7 @@ const toTamboMessage = (
     createdAt: message.createdAt || new Date().toISOString(),
     componentState: {},
     ...(message.cancelled ? { isCancelled: true } : {}),
-  } as TamboThreadMessage;
+  } as ChatThreadMessage;
 };
 
 const findPreviousUserMessage = (messages: RuntimeMessage[], assistantIndex: number) => {

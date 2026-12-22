@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.19
+Stable tag: 0.8.20
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -167,7 +167,7 @@ The files in `assets/js/` and `assets/css/` are compiled and minified, except `a
 * `assets/js/chat-maps.js` (the map shown in the chat): `chat-ui/src/maps-runtime/`.
 * `assets/js/admin.js`, every file in `assets/js/admin-chunks/` and `assets/css/admin.css` (the dashboard): `chat-ui/src/admin/main.tsx` and the files it imports.
 
-To rebuild them with Node.js 20 or newer (the steps are also in `chat-ui/BUILD.md`):
+To rebuild them with Node.js 22.12 or newer (the steps are also in `chat-ui/BUILD.md`):
 
 `cd chat-ui`
 `npm ci`
@@ -247,19 +247,15 @@ Yes. The sources are in `chat-ui/`; the "Source code" section above lists the st
 
 The libraries compiled into the scripts, each with the public repository of its source code:
 
-* @date-fns/tz: https://github.com/date-fns/tz
+* @date-fns/tz, date-fns: https://github.com/date-fns/date-fns
 * @dnd-kit/accessibility, @dnd-kit/core, @dnd-kit/sortable, @dnd-kit/utilities: https://github.com/clauderic/dnd-kit
 * @floating-ui/core, @floating-ui/dom, @floating-ui/react-dom, @floating-ui/utils: https://github.com/floating-ui/floating-ui
 * @mapbox/point-geometry: https://github.com/mapbox/point-geometry
 * @mapbox/vector-tile: https://github.com/mapbox/vector-tile-js
 * @protomaps/basemaps: https://github.com/protomaps/basemaps
-* @radix-ui/number, @radix-ui/primitive, @radix-ui/react-arrow, @radix-ui/react-checkbox, @radix-ui/react-collection, @radix-ui/react-compose-refs, @radix-ui/react-context, @radix-ui/react-dialog, @radix-ui/react-direction, @radix-ui/react-dismissable-layer, @radix-ui/react-dropdown-menu, @radix-ui/react-focus-guards, @radix-ui/react-focus-scope, @radix-ui/react-id, @radix-ui/react-label, @radix-ui/react-menu, @radix-ui/react-popover, @radix-ui/react-popper, @radix-ui/react-portal, @radix-ui/react-presence, @radix-ui/react-primitive, @radix-ui/react-roving-focus, @radix-ui/react-select, @radix-ui/react-separator, @radix-ui/react-slot, @radix-ui/react-switch, @radix-ui/react-use-callback-ref, @radix-ui/react-use-controllable-state, @radix-ui/react-use-escape-keydown, @radix-ui/react-use-layout-effect, @radix-ui/react-use-previous, @radix-ui/react-use-size, @radix-ui/react-visually-hidden: https://github.com/radix-ui/primitives
-* @standard-community/standard-json: https://github.com/standard-community/standard-json
-* @tambo-ai/react: https://github.com/tambo-ai/tambo
-* @tambo-ai/typescript-sdk: https://github.com/tambo-ai/typescript-sdk
-* @tanstack/query-core, @tanstack/react-query: https://github.com/TanStack/query
+* @radix-ui/react-checkbox, @radix-ui/react-collection, @radix-ui/react-compose-refs, @radix-ui/react-context, @radix-ui/react-dialog, @radix-ui/react-direction, @radix-ui/react-dismissable-layer, @radix-ui/react-dropdown-menu, @radix-ui/react-focus-guards, @radix-ui/react-focus-scope, @radix-ui/react-id, @radix-ui/react-label, @radix-ui/react-menu, @radix-ui/react-popover, @radix-ui/react-popper, @radix-ui/react-portal, @radix-ui/react-presence, @radix-ui/react-primitive, @radix-ui/react-roving-focus, @radix-ui/react-select, @radix-ui/react-separator, @radix-ui/react-slot, @radix-ui/react-switch, @radix-ui/react-use-callback-ref, @radix-ui/react-use-controllable-state, @radix-ui/react-use-effect-event, @radix-ui/react-use-is-hydrated, @radix-ui/react-use-layout-effect, @radix-ui/react-use-size, @radix-ui/react-visually-hidden, @radix-ui/utils: https://github.com/radix-ui/primitives
+* @reduxjs/toolkit: https://github.com/reduxjs/redux-toolkit
 * @ungap/structured-clone: https://github.com/ungap/structured-clone
-* aria-hidden: https://github.com/theKashey/aria-hidden
 * bail: https://github.com/wooorm/bail
 * boneyard-js: https://github.com/0xGF/boneyard
 * ccount: https://github.com/wooorm/ccount
@@ -276,18 +272,17 @@ The libraries compiled into the scripts, each with the public repository of its 
 * d3-shape: https://github.com/d3/d3-shape
 * d3-time-format: https://github.com/d3/d3-time-format
 * d3-time: https://github.com/d3/d3-time
-* date-fns: https://github.com/date-fns/date-fns
 * decimal.js-light: https://github.com/MikeMcl/decimal.js-light
 * decode-named-character-reference: https://github.com/wooorm/decode-named-character-reference
 * devlop: https://github.com/wooorm/devlop
 * dompurify: https://github.com/cure53/DOMPurify
 * entities: https://github.com/fb55/entities
+* es-toolkit: https://github.com/toss/es-toolkit
 * escape-string-regexp: https://github.com/sindresorhus/escape-string-regexp
 * estree-util-is-identifier-name: https://github.com/syntax-tree/estree-util-is-identifier-name
 * eventemitter3: https://github.com/primus/eventemitter3
 * extend: https://github.com/justmoon/node-extend
-* fast-equals: https://github.com/planttheidea/fast-equals
-* framer-motion, motion-dom, motion-utils: https://github.com/motiondivision/motion
+* framer-motion, motion, motion-dom, motion-utils: https://github.com/motiondivision/motion
 * get-nonce: https://github.com/theKashey/get-nonce
 * hast-util-from-parse5: https://github.com/syntax-tree/hast-util-from-parse5
 * hast-util-parse-selector: https://github.com/syntax-tree/hast-util-parse-selector
@@ -298,13 +293,13 @@ The libraries compiled into the scripts, each with the public repository of its 
 * hast-util-whitespace: https://github.com/syntax-tree/hast-util-whitespace
 * hastscript: https://github.com/syntax-tree/hastscript
 * highlight.js: https://github.com/highlightjs/highlight.js
+* html-url-attributes: https://github.com/rehypejs/rehype-minify
 * html-void-elements: https://github.com/wooorm/html-void-elements
+* immer: https://github.com/immerjs/immer
 * inline-style-parser: https://github.com/remarkablemark/inline-style-parser
-* internmap: https://github.com/mbostock/internmap
 * is-plain-obj: https://github.com/sindresorhus/is-plain-obj
 * kdbush: https://github.com/mourner/kdbush
 * leaflet: https://github.com/Leaflet/Leaflet
-* lodash: https://github.com/lodash/lodash
 * longest-streak: https://github.com/wooorm/longest-streak
 * lucide-react: https://github.com/lucide-icons/lucide
 * markdown-table: https://github.com/wooorm/markdown-table
@@ -321,7 +316,7 @@ The libraries compiled into the scripts, each with the public repository of its 
 * mdast-util-to-hast: https://github.com/syntax-tree/mdast-util-to-hast
 * mdast-util-to-markdown: https://github.com/syntax-tree/mdast-util-to-markdown
 * mdast-util-to-string: https://github.com/syntax-tree/mdast-util-to-string
-* micromark, micromark-core-commonmark, micromark-factory-destination, micromark-factory-label, micromark-factory-space, micromark-factory-title, micromark-factory-whitespace, micromark-util-character, micromark-util-chunked, micromark-util-classify-character, micromark-util-combine-extensions, micromark-util-decode-numeric-character-reference, micromark-util-decode-string, micromark-util-html-tag-name, micromark-util-normalize-identifier, micromark-util-resolve-all, micromark-util-sanitize-uri, micromark-util-subtokenize: https://github.com/micromark/micromark
+* micromark, micromark-core-commonmark, micromark-factory-destination, micromark-factory-label, micromark-factory-space, micromark-factory-title, micromark-factory-whitespace, micromark-util-character, micromark-util-chunked, micromark-util-classify-character, micromark-util-combine-extensions, micromark-util-decode-numeric-character-reference, micromark-util-decode-string, micromark-util-edit-map, micromark-util-html-tag-name, micromark-util-normalize-identifier, micromark-util-resolve-all, micromark-util-sanitize-uri, micromark-util-subtokenize: https://github.com/micromark/micromark
 * micromark-extension-gfm-autolink-literal: https://github.com/micromark/micromark-extension-gfm-autolink-literal
 * micromark-extension-gfm-footnote: https://github.com/micromark/micromark-extension-gfm-footnote
 * micromark-extension-gfm-strikethrough: https://github.com/micromark/micromark-extension-gfm-strikethrough
@@ -332,19 +327,19 @@ The libraries compiled into the scripts, each with the public repository of its 
 * pbf: https://github.com/mapbox/pbf
 * pmtiles: https://github.com/protomaps/pmtiles
 * potpack: https://github.com/mapbox/potpack
-* prop-types: https://github.com/facebook/prop-types
 * property-information: https://github.com/wooorm/property-information
 * protomaps-leaflet: https://github.com/protomaps/protomaps-leaflet
-* quansync: https://github.com/quansync-dev/quansync
 * rbush: https://github.com/mourner/rbush
-* react, react-dom, react-is, scheduler: https://github.com/facebook/react
+* react, react-dom, scheduler, use-sync-external-store: https://github.com/react/react
 * react-day-picker: https://github.com/gpbl/react-day-picker
+* react-is: https://github.com/facebook/react
+* react-redux: https://github.com/reduxjs/react-redux
 * react-remove-scroll-bar: https://github.com/theKashey/react-remove-scroll-bar
 * react-remove-scroll: https://github.com/theKashey/react-remove-scroll
-* react-smooth: https://github.com/recharts/react-smooth
 * react-style-singleton: https://github.com/theKashey/react-style-singleton
-* recharts-scale: https://github.com/recharts/recharts-scale
 * recharts: https://github.com/recharts/recharts
+* redux-thunk: https://github.com/reduxjs/redux-thunk
+* redux: https://github.com/reduxjs/redux
 * rehype-harden: https://github.com/vercel-labs/markdown-sanitizers
 * rehype-raw: https://github.com/rehypejs/rehype-raw
 * rehype-sanitize: https://github.com/rehypejs/rehype-sanitize
@@ -352,9 +347,9 @@ The libraries compiled into the scripts, each with the public repository of its 
 * remark-parse: https://github.com/remarkjs/remark
 * remark-rehype: https://github.com/remarkjs/remark-rehype
 * remend, streamdown: https://github.com/vercel/streamdown
+* reselect: https://github.com/reduxjs/reselect
 * sonner: https://github.com/emilkowalski/sonner
 * space-separated-tokens: https://github.com/wooorm/space-separated-tokens
-* style-to-js: https://github.com/remarkablemark/style-to-js
 * style-to-object: https://github.com/remarkablemark/style-to-object
 * supercluster: https://github.com/mapbox/supercluster
 * tailwind-merge: https://github.com/dcastil/tailwind-merge
@@ -376,8 +371,6 @@ The libraries compiled into the scripts, each with the public repository of its 
 * vfile: https://github.com/vfile/vfile
 * victory-vendor: https://github.com/FormidableLabs/victory
 * web-namespaces: https://github.com/wooorm/web-namespaces
-* zod-to-json-schema: https://github.com/StefanTerdell/zod-to-json-schema
-* zod: https://github.com/colinhacks/zod
 * zwitch: https://github.com/wooorm/zwitch
 
 == Screenshots ==
@@ -391,12 +384,9 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.19 =
-* Cart in the chat (WooCommerce): products shown by the assistant have an "Aggiungi" button, with size, colour and quantity on the card. The cart total and "Vai alla cassa" lead to your own checkout.
-* The assistant knows what is in the cart: it answers how much it comes to and what is missing for free shipping.
-* Asking for several products shows them all in one row.
-* Statistiche says how many products were added from the chat.
-* The ready-made privacy text covers the cart.
-* When the assistant cannot see room availability it says so, never that you are full.
+= 0.8.20 =
+* The dashboard no longer repeats the WordPress menu in a bar of its own: pages have more room, most of all on a phone. The chats waiting for a person are counted beside Messaggi in the WordPress menu.
+* The chat loads about 200 kB less JavaScript.
+* All bundled libraries updated to their latest versions.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

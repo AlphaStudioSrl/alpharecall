@@ -6,7 +6,6 @@ import tailwindcss from "tailwindcss";
 import autoprefixer from "autoprefixer";
 import { recordBundleContents } from "./build-tools/record-bundle-contents";
 import { normalizeGeneratedAssets } from "./build-tools/normalize-generated-assets";
-import { stripTamboHostsPlugin } from "./build-tools/strip-tambo-hosts";
 
 /**
  * The admin is split by page (src/admin/app.tsx): the app and Oggi in one
@@ -69,7 +68,6 @@ export default defineConfig({
   base: "./",
   plugins: [
     clearChunkDir(),
-    stripTamboHostsPlugin(),
     react(),
     writeLoader(),
     recordBundleContents("admin"),

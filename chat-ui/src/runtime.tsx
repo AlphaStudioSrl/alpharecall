@@ -5,12 +5,11 @@ import { getChatStrings } from "@/strings";
 import * as React from "react";
 import {
   GenerationStage,
-  TamboStubProvider,
-  TamboThreadInputProvider,
-  type TamboThread,
-  type TamboThreadMessage,
-} from "@tambo-ai/react";
-import type TamboAI from "@tambo-ai/typescript-sdk";
+  type ChatThread,
+  type ChatThreadMessage,
+  type ContentPart,
+  type ToolCallRequest,
+} from "@/lib/chat-thread-types";
 import { fetchWithProofOfWork } from "@/lib/pow-fetch";
 import { NO_REPLY_ERROR, STREAM_CUT_ERROR } from "@/lib/reply-errors";
 import { cancelTurn, newTurnId } from "@/lib/turn-cancel";
@@ -65,7 +64,6 @@ export type SendPermission = {
 /** A message that never left the browser: the thread says so and Riprova sends it again. */
 export type FailedSend = { text: string; attachments?: ChatAttachment[]; error: string };
 
-type ContentPart = TamboAI.Beta.Threads.ChatCompletionContentPart;
 type MessageRowsResponse = { messages?: any[]; status?: string; ai_enabled?: boolean } | any[];
 
 type InflightRequest = {
@@ -225,7 +223,7 @@ const toolPayloadToContent = (payload: unknown): ContentPart[] => {
   return textPart(safeStringify(payload));
 };
 
-const extractText = (message?: TamboThreadMessage) => {
+const extractText = (message?: ChatThreadMessage) => {
   if (!message || !Array.isArray(message.content)) return "";
   return message.content
     .filter((item) => item?.type === "text" && typeof item.text === "string")
@@ -233,7 +231,7 @@ const extractText = (message?: TamboThreadMessage) => {
     .join("");
 };
 
-const buildHistory = (messages: readonly TamboThreadMessage[]) => {
+const buildHistory = (messages: readonly ChatThreadMessage[]) => {
   return messages
     .filter((msg) => (msg.role === "user" || msg.role === "assistant") && !isSyntheticWelcome(msg))
     .map((msg) => ({ role: msg.role, content: extractText(msg) }))
@@ -249,7 +247,7 @@ const lastAssistantTool = (messages?: Array<{ role?: string; toolCallRequest?: {
   return undefined;
 };
 
-const createThread = (threadId: string, conversationId: number | null): TamboThread => {
+const createThread = (threadId: string, conversationId: number | null): ChatThread => {
   const timestamp = nowISO();
   return {
     id: threadId,
@@ -265,7 +263,7 @@ const createThread = (threadId: string, conversationId: number | null): TamboThr
   };
 };
 
-const isRunningStage = (stage?: TamboThread["generationStage"] | GenerationStage) => {
+const isRunningStage = (stage?: ChatThread["generationStage"] | GenerationStage) => {
   return (
     stage === GenerationStage.CHOOSING_COMPONENT ||
     stage === GenerationStage.FETCHING_CONTEXT ||
@@ -277,12 +275,12 @@ const isRunningStage = (stage?: TamboThread["generationStage"] | GenerationStage
 type MessageInit = {
   id?: string;
   threadId: string;
-  role: TamboThreadMessage["role"];
+  role: ChatThreadMessage["role"];
   content: ContentPart[];
   createdAt?: string;
   metadata?: Record<string, unknown>;
-  toolCallRequest?: TamboAI.ToolCallRequest;
-  component?: TamboThreadMessage["component"];
+  toolCallRequest?: ToolCallRequest;
+  component?: ChatThreadMessage["component"];
   error?: string;
   parentMessageId?: string;
   isCancelled?: boolean;
@@ -300,7 +298,7 @@ const createMessage = ({
   error,
   parentMessageId,
   isCancelled,
-}: MessageInit): TamboThreadMessage => {
+}: MessageInit): ChatThreadMessage => {
   return {
     id: id || randomId(role),
     threadId,
@@ -320,7 +318,7 @@ const createMessage = ({
 /** Marks the synthetic tenant greeting seeded into every thread. */
 const SYNTHETIC_WELCOME_KEY = "syntheticWelcome";
 
-const isSyntheticWelcome = (message: TamboThreadMessage): boolean =>
+const isSyntheticWelcome = (message: ChatThreadMessage): boolean =>
   Boolean((message.metadata as Record<string, unknown> | undefined)?.[SYNTHETIC_WELCOME_KEY]);
 
 /**
@@ -336,7 +334,7 @@ const getWelcomeText = (): string => {
   return `${strings.greeting} ${strings.welcomeSubtitle}`.trim();
 };
 
-const createWelcomeMessage = (threadId: string): TamboThreadMessage =>
+const createWelcomeMessage = (threadId: string): ChatThreadMessage =>
   createMessage({
     id: `welcome-${threadId}`,
     threadId,
@@ -345,16 +343,16 @@ const createWelcomeMessage = (threadId: string): TamboThreadMessage =>
     metadata: { [SYNTHETIC_WELCOME_KEY]: true },
   });
 
-const toToolCallRequest = (toolName: string): TamboAI.ToolCallRequest => ({
+const toToolCallRequest = (toolName: string): ToolCallRequest => ({
   toolName,
   parameters: [],
 });
 
 const withAssistantToolCall = (
-  message: TamboThreadMessage,
+  message: ChatThreadMessage,
   toolName: string,
   phase: "loading" | "complete"
-): TamboThreadMessage => {
+): ChatThreadMessage => {
   const toolCallRequest = toToolCallRequest(toolName || DEFAULT_TOOL_NAME);
   const prevComponent = message.component;
   return {
@@ -382,9 +380,9 @@ const parseRows = (data: MessageRowsResponse): any[] => {
   return [];
 };
 
-const mapStoredRowToMessages = (row: any, threadId: string): TamboThreadMessage[] => {
+const mapStoredRowToMessages = (row: any, threadId: string): ChatThreadMessage[] => {
   const createdAt = row?.created_at ? new Date(row.created_at).toISOString() : nowISO();
-  const role: TamboThreadMessage["role"] = row?.role === "user" ? "user" : "assistant";
+  const role: ChatThreadMessage["role"] = row?.role === "user" ? "user" : "assistant";
 
   const assistantMessage = createMessage({
     id: row?.id ? `${row.role === "human" ? "human" : "stored"}-${row.id}` : undefined,
@@ -434,7 +432,7 @@ const HISTORY_RETRY_MS = [2000, 8000];
  * The server's rows, then what the visitor wrote here while they were loading. The server may already
  * hold that question too (and its answer, known by its id): it is shown once, as it is on screen.
  */
-const mergeHistory = (stored: TamboThreadMessage[], current: readonly TamboThreadMessage[]): TamboThreadMessage[] => {
+const mergeHistory = (stored: ChatThreadMessage[], current: readonly ChatThreadMessage[]): ChatThreadMessage[] => {
   const storedIds = new Set(stored.map((message) => message.id));
   const local = current.filter((message) => !isSyntheticWelcome(message) && !storedIds.has(message.id));
   const firstSent = extractText(local.find((message) => message.role === "user")).trim();
@@ -444,7 +442,7 @@ const mergeHistory = (stored: TamboThreadMessage[], current: readonly TamboThrea
     if (stored[i].role === "user" && extractText(stored[i]).trim() === firstSent) from = i;
   }
   if (from < 0) return [...stored, ...local];
-  const metaOf = (message: TamboThreadMessage) => (message.metadata || {}) as Record<string, unknown>;
+  const metaOf = (message: ChatThreadMessage) => (message.metadata || {}) as Record<string, unknown>;
   const answered = new Set(local.map((message) => metaOf(message).message_id).filter((id) => id != null).map(String));
   const tail = stored.slice(from + 1);
   // An answer that is not on screen: the same question, asked in an earlier turn.
@@ -514,7 +512,7 @@ const filterStringArray = (value: unknown): string[] => {
   return value.map((item) => String(item)).filter((item) => item.trim().length > 0);
 };
 
-const parseToolResultUncached = (content: TamboThreadMessage["content"]) => {
+const parseToolResultUncached = (content: ChatThreadMessage["content"]) => {
   if (!Array.isArray(content) || content.length === 0) return null;
 
   const text = content
@@ -549,7 +547,7 @@ const parseToolResultUncached = (content: TamboThreadMessage["content"]) => {
 const toolResultCache = new WeakMap<object, unknown>();
 
 /** The tool message's result (JSON when its text parses): the same object for the same content. */
-export const parseToolResultFromContent = (content: TamboThreadMessage["content"]) => {
+export const parseToolResultFromContent = (content: ChatThreadMessage["content"]) => {
   if (!Array.isArray(content)) return parseToolResultUncached(content);
   if (toolResultCache.has(content)) return toolResultCache.get(content);
   const parsed = parseToolResultUncached(content);
@@ -574,7 +572,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     initialConversationId ? threadIdForConversation(initialConversationId) : randomId("thread")
   );
 
-  const [threadMap, setThreadMapState] = React.useState<Record<string, TamboThread>>(() => {
+  const [threadMap, setThreadMapState] = React.useState<Record<string, ChatThread>>(() => {
     const threadId = initialThreadIdRef.current;
     return {
       [threadId]: createThread(threadId, initialConversationId),
@@ -585,8 +583,8 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
   const setThreadMap = React.useCallback(
     (
       updater:
-        | Record<string, TamboThread>
-        | ((prev: Record<string, TamboThread>) => Record<string, TamboThread>)
+        | Record<string, ChatThread>
+        | ((prev: Record<string, ChatThread>) => Record<string, ChatThread>)
     ) => {
       setThreadMapState((prev) => {
         const next = typeof updater === "function" ? updater(prev) : updater;
@@ -642,12 +640,12 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
   }, []);
 
   const updateThread = React.useCallback(
-    (threadId: string, updater: (thread: TamboThread) => TamboThread) => {
+    (threadId: string, updater: (thread: ChatThread) => ChatThread) => {
       setThreadMap((prev) => {
         const base =
           prev[threadId] || createThread(threadId, conversationByThreadRef.current[threadId] ?? null);
         const updated = updater(base);
-        const nextThread: TamboThread = {
+        const nextThread: ChatThread = {
           ...updated,
           updatedAt: nowISO(),
         };
@@ -673,7 +671,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
   );
 
   const appendMessage = React.useCallback(
-    (threadId: string, message: TamboThreadMessage) => {
+    (threadId: string, message: ChatThreadMessage) => {
       updateThread(threadId, (thread) => ({
         ...thread,
         messages: [...thread.messages, message],
@@ -686,7 +684,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     (
       threadId: string,
       messageId: string,
-      factory: (existing?: TamboThreadMessage) => TamboThreadMessage
+      factory: (existing?: ChatThreadMessage) => ChatThreadMessage
     ) => {
       updateThread(threadId, (thread) => {
         const index = thread.messages.findIndex((item) => item.id === messageId);
@@ -892,128 +890,6 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       loadedConversationIdsRef.current.delete(conversationId);
     },
     [authHeaders, forgetConversation, forgetVisitor, updateThread, withSession]
-  );
-
-  const switchCurrentThread = React.useCallback(
-    (threadId: string, fetchThread = true) => {
-      const knownConversationId = conversationByThreadRef.current[threadId] ?? null;
-      ensureThread(threadId, knownConversationId);
-      setCurrentThreadId(threadId);
-      configRef.current.setFollowups([]);
-
-      if (knownConversationId) {
-        configRef.current.setConversationId(knownConversationId);
-        if (fetchThread && !loadedConversationIdsRef.current.has(knownConversationId)) {
-          loadedConversationIdsRef.current.add(knownConversationId);
-          void loadConversationHistory(threadId, knownConversationId);
-        }
-      } else {
-        configRef.current.setConversationId(null);
-      }
-    },
-    [ensureThread, loadConversationHistory, setCurrentThreadId]
-  );
-
-  const startNewThread = React.useCallback(() => {
-    const threadId = randomId("thread");
-    conversationByThreadRef.current[threadId] = null;
-    setThreadMap((prev) => ({
-      ...prev,
-      [threadId]: createThread(threadId, null),
-    }));
-    setCurrentThreadId(threadId);
-    configRef.current.setConversationId(null);
-    configRef.current.setFollowups([]);
-  }, [setThreadMap, setCurrentThreadId]);
-
-  const updateThreadName = React.useCallback(
-    (name: string, threadId?: string) => {
-      const targetThreadId = threadId || currentThreadIdRef.current;
-      if (!targetThreadId) return;
-      updateThread(targetThreadId, (thread) => ({
-        ...thread,
-        name,
-      }));
-    },
-    [updateThread]
-  );
-
-  const generateThreadName = React.useCallback(
-    async (threadId?: string) => {
-      const targetThreadId = threadId || currentThreadIdRef.current;
-      if (!targetThreadId) {
-        throw new Error("No active thread");
-      }
-      const targetThread =
-        threadMapRef.current[targetThreadId] ||
-        createThread(targetThreadId, conversationByThreadRef.current[targetThreadId] ?? null);
-
-      const firstUserMessage = targetThread.messages.find((msg) => msg.role === "user");
-      const fallback = `Thread ${targetThreadId.slice(-8)}`;
-      const generated = extractText(firstUserMessage).trim().slice(0, 48) || fallback;
-
-      updateThreadName(generated, targetThreadId);
-
-      const updatedThread = threadMapRef.current[targetThreadId] || targetThread;
-      return {
-        id: updatedThread.id,
-        createdAt: updatedThread.createdAt,
-        updatedAt: updatedThread.updatedAt,
-        projectId: updatedThread.projectId,
-        metadata: updatedThread.metadata,
-        generationStage: updatedThread.generationStage,
-        name: updatedThread.name,
-        statusMessage: updatedThread.statusMessage,
-      } as TamboAI.Beta.Thread;
-    },
-    [updateThreadName]
-  );
-
-  const addThreadMessage = React.useCallback(
-    async (message: TamboThreadMessage) => {
-      const targetThreadId = message.threadId || currentThreadIdRef.current;
-      if (!targetThreadId) return [];
-
-      ensureThread(targetThreadId, conversationByThreadRef.current[targetThreadId] ?? null);
-
-      const normalized: TamboThreadMessage = {
-        ...message,
-        id: message.id || randomId(message.role),
-        threadId: targetThreadId,
-        createdAt: message.createdAt || nowISO(),
-        componentState: message.componentState || {},
-      };
-
-      appendMessage(targetThreadId, normalized);
-      return threadMapRef.current[targetThreadId]?.messages ?? [];
-    },
-    [appendMessage, ensureThread]
-  );
-
-  const updateThreadMessage = React.useCallback(
-    async (id: string, messagePatch: Partial<TamboThreadMessage> & { threadId: string }) => {
-      const targetThreadId = messagePatch.threadId || currentThreadIdRef.current;
-      if (!targetThreadId) return;
-
-      upsertMessageById(targetThreadId, id, (existing) => ({
-        ...(existing ||
-          createMessage({
-            id,
-            threadId: targetThreadId,
-            role: messagePatch.role || "assistant",
-            content: messagePatch.content || [],
-            createdAt: messagePatch.createdAt || nowISO(),
-          })),
-        ...messagePatch,
-        id,
-        threadId: targetThreadId,
-        componentState: {
-          ...(existing?.componentState || {}),
-          ...(messagePatch.componentState || {}),
-        },
-      }));
-    },
-    [upsertMessageById]
   );
 
   const cancel = React.useCallback(async (threadId?: string) => {
@@ -1820,7 +1696,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
   // One RuntimeMessage per stored message (and the tool message its card reads): while one answer
   // streams, the others keep the same object, so the thread can skip re-rendering them.
   const runtimeMessageCache = React.useRef(
-    new WeakMap<TamboThreadMessage, { tool: TamboThreadMessage | null; value: RuntimeMessage }>()
+    new WeakMap<ChatThreadMessage, { tool: ChatThreadMessage | null; value: RuntimeMessage }>()
   );
   const runtimeMessages = React.useMemo<RuntimeMessage[]>(() => {
     const items: RuntimeMessage[] = [];
@@ -1842,7 +1718,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
         continue;
       }
 
-      let toolSource: TamboThreadMessage | null = null;
+      let toolSource: ChatThreadMessage | null = null;
       if (message.role === "assistant" && message.toolCallRequest) {
         for (let j = i + 1; j < messages.length; j += 1) {
           const next = messages[j];
@@ -2035,36 +1911,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     [appendHumanMessage, attachmentClient, cancelCurrent, forgetConversation, forgetVisitor, clearConversation, currentThread.id, currentThread.statusMessage, (currentThread as { statusTool?: string }).statusTool, currentThread.metadata?.chat_status, currentThread.metadata?.handoff_contact, currentThread.messages, failedSend, isRunning, runtimeError, runtimeMessages, sendMessage, setConversationStatus]
   );
 
-  const threads = React.useMemo(() => {
-    const items = Object.values(threadMap).sort((a, b) => {
-      const left = a.updatedAt || a.createdAt;
-      const right = b.updatedAt || b.createdAt;
-      return left > right ? -1 : left < right ? 1 : 0;
-    });
-    return {
-      items,
-      total: items.length,
-      count: items.length,
-    };
-  }, [threadMap]);
-
   return (
-    <ChatRuntimeContext.Provider value={chatRuntimeValue}>
-      <TamboStubProvider
-        thread={currentThread}
-        threads={threads}
-        switchCurrentThread={switchCurrentThread}
-        startNewThread={startNewThread}
-        updateThreadName={updateThreadName}
-        generateThreadName={generateThreadName}
-        addThreadMessage={addThreadMessage}
-        updateThreadMessage={updateThreadMessage}
-        sendThreadMessage={sendThreadMessage}
-        cancel={cancel}
-        streaming
-      >
-        <TamboThreadInputProvider>{children}</TamboThreadInputProvider>
-      </TamboStubProvider>
-    </ChatRuntimeContext.Provider>
+    <ChatRuntimeContext.Provider value={chatRuntimeValue}>{children}</ChatRuntimeContext.Provider>
   );
 }

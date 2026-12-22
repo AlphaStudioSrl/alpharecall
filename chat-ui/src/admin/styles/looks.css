@@ -41,7 +41,6 @@
   line-height: 1.55;
 }
 #alpharecall-admin-app[data-look] .ar-frame { font-size: var(--ar-fs-sm); line-height: 1.5; }
-#alpharecall-admin-app[data-look] .ar-top-tab { font-size: var(--ar-fs-sm); }
 #alpharecall-admin-app[data-look] .ar-sub { width: 236px; }
 #alpharecall-admin-app[data-look] .ar-sub-item { padding: 9px 12px; font-size: var(--ar-fs-sm); }
 /* On a phone the section list is one row across the page: the 236px column width above outranked frame.css's

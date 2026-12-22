@@ -44,20 +44,15 @@
 /* ─── Top bar ─── */
 #alpharecall-admin-app .ar-top {
   display: grid;
-  /* The right side never shrinks under its buttons: when room runs out the tabs scroll. It takes less of the spare
-     room than the left (0.6): its buttons left ~60px unused at 1440px while the site name was cut to "Stud..."
-     (visual sweep 2026-12-17); the tabs sit a little right of centre. With two or three tabs (the Team di
-     supporto) nothing is short of room: equal sides, tabs in the centre. */
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, var(--ar-top-side, 0.6fr));
-  grid-template-areas: "ws tabs rt";
+  /* The right side never shrinks under its buttons: the site's name is what gives way. */
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "ws rt";
   align-items: center;
   column-gap: 16px;
-  row-gap: 6px;
   min-height: 44px;
   padding: 4px 8px 0;
   flex: none;
 }
-#alpharecall-admin-app .ar-top[data-few] { --ar-top-side: 1fr; }
 #alpharecall-admin-app .ar-top-ws { grid-area: ws; display: flex; min-width: 0; }
 #alpharecall-admin-app .ar-ws {
   display: inline-flex;
@@ -92,13 +87,9 @@
 
 /* The plan chip (top-bar.tsx PlanChip) sits beside the workspace and reads
    as the plan section (card jz1amohoh4xi): "Piano Business", the messages
-   used against the allowance and a meter. The left column is as wide as the
-   right one whatever it holds, so the chip asks the column itself, not the
-   frame, how much room there is (the tabs take more or less of the bar by
-   language). Column widths measured on wp-test with the sidebar expanded:
-   182px at a 1280px window, 262px at 1440, 502px at 1920; ~170px just above
-   the 1080px frame where the tabs move to their own row; 254px on a 390px
-   phone. Wider to narrower:
+   used against the allowance and a meter. The chip asks the column itself,
+   not the frame, how much room there is: 254px on a 390px phone, over 440px
+   on any desktop window. Wider to narrower:
      >= 440px  one line: icon, name, meter, numbers
      >= 250px  the numbers and meter under the name (two lines)
      >= 172px  the same, the workspace shows its mark alone (the name stays
@@ -183,55 +174,21 @@
   #alpharecall-admin-app .ar-plan-meter { flex: none; width: 36px; }
 }
 
-#alpharecall-admin-app .ar-top-tabs {
-  grid-area: tabs;
-  display: flex;
-  justify-content: center;
-  gap: 2px;
-  min-width: 0;
-  overflow-x: auto;
-}
-/* The section tabs and the phone sub nav scroll sideways with no scrollbar:
-   the edge that still hides entries fades out (top-bar.tsx, sub-nav.tsx),
-   the same mask as <ScrollRow>. */
-#alpharecall-admin-app :is(.ar-top-tabs, .ar-sub-list) { --ar-fade: 32px; }
-#alpharecall-admin-app :is(.ar-top-tabs, .ar-sub-list)[data-fade-end] {
+/* The phone sub nav scrolls sideways with no scrollbar: the edge that still
+   hides entries fades out (sub-nav.tsx), the same mask as <ScrollRow>. */
+#alpharecall-admin-app .ar-sub-list { --ar-fade: 32px; }
+#alpharecall-admin-app .ar-sub-list[data-fade-end] {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--ar-fade)), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - var(--ar-fade)), transparent);
 }
-#alpharecall-admin-app :is(.ar-top-tabs, .ar-sub-list)[data-fade-start] {
+#alpharecall-admin-app .ar-sub-list[data-fade-start] {
   -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--ar-fade)), transparent);
   mask-image: linear-gradient(to left, #000 calc(100% - var(--ar-fade)), transparent);
 }
-#alpharecall-admin-app :is(.ar-top-tabs, .ar-sub-list)[data-fade-start][data-fade-end] {
+#alpharecall-admin-app .ar-sub-list[data-fade-start][data-fade-end] {
   -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--ar-fade), #000 calc(100% - var(--ar-fade)), transparent);
   mask-image: linear-gradient(to right, transparent, #000 var(--ar-fade), #000 calc(100% - var(--ar-fade)), transparent);
 }
-#alpharecall-admin-app .ar-top-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 13px;
-  border-radius: 999px;
-  color: var(--ar-ink-2);
-  text-decoration: none;
-  white-space: nowrap;
-  flex: none;
-}
-#alpharecall-admin-app .ar-top-tab:hover { color: var(--ar-ink); }
-#alpharecall-admin-app .ar-top-tab[aria-current="page"] {
-  background: var(--ar-panel);
-  color: var(--ar-ink);
-  font-weight: 500;
-  box-shadow: var(--ar-sh-panel);
-}
-#alpharecall-admin-app .ar-top-tab em {
-  font-style: normal;
-  font-size: var(--ar-fs-xs);
-  font-weight: 600;
-  color: var(--ar-accent);
-}
-
 #alpharecall-admin-app .ar-top-rt {
   grid-area: rt;
   display: flex;
@@ -440,28 +397,16 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-who small { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); overflow: hidden; text-overflow: ellipsis; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-menu-hint { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }
 
-/* ─── Narrow frame: tabs on their own scrolling row ─── */
-/* Seven tabs leave each side about (frame - 740) / 2: under 1440 the two labelled
-   buttons, the bell and the account no longer fit, and a squeezed label was cut
-   under the bell's count (WordPress at 1440 gives a frame of 1264). */
-@container ar-frame (max-width: 1439px) {
+/* ─── Narrow frame: the search button keeps its icon and shortcut ─── */
+@container ar-frame (max-width: 899px) {
   #alpharecall-admin-app .ar-find-label { display: none; }
   #alpharecall-admin-app .ar-find kbd { margin-left: 0; }
-}
-@container ar-frame (max-width: 1079px) {
-  #alpharecall-admin-app .ar-top {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "ws rt" "tabs tabs";
-  }
-  #alpharecall-admin-app .ar-top-tabs { justify-content: safe center; padding-bottom: 2px; }
 }
 
 /* ─── Phone ─── */
 @container ar-frame (max-width: 759px) {
   #alpharecall-admin-app .ar-frame { padding: 6px; gap: 6px; }
   #alpharecall-admin-app .ar-top { padding: 2px 2px 0; column-gap: 8px; }
-  #alpharecall-admin-app .ar-top-tabs { justify-content: flex-start; }
-  #alpharecall-admin-app .ar-top-tab { padding: 6px 11px; }
   #alpharecall-admin-app button.ar-find { width: 32px; padding: 0; justify-content: center; }
   #alpharecall-admin-app .ar-find kbd { display: none; }
   #alpharecall-admin-app .ar-body.ar-panel { flex-direction: column; }

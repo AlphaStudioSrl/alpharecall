@@ -128,8 +128,15 @@ function retitle(label: string): void {
   if (label && at >= 0) document.title = `${label} ${document.title.slice(at)}`;
 }
 
+/** A submenu link's name, without the count beside it. */
+function linkLabel(link: HTMLAnchorElement): string {
+  const copy = link.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(".awaiting-mod").forEach((el) => el.remove());
+  return copy.textContent?.trim() || "";
+}
+
 /** Move WordPress's own "you are here" marker to a submenu link. */
-function markCurrent(link: HTMLAnchorElement, label = link.textContent?.trim() || ""): void {
+function markCurrent(link: HTMLAnchorElement, label = linkLabel(link)): void {
   const submenu = link.closest("ul.wp-submenu");
   if (!submenu) return;
   submenu.querySelectorAll(".current").forEach((el) => el.classList.remove("current"));
@@ -138,17 +145,48 @@ function markCurrent(link: HTMLAnchorElement, label = link.textContent?.trim() |
   retitle(label);
 }
 
+/** The WordPress submenu link of a section. */
+function submenuLink(section: SectionId): HTMLAnchorElement | null {
+  const slug = getSection(section).slug;
+  return document.querySelector<HTMLAnchorElement>(
+    `#adminmenu .wp-submenu a[href$="page=${slug}"], #adminmenu .wp-submenu a[href*="page=${slug}&"]`
+  );
+}
+
 /**
  * Point the WordPress submenu marker and the page title at a section.
  * Called by the router on every route change, whatever triggered it.
  */
 export function syncWpMenu(section: SectionId, title?: string): void {
-  const slug = getSection(section).slug;
-  const link = document.querySelector<HTMLAnchorElement>(
-    `#adminmenu .wp-submenu a[href$="page=${slug}"], #adminmenu .wp-submenu a[href*="page=${slug}&"]`
-  );
-  if (link) markCurrent(link, title || link.textContent?.trim() || "");
+  const link = submenuLink(section);
+  if (link) markCurrent(link, title || linkLabel(link));
   else if (title) retitle(title);
+}
+
+/**
+ * A count beside a section in the WordPress menu, in WordPress's own bubble (the one of the comments awaiting
+ * moderation). The menu is the dashboard's only section navigation (owner 2026-12-22). `label` is what a screen
+ * reader says; 0 or null takes the bubble away.
+ */
+export function setWpMenuCount(section: SectionId, count: number | null, label: string): void {
+  const link = submenuLink(section);
+  if (!link) return;
+  link.querySelector(".awaiting-mod")?.remove();
+  if (!count) {
+    link.textContent = linkLabel(link);
+    return;
+  }
+  const part = (className: string, text: string) => {
+    const el = document.createElement("span");
+    el.className = className;
+    el.textContent = text;
+    return el;
+  };
+  const bubble = part("awaiting-mod", "");
+  const number = part("pending-count", count > 99 ? "99+" : String(count));
+  number.setAttribute("aria-hidden", "true");
+  bubble.append(number, part("screen-reader-text", label));
+  link.append(" ", bubble);
 }
 
 /**
