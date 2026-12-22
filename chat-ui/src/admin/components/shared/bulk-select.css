@@ -10,21 +10,13 @@
   cursor: pointer;
 }
 #alpharecall-admin-app .ar-bulk-check .ar-ui-check { cursor: pointer; }
-/*
- * An empty box reads as a checkbox, not as a grey square: the panel colour
- * with a drawn edge (neutral ink, inset; not a ring or an outline). Ticked,
- * it is the shared ink box.
- */
-#alpharecall-admin-app .ar-bulk-check .ar-ui-check[data-state="unchecked"] {
-  background: var(--ar-panel);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ar-ink) 42%, transparent) !important;
-}
-#alpharecall-admin-app .ar-bulk-check:hover .ar-ui-check[data-state="unchecked"] {
+/* The empty box (panel fill, drawn edge) is every admin checkbox's: kit.css. Here the 24px target darkens it too. */
+#alpharecall-admin-app .ar-bulk-check:hover .ar-ui-check[data-state="unchecked"]:not(:disabled) {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ar-ink) 70%, transparent) !important;
 }
 /* (!important: ui-surfaces.css clears every button's shadow with !important.) */
 /* Keyboard focus stays neutral: the box darkens, no ring. */
-#alpharecall-admin-app .ar-bulk-check .ar-ui-check:focus-visible {
+#alpharecall-admin-app .ar-bulk-check .ar-ui-check[data-state]:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--ar-ink) !important;
 }
@@ -189,11 +181,17 @@
   outline: none;
   box-shadow: none;
 }
-#alpharecall-admin-app .ar-bulk-btn:disabled { opacity: 0.45; cursor: default; }
 /* Mixed with the bar's own text colour: with white it was 1.17:1 on the dark theme's light bar. */
 #alpharecall-admin-app .ar-bulk-danger { color: color-mix(in srgb, var(--ar-red) 55%, var(--ar-on-ink)); }
 #alpharecall-admin-app .ar-bulk-clear { color: color-mix(in srgb, var(--ar-on-ink) 72%, transparent); }
-#alpharecall-admin-app .ar-bulk-bar[aria-busy="true"] .ar-bulk-actions { opacity: 0.55; pointer-events: none; }
+/* Weighs more than ui-surfaces.css's disabled fill, which drew light chips on the ink bar (and pins opacity to 1). */
+#alpharecall-admin-app .ar-bulk-bar .ar-bulk-btn:disabled {
+  background-color: transparent;
+  color: color-mix(in srgb, var(--ar-on-ink) 45%, transparent);
+  cursor: default;
+}
+#alpharecall-admin-app .ar-bulk-bar .ar-bulk-danger:disabled { color: color-mix(in srgb, color-mix(in srgb, var(--ar-red) 55%, var(--ar-on-ink)) 55%, transparent); }
+#alpharecall-admin-app .ar-bulk-bar[aria-busy="true"] .ar-bulk-actions { pointer-events: none; }
 
 /* Narrow panes (the conversation list, phones): the clear button is only its X. */
 #alpharecall-admin-app .ar-bulk-compact .ar-bulk-bar { padding-left: 14px; }

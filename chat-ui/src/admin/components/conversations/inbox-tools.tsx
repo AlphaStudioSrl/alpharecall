@@ -5,7 +5,7 @@
  *
  * A saved reply only fills the composer: nothing here sends a message.
  */
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -60,6 +60,7 @@ export function useSavedReplyPicker({ reply, setReply, input, values, isAdmin, d
   const [active, setActive] = useState(0);
   const select = useRef<FilledReply["missing"] | "end">(null);
   const listId = useId();
+  const searchId = useId();
 
   const available = !!state?.available;
   const replies = state?.saved_replies ?? [];
@@ -101,8 +102,9 @@ export function useSavedReplyPicker({ reply, setReply, input, values, isAdmin, d
   /** True when the key was the picker's: the composer then does nothing with it. */
   const onKeyDown = (event: KeyboardEvent): boolean => {
     if (!open) return false;
-    // Opened with the button, the list's keys are its search field's: in the box Enter stays a new line.
-    if (byButton && event.target === input.current && event.key !== "Escape") return false;
+    // Opened with the button, the list's keys are its search field's: in the box Enter stays a new line,
+    // on "Gestisci risposte" it presses the button.
+    if (byButton && event.key !== "Escape" && (event.target as HTMLElement).id !== searchId) return false;
     if (event.key === "Escape") {
       event.preventDefault();
       close();
@@ -115,7 +117,8 @@ export function useSavedReplyPicker({ reply, setReply, input, values, isAdmin, d
       setActive((index) => (index + (event.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length);
       return true;
     }
-    if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+    // Tab inserts while typing in the box; from the search field it moves on, as anywhere else.
+    if ((event.key === "Enter" || (event.key === "Tab" && !byButton)) && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
       pick(shown[Math.min(active, shown.length - 1)]);
       return true;
@@ -162,13 +165,24 @@ export function useSavedReplyPicker({ reply, setReply, input, values, isAdmin, d
         <div className="ar-replies-head">
           <b>{t("inboxPage.replies.title")}</b>
           {byButton
-            ? <SearchField autoFocus value={search} onChange={setSearch} placeholder={t("inboxPage.replies.search")} className="ar-replies-search" />
+            ? (
+              <SearchField
+                id={searchId}
+                autoFocus
+                value={search}
+                onChange={setSearch}
+                placeholder={t("inboxPage.replies.search")}
+                className="ar-replies-search"
+                aria-controls={shown.length ? listId : undefined}
+                aria-activedescendant={shown.length ? `${listId}-${Math.min(active, shown.length - 1)}` : undefined}
+              />
+            )
             : <span>{t("inboxPage.replies.slashHint")}</span>}
         </div>
         {shown.length > 0 ? (
           <ul id={listId} role="listbox" aria-label={t("inboxPage.replies.title")} className="ar-replies-list">
             {shown.map((item, index) => (
-              <li key={item.id} role="option" aria-selected={index === active}>
+              <li key={item.id} id={`${listId}-${index}`} role="option" aria-selected={index === active}>
                 <button
                   type="button"
                   tabIndex={-1}
@@ -206,7 +220,7 @@ export function useSavedReplyPicker({ reply, setReply, input, values, isAdmin, d
     panel = <InboxToolsUpsell />;
   }
 
-  return { button, panel, onKeyDown, open };
+  return { button, panel, onKeyDown, open, close };
 }
 
 /* ---------- A conversation's tags ---------- */
@@ -257,8 +271,9 @@ export function ThreadTags({ tags, busy, onAdd, onRemove }: {
                 event.preventDefault();
                 const exact = choices.find((tag) => tag.name.toLowerCase() === name.toLowerCase());
                 if (exact) void add({ id: exact.id });
-                else if (fresh) void add({ name });
+                // The one tag left by what is typed, before a new one: "prev" is Preventivo. "Crea" still makes "prev".
                 else if (choices.length === 1) void add({ id: choices[0].id });
+                else if (fresh) void add({ name });
               }}
             >
               <input
@@ -286,7 +301,11 @@ export function ThreadTags({ tags, busy, onAdd, onRemove }: {
                 <span>{tf(t, "inboxPage.tags.create", { name })}</span>
               </button>
             )}
-            {!choices.length && !fresh && <p className="ar-tags-none">{t(all.length ? "inboxPage.tags.allUsed" : "inboxPage.tags.none")}</p>}
+            {!choices.length && !fresh && (
+              <p className="ar-tags-none">
+                {name ? tf(t, "inboxPage.tags.alreadyOn", { name }) : t(all.length ? "inboxPage.tags.allUsed" : "inboxPage.tags.none")}
+              </p>
+            )}
             {state?.can_manage && all.length > 0 && (
               <button type="button" className="ar-tags-manage" onClick={() => { setOpen(false); openInboxToolsManager("tags"); }}>
                 {t("inboxPage.tags.manage")}
@@ -366,14 +385,57 @@ export function CsatLine({ csat }: { csat: CsatAnswer }) {
 
 /* ---------- The administrator's dialog: saved replies and tags ---------- */
 
+/** The form open inside a manager, for the dialog around it: whether closing would lose text, and how to leave it. */
+interface OpenForm { dirty: boolean; leave: () => void }
+type OpenFormRef = MutableRefObject<OpenForm | null>;
+
+/** Tells the dialog (when there is one) which form is open. */
+function useOpenForm(ref: OpenFormRef | undefined, form: OpenForm | null): void {
+  useEffect(() => {
+    if (!ref) return;
+    ref.current = form;
+    return () => { ref.current = null; };
+  });
+}
+
+/**
+ * Focus after a form or a confirmation closes: the control that had it is gone, so it goes to the row's
+ * `data-focus` button named here, else to the list's "new" control (the row was deleted).
+ */
+function useFocusBack() {
+  const pane = useRef<HTMLDivElement>(null);
+  const wanted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!wanted.current || !pane.current) return;
+    const target = pane.current.querySelector<HTMLElement>(`[data-focus="${wanted.current}"]`)
+      ?? pane.current.querySelector<HTMLElement>('[data-focus="new"]');
+    wanted.current = null;
+    target?.focus();
+  });
+  return { pane, focusBack: (name: string) => { wanted.current = name; } };
+}
+
 export function InboxToolsManager() {
   const { t } = useApp();
   const tab = useInboxToolsManager();
   const [shown, setShown] = useState<ManagerTab>("replies");
   useEffect(() => { if (tab) setShown(tab); }, [tab]);
+  const form = useRef<OpenForm | null>(null);
+  // A reply being written is not thrown away without asking (the X, the other tab).
+  const mayLeave = () => !form.current?.dirty || window.confirm(t("common.unsavedLeave"));
   return (
-    <Dialog open={tab !== null} onOpenChange={(open) => { if (!open) openInboxToolsManager(null); }}>
-      <DialogContent className="ar-tools-dialog max-w-xl" data-testid="inbox-tools-manager">
+    <Dialog open={tab !== null} onOpenChange={(open) => { if (!open && mayLeave()) openInboxToolsManager(null); }}>
+      <DialogContent
+        className="ar-tools-dialog max-w-xl"
+        data-testid="inbox-tools-manager"
+        // Escape leaves the open form first, the dialog after.
+        onEscapeKeyDown={(event) => {
+          if (!form.current) return;
+          event.preventDefault();
+          if (mayLeave()) form.current.leave();
+        }}
+        onInteractOutside={(event) => { if (form.current?.dirty) event.preventDefault(); }}
+      >
         <DialogHeadingWithHelp
           title={t("inboxPage.inboxTools.managerTitle")}
           help={t(shown === "replies" ? "inboxPage.replies.managerHint" : "inboxPage.tags.managerHint")}
@@ -382,20 +444,20 @@ export function InboxToolsManager() {
           size="sm"
           aria-label={t("inboxPage.inboxTools.managerTitle")}
           value={shown}
-          onValueChange={setShown}
+          onValueChange={(next) => { if (next !== shown && mayLeave()) setShown(next); }}
           options={[
             { value: "replies", label: t("inboxPage.replies.title") },
             { value: "tags", label: t("inboxPage.tags.title") },
           ]}
         />
-        {shown === "replies" ? <RepliesManager /> : <TagsManager />}
+        {shown === "replies" ? <RepliesManager openForm={form} /> : <TagsManager openForm={form} />}
       </DialogContent>
     </Dialog>
   );
 }
 
 /** The saved replies of the site: in the manager dialog and on Impostazioni > Messaggi. */
-export function RepliesManager() {
+export function RepliesManager({ openForm }: { openForm?: OpenFormRef } = {}) {
   const { t } = useApp();
   const { state, busy, saveReply, deleteReply } = useInboxTools();
   const replies = state?.saved_replies ?? [];
@@ -407,6 +469,17 @@ export function RepliesManager() {
   const nameMax = state?.limits?.saved_reply_name ?? LIMITS.savedReplyName;
   const bodyMax = state?.limits?.saved_reply_body ?? LIMITS.savedReplyBody;
   const full = replies.length >= (state?.limits?.saved_replies ?? 100);
+  const { pane, focusBack } = useFocusBack();
+  const closeForm = () => {
+    focusBack(editing?.id ? `edit-${editing.id}` : "new");
+    setEditing(null);
+  };
+  const closeConfirm = (focus: string) => { focusBack(focus); setRemoving(null); };
+  const stored = editing?.id ? replies.find((reply) => reply.id === editing.id) : undefined;
+  useOpenForm(openForm, editing && {
+    dirty: editing.name !== (stored?.name ?? "") || editing.body !== (stored?.body ?? ""),
+    leave: closeForm,
+  });
 
   if (editing) {
     const ready = editing.name.trim() !== "" && editing.body.trim() !== "";
@@ -425,7 +498,7 @@ export function RepliesManager() {
         onSubmit={async (event) => {
           event.preventDefault();
           if (!ready || busy) return;
-          if (await saveReply({ id: editing.id, name: editing.name.trim(), body: editing.body.trim() })) setEditing(null);
+          if (await saveReply({ id: editing.id, name: editing.name.trim(), body: editing.body.trim() })) closeForm();
         }}
       >
         <label htmlFor={nameId}>{t("inboxPage.replies.name")}</label>
@@ -442,7 +515,7 @@ export function RepliesManager() {
         </div>
         <p className="ar-tools-hint">{t("inboxPage.replies.placeholdersHint")}</p>
         <div className="ar-tools-actions">
-          <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(null)}>{t("common.cancel")}</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={closeForm}>{t("common.cancel")}</Button>
           <Button type="submit" size="sm" disabled={!ready || busy !== null} aria-busy={busy === "reply" || undefined}>
             {busy === "reply" && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
             {t("common.save")}
@@ -453,7 +526,7 @@ export function RepliesManager() {
   }
 
   return (
-    <div className="ar-tools-pane">
+    <div ref={pane} className="ar-tools-pane">
       {replies.length === 0 ? (
         <p className="ar-tools-empty">{t("inboxPage.replies.managerEmpty")}</p>
       ) : (
@@ -466,15 +539,15 @@ export function RepliesManager() {
               </div>
               {removing === reply.id ? (
                 <span className="ar-tools-confirm">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setRemoving(null)}>{t("common.cancel")}</Button>
-                  <Button type="button" variant="secondary" size="sm" disabled={busy !== null} onClick={async () => { if (await deleteReply(reply.id)) setRemoving(null); }}>
+                  <Button type="button" variant="ghost" size="sm" autoFocus onClick={() => closeConfirm(`delete-${reply.id}`)}>{t("common.cancel")}</Button>
+                  <Button type="button" variant="secondary" size="sm" disabled={busy !== null} onClick={async () => { if (await deleteReply(reply.id)) closeConfirm("new"); }}>
                     {t("inboxPage.inboxTools.delete")}
                   </Button>
                 </span>
               ) : (
                 <span className="ar-tools-item-actions">
-                  <IconButton icon={Pencil} size="sm" label={tf(t, "inboxPage.replies.edit", { name: reply.name })} onClick={() => setEditing({ id: reply.id, name: reply.name, body: reply.body })} />
-                  <IconButton icon={Trash2} size="sm" label={tf(t, "inboxPage.replies.delete", { name: reply.name })} onClick={() => setRemoving(reply.id)} />
+                  <IconButton icon={Pencil} size="sm" data-focus={`edit-${reply.id}`} label={tf(t, "inboxPage.replies.edit", { name: reply.name })} onClick={() => setEditing({ id: reply.id, name: reply.name, body: reply.body })} />
+                  <IconButton icon={Trash2} size="sm" data-focus={`delete-${reply.id}`} label={tf(t, "inboxPage.replies.delete", { name: reply.name })} onClick={() => setRemoving(reply.id)} />
                 </span>
               )}
             </li>
@@ -484,7 +557,7 @@ export function RepliesManager() {
       <div className="ar-tools-actions">
         {full && <span className="ar-tools-hint">{t("inboxPage.replies.full")}</span>}
         {/* The same add button as the tags' "Crea": one pattern for both lists. */}
-        <Button type="button" variant="secondary" size="sm" disabled={full} data-testid="saved-reply-new" onClick={() => setEditing({ name: "", body: "" })}>
+        <Button type="button" variant="secondary" size="sm" disabled={full} data-focus="new" data-testid="saved-reply-new" onClick={() => setEditing({ name: "", body: "" })}>
           <Plus className="size-3.5" aria-hidden="true" />
           {t("inboxPage.replies.new")}
         </Button>
@@ -494,7 +567,7 @@ export function RepliesManager() {
 }
 
 /** The tags of the site: in the manager dialog and on Impostazioni > Messaggi. */
-export function TagsManager() {
+export function TagsManager({ openForm }: { openForm?: OpenFormRef } = {}) {
   const { t } = useApp();
   const { state, busy, createTag, renameTag, deleteTag } = useInboxTools();
   const tags = state?.tags ?? [];
@@ -503,8 +576,16 @@ export function TagsManager() {
   const [removing, setRemoving] = useState<number | null>(null);
   const max = state?.limits?.tag_name ?? LIMITS.tagName;
   const full = tags.length >= (state?.limits?.tags ?? 100);
+  const { pane, focusBack } = useFocusBack();
+  const closeRename = () => {
+    if (editing) focusBack(`edit-${editing.id}`);
+    setEditing(null);
+  };
+  const closeConfirm = (focus: string) => { focusBack(focus); setRemoving(null); };
+  // A name is a word or two: Escape leaves the rename without asking.
+  useOpenForm(openForm, editing && { dirty: false, leave: closeRename });
   return (
-    <div className="ar-tools-pane">
+    <div ref={pane} className="ar-tools-pane">
       {tags.length === 0 ? (
         <p className="ar-tools-empty">{t("inboxPage.tags.managerEmpty")}</p>
       ) : (
@@ -518,12 +599,12 @@ export function TagsManager() {
                     event.preventDefault();
                     const name = editing.name.trim();
                     if (!name || busy) return;
-                    if (name === tag.name || await renameTag(tag.id, name)) setEditing(null);
+                    if (name === tag.name || await renameTag(tag.id, name)) closeRename();
                   }}
                 >
                   <input autoFocus className="ar-tools-input" value={editing.name} maxLength={max} aria-label={tf(t, "inboxPage.tags.rename", { name: tag.name })} onChange={(event) => setEditing({ id: tag.id, name: event.target.value })} />
                   <IconButton icon={Check} size="sm" type="submit" label={t("common.save")} disabled={busy !== null} />
-                  <IconButton icon={X} size="sm" label={t("common.cancel")} onClick={() => setEditing(null)} />
+                  <IconButton icon={X} size="sm" label={t("common.cancel")} onClick={closeRename} />
                 </form>
               ) : (
                 <>
@@ -533,15 +614,15 @@ export function TagsManager() {
                   </div>
                   {removing === tag.id ? (
                     <span className="ar-tools-confirm">
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setRemoving(null)}>{t("common.cancel")}</Button>
-                      <Button type="button" variant="secondary" size="sm" disabled={busy !== null} onClick={async () => { if (await deleteTag(tag.id)) setRemoving(null); }}>
+                      <Button type="button" variant="ghost" size="sm" autoFocus onClick={() => closeConfirm(`delete-${tag.id}`)}>{t("common.cancel")}</Button>
+                      <Button type="button" variant="secondary" size="sm" disabled={busy !== null} onClick={async () => { if (await deleteTag(tag.id)) closeConfirm("new"); }}>
                         {t("inboxPage.inboxTools.delete")}
                       </Button>
                     </span>
                   ) : (
                     <span className="ar-tools-item-actions">
-                      <IconButton icon={Pencil} size="sm" label={tf(t, "inboxPage.tags.rename", { name: tag.name })} onClick={() => setEditing({ id: tag.id, name: tag.name })} />
-                      <IconButton icon={Trash2} size="sm" label={tf(t, "inboxPage.tags.delete", { name: tag.name })} onClick={() => setRemoving(tag.id)} />
+                      <IconButton icon={Pencil} size="sm" data-focus={`edit-${tag.id}`} label={tf(t, "inboxPage.tags.rename", { name: tag.name })} onClick={() => setEditing({ id: tag.id, name: tag.name })} />
+                      <IconButton icon={Trash2} size="sm" data-focus={`delete-${tag.id}`} label={tf(t, "inboxPage.tags.delete", { name: tag.name })} onClick={() => setRemoving(tag.id)} />
                     </span>
                   )}
                 </>
@@ -560,7 +641,7 @@ export function TagsManager() {
           if (await createTag(name)) setFresh("");
         }}
       >
-        <input className="ar-tools-input" value={fresh} maxLength={max} disabled={full} placeholder={t("inboxPage.tags.newPlaceholder")} aria-label={t("inboxPage.tags.newPlaceholder")} onChange={(event) => setFresh(event.target.value)} />
+        <input data-focus="new" className="ar-tools-input" value={fresh} maxLength={max} disabled={full} placeholder={t("inboxPage.tags.newPlaceholder")} aria-label={t("inboxPage.tags.newPlaceholder")} onChange={(event) => setFresh(event.target.value)} />
         <Button type="submit" variant="secondary" size="sm" disabled={!fresh.trim() || busy !== null || full}>
           <Plus className="size-3.5" aria-hidden="true" />
           {t("inboxPage.tags.new")}

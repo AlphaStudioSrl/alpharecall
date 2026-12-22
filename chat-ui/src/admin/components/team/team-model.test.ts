@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cleanHolidays, formatSpan, joinMinutes, languageOptions, reportIsEmpty, rowUrgency, settingsProblem, share,
+  cleanHolidays, formatSpan, joinMinutes, languageOptions, reportIsEmpty, rowUrgency, settingsProblem, share, spanUnreadable,
   splitKeywords, splitMinutes, targetChip, teamRows, unreadAlerts, EMPTY_SETTINGS, type CaseTarget, type TeamAlert,
 } from "./team-model";
 
@@ -17,8 +17,8 @@ const WORDS: Record<string, string> = {
   "teamScale.target.state.warning": "restano solo {time}",
   "teamScale.target.state.overdue": "in ritardo di {time}",
   "teamScale.target.state.paused": "in pausa",
-  "teamScale.target.state.met": "in {time}",
-  "teamScale.target.state.missed": "in {time}, oltre l'obiettivo",
+  "teamScale.target.state.met": "arrivata dopo {time}",
+  "teamScale.target.state.missed": "arrivata dopo {time}, oltre l'obiettivo",
 };
 const t = (key: string) => WORDS[key] ?? key;
 const target = (extra: Partial<CaseTarget> = {}): CaseTarget => ({
@@ -46,8 +46,8 @@ describe("targetChip", () => {
 
   it("says a pause, and how a finished target ended", () => {
     expect(targetChip("resolution", target({ state: "paused" }), t)).toMatchObject({ tone: "mute", text: "Risoluzione: in pausa" });
-    expect(targetChip("first_reply", target({ state: "met", elapsed_seconds: 720, done_at: "x" }), t)).toMatchObject({ tone: "accent", text: "Prima risposta: in 12 min" });
-    expect(targetChip("first_reply", target({ state: "missed", elapsed_seconds: 2 * 3600, done_at: "x" }), t)).toMatchObject({ tone: "red", text: "Prima risposta: in 2 h, oltre l'obiettivo" });
+    expect(targetChip("first_reply", target({ state: "met", elapsed_seconds: 720, done_at: "x" }), t)).toMatchObject({ tone: "accent", text: "Prima risposta: arrivata dopo 12 min" });
+    expect(targetChip("first_reply", target({ state: "missed", elapsed_seconds: 2 * 3600, done_at: "x" }), t)).toMatchObject({ tone: "red", text: "Prima risposta: arrivata dopo 2 h, oltre l'obiettivo" });
     expect(targetChip("first_reply", null, t)).toBeNull();
   });
 });
@@ -75,6 +75,11 @@ describe("the settings form", () => {
     expect(joinMinutes("", "hours")).toBeNull();
     expect(joinMinutes("-3", "minutes")).toBeNull();
     expect(joinMinutes("abc", "minutes")).toBeNull();
+  });
+
+  it("tells an emptied target from text that is no number", () => {
+    for (const text of ["", " ", "2", "1,5", "0.5"]) expect(spanUnreadable(text)).toBe(false);
+    for (const text of ["1h", "30 mi", "abc", "-3", "0"]) expect(spanUnreadable(text)).toBe(true);
   });
 
   it("splits keywords and cleans holidays", () => {

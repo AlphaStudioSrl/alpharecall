@@ -6,14 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -41,7 +37,6 @@ import {
   Globe,
   Pencil,
   ExternalLink,
-  Building,
   Lock,
 } from "@/components/icons";
 import { toast } from "sonner";
@@ -50,6 +45,7 @@ import { useApp } from "@/admin/app-context";
 import { useIngestion, type IngestionRun } from "@/admin/hooks/use-ingestion";
 import { useBackgroundJobs } from "@/admin/hooks/use-background-jobs";
 import { apiFetch, errorText, invalidateApiCache, saveSettings } from "@/admin/lib/api";
+import { ApiRequestError } from "@/admin/lib/rate-limit";
 import { staleGet } from "@/admin/lib/get-memory";
 import { getConfig } from "@/admin/lib/config";
 import { formatNumber, formatRelativeTime } from "@/admin/lib/format";
@@ -57,6 +53,7 @@ import { interpolate, named, plural } from "@/admin/lib/i18n";
 import { NavLink, useNavIntent } from "@/admin/lib/nav-context";
 import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { Bones } from "@/admin/components/shared/bones";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 import {
   BULK_COL,
   BulkBar,
@@ -95,6 +92,12 @@ import { UnansweredLink } from "@/admin/components/assistant/unanswered-question
 import { BusinessInfoSection } from "./business-info-section";
 import { SyncErrorNotice } from "./sync-error-details";
 
+/** Pages a run could not read: one per address, however many attempts named it (a failed removal is not a page). */
+function unreadPages(stats: Record<string, unknown> | undefined): number {
+  const errors = Array.isArray(stats?.errors) ? (stats.errors as Array<{ source?: unknown; stage?: unknown } | null>) : [];
+  return new Set(errors.filter((e) => e && e.stage !== "delete").map((e) => String(e?.source ?? ""))).size;
+}
+
 /* ─── Sync Progress ─── */
 
 function SyncProgress({
@@ -110,6 +113,8 @@ function SyncProgress({
   const stats = currentRun?.stats || {};
   const totalItems = Number(stats.total_items || stats.sources || 0);
   const processedItems = Number(stats.processed_items || 0);
+  const unread = unreadPages(stats);
+  const readItems = Math.max(0, totalItems - unread);
   // The API sends current_stage as a machine key plus current_item as free
   // text. During discovery current_item is an untranslated English sentence,
   // so prefer the translated stage label; once indexing starts current_item is
@@ -160,13 +165,14 @@ function SyncProgress({
       )}
       {status === "running" && processedItems > 0 && (
         <div className="flex gap-4 text-xs text-ink-3">
-          {Number(stats.pages || 0) > 0 && <span>{Number(stats.pages)} {t("content.pages").toLowerCase()}</span>}
-          {Number(stats.posts || 0) > 0 && <span>{Number(stats.posts)} {t("content.posts").toLowerCase()}</span>}
+          {Number(stats.pages || 0) > 0 && <span>{plural(t, "content.nPagesOne", "content.nPages", Number(stats.pages))}</span>}
+          {Number(stats.posts || 0) > 0 && <span>{plural(t, "content.nPostsOne", "content.nPosts", Number(stats.posts))}</span>}
         </div>
       )}
       {status === "completed" && currentRun && (
-        <div className="flex gap-4 text-xs text-ink-3 animate-in fade-in-0 duration-500">
-          {totalItems > 0 && <span>{totalItems} {t("content.itemsIndexed")}</span>}
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-3 animate-in fade-in-0 duration-500">
+          {totalItems > 0 && <span>{plural(t, "content.itemsIndexedOne", "content.itemsIndexed", readItems)}</span>}
+          {unread > 0 && <span className="text-tone-warn">{plural(t, "assistant.contenuti.nUnreadOne", "assistant.contenuti.nUnread", unread)}</span>}
           {currentRun.finished_at && currentRun.started_at && (
             <span>{Math.round((new Date(currentRun.finished_at).getTime() - new Date(currentRun.started_at).getTime()) / 1000)}{t("content.secondsElapsed")}</span>
           )}
@@ -182,13 +188,14 @@ function SyncProgress({
 /* ─── Sources library ─── */
 
 const ITEMS_PER_PAGE = 10;
-type LibraryFilter = "all" | "page" | "post" | "file" | "text" | "excluded";
+type LibraryFilter = "all" | "site" | "page" | "post" | "file" | "text" | "excluded";
 
 const KIND_ICON = { site: Globe, file: FileText, text: Pencil } as const;
 
 function SourceLibrary({
   documents,
   loading,
+  failed,
   filter,
   onFilter,
   excludedIds,
@@ -203,6 +210,8 @@ function SourceLibrary({
   languages?: LanguagesSummary | null;
   documents: IndexedDocument[];
   loading: boolean;
+  /** The list could not be read and there is none to show: not an empty library. */
+  failed: boolean;
   filter: LibraryFilter;
   onFilter: (f: LibraryFilter) => void;
   excludedIds: Set<number>;
@@ -217,7 +226,6 @@ function SourceLibrary({
   const { t, lang } = useApp();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const isExcluded = useCallback((doc: IndexedDocument) => {
     const id = wpPostId(doc);
@@ -239,6 +247,7 @@ function SourceLibrary({
     const q = query.trim().toLowerCase();
     return documents.filter((d) => {
       const kind = sourceKind(d);
+      if (filter === "site" && kind !== "site") return false;
       if (filter === "page" && !(kind === "site" && d.source_type !== "post")) return false;
       if (filter === "post" && !(kind === "site" && d.source_type === "post")) return false;
       if (filter === "file" && kind !== "file") return false;
@@ -308,6 +317,14 @@ function SourceLibrary({
     });
   };
 
+  const askDelete = (sourceId: string, title: string) => setConfirm({
+    title: interpolate(t("bulk.documents.deleteTitleNamed"), { name: title }),
+    description: t("bulk.documents.deleteBody"),
+    confirmLabel: t("bulk.documents.delete"),
+    failed: t("bulk.failed"),
+    run: async () => { await onDelete(sourceId); },
+  });
+
   const typeLabel = (doc: IndexedDocument) => {
     const kind = sourceKind(doc);
     if (kind === "file") return t("assistant.contenuti.typeFile");
@@ -317,6 +334,8 @@ function SourceLibrary({
 
   const options: { value: LibraryFilter; label: string; count: number }[] = [
     { value: "all", label: t("filters.all"), count: counts.all },
+    // Pages and articles together, what the "Sito web" tile counts: a chip only where there are both.
+    { value: "site", label: t("assistant.contenuti.site"), count: counts.page && counts.post ? counts.page + counts.post : 0 },
     { value: "page", label: t("content.pages"), count: counts.page },
     { value: "post", label: t("content.posts"), count: counts.post },
     { value: "file", label: t("assistant.contenuti.files"), count: counts.file },
@@ -328,7 +347,7 @@ function SourceLibrary({
     <section className="as-section as-lib" aria-labelledby="as-lib-title">
       <div className="as-section-head">
         <h2 id="as-lib-title" className="as-section-title">{t("assistant.contenuti.libraryTitle")}</h2>
-        <Tag tone="mute">{documents.length}</Tag>
+        {!failed && <Tag tone="mute">{documents.length}</Tag>}
         <span className="as-spacer" />
         {onRefresh && <IconButton icon={RefreshCw} label={t("common.refresh")} onClick={onRefresh} size="sm" />}
       </div>
@@ -349,6 +368,13 @@ function SourceLibrary({
       {loading ? (
         // Replays the bones captured from the populated list below.
         <Bones name="content-documents" loading>{null}</Bones>
+      ) : failed ? (
+        <div className="as-suggest" role="alert">
+          <Empty
+            title={t("assistant.contenuti.loadFailed")}
+            action={<Button variant="secondary" onClick={onRefresh}>{t("common.retry")}</Button>}
+          />
+        </div>
       ) : documents.length === 0 ? (
         <div className="as-suggest">
           <Empty icon={Database} title={t("assistant.contenuti.emptyTitle")} description={t("content.noContentYet")} />
@@ -409,16 +435,7 @@ function SourceLibrary({
                   <SoftCell className="as-col-hide as-muted">{typeLabel(doc)}</SoftCell>
                   <SoftCell className="as-col-hide as-muted">{updated ? formatRelativeTime(updated) : ""}</SoftCell>
                   <SoftCell>
-                    {confirmDeleteId === doc.source_id ? (
-                      <span className="flex items-center gap-1">
-                        <Button size="sm" variant="destructive" className="h-7 px-2 text-xs" onClick={() => { void onDelete(doc.source_id); setConfirmDeleteId(null); }}>
-                          {t("content.remove")}
-                        </Button>
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setConfirmDeleteId(null)}>
-                          {t("content.cancel")}
-                        </Button>
-                      </span>
-                    ) : excluded ? (
+                    {excluded ? (
                       <Status tone="mute">{t("content.excluded")}</Status>
                     ) : (
                       <Status tone="accent">{t("assistant.contenuti.active")}</Status>
@@ -445,7 +462,7 @@ function SourceLibrary({
                           </DropdownMenuItem>
                         )}
                         {(kind === "site" && url) || postId !== null ? <DropdownMenuSeparator /> : null}
-                        <DropdownMenuItem className="text-tone-red" onSelect={() => setConfirmDeleteId(doc.source_id)}>
+                        <DropdownMenuItem className="text-tone-red" onSelect={() => askDelete(doc.source_id, title)}>
                           <Trash2 className="size-3.5" />
                           {t("content.removeFromIndex")}
                         </DropdownMenuItem>
@@ -500,6 +517,8 @@ function SourceLibrary({
 
 /* ─── Plan usage ─── */
 
+interface ContentCounts { pages?: number; posts?: number }
+
 interface PdfStats {
   pdf_bytes_used: number;
   pdf_cap_bytes: number;
@@ -509,7 +528,13 @@ interface PdfStats {
   kb_pages_quota: number | null;
   tier: string;
   languages?: LanguagesSummary | null;
+  /** Published pages and posts on the site (added by the plugin): the denominator of the coverage. */
+  content_counts?: ContentCounts;
+  /** Pages and posts as the owner last chose to read them (added by the plugin): what an automatic sync reads too. */
+  sync_scope?: SyncScope;
 }
+
+type SyncScope = { include_posts: boolean; include_pages: boolean };
 
 /**
  * "X di Y pagine" of the plan, and what to do when it is full: the sync reads
@@ -554,7 +579,7 @@ export function PlanUsage({ stats, leftOut = 0 }: { stats: PdfStats | null; left
           <div className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3 text-[length:var(--ar-fs-sm)]">
               <span className="font-medium">{t("content.fileStorageUsed")}</span>
-              <span className="as-num as-muted">{stats.pdf_bytes_used_mb} / {stats.pdf_cap_mb} MB</span>
+              <span className="as-num as-muted">{formatNumber(stats.pdf_bytes_used_mb)} / {formatNumber(stats.pdf_cap_mb)} MB</span>
             </div>
             <ProgressBar value={pct} tone="accent" label={t("content.fileStorageUsed")} />
           </div>
@@ -574,39 +599,25 @@ export function PlanUsage({ stats, leftOut = 0 }: { stats: PdfStats | null; left
  * Assistente > Contenuti and Dati attività. Both stay mounted whichever is
  * shown, so drafts, pending saves and the sync state survive a switch.
  *
- * @param view set by the router. Without it (legacy callers) the two views
- *   are tabs of this page.
+ * @param view set by the router; without it, Contenuti with no page head (it needs the router).
  */
 export function ContentPage({ view }: { view?: "knowledge" | "business" } = {}) {
-  const { t, markFirstStep } = useApp();
-  const [ownTab, setTab] = useState("knowledge");
-  const tab = view ?? ownTab;
+  const { markFirstStep } = useApp();
+  const business = view === "business";
   // Opening Dati attività is the first step "Controlla orari e contatti" (Oggi).
   useEffect(() => {
-    if (tab === "business") markFirstStep?.("business");
-  }, [tab, markFirstStep]);
+    if (business) markFirstStep?.("business");
+  }, [business, markFirstStep]);
 
   return (
-    <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-      {!view && (
-        <TabsList aria-label={t("nav.content")} className="grid h-auto w-full grid-cols-2 gap-1 sm:inline-flex sm:w-auto">
-          <TabsTrigger value="knowledge" className="min-w-0 gap-2 whitespace-normal py-2">
-            <Database aria-hidden="true" className="size-4 shrink-0" />
-            {t("content.knowledgeTab")}
-          </TabsTrigger>
-          <TabsTrigger value="business" className="min-w-0 gap-2 whitespace-normal py-2">
-            <Building aria-hidden="true" className="size-4 shrink-0" />
-            {t("conversions.businessInfo")}
-          </TabsTrigger>
-        </TabsList>
-      )}
-      <TabsContent value="knowledge" forceMount hidden={tab !== "knowledge"} className="mt-0 data-[state=inactive]:hidden">
+    <div>
+      <div hidden={business}>
         <KnowledgeBaseContent routed={view === "knowledge"} />
-      </TabsContent>
-      <TabsContent value="business" forceMount hidden={tab !== "business"} className="mt-0 data-[state=inactive]:hidden">
-        <BusinessInfoSection routed={view === "business"} />
-      </TabsContent>
-    </Tabs>
+      </div>
+      <div hidden={!business}>
+        <BusinessInfoSection routed={business} />
+      </div>
+    </div>
   );
 }
 
@@ -617,8 +628,6 @@ function KnowledgeIntents({ onSync, onUpload, onWrite }: { onSync: () => void; o
   useNavIntent("add-text", onWrite);
   return null;
 }
-
-interface ContentCounts { pages?: number; posts?: number }
 
 function lastFinishedRun(runs: IngestionRun[]): IngestionRun | undefined {
   return runs.find((r) => {
@@ -649,30 +658,30 @@ function latestUpload(docs: IndexedDocument[]): string | null {
 function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
   const { t, settings, updateSettings } = useApp();
   const ingestion = useIngestion();
-  const { documents, loading: docsLoading, remove, removeMany, refresh } = useDocuments();
+  const { documents, loading: docsLoading, error: docsError, remove, removeMany, refresh } = useDocuments();
+  const docsFailed = !!docsError && !docsLoading && documents.length === 0;
   const { bumpIngestion } = useBackgroundJobs();
   const prevStatusRef = useRef<string>("idle");
   const name = assistantName(settings, t("assistant.common.fallbackName"));
   const configuredName = assistantName(settings, "");
 
-  const [syncForm, setSyncForm] = useState({
-    include_posts: true,
-    include_pages: true,
-    replace_all: false,
-  });
+  // What the owner changed here; the rest is the saved choice (sync_scope).
+  const [scopeEdit, setScopeEdit] = useState<Partial<SyncScope>>({});
+  const [replaceAll, setReplaceAll] = useState(false);
   const [uploading, setUploading] = useState(false);
-  // Both start from the answer of up to five minutes ago, if there is one,
+  // Starts from the answer of up to five minutes ago, if there is one,
   // so the figures are in place at once and the effect below refreshes them.
   const [pdfStats, setPdfStats] = useState<PdfStats | null>(() => {
     const kept = staleGet<PdfStats>("/knowledge/stats");
     return kept && typeof kept === "object" ? kept : null;
   });
-  const [counts, setCounts] = useState<ContentCounts | null>(
-    () => staleGet<{ content_counts?: ContentCounts }>("/dashboard")?.content_counts ?? null,
-  );
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [textOpen, setTextOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Undefined until the saved choice is known: the plugin then reads it itself.
+  const includePages = scopeEdit.include_pages ?? pdfStats?.sync_scope?.include_pages;
+  const includePosts = scopeEdit.include_posts ?? pdfStats?.sync_scope?.include_posts;
 
   const loadStats = useCallback(() => {
     apiFetch<PdfStats>("/knowledge/stats").then((s) => setPdfStats(s && typeof s === "object" ? s : null)).catch(() => null);
@@ -680,10 +689,6 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
 
   useEffect(() => {
     loadStats();
-    // Published pages and posts on the site: the denominator of the coverage.
-    apiFetch<{ content_counts?: ContentCounts }>("/dashboard")
-      .then((d) => setCounts(d?.content_counts ?? null))
-      .catch(() => setCounts(null));
   }, [loadStats]);
 
   // A finished sync changes the documents and the plan usage. The persona is not touched here: the server configures a
@@ -701,16 +706,20 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
 
   const handleSync = useCallback(() => {
     if (ingestion.isActive || !ingestion.startSync) return;
+    if (includePosts === false && includePages === false) {
+      toast.error(t("assistant.contenuti.syncNothing"));
+      return;
+    }
     void (async () => {
       await ingestion.startSync({
-        include_posts: syncForm.include_posts,
-        include_pages: syncForm.include_pages,
-        replace_all: syncForm.replace_all,
+        include_posts: includePosts,
+        include_pages: includePages,
+        replace_all: replaceAll,
       });
       // Surface the run in the global header indicator immediately.
       bumpIngestion();
     })();
-  }, [ingestion, syncForm, bumpIngestion]);
+  }, [ingestion, includePosts, includePages, replaceAll, bumpIngestion, t]);
 
   const openUpload = useCallback(() => fileInputRef.current?.click(), []);
 
@@ -734,8 +743,9 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
         });
         const data = await res.json().catch(() => ({})) as Record<string, unknown>;
         if (!res.ok) {
-          // The route's own reasons (empty, over 50 MB, not a PDF) are in Italian and marked; the API's are not shown.
-          toast.error((data.code === "pdf_refused" && typeof data.error === "string" && data.error) || t("messages.pdfUploadFailed"));
+          // The route's own reasons (empty, over 50 MB, not a PDF) are in Italian and marked; the API's come as a code.
+          toast.error((data.code === "pdf_refused" && typeof data.error === "string" && data.error)
+            || uploadRefusal(data.code, file.name, t) || t("messages.pdfUploadFailed"));
           return false;
         }
         // A raw fetch skips apiFetch's write invalidation: drop the cached
@@ -750,9 +760,14 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
           return false;
         }
         const text = await file.text();
-        const cleaned = text.replace(/\0/g, "").slice(0, 200000);
+        const cleaned = text.replace(/\0/g, "");
         if (!cleaned.trim()) {
           toast.error(interpolate(t("assistant.contenuti.fileEmpty"), { file: file.name }));
+          return false;
+        }
+        if (cleaned.length > MAX_TEXT_CHARS) {
+          // The rest would not be read: the owner splits the file rather than losing its end.
+          toast.error(interpolate(t("assistant.contenuti.fileTooLong"), { file: file.name, max: formatNumber(MAX_TEXT_CHARS) }));
           return false;
         }
         await apiFetch("/knowledge-upload", {
@@ -777,7 +792,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
         try {
           if (await uploadOne(file)) stored++;
         } catch (err) {
-          toast.error(errorText(err, interpolate(t("assistant.contenuti.fileFailed"), { file: file.name })));
+          toast.error(uploadRefusal(err, file.name, t) ?? errorText(err, interpolate(t("assistant.contenuti.fileFailed"), { file: file.name })));
         }
       }
     } finally {
@@ -855,6 +870,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
   // measure the same thing: more pages known than published means stale or
   // extra entries (deleted pages, other post types), and "13 su 9" is wrong.
   // A failed last read shows no ring either: 100% next to "Errore" misleads.
+  const counts = pdfStats?.content_counts;
   const published = (counts?.pages ?? 0) + (counts?.posts ?? 0);
   const coverage = published > 0 && siteDocs.length <= published && !lastFailed ? (siteDocs.length / published) * 100 : null;
   const siteStatus: { tone: Tone; label: string } = ingestion.isActive
@@ -866,8 +882,10 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
         : { tone: "mute", label: t("assistant.contenuti.neverSynced") };
 
   const pickFilter = (f: LibraryFilter) => setFilter((cur) => (cur === f ? "all" : f));
-  const fileMb = pdfStats?.pdf_bytes_used_mb;
+  const fileMb = pdfStats?.pdf_bytes_used_mb ?? 0;
 
+  // Two-line items: the icon sits on the first line, the name's. The line is the wrapper's (1lh): an animated icon has a line-height of 0.
+  const menuIconLine = "flex h-[1lh] shrink-0 items-center";
   const addMenu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -878,22 +896,22 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuItem onSelect={openUpload}>
-          <Upload className="size-3.5" />
+        <DropdownMenuItem className="items-start" onSelect={openUpload}>
+          <span className={menuIconLine}><Upload className="size-4" /></span>
           <span className="flex flex-col">
             <span>{t("buttons.uploadFiles")}</span>
             <small className="text-ink-3">{pdfStats && !pdfEnabled ? ".txt, .md" : "PDF, .txt, .md"}</small>
           </span>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => setTextOpen(true)}>
-          <Pencil className="size-3.5" />
+        <DropdownMenuItem className="items-start" onSelect={() => setTextOpen(true)}>
+          <span className={menuIconLine}><Pencil className="size-4" /></span>
           <span className="flex flex-col">
             <span>{t("assistant.contenuti.writeText")}</span>
             <small className="text-ink-3">{t("assistant.contenuti.writeTextHint")}</small>
           </span>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={handleSync} disabled={ingestion.isActive}>
-          <Globe className="size-3.5" />
+        <DropdownMenuItem className="items-start" onSelect={handleSync} disabled={ingestion.isActive}>
+          <span className={menuIconLine}><Globe className="size-4" /></span>
           <span className="flex flex-col">
             <span>{t("assistant.contenuti.syncSite")}</span>
             <small className="text-ink-3">{siteHost}</small>
@@ -955,7 +973,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
             ))}
           </div>
         </div>
-      ) : (
+      ) : docsFailed ? null : (
       <div className="as-coverage-row">
         <div className="as-coverage">
           {coverage !== null ? (
@@ -985,8 +1003,8 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
             status={<Status tone={siteStatus.tone}>{siteStatus.label}</Status>}
             title={t("assistant.contenuti.site")}
             sub={`${siteHost} · ${plural(t, "assistant.contenuti.nPagesOne", "assistant.contenuti.nPages", siteDocs.length)}`}
-            onClick={() => pickFilter("page")}
-            pressed={filter === "page"}
+            onClick={() => pickFilter("site")}
+            pressed={filter === "site"}
           />
           <Tile
             icon={FileText}
@@ -994,7 +1012,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
             status={fileDocs.length > 0 ? <Status tone="accent">{t("assistant.contenuti.ready")}</Status> : <Status tone="mute">{t("assistant.contenuti.none")}</Status>}
             title={t("assistant.contenuti.files")}
             sub={fileDocs.length > 0
-              ? `${interpolate(t("assistant.contenuti.nFiles"), { n: fileDocs.length })}${fileMb ? ` · ${fileMb} MB` : ""}`
+              ? `${interpolate(t("assistant.contenuti.nFiles"), { n: fileDocs.length })}${fileMb >= 0.05 ? ` · ${formatNumber(fileMb)} MB` : ""}`
               : t("assistant.contenuti.filesEmpty")}
             onClick={() => (fileDocs.length > 0 ? pickFilter("file") : openUpload())}
             pressed={filter === "file"}
@@ -1022,6 +1040,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
       <SourceLibrary
         documents={documents}
         loading={docsLoading}
+        failed={docsFailed}
         filter={filter}
         onFilter={setFilter}
         excludedIds={excludedIds}
@@ -1036,13 +1055,13 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
       <div className="as-split">
         <Group label={t("assistant.contenuti.syncGroup")}>
           <Row label={t("labels.syncPages")} help={t("labels.syncPagesHint")} htmlFor="ar-sync-pages">
-            <Toggle id="ar-sync-pages" checked={syncForm.include_pages} onCheckedChange={(v) => setSyncForm((p) => ({ ...p, include_pages: v }))} />
+            <Toggle id="ar-sync-pages" checked={includePages ?? true} onCheckedChange={(v) => setScopeEdit((p) => ({ ...p, include_pages: v }))} />
           </Row>
           <Row label={t("labels.syncPosts")} help={t("labels.syncPostsHint")} htmlFor="ar-sync-posts">
-            <Toggle id="ar-sync-posts" checked={syncForm.include_posts} onCheckedChange={(v) => setSyncForm((p) => ({ ...p, include_posts: v }))} />
+            <Toggle id="ar-sync-posts" checked={includePosts ?? true} onCheckedChange={(v) => setScopeEdit((p) => ({ ...p, include_posts: v }))} />
           </Row>
           <Row label={t("labels.syncReplace")} help={t("labels.syncReplaceHint")} htmlFor="ar-sync-replace">
-            <Toggle id="ar-sync-replace" checked={syncForm.replace_all} onCheckedChange={(v) => setSyncForm((p) => ({ ...p, replace_all: v }))} />
+            <Toggle id="ar-sync-replace" checked={replaceAll} onCheckedChange={setReplaceAll} />
           </Row>
           <Row label={t("section.syncTitle")} help={interpolate(t("section.syncSubtitle"), { name })} description={excludedIds.size > 0 ? plural(t, "assistant.contenuti.excludedCountOne", "assistant.contenuti.excludedCount", excludedIds.size) : undefined}>
             <Button variant="secondary" onClick={handleSync} disabled={!!ingestion.isActive}>
@@ -1063,7 +1082,8 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
                   const k = `content.runStatus.${status}`;
                   const label = t(k) === k ? status : t(k);
                   // Pages read, not `documents_uploaded`: that one counts chunks.
-                  const docsCount = Number(run.stats?.processed_items ?? run.stats?.total_items ?? 0);
+                  const unread = unreadPages(run.stats);
+                  const docsCount = Math.max(0, Number(run.stats?.processed_items ?? run.stats?.total_items ?? 0) - unread);
                   return {
                     key: run.id,
                     time: run.started_at ? formatRelativeTime(run.started_at) : "",
@@ -1072,6 +1092,7 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
                         <span>
                           <b className={cn(status === "failed" && "text-tone-red")}>{label}</b>
                           {status === "completed" && docsCount > 0 && ` · ${plural(t, "assistant.contenuti.nPagesOne", "assistant.contenuti.nPages", docsCount)}`}
+                          {status === "completed" && unread > 0 && ` · ${plural(t, "assistant.contenuti.nUnreadOne", "assistant.contenuti.nUnread", unread)}`}
                         </span>
                         {status === "failed" && (
                           <>
@@ -1104,21 +1125,43 @@ function KnowledgeBaseContent({ routed = false }: { routed?: boolean }) {
   );
 }
 
-/** Write a note the assistant learns from (stored like an uploaded .txt). */
+const MAX_TEXT_CHARS = 200000;
+
+/** The API's refusals the owner can act on (app/main.py `_upload_refused`), each with its sentence. */
+const UPLOAD_REFUSALS = new Set([
+  "pdf_plan_required", "pdf_space_full", "pdf_invalid", "pdf_unreadable", "pdf_no_text",
+  "knowledge_pages_full", "knowledge_text_too_long", "knowledge_text_budget",
+]);
+
+/** Why an upload was refused, from the API's code or the error that carries it; null when no known reason came. */
+function uploadRefusal(reason: unknown, file: string, t: (key: string) => string): string | null {
+  const code = reason instanceof ApiRequestError ? reason.code : reason;
+  return typeof code === "string" && UPLOAD_REFUSALS.has(code)
+    ? interpolate(t(`assistant.contenuti.refused.${code}`), { file })
+    : null;
+}
+
+/**
+ * Write a note the assistant learns from (stored like an uploaded .txt). Closing it by Escape, the X or a click outside
+ * keeps what was typed for the next opening: only Annulla and a save clear it.
+ */
 function AddTextDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (v: boolean) => void; onSaved: () => void }) {
   const { t, settings } = useApp();
   const configuredName = assistantName(settings, "");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
+  const titleField = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (open) { setTitle(""); setText(""); }
-  }, [open]);
+  const closeAndClear = () => {
+    setTitle("");
+    setText("");
+    onOpenChange(false);
+  };
 
   const save = async () => {
     const cleanTitle = title.trim();
-    const cleanText = text.replace(/\0/g, "").trim().slice(0, 200000);
+    const cleanText = text.replace(/\0/g, "").trim().slice(0, MAX_TEXT_CHARS);
     if (!cleanTitle || !cleanText) return;
     setSaving(true);
     try {
@@ -1131,9 +1174,9 @@ function AddTextDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenC
       });
       toast.success(named(t, "assistant.contenuti.textSaved", configuredName));
       onSaved();
-      onOpenChange(false);
+      closeAndClear();
     } catch (err) {
-      toast.error(errorText(err, t("toast.uploadFailed")));
+      toast.error(uploadRefusal(err, cleanTitle, t) ?? errorText(err, t("toast.uploadFailed")));
     } finally {
       setSaving(false);
     }
@@ -1141,25 +1184,22 @@ function AddTextDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenC
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("assistant.contenuti.writeText")}</DialogTitle>
-          <DialogDescription>{named(t, "assistant.contenuti.writeTextBody", configuredName)}</DialogDescription>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-lg" onOpenAutoFocus={(event) => { event.preventDefault(); titleField.current?.focus(); }}>
+        <DialogHeadingWithHelp title={t("assistant.contenuti.writeText")} help={named(t, "assistant.contenuti.writeTextBody", configuredName)} />
         <form
           className="flex flex-col gap-4"
           onSubmit={(e) => { e.preventDefault(); void save(); }}
         >
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="as-text-title">{t("assistant.contenuti.textTitle")}</Label>
-            <Input id="as-text-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("assistant.contenuti.textTitlePlaceholder")} maxLength={200} />
+            <Input ref={titleField} id="as-text-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("assistant.contenuti.textTitlePlaceholder")} maxLength={200} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="as-text-body">{t("assistant.contenuti.textBody")}</Label>
-            <Textarea id="as-text-body" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("assistant.contenuti.textBodyPlaceholder")} className="resize-y leading-relaxed" />
+            <Textarea id="as-text-body" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("assistant.contenuti.textBodyPlaceholder")} maxLength={MAX_TEXT_CHARS} className="resize-y leading-relaxed" />
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
+            <Button type="button" variant="ghost" onClick={closeAndClear}>{t("common.cancel")}</Button>
             <Button type="submit" disabled={saving || !title.trim() || !text.trim()}>
               {saving && <Loader2 className="size-4 animate-spin" />}
               {t("assistant.contenuti.saveText")}

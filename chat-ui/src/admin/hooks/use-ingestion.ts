@@ -27,8 +27,9 @@ export interface IngestionRun {
 }
 
 interface SyncOptions {
-  include_posts: boolean;
-  include_pages: boolean;
+  /** Left out: what the owner last chose to read (the plugin keeps it). */
+  include_posts?: boolean;
+  include_pages?: boolean;
   replace_all: boolean;
 }
 
@@ -115,6 +116,13 @@ export function useIngestion() {
             site_url: window.AlphaRecallAdmin?.siteUrl || "",
           }),
         });
+
+        if ((result as { status?: unknown })?.status === "skipped") {
+          // The saved choice reads neither pages nor posts: no run to follow.
+          setStatus("idle");
+          toast.error(t("assistant.contenuti.syncNothing"));
+          return;
+        }
 
         // Extract run ID from response
         const run = result as IngestionRun;

@@ -97,11 +97,16 @@ export function writeDay(day: DayHours): string {
     .join(", ");
 }
 
-/** A new slot after the last one: an hour after it closes, for two hours, within the day. */
-export function nextSlot(slots: Slot[]): Slot {
-  const last = slots[slots.length - 1];
-  if (!last) return DEFAULT_SLOT;
-  const start = Math.min(endMinutes(last.to) + 60, 22 * 60);
-  if (Number.isNaN(start)) return DEFAULT_SLOT;
-  return { from: inputTime(start), to: inputTime(Math.min(start + 120, 24 * 60)) };
+/**
+ * A new slot for the day: two hours, an hour after the last closing; with no room left in the evening, the two
+ * hours that end an hour before the first opening. Null when neither fits: a slot is never added over another.
+ */
+export function nextSlot(slots: Slot[]): Slot | null {
+  const ends = slots.map((slot) => endMinutes(slot.to)).filter((m) => !Number.isNaN(m));
+  if (!ends.length) return { ...DEFAULT_SLOT };
+  const after = Math.max(...ends) + 60;
+  if (after < 24 * 60) return { from: inputTime(after), to: inputTime(Math.min(after + 120, 24 * 60)) };
+  const starts = slots.map((slot) => minutesOf(slot.from)).filter((m) => !Number.isNaN(m));
+  const before = Math.min(...starts) - 180;
+  return starts.length && before >= 0 ? { from: inputTime(before), to: inputTime(before + 120) } : null;
 }

@@ -25,7 +25,7 @@ import { Avatar, IconButton } from "@/admin/components/shared/kit";
 import { NavLink } from "@/admin/lib/nav-context";
 import { cn } from "@/admin/lib/utils";
 import { MoreHorizontal } from "@/components/icons";
-import { KindTag, StatusMenu, columnLabel, stars } from "./parts";
+import { KindTag, StatusMenu, columnLabel, stars, useSetStatus } from "./parts";
 import { ageLabel, COLUMNS, targetStatus, type Column, type ColumnTotals, type RequestItem } from "./request-model";
 
 type T = (key: string) => string;
@@ -49,6 +49,7 @@ export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onDelete, on
   onShowLeads: () => void;
 }) {
   const [active, setActive] = useState<RequestItem | null>(null);
+  const { setStatus, cancelDialog } = useSetStatus(onSetStatus, t);
   // A small travel before a drag starts, so a click still opens the card.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 12 } }));
 
@@ -91,7 +92,7 @@ export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onDelete, on
             busy={busy}
             dragging={active}
             onOpen={onOpen}
-            onSetStatus={onSetStatus}
+            onSetStatus={setStatus}
             onDelete={onDelete}
           />
         ))}
@@ -100,6 +101,7 @@ export function RequestBoard({ items, t, busy, onOpen, onSetStatus, onDelete, on
       <DragOverlay dropAnimation={null}>
         {active && <CardFace item={active} t={t} overlay />}
       </DragOverlay>
+      {cancelDialog}
     </DndContext>
   );
 }
@@ -274,6 +276,7 @@ const CardFace = memo(function CardFace({ item, t, busy, overlay, onOpen, onSetS
           <StatusMenu
             item={item}
             t={t}
+            busy={busy}
             onSet={onSetStatus ?? noMove}
             onDelete={onDelete}
             trigger={<IconButton icon={MoreHorizontal} size="sm" className="a3-card-menu"

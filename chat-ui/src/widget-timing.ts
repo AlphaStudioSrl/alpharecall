@@ -28,6 +28,16 @@ export function scheduleVisibleTimeout(callback: () => void, delay: number) {
   return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", update); };
 }
 
+/** Hear a media query change; gives back the way to stop. Safari before 14 has only addListener / removeListener. */
+export function onMediaChange(media: Partial<MediaQueryList>, fn: () => void): () => void {
+  if (media.addEventListener) {
+    media.addEventListener("change", fn);
+    return () => media.removeEventListener?.("change", fn);
+  }
+  media.addListener?.(fn);
+  return () => media.removeListener?.(fn);
+}
+
 export type LauncherMotionSettings = {
   motionStyle?: string;
   launcherRepeat?: string;
@@ -60,12 +70,8 @@ export function startLauncherMotion(button: HTMLElement, animation: string, sett
     }, 1800);
   };
   const visibility = () => (document.visibilityState === "hidden" ? stop() : run());
-  // Safari before 14 has only addListener / removeListener on a MediaQueryList.
-  type OldList = { addListener?: (fn: () => void) => void; removeListener?: (fn: () => void) => void };
-  const listen = () => (media.addEventListener ? media.addEventListener("change", run) : (media as OldList).addListener?.(run));
-  const unlisten = () => (media.removeEventListener ? media.removeEventListener("change", run) : (media as OldList).removeListener?.(run));
   run();
-  listen();
+  const unlisten = onMediaChange(media, run);
   document.addEventListener("visibilitychange", visibility);
   return {
     played: () => played,

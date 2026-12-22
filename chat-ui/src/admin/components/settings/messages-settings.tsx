@@ -5,6 +5,7 @@
  */
 import { useApp } from "@/admin/app-context";
 import { SaveNote } from "@/admin/lib/save-note";
+import { Button } from "@/components/ui/button";
 import { Group, PageHead, Row } from "@/admin/components/shared/kit";
 import { useInboxTools } from "@/admin/hooks/use-inbox-tools";
 import { InboxToolsUpsell, RepliesManager, TagsManager } from "@/admin/components/conversations/inbox-tools";
@@ -13,12 +14,20 @@ import "./impostazioni.css";
 
 export function MessagesSettingsSection() {
   const { t } = useApp();
-  const { state } = useInboxTools();
+  const { state, failed, reload } = useInboxTools();
   return (
     <div className="ars-page ark-split">
       <PageHead title={t("nav.leaves.impostazioni.messaggi")} help={t("messagesSettings.help")} actions={<SaveNote />} />
       {!state ? (
-        <Group label={t("inboxPage.replies.title")}><Row label={t("messages.loading")} /></Group>
+        <Group label={t("inboxPage.replies.title")}>
+          {failed ? (
+            <Row label={<span role="status">{t("messagesSettings.loadFailed")}</span>}>
+              <Button variant="secondary" onClick={() => void reload()}>{t("common.retry")}</Button>
+            </Row>
+          ) : (
+            <Row label={t("messages.loading")} />
+          )}
+        </Group>
       ) : !state.available ? (
         <InboxToolsUpsell testId="messages-settings-plan-note" />
       ) : (

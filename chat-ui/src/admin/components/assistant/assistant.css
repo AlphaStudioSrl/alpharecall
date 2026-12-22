@@ -122,7 +122,6 @@
   place-items: center;
   font-weight: 600;
   font-size: var(--ar-fs-lg);
-  font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 #alpharecall-admin-app .as-coverage-title { font-weight: 600; font-size: var(--ar-fs-lg); line-height: 1.3; letter-spacing: -0.01em; }
@@ -285,7 +284,7 @@
   background: var(--ar-panel);
   font-size: var(--ar-fs-sm);
 }
-#alpharecall-admin-app .as-fq-listhead { padding: 8px 4px 0; min-height: 0; margin-bottom: -4px; }
+#alpharecall-admin-app .ar-bulk-listhead.as-fq-listhead { padding: 8px 4px 0; min-height: 0; margin-bottom: -4px; }
 #alpharecall-admin-app .as-fq-group { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 /* The small label over a category's questions; its pencil shows on hover or focus. */
 #alpharecall-admin-app .as-fq-cat {
@@ -308,7 +307,7 @@
   text-transform: uppercase;
   color: var(--ar-ink-2);
 }
-#alpharecall-admin-app .as-fq-cat > h2 em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--ar-ink-3); margin-left: 4px; }
+#alpharecall-admin-app .as-fq-cat > h2 em { font-style: normal; color: var(--ar-ink-3); margin-left: 4px; }
 #alpharecall-admin-app .as-fq-cat > .ark-ib { opacity: 0; margin-block: -6px; }
 #alpharecall-admin-app .as-fq-cat:hover > .ark-ib,
 #alpharecall-admin-app .as-fq-cat > .ark-ib:focus-visible { opacity: 1; }
@@ -327,16 +326,19 @@
 #alpharecall-admin-app .as-fq-row.as-fq-on { background: var(--ar-panel); }
 #alpharecall-admin-app .as-fq-row[data-dragging] { background: var(--ar-panel); box-shadow: var(--ar-sh-float); }
 /* Where the "to review" dot sits; the checkbox takes its place on hover, on focus and while selecting. */
-#alpharecall-admin-app .as-fq-lead { display: grid; place-items: center; width: 24px; height: 24px; flex: none; }
+#alpharecall-admin-app .as-fq-lead { position: relative; display: grid; place-items: center; width: 24px; height: 24px; flex: none; }
 #alpharecall-admin-app .as-fq-lead > * { grid-area: 1 / 1; }
 #alpharecall-admin-app .as-fq-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ar-warn); transition: opacity 0.12s; }
 #alpharecall-admin-app .as-fq-lead > .ar-bulk-check { opacity: 0; transition: opacity 0.12s; }
 #alpharecall-admin-app :is(.as-fq-row:hover, .as-fq-row:focus-within, [data-bulk-selecting] .as-fq-row) .as-fq-lead > .ar-bulk-check { opacity: 1; }
-#alpharecall-admin-app :is(.as-fq-row:hover, .as-fq-row:focus-within, [data-bulk-selecting] .as-fq-row) .as-fq-lead:has(.ar-bulk-check) > .as-fq-dot { opacity: 0; }
-/* Touch screens have no hover: the checkbox is always there. */
+@media (hover: hover) {
+  #alpharecall-admin-app :is(.as-fq-row:hover, .as-fq-row:focus-within, [data-bulk-selecting] .as-fq-row) .as-fq-lead:has(.ar-bulk-check) > .as-fq-dot { opacity: 0; }
+}
+/* Touch screens have no hover: the checkbox is always there, and the dot has its own place beside it. */
 @media (hover: none) {
+  #alpharecall-admin-app .as-fq-lead { grid-template-columns: 24px 7px; column-gap: 3px; width: 34px; }
   #alpharecall-admin-app .as-fq-lead > .ar-bulk-check { opacity: 1; }
-  #alpharecall-admin-app .as-fq-lead:has(.ar-bulk-check) > .as-fq-dot { opacity: 0; }
+  #alpharecall-admin-app .as-fq-lead > .as-fq-dot { grid-column: 2; }
 }
 #alpharecall-admin-app .as-fq-pick {
   flex: 1;
@@ -608,6 +610,8 @@
 @container ar-page (max-width: 560px) {
   #alpharecall-admin-app .as-day { grid-template-columns: minmax(0, 1fr) auto; }
   #alpharecall-admin-app .as-day-slots, #alpharecall-admin-app .as-day-error { grid-column: 1 / -1; }
+  /* The times are a row of their own here: a closed day has none to leave room for. */
+  #alpharecall-admin-app .as-day:not([data-open]) .as-day-slots { display: none; }
 }
 #alpharecall-admin-app .as-field-card {
   display: flex;
@@ -775,9 +779,8 @@
   display: flex;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--ar-red) 30%, transparent);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--ar-red) 6%, transparent);
+  background: var(--ar-red-soft);
   color: var(--ar-ink-2);
   font-size: var(--ar-fs-sm);
   line-height: 1.5;
@@ -786,8 +789,7 @@
 #alpharecall-admin-app .as-sys-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 /* The team has the chat: a state of the conversation, not a failure. */
 #alpharecall-admin-app .as-sys[data-tone="handoff"] {
-  border-color: color-mix(in srgb, var(--ar-accent) 30%, transparent);
-  background: color-mix(in srgb, var(--ar-accent) 6%, transparent);
+  background: var(--ar-accent-soft);
 }
 #alpharecall-admin-app .as-sys[data-tone="handoff"] > :is(svg, .ar-aicon) { color: var(--ar-accent); }
 #alpharecall-admin-app .as-note { display: flex; align-items: center; gap: 7px; color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }
@@ -807,27 +809,10 @@
 
 #alpharecall-admin-app .as-trace { display: flex; flex-direction: column; gap: 18px; }
 #alpharecall-admin-app .as-trace-block { display: flex; flex-direction: column; gap: 8px; }
-#alpharecall-admin-app .as-trace-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-#alpharecall-admin-app .as-trace-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--ar-panel);
-  min-width: 0;
-}
-#alpharecall-admin-app .as-trace-stat b { font-size: var(--ar-fs-lg); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-#alpharecall-admin-app .as-trace-stat small { font-size: var(--ar-fs-xs); color: var(--ar-ink-3); }
+/* The time, the sources and the tools in one quiet line: the pages under it are what the panel is for. */
+#alpharecall-admin-app .as-trace-meta { margin: 0; color: var(--ar-ink-2); font-size: var(--ar-fs-sm); line-height: 1.45; }
 #alpharecall-admin-app .as-trace-src {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px;
-  align-items: center;
-  gap: 12px;
+  display: block;
   padding: 9px 12px;
   border-radius: 12px;
   background: var(--ar-panel);
@@ -839,7 +824,6 @@
 #alpharecall-admin-app .as-trace-src > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 #alpharecall-admin-app .as-trace-src b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #alpharecall-admin-app .as-trace-src small { color: var(--ar-ink-3); font-size: var(--ar-fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#alpharecall-admin-app .as-trace-src .ark-bar { height: 4px; }
 #alpharecall-admin-app .as-trace-tool {
   display: flex;
   align-items: flex-start;
@@ -863,6 +847,8 @@
   box-shadow: var(--ar-sh-float);
   flex: none;
 }
+/* Dark: a shadow does not lift the box off a panel of its own colour; a step of fill does. */
+#alpharecall-admin-app:not([data-theme="light"]) .as-composer { background: var(--ar-fill-2); }
 #alpharecall-admin-app .as-composer textarea {
   flex: 1;
   min-width: 0;
@@ -914,7 +900,10 @@
 #alpharecall-admin-app .as-ctl-head { display: flex; align-items: center; gap: 6px; min-height: 28px; min-width: 0; }
 #alpharecall-admin-app .as-ctl-head :is(h2, h3) { margin: 0; }
 #alpharecall-admin-app .as-ctl-head .as-spacer { flex: 1; }
+/* A head that ends in a note ("Pagine e fonti"): on a phone the note takes its own line, the heading never breaks. */
+#alpharecall-admin-app .as-ctl-head:has(> .as-ctl-meta:last-child) { flex-wrap: wrap; row-gap: 0; }
 #alpharecall-admin-app .as-ctl-meta { font-size: var(--ar-fs-xs); color: var(--ar-ink-3); margin-left: 4px; }
+#alpharecall-admin-app .as-ctl-meta:last-child { margin-left: 0; }
 #alpharecall-admin-app :is(.as-ctl-text, .as-ctl-failed p) { margin: 0; font-size: var(--ar-fs-sm); line-height: 1.5; color: var(--ar-ink-2); }
 #alpharecall-admin-app .as-ctl-line { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: var(--ar-fs-sm); line-height: 1.45; color: var(--ar-ink-2); }
 #alpharecall-admin-app .as-ctl-line > :is(svg, .ar-aicon) { width: 14px; height: 14px; flex: none; margin-top: 2px; }
@@ -1003,10 +992,27 @@
 [data-ar-portal] .aq-input:focus { background: hsl(var(--ar-control-hover)); outline: none; box-shadow: none; }
 [data-ar-portal] .aq-input::placeholder { color: var(--ar-placeholder, var(--ar-ink-3)); }
 [data-ar-portal] .aq-form-question { margin: 0; font-size: var(--ar-fs-md); font-weight: 500; color: var(--ar-ink); overflow-wrap: anywhere; }
+[data-ar-portal] .aq-form-current { margin: 0; font-size: var(--ar-fs-sm); color: var(--ar-ink-3); overflow-wrap: anywhere; }
 [data-ar-portal] .aq-form-error { margin: 0; font-size: var(--ar-fs-sm); color: var(--ar-red); }
 [data-ar-portal] .aq-field > .ark-search { width: 100%; }
-[data-ar-portal] .aq-pages { display: flex; flex-direction: column; gap: 2px; height: 216px; overflow-y: auto; padding: 4px; border-radius: 14px; background: var(--ar-fill); }
-[data-ar-portal] .aq-pages-note { margin: auto; padding: 12px; font-size: var(--ar-fs-sm); color: var(--ar-ink-3); text-align: center; }
+[data-ar-portal] .aq-pages { display: flex; flex-direction: column; height: 216px; overflow: hidden; border-radius: 14px; background: var(--ar-fill); }
+/* The last 20px fade over 20px of padding, as the Ctrl K list: a page is never cut at the box's edge, nothing is faded
+   at the end of the list, and Tab stops above the fade. On the list, not on the box, whose fill would fade too. */
+[data-ar-portal] .aq-pages-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 4px 20px;
+  scroll-padding-bottom: 20px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+}
+[data-ar-portal] .aq-pages-list:has(> .aq-pages-note) { padding-bottom: 4px; -webkit-mask-image: none; mask-image: none; }
+[data-ar-portal] .aq-pages-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: auto; padding: 12px; font-size: var(--ar-fs-sm); color: var(--ar-ink-3); text-align: center; }
+[data-ar-portal] .aq-pages-note > p { flex: 1 1 100%; margin: 0; }
 [data-ar-portal] .aq-page-option { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; cursor: pointer; min-width: 0; outline: none; }
 [data-ar-portal] .aq-page-option:hover { background: var(--ar-panel); }
 [data-ar-portal] .aq-page-option b { font-weight: 500; font-size: var(--ar-fs-md); color: var(--ar-ink); overflow-wrap: anywhere; }
@@ -1032,7 +1038,7 @@
 #alpharecall-admin-app .as-tgroup .as-tool > .ark-toggle { flex: none; }
 /* A tool's own option, or what it needs first: a quieter line under its row, level with its name. */
 #alpharecall-admin-app .as-tgroup .ark-row.as-tool-sub {
-  box-shadow: none;
+  background-image: none; /* no seam: it belongs to the row above */
   padding-top: 0;
   padding-left: 48px;
   margin-top: -4px;

@@ -16,6 +16,13 @@ import { ChartColumn } from "lucide-react";
 import { CardHead } from "@/components/generative-ui/card-head";
 import { moveRadioFocus } from "@/components/generative-ui/radio-keys";
 
+/** The stats a card can show: the model writes them, and one with no label or no value would print "undefined". */
+export function drawableStats(stats: unknown): StatItem[] {
+  if (!Array.isArray(stats)) return [];
+  return stats.filter((stat) => typeof stat?.label === "string" && !!stat.label.trim()
+    && (typeof stat.value === "string" ? !!stat.value.trim() : Number.isFinite(stat.value)));
+}
+
 /** The value written the site's way ("1.450 €", "12,5%", "2,5 Mln"), and how it is spoken when that differs. */
 function formatStat(value: string | number, format: StatFormat | undefined, locale?: string): { text: string; spoken?: string } {
   if (typeof value === "string") return { text: value };
@@ -47,11 +54,14 @@ function formatStat(value: string | number, format: StatFormat | undefined, loca
   }
 }
 
+/** A text value up to this long stays on one line ("6,5 anni", "lun-ven 9-18"); a longer one wraps. */
+const ONE_LINE_CHARS = 16;
+
 function StatValue({ value, format, locale }: { value: string | number; format?: StatFormat; locale?: string }) {
   const { text, spoken } = formatStat(value, format, locale);
   return (
     <span className="ar-stat-value" aria-label={spoken}>
-      <NumberTicker value={text} />
+      {typeof value === "string" && text.length > ONE_LINE_CHARS ? text : <NumberTicker value={text} />}
     </span>
   );
 }
@@ -87,6 +97,29 @@ function periodsOf(stats: StatItem[], periods?: string[]) {
   return { lead, n, names };
 }
 
+const MONTH_NAME = /^(?:gen(?:naio)?|feb(?:braio)?|mar(?:zo)?|apr(?:ile)?|mag(?:gio)?|giu(?:gno)?|lug(?:lio)?|ago(?:sto)?|set(?:tembre)?|ott(?:obre)?|nov(?:embre)?|dic(?:embre)?|january|jan|february|march|april|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|october|oct|november|december|dec)\b/i;
+/** What fits under the bars at 10px: characters of the widest label times the periods. */
+const STRIP_CHARS = 36;
+
+/**
+ * The short label under each bar: the initial for months, else what tells the periods apart ("2024", "Q1", the
+ * number of "Settimana 3", "Lun"). None when no short form does: the bar's name is read out and shown when picked.
+ */
+function stripLabels(names: string[]): string[] | null {
+  const trimmed = names.map((name) => name.trim());
+  if (trimmed.every((name) => MONTH_NAME.test(name))) return trimmed.map((name) => name.slice(0, 1).toUpperCase());
+  const numbers = trimmed.map((name) => name.match(/\d+/g) ?? []);
+  const candidates = [
+    trimmed.every((name) => name.length <= 4) ? trimmed : [],
+    numbers.map((found) => found[0] ?? ""),
+    numbers.map((found) => found[found.length - 1] ?? ""),
+    trimmed.map((name) => name.slice(0, 3)),
+  ];
+  return candidates.find((labels) => labels.length === names.length && labels.every(Boolean)
+    && new Set(labels).size === labels.length
+    && Math.max(...labels.map((label) => label.length)) * labels.length <= STRIP_CHARS) ?? null;
+}
+
 /**
  * Stats as picker C, "Mese per mese": when the figures come with a series per
  * period, a strip of the periods (bars of the first series) chooses one, and
@@ -97,7 +130,7 @@ export function StatsDisplay({
   id,
   title,
   description,
-  stats,
+  stats: given,
   periods,
   className,
   locale: localeProp,
@@ -105,9 +138,12 @@ export function StatsDisplay({
   // The site's language, like every other card: never the visitor's browser.
   const locale = localeProp ?? widgetLocale();
   const copy = cardCopy();
+  const stats = drawableStats(given);
   const strip = periodsOf(stats, periods);
   const [index, setIndex] = React.useState(-1);
+  if (!stats.length) return null;
   const at = strip && index >= 0 && index < strip.n ? index : -1;
+  const labels = strip?.names ? stripLabels(strip.names) : null;
   const nameOf = (i: number) => strip?.names?.[i] || copy.statsPeriodOf(i + 1, strip?.n ?? 0);
   const leadData = strip?.lead.sparkline?.data ?? [];
   const max = Math.max(1, ...leadData.map((v) => Math.abs(v)));
@@ -139,7 +175,7 @@ export function StatsDisplay({
               <button key={i} type="button" role="radio" aria-checked={i === at} aria-label={nameOf(i)} data-index={i}
                 tabIndex={i === (at < 0 ? 0 : at) ? 0 : -1} style={{ "--i": i } as React.CSSProperties} onClick={() => setIndex(i)}>
                 <i style={{ height: `${Math.max(6, Math.round((Math.abs(v) / max) * 100))}%` }} />
-                {strip.names ? <small aria-hidden="true">{strip.names[i].slice(0, 1)}</small> : null}
+                {labels ? <small aria-hidden="true">{labels[i]}</small> : null}
               </button>
             ))}
           </div>
@@ -160,7 +196,7 @@ export function StatsDisplay({
               </dd>
               {lead ? (
                 <>
-                  <span className="ar-stats-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (value as number) / total * 100 * 6)}%` }} /></span>
+                  <span className="ar-stats-bar" aria-hidden="true"><i style={{ width: `${(value as number) / total * 100}%` }} /></span>
                   <small className="ar-stats-share">{copy.statsShare(formatPercent((value as number) / total, { locale, fraction: true, maxDecimals: 0 }))}</small>
                 </>
               ) : null}

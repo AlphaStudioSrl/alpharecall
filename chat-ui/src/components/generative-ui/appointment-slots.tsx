@@ -1,7 +1,7 @@
 import * as React from "react";
 import { CalendarDays, CalendarCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { ChatSheet } from "@/components/chat/sheet";
-import { cardCopy, cardLocale } from "@/lib/card-copy";
+import { cardCopy, cardLocale, timeZoneLabel } from "@/lib/card-copy";
 import { CardHead } from "./card-head";
 import { moveRadioFocus, radioTabIndex } from "./radio-keys";
 
@@ -11,10 +11,12 @@ type Day = {
   key: string;
   /** "lunedì 5 ottobre": the readable day the server matches back to the slot (app/slot_pick.py). */
   label: string;
-  weekday: string;
   short: string;
   number: string;
+  /** "gen", for the confirm label. */
+  shortMonth: string;
   month: string;
+  year: string;
   slots: DaySlot[];
 };
 
@@ -64,8 +66,9 @@ function groupDays(slots: Slot[] | undefined, timeZone: string | undefined): Day
   const dayFormat = formatter(timeZone, { weekday: "long", day: "numeric", month: "long" });
   const weekdayFormat = formatter(timeZone, { weekday: "short" });
   const numberFormat = formatter(timeZone, { day: "numeric" });
-  const monthFormat = formatter(timeZone, { month: "long", year: "numeric" });
-  const longWeekday = formatter(timeZone, { weekday: "long" });
+  const monthFormat = formatter(timeZone, { month: "long" });
+  const shortMonthFormat = formatter(timeZone, { month: "short" });
+  const yearFormat = formatter(timeZone, { year: "numeric" });
   const timeFormat = formatter(timeZone, { hour: "numeric", minute: "2-digit" });
   const days: Day[] = [];
   for (const slot of slots || []) {
@@ -82,14 +85,24 @@ function groupDays(slots: Slot[] | undefined, timeZone: string | undefined): Day
     days.push({
       key: `${label}-${days.length}`,
       label,
-      weekday: capital(longWeekday.format(start)),
       short: capital(weekday),
       number: numberFormat.format(start),
+      shortMonth: trimDot(shortMonthFormat.format(start)),
       month: capital(monthFormat.format(start)),
+      year: yearFormat.format(start),
       slots: [{ ...slot, time }],
     });
   }
   return days;
+}
+
+/** "Ottobre 2026", or both ends when the days span two months: "Dicembre 2026 - Gennaio 2027". */
+function monthsOf(days: Day[]) {
+  const first = days[0];
+  const last = days[days.length - 1];
+  if (!first) return "";
+  if (first.year !== last.year) return `${first.month} ${first.year} - ${last.month} ${last.year}`;
+  return first.month === last.month ? `${first.month} ${first.year}` : `${first.month} - ${last.month} ${first.year}`;
 }
 
 function slotMinutes(slot: Slot | undefined) {
@@ -116,8 +129,8 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
   const { days, past } = React.useMemo(() => {
     const all = inOrder(component.slots);
     const now = Date.now();
-    const ahead = stale ? all : all.filter((slot) => Date.parse(slot.start) > now);
-    return { days: groupDays(ahead.length ? ahead : all, timeZone), past: all.length > 0 && !ahead.length };
+    const ahead = all.filter((slot) => Date.parse(slot.start) > now);
+    return { days: groupDays(ahead.length && !stale ? ahead : all, timeZone), past: all.length > 0 && !ahead.length };
   }, [component.slots, timeZone, stale]);
   const closed = stale || past;
   const signature = React.useMemo(() => (component.slots || []).map((s) => s.start).join("|"), [component.slots]);
@@ -143,8 +156,10 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
   const pages = Math.ceil(days.length / DAYS_PER_PAGE);
   const reason = component.reason ? copy.bookingReasons[component.reason] : "";
   // How many are free stands on the right of the header; the line under the title keeps the duration.
+  // A closed card counts nothing: its times are past, or an older answer's that may be taken by now.
+  const status = past ? copy.statusPast : stale ? undefined : copy.statusFree(total);
   const summary = minutes ? copy.bookingMinutes(minutes) : "";
-  const shortLabel = (d: Day) => `${d.short.toLocaleLowerCase(cardLocale())} ${d.number}`;
+  const shortLabel = (d: Day) => `${d.short.toLocaleLowerCase(cardLocale())} ${d.number} ${d.shortMonth}`;
 
   const openAt = (index: number) => {
     if (confirmed || closed) return;
@@ -179,11 +194,11 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
   return (
     <>
       <section className="ar-card ar-booking-card" aria-label={copy.bookingTitle}>
-        <CardHead icon={CalendarDays} title={copy.bookingTitle} sub={summary} status={copy.statusFree(total)} />
+        <CardHead icon={CalendarDays} title={copy.bookingTitle} sub={summary} status={status} />
         {reason ? <p className="ar-card-text">{reason}</p> : null}
         <div className="ar-days" role="group" aria-label={copy.bookingDays}>
           {days.slice(0, DAYS_PER_PAGE).map((d, index) => (
-            <button key={d.key} type="button" className="ar-day" aria-label={`${d.label}, ${copy.bookingFreeSlots(d.slots.length)}`}
+            <button key={d.key} type="button" className="ar-day" aria-label={closed ? d.label : `${d.label}, ${copy.bookingFreeSlots(d.slots.length)}`}
               disabled={closed} onClick={() => openAt(index)}>
               <span>{d.short}</span><b>{d.number}</b>
             </button>
@@ -202,7 +217,7 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
           <p className="ar-sheet-text">{summary}</p>
         </div>
         <div className="ar-booking-month">
-          <b>{pageDays[0]?.month}</b>
+          <b>{monthsOf(pageDays)}</b>
           {pages > 1 ? (
             <span className="ar-booking-pager">
               <button type="button" className="ar-icon-btn" aria-label={copy.bookingPrevDays} disabled={page === 0}
@@ -230,7 +245,7 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
             );
           })}
         </div>
-        <p className="ar-booking-day">{copy.bookingDayFree(`${day.weekday} ${day.number}`, day.slots.length)}</p>
+        <p className="ar-booking-day">{copy.bookingDayFree(capital(day.label), day.slots.length)}</p>
         <div className="ar-slots" role="radiogroup" aria-label={day.label}
           onKeyDown={(event) => moveRadioFocus(event, (el) => setPicked(day.slots[Number(el.dataset.index)] || null))}>
           {day.slots.map((slot, index) => {
@@ -247,7 +262,7 @@ export function AppointmentSlots({ component, onSendMessage, autoOpen = false, s
         <button type="button" className="ar-btn ar-btn--primary ar-btn--lg" disabled={!picked} onClick={confirm}>
           {picked ? copy.bookingConfirm(shortLabel(day), picked.time) : copy.bookingPickTime}
         </button>
-        {visitorZoneDiffers(timeZone) ? <p className="ar-note">{copy.bookingTimezone(String(timeZone))}</p> : null}
+        {visitorZoneDiffers(timeZone) ? <p className="ar-note">{copy.bookingTimezone(timeZoneLabel(String(timeZone)))}</p> : null}
       </ChatSheet>
     </>
   );

@@ -17,17 +17,19 @@ function dotTone(state: SupportState | null): "critical" | "warning" | "reply" |
 /**
  * "Supporto" in the top bar. It keeps the support state fresh (one light poll
  * for the whole app) and carries a dot when something on the site needs the
- * owner, or a person has answered.
+ * owner, or a person has answered. `open` is the side panel's state, kept by
+ * the shell: while it is open a click closes it.
  */
-export function SupportButton() {
+export function SupportButton({ open, onClose }: { open?: boolean; onClose?: () => void }) {
   const { t, isAdmin } = useApp();
   // The help chat is the site owner's: the Team di supporto has no button (S076).
   const state = useSupportState({ poll: true, enabled: isAdmin });
   if (!isAdmin) return null;
   const tone = dotTone(state);
   return (
-    <button type="button" className="ar-find ar-support-btn" onClick={() => openSupport()}
-      aria-label={tone ? t("support.openAttention") : t("support.open")} title={t("support.open")} data-attention={tone || undefined}>
+    <button type="button" className="ar-find ar-support-btn" onClick={() => (open && onClose ? onClose() : openSupport())} aria-expanded={open}
+      aria-label={t(open ? "support.title" : tone ? "support.openAttention" : "support.open")} title={t(open ? "support.title" : "support.open")}
+      data-attention={tone || undefined}>
       <span className="ar-support-btn-icon">
         <LifeBuoy aria-hidden="true" />
         {tone && <span className="ar-support-dot" data-tone={tone} aria-hidden="true" />}

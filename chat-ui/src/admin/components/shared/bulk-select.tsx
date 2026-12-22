@@ -505,7 +505,7 @@ export function bulkToast(t: T, result: BulkResult, doneText: (n: string) => str
   const failed = result.failed.length;
   if (result.stopped) {
     const vars = { done: formatNumber(result.done), failed: formatNumber(failed) };
-    toast.error(interpolate(t(failed ? "bulk.stoppedFailed" : "bulk.stopped"), vars));
+    toast.error(interpolate(t(failed === 1 ? "bulk.stoppedFailedOne" : failed ? "bulk.stoppedFailed" : "bulk.stopped"), vars));
     return;
   }
   if (!failed) {
@@ -513,7 +513,8 @@ export function bulkToast(t: T, result: BulkResult, doneText: (n: string) => str
     return;
   }
   const vars = { failed: formatNumber(failed), total: formatNumber(result.done + failed), done: formatNumber(result.done) };
-  toast.error(interpolate(t(result.done ? "bulk.partial" : "bulk.noneDone"), vars));
+  const key = result.done ? "bulk.partial" : "bulk.noneDone";
+  toast.error(interpolate(t(failed === 1 ? `${key}One` : key), vars));
 }
 
 /** A bulk request that failed outright (nothing changed). */

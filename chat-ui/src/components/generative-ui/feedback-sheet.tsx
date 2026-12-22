@@ -1,16 +1,17 @@
 import * as React from "react";
-import { ArrowUp, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowUp, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { ChatSheet } from "@/components/chat/sheet";
 import { cardCopy } from "@/lib/card-copy";
 import { useAutoHeight, useSharedLayout } from "@/lib/card-motion";
+import { folderKey } from "@/lib/storage-expiry";
 import { CardHead } from "./card-head";
 
-const ASKED_KEY = "alpharecall_feedback_sent";
+const askedKey = () => folderKey("alpharecall_feedback_sent");
 
 /** Feedback is asked once per browser session. */
 export function feedbackAlreadySent() {
   try {
-    return window.sessionStorage.getItem(ASKED_KEY) === "1";
+    return window.sessionStorage.getItem(askedKey()) === "1";
   } catch {
     return false;
   }
@@ -18,7 +19,7 @@ export function feedbackAlreadySent() {
 
 function rememberFeedbackSent() {
   try {
-    window.sessionStorage.setItem(ASKED_KEY, "1");
+    window.sessionStorage.setItem(askedKey(), "1");
   } catch {
     // Private mode: asking twice is the lesser evil.
   }
@@ -87,6 +88,19 @@ export function FeedbackSheet({ open, onClose, onSubmit }: {
   const morph = `fb-thumb-${titleId}`;
   const [outer, inner] = useAutoHeight<HTMLDivElement>();
   const ready = comment.trim().length >= 3;
+  const field = React.useRef<HTMLInputElement>(null);
+  const firstVote = React.useRef<HTMLButtonElement>(null);
+  const thanks = React.useRef<HTMLHeadingElement>(null);
+  const step = !vote ? "ask" : state === "saved" ? "done" : "why";
+  const shownStep = React.useRef(step);
+
+  // A new step takes away the control that had the focus: without a new place for it Tab leaves the sheet and
+  // Escape no longer closes it. The "why" step's field focuses itself, and the sheet does it on opening.
+  React.useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    (step === "ask" ? firstVote.current : step === "done" ? thanks.current : null)?.focus({ preventScroll: true });
+  }, [step]);
 
   React.useEffect(() => {
     if (!open) setState((s) => (s === "error" ? "idle" : s));
@@ -97,6 +111,8 @@ export function FeedbackSheet({ open, onClose, onSubmit }: {
     if (!vote || !ready || state === "sending") return;
     const text = comment.trim();
     const rating = RATING[vote];
+    // The arrow is disabled while sending and would drop the focus out of the sheet.
+    field.current?.focus({ preventScroll: true });
     setState("sending");
     const result: FeedbackSendResult = feedbackSender
       ? await feedbackSender({ rating, comment: text, idempotencyKey: key.current }).catch((): FeedbackSendResult => "error")
@@ -127,7 +143,7 @@ export function FeedbackSheet({ open, onClose, onSubmit }: {
       <div className="ar-fb-done" role="status" key="done">
         <Thumb vote={vote} morph={`${morph}-${vote}`} />
         <div className="ar-card-heading">
-          <h2 id={titleId} className="ar-sheet-title">{copy.feedbackThanks}</h2>
+          <h2 ref={thanks} id={titleId} tabIndex={-1} className="ar-sheet-title">{copy.feedbackThanks}</h2>
           <p className="ar-sheet-text ar-m-in" style={{ "--i": 4 } as React.CSSProperties}>{comment.trim()}</p>
         </div>
       </div>
@@ -138,7 +154,7 @@ export function FeedbackSheet({ open, onClose, onSubmit }: {
         <h2 id={titleId} className="ar-sheet-title">{copy.feedbackTitle}</h2>
         <div className="ar-fb-votes" data-stagger>
           {(["up", "down"] as Vote[]).map((v) => (
-            <button key={v} type="button" className="ar-fb-vote" onClick={() => setVote(v)}>
+            <button key={v} ref={v === "up" ? firstVote : undefined} type="button" className="ar-fb-vote" onClick={() => setVote(v)}>
               <Thumb vote={v} morph={`${morph}-${v}`} />
               {v === "up" ? copy.feedbackYes : copy.feedbackNo}
             </button>
@@ -156,12 +172,12 @@ export function FeedbackSheet({ open, onClose, onSubmit }: {
         </p>
         <h2 id={titleId} className="ar-sheet-title ar-m-fade" key={vote}>{vote === "up" ? copy.feedbackAskGood : copy.feedbackAskBad}</h2>
         <div className="ar-fb-input">
-          <input value={comment} placeholder={copy.feedbackPlaceholder} aria-label={copy.feedbackComment} autoFocus
+          <input ref={field} value={comment} placeholder={copy.feedbackPlaceholder} aria-label={copy.feedbackComment} autoFocus
             maxLength={2000} required aria-required="true"
             onChange={(e) => { setComment(e.target.value); if (state === "error") setState("idle"); }} />
           <button type="submit" className="ar-fb-send" data-ready={ready ? "true" : "false"} aria-label={copy.feedbackSend}
             disabled={!ready || state === "sending"} aria-busy={state === "sending" || undefined}>
-            <ArrowUp aria-hidden="true" />
+            {state === "sending" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}
           </button>
         </div>
         {state === "error" ? <p className="ar-note ar-note--start ar-m-fade" role="alert" data-error="true">{copy.feedbackError}</p> : null}

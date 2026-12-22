@@ -389,6 +389,27 @@ export function schedulePeek(root: HTMLElement, boot: WidgetBoot): void {
   }, PEEK_DELAY_MS);
 }
 
+/**
+ * One line above the button when the chat the visitor asked for did not load; the next try takes it away.
+ * Styled inline: the launcher's rules are a subset of chat.css, which has none for it. The language is
+ * picked as lib/widget-copy does (Italian unless the site is set to another one).
+ */
+function showLoadFailure(button: HTMLElement, config: Config, language: unknown): HTMLElement {
+  const line = document.createElement("div");
+  // An alert, not a status: a status added to the page with its text already in it is often not read out.
+  line.setAttribute("role", "alert");
+  line.textContent = String(language || "it").startsWith("it") ? "La chat non si è caricata. Riprova." : "The chat did not load. Try again.";
+  const dark = button.closest<HTMLElement>(".ar-chat-shell")?.dataset.theme === "dark";
+  Object.assign(line.style, {
+    position: "absolute", bottom: "calc(100% + 12px)", [config.position === "left" ? "left" : "right"]: "0",
+    width: "max-content", maxWidth: "min(280px, calc(100vw - 32px))", padding: "10px 14px", borderRadius: "14px",
+    background: dark ? "var(--ar-fill)" : "var(--ar-panel)", color: "var(--ar-ink)", boxShadow: "var(--ar-sh-float)",
+    fontSize: "calc(14px * var(--ar-font-scale, 1))", lineHeight: "20px",
+  });
+  button.before(line);
+  return line;
+}
+
 /** Runs once, on the visitor's first move, scroll, touch or key. */
 function onFirstActivity(callback: () => void) {
   const once = () => {
@@ -451,14 +472,30 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
   let motion: ReturnType<typeof startLauncherMotion> | null = null;
   let reason: string | null = null;
   let pending: Promise<void> | null = null;
+  let loadFailed = false;
+  let failure: HTMLElement | null = null;
+
+  // Only to a visitor who asked for the chat: a load started by hover or the invite fails quietly.
+  const tellFailure = () => {
+    if (loadFailed && boot.open && button && !failure) failure = showLoadFailure(button, config, chat.language);
+  };
+  const failLoad = () => {
+    loadFailed = true;
+    button?.removeAttribute("aria-busy");
+    tellFailure();
+  };
 
   const loadApp = (why: string): Promise<void> => {
     if (pending) return pending;
     reason = why;
+    loadFailed = false;
+    failure?.remove();
+    failure = null;
     // The chat is wanted: its session downloads alongside chat.css and the app.
     prefetchChatSession();
     if (!urls.js) {
       console.error("[AlphaRecall] chat URL unknown");
+      failLoad();
       return Promise.resolve();
     }
     const src = urls.js;
@@ -481,7 +518,7 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
         // A later click tries again.
         pending = null;
         reason = null;
-        button?.removeAttribute("aria-busy");
+        failLoad();
       });
     return pending;
   };
@@ -510,6 +547,8 @@ export function startLauncher(options: LauncherOptions = {}): LauncherHandle | n
     schedulePeek(root, boot);
     const current = button;
     if (pending && boot.open) current.setAttribute("aria-busy", "true");
+    // The button drawn because a chat asked for at load (a case e-mail's link) did not arrive.
+    tellFailure();
     motion = startLauncherMotion(current, config.launcher_animation || config.launcherAnimation || "none", config);
     const interest = () => void loadApp("intent");
     current.addEventListener("pointerenter", interest, { once: true });

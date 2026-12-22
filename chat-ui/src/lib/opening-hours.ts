@@ -52,7 +52,7 @@ export function nowIn(timezone: string, date: Date = new Date()): { day: Weekday
 }
 
 export type OpeningStatus =
-  | { open: true; closesAt: string }
+  | { open: true; closesAt: string | null }
   | { open: false; opensAt: string; when: "today" | "tomorrow" | Weekday }
   | { open: false; opensAt: null; when: null };
 
@@ -61,6 +61,7 @@ export type OpeningStatus =
  * hours can't be trusted for it: none entered, or a day that has text but no
  * readable time range ("su appuntamento"), so the widget never guesses.
  * A day left empty or written as "chiuso" counts as closed.
+ * closesAt is null while no closing falls within a day (open around the clock).
  */
 export function openingStatus(
   hours: Record<string, unknown> | null | undefined,
@@ -88,7 +89,18 @@ export function openingStatus(
     .filter(([, e]) => e > DAY)
     .map(([, e]): Range => [0, e - DAY]);
   const current = [...spill, ...today].find(([s, e]) => now.minutes >= s && now.minutes < e);
-  if (current) return { open: true, closesAt: hhmm(current[1] > DAY ? current[1] - DAY : current[1]) };
+  if (current) {
+    // Minutes from today's midnight. Midnight is not a closing when a range goes on from there
+    // ("18:00-24:00", then "0:00-2:00"): follow the ranges that touch, day after day.
+    let end = current[1];
+    for (let step = 0; step <= 7 && end >= step * DAY; step++) {
+      for (const [s, e] of ranges[WEEKDAYS[(i + step) % 7]]) {
+        if (step * DAY + s <= end) end = Math.max(end, step * DAY + e);
+      }
+    }
+    if (end - now.minutes > DAY) return { open: true, closesAt: null };
+    return { open: true, closesAt: hhmm(end % DAY || DAY) };
+  }
   const later = today.find(([s]) => s > now.minutes);
   if (later) return { open: false, opensAt: hhmm(later[0]), when: "today" };
   for (let step = 1; step <= 7; step++) {

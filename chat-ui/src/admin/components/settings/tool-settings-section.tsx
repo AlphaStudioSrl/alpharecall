@@ -6,7 +6,7 @@ import { useSettings } from "@/admin/hooks/use-settings";
 import { Button } from "@/components/ui/button";
 import { apiFetch, errorText } from "@/admin/lib/api";
 import { usePoll } from "@/admin/lib/poll";
-import { formatDate } from "@/admin/lib/format";
+import { formatDayTime } from "@/admin/lib/format";
 import { interpolate, plural } from "@/admin/lib/i18n";
 import { NavLink } from "@/admin/lib/nav-context";
 import { Group, Row, Toggle } from "@/admin/components/shared/kit";
@@ -161,7 +161,7 @@ function ProductSyncButton({ t }: { t: (k: string) => string }) {
     }
   };
 
-  const syncedAt = formatDate(status?.last_sync_at ?? "") || null;
+  const syncedAt = formatDayTime(status?.last_sync_at ?? "") || null;
 
   return (
     <div className="as-tool-sync" aria-live="polite">
@@ -174,7 +174,7 @@ function ProductSyncButton({ t }: { t: (k: string) => string }) {
       {status?.last_sync_status === "completed" && status.last_sync_product_count != null && (
         <span className="flex items-center gap-1.5 text-xs text-ink-2">
           <Check className="size-3.5 text-accent" aria-hidden="true" />
-          <span>{status.last_sync_product_count} {t("settings.productsSynced") || "prodotti indicizzati"}</span>
+          <span>{plural(t, "settings.productsSyncedOne", "settings.productsSynced", status.last_sync_product_count)}</span>
           {syncedAt && <span className="text-ink-3">({syncedAt})</span>}
         </span>
       )}
@@ -199,7 +199,8 @@ function CalendarLine({ t }: { t: (k: string) => string }) {
     let alive = true;
     apiFetch<GoogleCalendarConnection>("/integrations/google-calendar")
       .then((c) => alive && setConnection(c && typeof c === "object" ? c : null))
-      .catch(() => alive && setConnection(null));
+      // Unknown: say nothing rather than claim a working calendar is not connected.
+      .catch(() => undefined);
     return () => { alive = false; };
   }, []);
   if (connection === undefined) return null;
@@ -249,7 +250,8 @@ function useShopNeed(): "plugin" | "setup" | null {
  * on; what a tool needs first (Google Calendar, WooCommerce) is a line with a
  * link to Integrazioni, never a card. A tool counts as enabled unless it is
  * explicitly `false`. A tool the plan lacks (Base below a Performance tool) is shown off, its
- * switch disabled, with one plan note above the groups: the chat never offers it.
+ * switch disabled, with one plan note above the groups: the chat never offers it. The same for the
+ * follow-up questions on the free trial.
  */
 export function ToolSettingsSection() {
   const { t, settings, licenseTier } = useApp();
@@ -257,15 +259,19 @@ export function ToolSettingsSection() {
 
   const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
   const enabledTools = (tenant.enabled_tools || {}) as Record<string, boolean>;
-  const followupsEnabled = Boolean(tenant.followups_enabled ?? true);
+  // Follow-up questions are on every paid plan, not on the free trial (Feature.followups in app/plans.py).
+  const followupsLocked = licenseTier === "free";
+  const followupsEnabled = !followupsLocked && Boolean(tenant.followups_enabled ?? true);
   const appointmentRequirePhone = Boolean(tenant.appointment_require_phone);
   const shopNeed = useShopNeed();
 
   const locked = (key: string) => toolLocked(key, licenseTier);
   const isOn = (key: string) => !locked(key) && enabledTools[key] !== false;
   const anyLocked = TOOL_GROUPS.some((g) => g.tools.some((tool) => locked(tool.key)));
-  const total = TOOL_GROUPS.reduce((n, g) => n + g.tools.length, 0);
-  const activeCount = TOOL_GROUPS.reduce((n, g) => n + g.tools.filter((tool) => isOn(tool.key)).length, 0);
+  // Without WooCommerce the shop tools do not run: their switches keep the owner's choice, the counts leave them out.
+  const idle = (groupKey: string) => groupKey === "shop" && shopNeed !== null;
+  const total = TOOL_GROUPS.reduce((n, g) => n + (idle(g.key) ? 0 : g.tools.length), 0);
+  const activeCount = TOOL_GROUPS.reduce((n, g) => n + (idle(g.key) ? 0 : g.tools.filter((tool) => isOn(tool.key)).length), 0);
   const count = (n: number, of: number) => plural(t, "assistant.tools.countOne", "assistant.tools.count", n, { total: of });
 
   function handleToggle(toolKey: string, newValue: boolean) {
@@ -278,6 +284,7 @@ export function ToolSettingsSection() {
     <div className="as-tools">
       <p className="as-tools-total as-num" data-testid="tools-total">{count(activeCount, total)}</p>
       {anyLocked && <PlanLock plan="business" text={t("planLock.tools")} testId="tools-plan-note" />}
+      {followupsLocked && <PlanLock plan="pro" text={t("planLock.followups")} testId="followups-plan-note" />}
       <div className="as-tools-cols">
         {TOOL_GROUPS.map((group) => {
           const on = group.tools.filter((tool) => isOn(tool.key)).length;
@@ -286,7 +293,7 @@ export function ToolSettingsSection() {
               key={group.key}
               className="as-tgroup"
               label={t(`assistant.tools.group.${group.key}`)}
-              action={<span className="as-tgroup-count as-num">{count(on, group.tools.length)}</span>}
+              action={idle(group.key) ? undefined : <span className="as-tgroup-count as-num">{count(on, group.tools.length)}</span>}
             >
               {group.key === "shop" && shopNeed && (
                 <div className="ark-row as-tool-need" data-testid="tools-shop-need">
@@ -342,7 +349,7 @@ export function ToolSettingsSection() {
                         <NavLink to="impostazioni/team" className="as-tool-link">{t("teamHandoff.openTeam")}</NavLink>
                       </div>
                     )}
-                    {tool.key === "product_search" && active && (
+                    {tool.key === "product_search" && active && !idle(group.key) && (
                       <div className="ark-row as-tool-sub"><ProductSyncButton t={t} /></div>
                     )}
                   </Fragment>
@@ -362,6 +369,7 @@ export function ToolSettingsSection() {
             <Toggle
               id="ar-followups"
               checked={followupsEnabled}
+              disabled={followupsLocked}
               onCheckedChange={(v) => updateTenantDraft({ followups_enabled: v })}
               aria-label={t("settings.followupSuggestions")}
             />

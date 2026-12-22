@@ -3,7 +3,7 @@ import { PEEK_HOLD_MS, composerPlaceholder, launcherFaceUrl, launcherHeight, lau
 import { LauncherContent } from "@/components/launcher-content";
 import { BookOpen, Check, Copy, Monitor, RotateCcw, Smartphone, Volume2, VolumeX, X } from "lucide-react";
 import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
-import { useApp } from "@/admin/app-context";
+import { useAppStatic } from "@/admin/app-context";
 import { Segmented } from "@/admin/components/shared/kit";
 import { playSound, unlockAudio, stopSounds, hasWidgetSounds } from "@/sounds";
 import { motionDuration, useLauncherMotion } from "@/widget-motion";
@@ -36,7 +36,7 @@ import {
 } from "@/components/chat/presentation";
 import { getChatStrings } from "@/strings";
 import "./live-widget-preview.css";
-import { welcomeIntroLine } from "@/lib/widget-limits";
+import { welcomeLines } from "@/lib/widget-limits";
 
 import type { LauncherStyle } from "@/lib/launcher-style";
 export type { LauncherStyle };
@@ -75,6 +75,8 @@ export interface LivePreviewProps extends MotionSettings {
   welcomeMessage: string;
   /** Not a string: the default greeting line. */
   welcomeIntro?: unknown;
+  /** The message is the greeting generated from the site, not the owner's text. */
+  welcomeGenerated?: boolean;
   logoUrl: string;
   /** Avatar for the dark theme; empty means the same avatar for both. */
   logoUrlDark?: string;
@@ -105,7 +107,6 @@ export interface LivePreviewProps extends MotionSettings {
   starterLayout?: string;
   launcherIconUrl?: string;
   launcherImageMode?: string;
-  buttonRadius?: number;
   /** The invite: shown next to the button after the delay, when it has a text. */
   autoOpenGreeting?: string;
   autoOpenDelay?: number;
@@ -171,7 +172,8 @@ const EN_STRINGS = {
   inputPlaceholder: "Type a message...",
   onlineStatus: "Online now, we reply right away",
   personaStatus: "{business} · replies right away",
-  hoursOpenUntil: "Open · closes at {time}",
+  hoursOpenUntil: "Open until {time}",
+  hoursOpenAlways: "Open 24 hours",
   hoursOpensToday: "Closed · opens at {time}",
   hoursOpensTomorrow: "Closed · opens tomorrow at {time}",
   hoursOpensDay: "Closed · opens {day} at {time}",
@@ -180,7 +182,7 @@ const EN_STRINGS = {
   emailBusiness: "Send an e-mail",
   directionsBusiness: "Directions",
   sendMessage: "Send message",
-  clearConversation: "Clear conversation",
+  clearConversation: "New conversation",
   closeChat: "Close chat",
   muteSounds: "Mute sounds",
   unmuteSounds: "Unmute sounds",
@@ -236,8 +238,8 @@ export function LiveWidgetPreview({ overlay, ...props }: LivePreviewProps) {
 }
 
 const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "overlay">) {
-  const app = useApp();
-  const { t } = app;
+  // Not useApp(): it follows every settings keystroke, past the memo and the deferred props.
+  const { t, theme: dashboardTheme } = useAppStatic();
   // The visitor-facing copy follows the agent language, not the admin's UI.
   const visitorT = useMemo(() => props.language ? createT(props.language === "it" ? "it" : "en") : t, [props.language, t]);
   const strings = useMemo(() => previewStrings(props.language), [props.language]);
@@ -253,12 +255,12 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
     headerSubtitle = "",
     inputPlaceholder = "",
     starterLayout = "cards",
-    buttonRadius = 999,
     titleColor,
     accentColor,
     buttonColor,
     welcomeMessage,
     welcomeIntro,
+    welcomeGenerated,
     logoUrl,
     launcherLabel,
     theme,
@@ -417,7 +419,7 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-  const siteDark = siteTheme ? siteTheme === "dark" : app.theme ? app.theme === "dark" : systemDark;
+  const siteDark = siteTheme ? siteTheme === "dark" : dashboardTheme ? dashboardTheme === "dark" : systemDark;
   const resolvedTheme = theme === "dark" || (autoTheme && siteDark) ? "dark" : "light";
 
   const isMobile = device === "mobile";
@@ -636,6 +638,7 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
           ]}
         />
         <Segmented aria-label={t("widget.editor.previewState")} size="sm" value={stageState} onValueChange={chooseState} options={stateOptions} />
+        {inviteHint ? <p className="we-stage-hint">{inviteHint}</p> : null}
       </div>
 
       <div ref={areaRef} className="we-stage-area">
@@ -746,9 +749,7 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
                           {showWelcome ? (
                             <ChatWelcome
                               avatar={<AssistantAvatar name={welcomeName} imageUrl={avatarUrl} size="sm" />}
-                              intro={welcomeIntroLine(welcomeIntro, persona, strings) || undefined}
-                              title={widgetTitle || strings.welcomeHelp}
-                              subtitle={welcomeMessage || undefined}
+                              {...welcomeLines({ welcomeIntro, widgetTitle, welcomeMessage, welcomeGenerated }, persona, strings)}
                             />
                           ) : null}
                           {messages.map((message) => message.role === "user" ? (
@@ -885,12 +886,10 @@ const PreviewStage = memo(function PreviewStage(props: Omit<LivePreviewProps, "o
       </div>
 
       <p className="we-stage-note" data-device={device}>
-        {inviteHint || <>
-          {t("widget.previewNote")}
-          {autoTheme && <> {siteTheme
-            ? interpolate(t("widget.previewSystemNoteSite"), { theme: t(siteTheme === "dark" ? "widget.previewThemeDark" : "widget.previewThemeLight") })
-            : t("widget.previewSystemNote")}</>}
-        </>}
+        {t("widget.previewNote")}
+        {autoTheme && <> {siteTheme
+          ? interpolate(t("widget.previewSystemNoteSite"), { theme: t(siteTheme === "dark" ? "widget.previewThemeDark" : "widget.previewThemeLight") })
+          : t("widget.previewSystemNote")}</>}
       </p>
       <OverlaySlot />
     </div>

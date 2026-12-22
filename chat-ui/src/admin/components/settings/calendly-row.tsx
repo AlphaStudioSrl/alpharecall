@@ -8,7 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Loader2 } from "@/components/icons";
 import { Row, Status } from "@/admin/components/shared/kit";
-import { ConnectionActions, SELECT_CLASS, reason, usePoll } from "./integration-row-shared";
+import {
+  ConnectionActions, ConsentWaiting, RowLoadFailed, RowLoading, SELECT_CLASS, openConsentTab, reason, useConsentWatch,
+} from "./integration-row-shared";
 import "./impostazioni.css";
 import { IntegrationLogo } from "./integration-logos";
 import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
@@ -58,6 +60,7 @@ const CONSENT_PAGE = /^https:\/\/(auth\.)?calendly\.com\//;
 export function CalendlyRow() {
   const { t } = useApp();
   const [state, setState] = useState<CalendlyState | null>(null);
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [waiting, setWaiting] = useState(false);
   // Read by the loader, which must stay the same function for the poll.
@@ -74,12 +77,18 @@ export function CalendlyRow() {
     }),
     [],
   );
-  useEffect(() => {
-    load().catch(() => setState(null));
+  const read = useCallback(() => {
+    setFailed(false);
+    load().catch(() => setFailed(true));
   }, [load]);
-  usePoll(open && waiting, () => void load().catch(() => undefined));
+  useEffect(read, [read]);
+  useConsentWatch(waiting, open, () => void load().catch(() => undefined));
 
-  if (!state) return null;
+  if (!state) {
+    return failed
+      ? <RowLoadFailed name="calendly" label="Calendly" onRetry={read} />
+      : <RowLoading name="calendly" label="Calendly" />;
+  }
 
   if (!state.available || (!state.oauth_available && !state.connected)) {
     return (
@@ -108,10 +117,9 @@ export function CalendlyRow() {
         description={connection &&
           <>
             {description}
+            {/* The stored reason is the API's own English: the owner reads what it means. */}
             {connection?.last_error && (
-              <span className="ars-row-problem" role="status">
-                {interpolate(t("calendly.lastError"), { error: connection.last_error })}
-              </span>
+              <span className="ars-row-problem" role="status">{t("calendly.lastError")}</span>
             )}
           </>
         }
@@ -123,7 +131,7 @@ export function CalendlyRow() {
           </Button>
         </div>
       </Row>
-      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setWaiting(false); }}>
+      <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeadingWithHelp title="Calendly" help={t("calendly.dialogDesc")} />
           {connection ? (
@@ -147,15 +155,20 @@ export function CalendlyRow() {
 function Connect({ waiting, onWaiting }: { waiting: boolean; onWaiting: () => void }) {
   const { t } = useApp();
   const [busy, setBusy] = useState(false);
+  /** The consent page's address when the browser blocked its tab: a link the owner presses is never blocked. */
+  const [link, setLink] = useState("");
 
   async function startOauth() {
+    const tab = openConsentTab();
     setBusy(true);
     try {
       const made = await apiFetch<{ authorization_url: string }>("/integrations/calendly/oauth/start", { method: "POST" });
       if (!CONSENT_PAGE.test(made.authorization_url)) throw new Error("unexpected address");
-      window.open(made.authorization_url, "_blank", "noopener,noreferrer");
+      if (tab) tab.location.href = made.authorization_url;
+      else setLink(made.authorization_url);
       onWaiting();
     } catch (error) {
+      tab?.close();
       toast.error(reason(error, t("calendly.oauthFailed")));
     } finally {
       setBusy(false);
@@ -165,17 +178,18 @@ function Connect({ waiting, onWaiting }: { waiting: boolean; onWaiting: () => vo
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted-foreground">{t("calendly.oauthIntro")}</p>
-      {waiting && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-          <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
-          {t("calendly.oauthWaiting")}
-        </p>
-      )}
+      {waiting && <ConsentWaiting text={t("calendly.oauthWaiting")} />}
       <div className="flex justify-end">
-        <Button disabled={busy} onClick={() => void startOauth()}>
-          {busy && <Loader2 className="size-4 animate-spin" />}
-          {t(waiting ? "calendly.oauthOpen" : "calendly.oauthButton")}
-        </Button>
+        {link ? (
+          <Button asChild>
+            <a href={link} target="_blank" rel="noopener noreferrer">{t("calendly.oauthLink")}</a>
+          </Button>
+        ) : (
+          <Button disabled={busy} onClick={() => void startOauth()}>
+            {busy && <Loader2 className="size-4 animate-spin" />}
+            {t(waiting ? "calendly.oauthOpen" : "calendly.oauthButton")}
+          </Button>
+        )}
       </div>
     </div>
   );

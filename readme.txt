@@ -4,7 +4,7 @@ Tags: chatbot, ai assistant, live chat, woocommerce, customer support
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.17
+Stable tag: 0.8.18
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -253,7 +253,7 @@ The libraries compiled into the scripts, each with the public repository of its 
 * @mapbox/point-geometry: https://github.com/mapbox/point-geometry
 * @mapbox/vector-tile: https://github.com/mapbox/vector-tile-js
 * @protomaps/basemaps: https://github.com/protomaps/basemaps
-* @radix-ui/number, @radix-ui/primitive, @radix-ui/react-arrow, @radix-ui/react-checkbox, @radix-ui/react-collection, @radix-ui/react-compose-refs, @radix-ui/react-context, @radix-ui/react-dialog, @radix-ui/react-direction, @radix-ui/react-dismissable-layer, @radix-ui/react-dropdown-menu, @radix-ui/react-focus-guards, @radix-ui/react-focus-scope, @radix-ui/react-id, @radix-ui/react-label, @radix-ui/react-menu, @radix-ui/react-popover, @radix-ui/react-popper, @radix-ui/react-portal, @radix-ui/react-presence, @radix-ui/react-primitive, @radix-ui/react-roving-focus, @radix-ui/react-select, @radix-ui/react-separator, @radix-ui/react-slot, @radix-ui/react-switch, @radix-ui/react-tabs, @radix-ui/react-use-callback-ref, @radix-ui/react-use-controllable-state, @radix-ui/react-use-escape-keydown, @radix-ui/react-use-layout-effect, @radix-ui/react-use-previous, @radix-ui/react-use-size, @radix-ui/react-visually-hidden: https://github.com/radix-ui/primitives
+* @radix-ui/number, @radix-ui/primitive, @radix-ui/react-arrow, @radix-ui/react-checkbox, @radix-ui/react-collection, @radix-ui/react-compose-refs, @radix-ui/react-context, @radix-ui/react-dialog, @radix-ui/react-direction, @radix-ui/react-dismissable-layer, @radix-ui/react-dropdown-menu, @radix-ui/react-focus-guards, @radix-ui/react-focus-scope, @radix-ui/react-id, @radix-ui/react-label, @radix-ui/react-menu, @radix-ui/react-popover, @radix-ui/react-popper, @radix-ui/react-portal, @radix-ui/react-presence, @radix-ui/react-primitive, @radix-ui/react-roving-focus, @radix-ui/react-select, @radix-ui/react-separator, @radix-ui/react-slot, @radix-ui/react-switch, @radix-ui/react-use-callback-ref, @radix-ui/react-use-controllable-state, @radix-ui/react-use-escape-keydown, @radix-ui/react-use-layout-effect, @radix-ui/react-use-previous, @radix-ui/react-use-size, @radix-ui/react-visually-hidden: https://github.com/radix-ui/primitives
 * @standard-community/standard-json: https://github.com/standard-community/standard-json
 * @tambo-ai/react: https://github.com/tambo-ai/tambo
 * @tambo-ai/typescript-sdk: https://github.com/tambo-ai/typescript-sdk
@@ -391,7 +391,14 @@ The libraries compiled into the scripts, each with the public repository of its 
 
 == Changelog ==
 
-= 0.8.17 =
-* The ready-made privacy text in Impostazioni > Privacy now lists the conversation rating, order data with its one-time code, conversations kept on servers in the EU, and that linked data is deleted together with each conversation.
+= 0.8.18 =
+A full review of the plugin, with about 750 fixes.
+
+* The report you share with a client, and the weekly e-mail, are now a short written report with one chart and one comparison.
+* Contenuti lists every page of large sites, not only the newest 200; importing FAQs from a file keeps the existing ones on screen and accepts long files.
+* Messaggi: a slow connection no longer leaves a chat loading or drops the reply you typed; blocking and deleting say when they failed; a reply can be sent untranslated when the translation fails.
+* Oggi no longer lists chats the team has already answered; Agenda shows every upcoming booking; a callback's preferred time is shown.
+* The greeting and starters generated from your site reach visitors; a message that cannot be sent says so.
+* The clauses to approve on the connection screen name the articles of the Terms they are in.
 
 Earlier versions are listed in `changelog.txt`, in the plugin folder.

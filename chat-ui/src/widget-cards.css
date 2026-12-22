@@ -16,10 +16,6 @@
   clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 :is(#alpharecall-chat-root, .lp-root) .ar-card-text { margin: 0; color: var(--ar-ink-2); font-size: calc(13.5px * var(--ar-font-scale, 1)); line-height: 1.45; }
-:is(#alpharecall-chat-root, .lp-root) .ar-card-icon--ok { color: var(--ar-ok); }
-:is(#alpharecall-chat-root, .lp-root) .ar-card-icon--bad { color: var(--ar-red); }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-card-icon--ok { color: var(--ar-ok); }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-card-icon--bad { color: var(--ar-red); }
 :is(#alpharecall-chat-root, .lp-root) .ar-note {
   margin: 0;
   color: var(--ar-ink-3);
@@ -78,48 +74,17 @@
 
 /* Buttons: sizes the kit does not have. */
 :is(#alpharecall-chat-root, .lp-root) .ar-btn.ar-btn--sm { min-height: 36px; padding: 0 12px; border-radius: 12px; font-size: calc(13px * var(--ar-font-scale, 1)); }
-:is(#alpharecall-chat-root, .lp-root) .ar-btn-row--main > :first-child:not(:last-child) { flex: 0 0 auto; }
-:is(#alpharecall-chat-root, .lp-root) .ar-btn-row--main > :last-child { flex: 1 1 auto; }
 /* A waiting primary explains itself ("Scrivi un commento per inviare"): muted, not the tenant color. */
-:is(#alpharecall-chat-root, .lp-root) :is(.ar-booking-sheet, .ar-feedback-sheet) button.ar-btn--primary:disabled {
+:is(#alpharecall-chat-root, .lp-root) :is(.ar-booking-sheet, .ar-feedback-sheet, .ar-flow-card) button.ar-btn--primary:disabled {
   background: var(--ar-fill-2);
   color: var(--ar-ink-3);
-  opacity: 1;
+  opacity: 1 !important;
   cursor: not-allowed;
   filter: none;
 }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) :is(.ar-booking-sheet, .ar-feedback-sheet) button.ar-btn--primary:disabled { background: var(--ar-fill-2); }
 
-/* Tinted pill action on a card ("Chiedi", "Vedi"). A button, so it keeps its fill. */
-:is(#alpharecall-chat-root, .lp-root) .ar-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  margin: 0;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--ar-brand-soft);
-  color: var(--ar-brand);
-  font: inherit;
-  font-size: calc(12.5px * var(--ar-font-scale, 1));
-  font-weight: 500;
-  line-height: 1;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-}
-:is(#alpharecall-chat-root, .lp-root) .ar-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--ar-brand) 18%, var(--ar-panel)); }
-/* A chip that cannot be used ("Posti esauriti") is a neutral label. */
-:is(#alpharecall-chat-root, .lp-root) .ar-chip:disabled { background: var(--ar-fill-2); color: var(--ar-ink-3); cursor: default; }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-chip {
-  background: color-mix(in srgb, var(--ar-brand) 22%, var(--ar-fill-2));
-  color: color-mix(in srgb, var(--ar-brand) 45%, #fff);
-}
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-chip:disabled { background: var(--ar-fill-2); color: var(--ar-ink-3); }
-
-/* Fields: a taller comment box and a hint line. */
-:is(#alpharecall-chat-root, .lp-root) .ar-field.ar-field--tall { min-height: 92px; }
+/* Fields: the comment box and a hint line. */
 :is(#alpharecall-chat-root, .lp-root) .ar-field textarea { resize: none; field-sizing: content; min-height: 44px; max-height: 160px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-field-hint { color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-card .ar-field { background: var(--ar-fill-2); }
@@ -129,7 +94,6 @@
 
 /* Sheet extras. */
 :is(#alpharecall-chat-root, .lp-root) .ar-sheet-title.ar-sheet-title--sm { font-size: calc(17px * var(--ar-font-scale, 1)); }
-:is(#alpharecall-chat-root, .lp-root) .ar-sheet-head.ar-sheet-head--center { align-items: center; padding: 6px 36px 0; text-align: center; gap: 4px; }
 
 /* ── Booking (w-booking B) ─────────────────────────────────────────────── */
 :is(#alpharecall-chat-root, .lp-root) .ar-days { display: flex; gap: 6px; min-width: 0; }
@@ -186,7 +150,7 @@
 :is(#alpharecall-chat-root, .lp-root) button.ar-slot:hover { background: var(--ar-fill-2); }
 :is(#alpharecall-chat-root, .lp-root) button.ar-slot[aria-checked="true"] { background: var(--ar-me, var(--ar-brand)); color: var(--ar-me-ink, var(--ar-brand-ink)); font-weight: 500; }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-slot:not([aria-checked="true"]) { background: var(--ar-fill-2); }
-:is(#alpharecall-chat-root, .lp-root) .ar-booking-sheet { gap: 12px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-booking-sheet { --ar-sheet-gap: 12px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-booking-sheet .ar-btn--lg { margin-top: 2px; }
 
 /* ── Booking confirmation (owner, 2026-12-11) ───────────────────────────
@@ -226,6 +190,9 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-key { flex: none; width: 34px; color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-line b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-from { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; min-width: 0; }
+/* With a "+ Aggiungi" in it the line centres its items (see [data-add] below). */
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-from[data-add] { align-items: center; }
+:is(#alpharecall-chat-root, .lp-root) .ar-draft-from .ar-draft-add { align-self: center; }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-from em { min-width: 0; overflow: hidden; color: var(--ar-ink-3); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-ins { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-width: 0; }
 :is(#alpharecall-chat-root, .lp-root) :is(.ar-draft-in, .ar-draft-subj-in, .ar-draft-body-in) {
@@ -246,6 +213,7 @@
 :is(#alpharecall-chat-root, .lp-root) button.ar-text-btn.ar-draft-add svg { width: 14px; height: 14px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-line[data-add] { align-items: center; }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-text-btn.ar-draft-cancel { align-self: center; }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-acts { display: flex; gap: 6px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-acts .ar-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-acts .ar-btn svg { width: 15px; height: 15px; }
@@ -257,8 +225,6 @@
 }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-card .ar-draft-error { margin: 0; color: var(--ar-red); }
 :is(#alpharecall-chat-root, .lp-root) .ar-draft-card[data-state="sent"] .ar-draft-inner { gap: 8px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-done-mark { display: grid; flex: none; place-items: center; width: 24px; height: 24px; color: var(--ar-ok); }
-:is(#alpharecall-chat-root, .lp-root) .ar-draft-done-mark svg { width: 22px; height: 22px; stroke-width: 2.6; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-draft-peek {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; margin: 0; padding: 0 12px;
   border: 0; border-radius: 12px; background: var(--ar-panel); color: var(--ar-ink); font: inherit; font-size: calc(13.5px * var(--ar-font-scale, 1)); text-align: left; cursor: pointer;
@@ -308,12 +274,7 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-flow-card .ar-field { background: var(--ar-panel); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-flow-card button.ar-option, :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-flow-card button.ar-option:is(:hover, [aria-checked="true"]) { background: var(--ar-fill-2); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-flow-back:hover { background: var(--ar-fill-2); }
-:is(#alpharecall-chat-root, .lp-root) .ar-flow-done-mark { display: grid; flex: none; place-items: center; width: 24px; height: 24px; color: var(--ar-ok); }
-:is(#alpharecall-chat-root, .lp-root) .ar-flow-done-mark svg { width: 22px; height: 22px; stroke-width: 2.6; }
 :is(#alpharecall-chat-root, .lp-root) .ar-flow-card[data-receipt] .ar-flow-sum { gap: 2px; margin-top: 10px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-progress { display: flex; gap: 4px; margin-top: 12px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-progress i { flex: 1 1 0; height: 4px; border-radius: 4px; background: var(--ar-fill-2); transition: background-color var(--ar-duration, 260ms) ease; }
-:is(#alpharecall-chat-root, .lp-root) .ar-progress i[data-on] { background: var(--ar-brand); }
 :is(#alpharecall-chat-root, .lp-root) .ar-options { display: flex; flex-direction: column; gap: 8px; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-option {
   display: flex;
@@ -339,13 +300,9 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-option-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; line-height: 1.35; }
 :is(#alpharecall-chat-root, .lp-root) .ar-option-text b { font-size: calc(15px * var(--ar-font-scale, 1)); font-weight: 500; overflow-wrap: anywhere; }
 :is(#alpharecall-chat-root, .lp-root) .ar-option-text small { color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); }
-:is(#alpharecall-chat-root, .lp-root) .ar-option-check { width: 18px; height: 18px; flex: none; color: var(--ar-brand); stroke-width: 2.2; }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-option-check { color: color-mix(in srgb, var(--ar-brand) 50%, #fff); }
 :is(#alpharecall-chat-root, .lp-root) .ar-option-icon { display: grid; place-items: center; color: var(--ar-ink-2); }
 
 /* ── Price list and carousels (w-prices B) ─────────────────────────────── */
-:is(#alpharecall-chat-root, .lp-root) .ar-prices { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-:is(#alpharecall-chat-root, .lp-root) .ar-prices-title { margin: 0; color: var(--ar-ink-2); font-size: calc(13px * var(--ar-font-scale, 1)); font-weight: 500; }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 /* The row bleeds to the panel edge so the next card peeks in. */
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-track {
@@ -389,19 +346,17 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); }
 /* Wraps: a long chip ("Metti nel carrello") goes under the price instead of cutting it to "1...". */
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 10px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-carousel-price { font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:is(#alpharecall-chat-root, .lp-root) .ar-carousel-prices { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-:is(#alpharecall-chat-root, .lp-root) .ar-carousel-total { color: var(--ar-ink-3); font-size: calc(11.5px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Proportional figures: tabular ones left a gap after the 1 of "149,90 €". */
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel-price { font-size: calc(14px * var(--ar-font-scale, 1)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :is(#alpharecall-chat-root, .lp-root) .ar-dots { display: flex; justify-content: center; gap: 0; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-dot {
   display: grid; place-items: center; width: 15px; height: 15px; margin: 0; padding: 0; border: 0; border-radius: 6px;
   background: transparent; cursor: pointer;
 }
-:is(#alpharecall-chat-root, .lp-root) button.ar-dot::before { content: ""; display: block; width: 5px; height: 5px; border-radius: 5px; background: var(--ar-fill-2); transition: width 200ms ease, background-color 200ms ease; }
+:is(#alpharecall-chat-root, .lp-root) button.ar-dot::before { content: ""; display: block; width: 5px; height: 5px; border-radius: 5px; background: color-mix(in srgb, var(--ar-ink-3) 75%, transparent); transition: width 200ms ease, background-color 200ms ease; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-dot[data-on] { width: 24px; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-dot[data-on]::before { width: 16px; background: var(--ar-brand); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-carousel-card { background: var(--ar-fill); }
-:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-dot::before { background: var(--ar-fill-2); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) button.ar-dot[data-on]::before { background: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
 @media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
   #alpharecall-chat-root .ar-chat-shell .ar-carousel-track { margin: 0 -16px; padding: 0 16px; scroll-padding-inline: 16px; }
@@ -599,7 +554,13 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-fb-kicker .ar-text-btn { margin-left: auto; align-self: center; }
 :is(#alpharecall-chat-root, .lp-root) .ar-fb-input { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 14px; border-radius: 22px; background: var(--ar-fill); box-shadow: var(--ar-raise), var(--ar-hi); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-fb-input { background: var(--ar-fill-2); }
-:is(#alpharecall-chat-root, .lp-root) .ar-fb-input input { flex: 1 1 auto; min-width: 0; min-height: 36px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--ar-ink); font: inherit; font-size: calc(14px * var(--ar-font-scale, 1)); outline: none; box-shadow: none; }
+:is(#alpharecall-chat-root, .lp-root) .ar-fb-input input { flex: 1 1 auto; min-width: 0; min-height: 36px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--ar-ink); font: inherit; font-size: max(16px, calc(14px * var(--ar-font-scale, 1))); outline: none; box-shadow: none; }
+/* 16px on a phone, under which iOS zooms the page on focus; same query as .ar-field (widget-design.css). */
+@media (min-width: 769px) {
+  @media not all and (pointer: coarse) and (max-height: 500px) {
+    :is(#alpharecall-chat-root, .lp-root) .ar-fb-input input { font-size: calc(14px * var(--ar-font-scale, 1)); }
+  }
+}
 :is(#alpharecall-chat-root, .lp-root) .ar-fb-input input::placeholder { color: var(--ar-ink-3); opacity: 1; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-fb-send { display: grid; flex: none; place-items: center; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--ar-send, var(--ar-brand)); color: var(--ar-send-ink, var(--ar-brand-ink)); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-fb-send svg { width: 18px; height: 18px; stroke-width: 2; }
@@ -614,10 +575,12 @@
 
 /* ── Business details without a map ────────────────────────────────────── */
 :is(#alpharecall-chat-root, .lp-root) .ar-info-line {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 2px;
-  font-size: calc(13.5px * var(--ar-font-scale, 1)); line-height: 1.4;
+  display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0 2px;
+  font-size: calc(13.5px * var(--ar-font-scale, 1)); line-height: calc(20px * var(--ar-font-scale, 1));
 }
-:is(#alpharecall-chat-root, .lp-root) .ar-info-line svg { width: 16px; height: 16px; flex: none; color: var(--ar-ink-3); }
+/* Hours written as a sentence wrap beside the clock, which stays on the middle of their first line. */
+:is(#alpharecall-chat-root, .lp-root) .ar-info-line svg { width: 16px; height: 16px; flex: none; margin-top: calc(10px * var(--ar-font-scale, 1) - 8px); color: var(--ar-ink-3); }
+:is(#alpharecall-chat-root, .lp-root) .ar-info-line > span { min-width: 0; overflow-wrap: anywhere; }
 :is(#alpharecall-chat-root, .lp-root) .ar-info-card .ar-btn--secondary { background: var(--ar-panel); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-info-card .ar-btn--secondary { background: var(--ar-fill-2); }
 
@@ -652,7 +615,7 @@
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-ticket-pips i { background: var(--ar-fill); }
 :is(#alpharecall-chat-root, .lp-root) .ar-ticket-pips i[data-on="true"] { background: var(--ar-ok); animation: ar-m-pop var(--ar-spring-pop-ms) var(--ar-spring-pop) backwards; animation-delay: calc(var(--i, 0) * 40ms + 300ms); }
 :is(#alpharecall-chat-root, .lp-root) .ar-ticket-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 8px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-ticket-full { align-self: flex-start; margin-top: auto; }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-foot button.ar-btn--primary:disabled { cursor: default; }
 :is(#alpharecall-chat-root, .lp-root) .ar-ticket-step { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 12px; background: var(--ar-fill); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-ticket-step { background: var(--ar-panel); }
 :is(#alpharecall-chat-root, .lp-root) .ar-ticket-step button {
@@ -686,7 +649,10 @@
 @media (hover: none) {
   :is(#alpharecall-chat-root, .lp-root) .ar-msg-actions button.ar-chat-action-icon.ar-rate[data-rate]:hover { background: transparent; }
 }
-:is(#alpharecall-chat-root, .lp-root) .ar-rate-note { align-self: center; margin-left: 6px; color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); }
+/* On its own line, under the buttons and the sources: beside them it had room for a word per line on a phone.
+   Empty it takes no height (.ar-msg-actions has no row gap). */
+:is(#alpharecall-chat-root, .lp-root) .ar-rate-note { flex: 1 1 100%; order: 1; margin-left: 6px; color: var(--ar-ink-3); font-size: calc(12px * var(--ar-font-scale, 1)); line-height: 1.4; }
+:is(#alpharecall-chat-root, .lp-root) .ar-rate-note:not(:empty) { padding: 2px 0 6px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-rate-note[data-error] { color: var(--ar-red); }
 
 
@@ -806,6 +772,10 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-ticket-retry input::placeholder { color: var(--ar-ink-3); letter-spacing: 0; text-transform: none; opacity: 1; }
 :is(#alpharecall-chat-root, .lp-root) .ar-ticket-retry input:focus { background: color-mix(in srgb, var(--ar-ink) 6%, var(--ar-fill)); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-ticket-retry input { background: var(--ar-fill-2); }
+/* No card around this form: the panel's own colour would leave the button without a shape. */
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-retry .ar-btn--secondary { background: var(--ar-fill); }
+:is(#alpharecall-chat-root, .lp-root) .ar-ticket-retry .ar-btn--secondary:hover:not(:disabled) { background: var(--ar-fill-2); }
+:is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-ticket-retry .ar-btn--secondary { background: var(--ar-fill-2); }
 
 /* ── Order (picker B: Miniature e totale) ─────────────────────────────── */
 /* The products' photos stacked and the total big; the photos fan out on hover
@@ -879,6 +849,10 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-s2 { stop-color: var(--ar-brand); stop-opacity: 0; }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-line { fill: none; stroke: var(--ar-brand); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-alt { fill: none; stroke: var(--ar-ink-3); stroke-width: 1.6; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+/* One pattern per series, the same on its legend key (drawn with this class): dashes, dots, long dashes, dash and dot. */
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-alt[data-s="2"] { stroke: var(--ar-ink-2); stroke-width: 2.8; stroke-dasharray: 0.1 5; stroke-linecap: round; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-alt[data-s="3"] { stroke: var(--ar-ink-2); stroke-dasharray: 10 4; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-alt[data-s="4"] { stroke-width: 2; stroke-dasharray: 8 4 1 4; }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart[data-draw="true"] .ar-chart-line { animation: ar-m-draw 1s cubic-bezier(0.65, 0, 0.35, 1) 150ms backwards; }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart[data-draw="true"] .ar-chart-fill { animation: ar-m-fade 600ms ease-out 700ms backwards; }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart[data-draw="true"] .ar-chart-alt { animation: ar-m-fade 400ms ease-out 400ms backwards; }
@@ -889,9 +863,12 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-cols { display: flex; align-items: stretch; gap: 6px; height: 100%; }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-col { display: flex; flex: 1 1 0; align-items: flex-end; justify-content: center; gap: 2px; min-width: 0; padding: 0 2px; border-radius: 10px; transition: background-color 160ms ease; }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-col[data-on="true"] { background: color-mix(in srgb, var(--ar-ink) 5%, transparent); }
-:is(#alpharecall-chat-root, .lp-root) .ar-chart-col i { display: block; flex: 1 1 0; max-width: 34px; border-radius: 7px 7px 3px 3px; background: var(--ar-brand); opacity: 0.45; transform-origin: bottom; transition: opacity 160ms ease; }
+/* 0.85 keeps the default brand over 3:1 on the card, light and dark; the picked column also has its band. */
+:is(#alpharecall-chat-root, .lp-root) .ar-chart-col i { display: block; flex: 1 1 0; max-width: 34px; border-radius: 7px 7px 3px 3px; background: var(--ar-brand); opacity: 0.85; transform-origin: bottom; transition: opacity 160ms ease; }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-col i[data-s="1"] { background: color-mix(in srgb, var(--ar-brand) 45%, var(--ar-panel)); }
-:is(#alpharecall-chat-root, .lp-root) .ar-chart-col i[data-s="2"], :is(#alpharecall-chat-root, .lp-root) .ar-chart-col i[data-s="3"], :is(#alpharecall-chat-root, .lp-root) .ar-chart-col i[data-s="4"] { background: var(--ar-ink-3); }
+:is(#alpharecall-chat-root, .lp-root) :is(.ar-chart-col i, .ar-chart-key)[data-s="2"] { background: var(--ar-ink-3); }
+:is(#alpharecall-chat-root, .lp-root) :is(.ar-chart-col i, .ar-chart-key)[data-s="3"] { background: repeating-linear-gradient(135deg, var(--ar-ink-3) 0 2px, color-mix(in srgb, var(--ar-ink-3) 25%, transparent) 2px 5px); }
+:is(#alpharecall-chat-root, .lp-root) :is(.ar-chart-col i, .ar-chart-key)[data-s="4"] { background: var(--ar-ink); }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-col[data-on="true"] i { opacity: 1; }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart[data-draw="true"] .ar-chart-col i { animation: ar-m-grow-y var(--ar-spring-base-ms) var(--ar-spring-base) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-axis { display: flex; justify-content: space-between; gap: 4px; color: var(--ar-ink-3); font-size: calc(11px * var(--ar-font-scale, 1)); font-variant-numeric: tabular-nums; }
@@ -904,10 +881,10 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--ar-ink-2); font-size: calc(12px * var(--ar-font-scale, 1)); }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-legend > span { display: inline-flex; align-items: center; gap: 6px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart-key { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid var(--ar-brand); border-radius: 2px; }
-:is(#alpharecall-chat-root, .lp-root) .ar-chart-key:not([data-s="0"]) { border-top: 2px dashed var(--ar-ink-3); }
-:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-type="bar"] .ar-chart-key { width: 10px; height: 10px; border: 0; border-radius: 3px; background: var(--ar-brand); }
+:is(#alpharecall-chat-root, .lp-root) svg.ar-chart-key { width: 24px; height: 4px; flex: none; border: 0; border-radius: 0; overflow: visible; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-type="bar"] .ar-chart-key { width: 10px; height: 10px; border: 0; border-radius: 3px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-type="bar"] .ar-chart-key[data-s="0"] { background: var(--ar-brand); }
 :is(#alpharecall-chat-root, .lp-root) .ar-chart[data-type="bar"] .ar-chart-key[data-s="1"] { background: color-mix(in srgb, var(--ar-brand) 45%, var(--ar-panel)); }
-:is(#alpharecall-chat-root, .lp-root) .ar-chart[data-type="bar"] .ar-chart-key:not([data-s="0"]):not([data-s="1"]) { background: var(--ar-ink-3); }
 :is(#alpharecall-chat-root, .lp-root) button.ar-chart-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin: 0; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ar-ink-2); font: inherit; font-size: calc(12px * var(--ar-font-scale, 1)); cursor: pointer; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-chart-toggle[aria-pressed="true"] { background: var(--ar-panel); color: var(--ar-ink); font-weight: 500; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-chart-toggle[aria-pressed="false"] { opacity: 0.6; }
@@ -943,14 +920,15 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-stats-strip > button[aria-checked="true"] small { color: var(--ar-ink); font-weight: 600; }
 :is(#alpharecall-chat-root, .lp-root) .ar-stats-rows { display: flex; flex-direction: column; gap: 2px; margin: 0; }
 :is(#alpharecall-chat-root, .lp-root) .ar-stats-rows > div {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px;
+  /* The value takes at most this share, so a long text wraps and the label keeps its room. */
+  display: grid; grid-template-columns: minmax(0, 1fr) fit-content(62%); align-items: center; gap: 4px 10px;
   padding: 10px 12px; border-radius: 12px; background: var(--ar-panel); box-shadow: var(--ar-raise);
   font-size: calc(13.5px * var(--ar-font-scale, 1));
 }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-stats-rows > div { background: var(--ar-fill-2); }
 :is(#alpharecall-chat-root, .lp-root) .ar-stats-rows dt { min-width: 0; color: var(--ar-ink-2); overflow-wrap: anywhere; }
 :is(#alpharecall-chat-root, .lp-root) .ar-stats-rows dd { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin: 0; text-align: right; }
-:is(#alpharecall-chat-root, .lp-root) .ar-stats-rows .ar-stat-value { color: var(--ar-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+:is(#alpharecall-chat-root, .lp-root) .ar-stats-rows .ar-stat-value { color: var(--ar-ink); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 :is(#alpharecall-chat-root, .lp-root) .ar-stats-rows .ar-stat-delta { display: inline-flex; gap: 4px; color: var(--ar-ink-2); font-size: calc(11.5px * var(--ar-font-scale, 1)); font-weight: 500; font-variant-numeric: tabular-nums; }
 :is(#alpharecall-chat-root, .lp-root) .ar-stats-rows .ar-stat-delta[data-tone="good"] { color: var(--ar-ok); }
 :is(#alpharecall-chat-root, .lp-root) .ar-stats-rows .ar-stat-delta[data-tone="bad"] { color: var(--ar-red); }
@@ -979,6 +957,8 @@
   position: absolute; z-index: 450; left: 8px; right: 8px; bottom: 8px; box-shadow: var(--ar-lift);
   animation: ar-m-rise var(--ar-spring-base-ms) var(--ar-spring-base) 300ms backwards;
 }
+/* Without a map: the same edges as the buttons under it (.ar-map-acts). */
+:is(#alpharecall-chat-root, .lp-root) .ar-map-a > .ar-map-float { margin: 0 4px; }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-map-float { background: var(--ar-fill-2); }
 :is(#alpharecall-chat-root, .lp-root) .ar-map-float > b { color: var(--ar-ink); font-size: calc(14.5px * var(--ar-font-scale, 1)); font-weight: 600; overflow-wrap: anywhere; }
 :is(#alpharecall-chat-root, .lp-root) .ar-map-float > span { color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); overflow-wrap: anywhere; }
@@ -1015,10 +995,11 @@
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-track { gap: 10px; padding-top: 2px; padding-bottom: 8px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-card { flex: 0 0 86%; border-radius: 20px; background: var(--ar-panel); box-shadow: var(--ar-raise); }
 :is(#alpharecall-chat-root .ar-chat-shell[data-theme="dark"], .lp-root[data-theme="dark"]) .ar-carousel--wide .ar-carousel-card { background: var(--ar-fill-2); }
+/* Nothing to peek in beside a lone card. */
+:is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-card:only-child { flex-basis: 100%; }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-img { height: 138px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-body { padding: 12px 14px 14px; }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-badge { margin-bottom: 2px; font-size: calc(12px * var(--ar-font-scale, 1)); }
-:is(#alpharecall-chat-root, .lp-root) .ar-carousel-badge[data-low="true"] { color: var(--ar-red); }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-title { font-size: calc(16px * var(--ar-font-scale, 1)); font-weight: 600; letter-spacing: -0.01em; }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-sub { font-size: calc(12.5px * var(--ar-font-scale, 1)); }
 :is(#alpharecall-chat-root, .lp-root) .ar-carousel--wide .ar-carousel-foot { flex-wrap: nowrap; align-items: flex-end; }

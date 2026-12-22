@@ -1,6 +1,6 @@
 {
   "files": {
-    "js/admin-chunks/app-aHRhvBZo.js": {
+    "js/admin-chunks/app-DoxTWi_a.js": {
       "sources": [
         "src/admin/app.tsx",
         "src/admin/bones/content-documents.bones.json",
@@ -38,7 +38,6 @@
         "src/admin/components/quality/quality-model.ts",
         "src/admin/components/shared/admin-toaster.tsx",
         "src/admin/components/shared/bones.tsx",
-        "src/admin/components/shared/bulk-select.tsx",
         "src/admin/components/shared/help-tooltip.tsx",
         "src/admin/components/shared/kit.tsx",
         "src/admin/components/shared/loading-skeleton.tsx",
@@ -70,7 +69,6 @@
         "src/admin/lib/wp-nav.ts",
         "src/admin/main.tsx",
         "src/components/ui/button.tsx",
-        "src/components/ui/checkbox.tsx",
         "src/components/ui/dropdown-menu.tsx",
         "src/components/ui/popover.tsx",
         "src/components/ui/select.tsx",
@@ -85,7 +83,6 @@
         "@floating-ui/utils@0.2.10",
         "@radix-ui/number@1.1.1",
         "@radix-ui/react-arrow@1.1.7",
-        "@radix-ui/react-checkbox@1.3.3",
         "@radix-ui/react-collection@1.1.7",
         "@radix-ui/react-context@1.1.2",
         "@radix-ui/react-direction@1.1.1",
@@ -98,16 +95,16 @@
         "@radix-ui/react-roving-focus@1.1.11",
         "@radix-ui/react-select@2.2.6",
         "@radix-ui/react-slot@1.2.3",
-        "@radix-ui/react-slot@1.2.4",
         "@radix-ui/react-switch@1.2.6",
         "@radix-ui/react-use-previous@1.1.1",
+        "@radix-ui/react-use-size@1.1.1",
         "@radix-ui/react-visually-hidden@1.2.3",
         "boneyard-js@1.9.0",
         "class-variance-authority@0.7.1",
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/attachments-C7Z5D12e.js": {
+    "js/admin-chunks/attachments-Cwpflvse.js": {
       "sources": [
         "src/components/chat/attachments.tsx",
         "src/lib/chat-attachments.ts"
@@ -116,11 +113,18 @@
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/building-BtcAd-18.js": {
+    "js/admin-chunks/building-T1E27HfG.js": {
       "sources": [],
       "packages": [
         "lucide-react@0.469.0"
       ]
+    },
+    "js/admin-chunks/bulk-select-CZbhipI0.js": {
+      "sources": [
+        "src/admin/components/shared/bulk-select.css",
+        "src/admin/components/shared/bulk-select.tsx"
+      ],
+      "packages": []
     },
     "js/admin-chunks/bundle-mjs-B6G7IO4A.js": {
       "sources": [],
@@ -129,51 +133,92 @@
         "tailwind-merge@3.4.0"
       ]
     },
-    "js/admin-chunks/card-head-CAsArv1X.js": {
+    "js/admin-chunks/card-copy-ChZNAS7S.js": {
       "sources": [
-        "src/components/generative-ui/card-head.tsx",
-        "src/lib/card-motion.tsx",
-        "src/lib/widget-copy.ts"
+        "src/lib/card-copy.ts"
       ],
       "packages": []
     },
-    "js/admin-chunks/chart-column-Bk_o9j5O.js": {
+    "js/admin-chunks/card-head-D8THUcNl.js": {
+      "sources": [
+        "src/components/generative-ui/card-head.tsx",
+        "src/lib/card-motion.tsx"
+      ],
+      "packages": []
+    },
+    "js/admin-chunks/chart-column-_vOACz_h.js": {
       "sources": [],
       "packages": [
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/code-block-37QAKDTI-BlwZKWev.js": {
+    "js/admin-chunks/chat-customizer-cp40L3CL.js": {
+      "sources": [
+        "src/admin/components/settings/ai-persona-section.tsx",
+        "src/admin/components/settings/avatar-picker.tsx",
+        "src/admin/components/settings/brand-color-choices.tsx",
+        "src/admin/components/settings/chat-customizer.tsx",
+        "src/admin/components/settings/customizer-tabs.tsx",
+        "src/admin/components/settings/image-field.tsx",
+        "src/admin/components/settings/preview-focus.ts",
+        "src/admin/components/settings/widget-editor-rows.tsx",
+        "src/admin/components/settings/widget-experience-controls.tsx",
+        "src/admin/components/settings/widget-number-field.tsx",
+        "src/admin/components/settings/widget-visibility-controls.tsx",
+        "src/admin/components/shared/color-picker.tsx",
+        "src/admin/lib/color.ts",
+        "src/lib/phone-frame.ts",
+        "src/lib/shop-nudge.ts",
+        "src/lib/widget-numbers.ts"
+      ],
+      "packages": [
+        "lucide-react@0.469.0"
+      ]
+    },
+    "js/admin-chunks/check-Ce_LKUqa.js": {
+      "sources": [],
+      "packages": [
+        "lucide-react@0.469.0"
+      ]
+    },
+    "js/admin-chunks/checkbox-C6uOsQh8.js": {
+      "sources": [
+        "src/components/ui/checkbox.tsx"
+      ],
+      "packages": [
+        "@radix-ui/react-checkbox@1.3.3",
+        "@radix-ui/react-context@1.1.2",
+        "@radix-ui/react-primitive@2.1.3",
+        "@radix-ui/react-slot@1.2.3",
+        "lucide-react@0.469.0"
+      ]
+    },
+    "js/admin-chunks/code-block-37QAKDTI-BMt7IUte.js": {
       "sources": [],
       "packages": [
         "streamdown@2.1.0"
       ]
     },
-    "js/admin-chunks/command-palette-B017aPBc.js": {
+    "js/admin-chunks/command-palette-DctwiF1S.js": {
       "sources": [
         "src/admin/components/command-palette/command-palette.tsx"
       ],
       "packages": []
     },
-    "js/admin-chunks/content-page-C8atoEf_.js": {
+    "js/admin-chunks/content-page-DttduRCD.js": {
       "sources": [
         "src/admin/components/content/business-info-section.tsx",
         "src/admin/components/content/content-page.tsx",
         "src/admin/components/content/language-summary.tsx",
         "src/admin/components/content/sync-error-details.tsx",
         "src/admin/hooks/use-documents.ts",
-        "src/admin/lib/timezones.ts",
-        "src/components/ui/tabs.tsx"
+        "src/admin/lib/timezones.ts"
       ],
       "packages": [
-        "@radix-ui/react-context@1.1.2",
-        "@radix-ui/react-primitive@2.1.3",
-        "@radix-ui/react-slot@1.2.3",
-        "@radix-ui/react-tabs@1.1.13",
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/conversions-page-CiEyVxOC.js": {
+    "js/admin-chunks/conversions-page-BZnGiX97.js": {
       "sources": [
         "src/admin/components/conversions/agenda-page.tsx",
         "src/admin/components/conversions/conversions-page.tsx",
@@ -194,57 +239,7 @@
         "@dnd-kit/utilities@3.2.2"
       ]
     },
-    "js/admin-chunks/dialog-BXEqlsXw.js": {
-      "sources": [
-        "src/components/ui/dialog.tsx"
-      ],
-      "packages": [
-        "@radix-ui/react-context@1.1.2",
-        "@radix-ui/react-dialog@1.1.15",
-        "@radix-ui/react-primitive@2.1.3",
-        "@radix-ui/react-slot@1.2.3"
-      ]
-    },
-    "js/admin-chunks/ellipsis-DkC5wV-4.js": {
-      "sources": [],
-      "packages": [
-        "lucide-react@0.469.0"
-      ]
-    },
-    "js/admin-chunks/exports-DCa-Zo2t.js": {
-      "sources": [
-        "src/admin/components/conversions/exports.ts"
-      ],
-      "packages": []
-    },
-    "js/admin-chunks/format-B86pWy9l.js": {
-      "sources": [
-        "src/admin/lib/datetime.ts",
-        "src/admin/lib/format.ts"
-      ],
-      "packages": [
-        "sonner@2.0.7"
-      ]
-    },
-    "js/admin-chunks/headset-Ddd15Kxd.js": {
-      "sources": [],
-      "packages": [
-        "lucide-react@0.469.0"
-      ]
-    },
-    "js/admin-chunks/helpdesk-page-CTYQh2fu.js": {
-      "sources": [
-        "src/admin/components/helpdesk/faq-category.ts",
-        "src/admin/components/helpdesk/faq-errors.ts",
-        "src/admin/components/helpdesk/helpdesk-page.tsx",
-        "src/admin/hooks/use-helpdesk-categories.ts",
-        "src/admin/hooks/use-helpdesk.ts"
-      ],
-      "packages": [
-        "@dnd-kit/sortable@10.0.0"
-      ]
-    },
-    "js/admin-chunks/icons-W6tcfC-_.js": {
+    "js/admin-chunks/createLucideIcon-DcdIGV7w.js": {
       "sources": [
         "src/admin/app-context.tsx",
         "src/admin/components/dashboard/first-steps-model.ts",
@@ -258,87 +253,95 @@
         "src/admin/lib/i18n.ts",
         "src/admin/lib/rate-limit.ts",
         "src/admin/lib/support-team.ts",
-        "src/components/icons/animated/arrow-left.tsx",
-        "src/components/icons/animated/arrow-right.tsx",
-        "src/components/icons/animated/arrow-up.tsx",
-        "src/components/icons/animated/bell.tsx",
-        "src/components/icons/animated/bot.tsx",
-        "src/components/icons/animated/brain.tsx",
-        "src/components/icons/animated/calendar-days.tsx",
-        "src/components/icons/animated/check-check.tsx",
-        "src/components/icons/animated/check.tsx",
-        "src/components/icons/animated/chevron-down.tsx",
-        "src/components/icons/animated/chevron-left.tsx",
-        "src/components/icons/animated/chevron-right.tsx",
-        "src/components/icons/animated/clock.tsx",
-        "src/components/icons/animated/copy.tsx",
-        "src/components/icons/animated/credit-card.tsx",
-        "src/components/icons/animated/download.tsx",
-        "src/components/icons/animated/eye-off.tsx",
-        "src/components/icons/animated/eye.tsx",
-        "src/components/icons/animated/file-text.tsx",
-        "src/components/icons/animated/grip-vertical.tsx",
-        "src/components/icons/animated/languages.tsx",
-        "src/components/icons/animated/layout-grid.tsx",
-        "src/components/icons/animated/lock.tsx",
-        "src/components/icons/animated/map-pin.tsx",
-        "src/components/icons/animated/message-circle.tsx",
-        "src/components/icons/animated/message-square.tsx",
-        "src/components/icons/animated/moon.tsx",
-        "src/components/icons/animated/phone.tsx",
-        "src/components/icons/animated/plus.tsx",
-        "src/components/icons/animated/refresh-cw.tsx",
-        "src/components/icons/animated/rotate-ccw.tsx",
-        "src/components/icons/animated/search.tsx",
-        "src/components/icons/animated/settings.tsx",
-        "src/components/icons/animated/shield-check.tsx",
-        "src/components/icons/animated/sparkles.tsx",
-        "src/components/icons/animated/sun.tsx",
-        "src/components/icons/animated/upload.tsx",
-        "src/components/icons/animated/user.tsx",
-        "src/components/icons/animated/users.tsx",
-        "src/components/icons/animated/wrench.tsx",
-        "src/components/icons/animated/x.tsx",
-        "src/components/icons/animated/zap.tsx",
-        "src/components/icons/index.ts",
         "src/lib/rest-url.ts",
         "src/lib/utils.ts"
       ],
       "packages": [
-        "framer-motion@12.38.0",
-        "lucide-react@0.469.0",
-        "motion-dom@12.38.0",
-        "motion-utils@12.36.0"
+        "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/inbox-tools-model-BCCUcjKZ.js": {
+    "js/admin-chunks/dialog-CTw_slrK.js": {
       "sources": [
-        "src/admin/components/conversations/inbox-tools-model.ts",
-        "src/admin/hooks/use-inbox-tools.ts"
+        "src/components/ui/dialog.tsx"
+      ],
+      "packages": [
+        "@radix-ui/react-context@1.1.2",
+        "@radix-ui/react-dialog@1.1.15",
+        "@radix-ui/react-primitive@2.1.3",
+        "@radix-ui/react-slot@1.2.3"
+      ]
+    },
+    "js/admin-chunks/dialog-heading-DXOjmrPv.js": {
+      "sources": [
+        "src/admin/components/shared/dialog-heading.tsx"
       ],
       "packages": []
     },
-    "js/admin-chunks/inbox-tools-tblLqJnP.js": {
+    "js/admin-chunks/ellipsis-DfnFrcHz.js": {
+      "sources": [],
+      "packages": [
+        "lucide-react@0.469.0"
+      ]
+    },
+    "js/admin-chunks/exports-DN1Np62-.js": {
+      "sources": [
+        "src/admin/components/conversions/exports.ts"
+      ],
+      "packages": []
+    },
+    "js/admin-chunks/format-D-L3EQEH.js": {
+      "sources": [
+        "src/admin/lib/datetime.ts",
+        "src/admin/lib/format.ts"
+      ],
+      "packages": [
+        "sonner@2.0.7"
+      ]
+    },
+    "js/admin-chunks/headset-Kp4vUnTP.js": {
+      "sources": [],
+      "packages": [
+        "lucide-react@0.469.0"
+      ]
+    },
+    "js/admin-chunks/helpdesk-page-BW08fmt9.js": {
+      "sources": [
+        "src/admin/components/helpdesk/faq-category.ts",
+        "src/admin/components/helpdesk/faq-errors.ts",
+        "src/admin/components/helpdesk/helpdesk-page.tsx",
+        "src/admin/hooks/use-helpdesk-categories.ts",
+        "src/admin/hooks/use-helpdesk.ts"
+      ],
+      "packages": [
+        "@dnd-kit/sortable@10.0.0"
+      ]
+    },
+    "js/admin-chunks/inbox-tools-COdZYiRf.js": {
       "sources": [
         "src/admin/components/conversations/inbox-tools.tsx",
-        "src/admin/components/shared/dialog-heading.tsx",
         "src/admin/hooks/use-support-profiles.ts"
       ],
       "packages": []
     },
-    "js/admin-chunks/inline-select-DHIKBMSV.js": {
+    "js/admin-chunks/inbox-tools-model-D8lWAFbx.js": {
+      "sources": [
+        "src/admin/components/conversations/inbox-tools-model.ts"
+      ],
+      "packages": []
+    },
+    "js/admin-chunks/inline-select-71r4ScpF.js": {
       "sources": [
         "src/admin/components/shared/inline-select.tsx"
       ],
       "packages": []
     },
-    "js/admin-chunks/input-CbDBiDfi.js": {
+    "js/admin-chunks/input-BvBCqDcl.js": {
       "sources": [
         "src/components/ui/input.tsx"
       ],
       "packages": []
     },
-    "js/admin-chunks/label-Dt_t6WP6.js": {
+    "js/admin-chunks/label-Dj8e3qlJ.js": {
       "sources": [
         "src/components/ui/label.tsx"
       ],
@@ -347,7 +350,7 @@
         "@radix-ui/react-primitive@2.1.4"
       ]
     },
-    "js/admin-chunks/markdown-components-B74UXuyX.js": {
+    "js/admin-chunks/markdown-components-C5Wb0SBp.js": {
       "sources": [
         "src/components/safe-markdown.tsx",
         "src/components/tambo/markdown-components.tsx",
@@ -378,6 +381,7 @@
         "inline-style-parser@0.2.7",
         "is-plain-obj@4.1.0",
         "longest-streak@3.1.0",
+        "lucide-react@0.469.0",
         "markdown-table@3.0.4",
         "marked@17.0.1",
         "mdast-util-find-and-replace@3.0.2",
@@ -444,23 +448,24 @@
         "zwitch@2.0.4"
       ]
     },
-    "js/admin-chunks/megaphone-D5eI4FOy.js": {
+    "js/admin-chunks/megaphone-C33qU1jv.js": {
       "sources": [],
       "packages": [
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/mermaid-4DMBBIKO-DfOI8xky.js": {
+    "js/admin-chunks/mermaid-4DMBBIKO-zfcReeOo.js": {
       "sources": [],
       "packages": []
     },
-    "js/admin-chunks/number-format-BUb8At1J.js": {
+    "js/admin-chunks/number-format-CdljrDyA.js": {
       "sources": [
+        "src/admin/lib/tool-labels.ts",
         "src/lib/number-format.ts"
       ],
       "packages": []
     },
-    "js/admin-chunks/onboarding-modal--csnDtOF.js": {
+    "js/admin-chunks/onboarding-modal-B3hqiMQQ.js": {
       "sources": [
         "src/admin/components/onboarding/onboarding-modal.tsx"
       ],
@@ -469,29 +474,30 @@
         "motion-dom@12.38.0"
       ]
     },
-    "js/admin-chunks/open-site-BFl1zNnO.js": {
+    "js/admin-chunks/open-site-DTz_LkGT.js": {
       "sources": [
         "src/admin/components/shared/open-site.tsx"
       ],
       "packages": []
     },
-    "js/admin-chunks/parts-C-4GGxIQ.js": {
+    "js/admin-chunks/parts-DqDGqMEf.js": {
       "sources": [
         "src/admin/components/conversions/agenda-logic.ts",
         "src/admin/components/conversions/parts.tsx"
       ],
       "packages": []
     },
-    "js/admin-chunks/pencil-CZNZzBoX.js": {
+    "js/admin-chunks/pencil-CfxbJlyn.js": {
       "sources": [],
       "packages": [
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/people-page-DYr4oyp_.js": {
+    "js/admin-chunks/people-page-Cxs9q0_S.js": {
       "sources": [
         "src/admin/components/conversations/case-model.ts",
         "src/admin/components/conversations/case-panel.tsx",
+        "src/admin/components/conversations/composer-memory.ts",
         "src/admin/components/conversations/conversation-detail.tsx",
         "src/admin/components/conversations/copilot-model.ts",
         "src/admin/components/conversations/copilot.tsx",
@@ -506,7 +512,6 @@
         "src/admin/components/people/person-actions.tsx",
         "src/admin/components/people/person-chats.tsx",
         "src/admin/components/people/person-view.tsx",
-        "src/admin/components/shared/same-data.ts",
         "src/admin/components/team/case-targets.tsx",
         "src/admin/hooks/use-agent-profile.ts",
         "src/admin/hooks/use-case.ts",
@@ -518,19 +523,19 @@
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/plan-lock-C3SlCRLE.js": {
+    "js/admin-chunks/plan-lock-CR8uyVv7.js": {
       "sources": [
         "src/admin/components/shared/plan-lock.tsx"
       ],
       "packages": []
     },
-    "js/admin-chunks/plus-Xpfi45Tc.js": {
+    "js/admin-chunks/plus-BbAN0Biw.js": {
       "sources": [],
       "packages": [
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/presentation-BXCvvaUl.js": {
+    "js/admin-chunks/presentation-BwbqETU8.js": {
       "sources": [
         "src/components/chat/presentation.tsx",
         "src/components/chat/sheet.tsx"
@@ -539,7 +544,7 @@
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/prova-components-2aqN5Fa3.js": {
+    "js/admin-chunks/prova-components-BVNQFC7v.js": {
       "sources": [
         "src/admin/components/assistant/prova-components.tsx",
         "src/components/chat/tool-slot.tsx",
@@ -556,10 +561,10 @@
         "src/components/tool-ui/geo-map/geo-map-overlays.tsx",
         "src/components/tool-ui/geo-map/leaflet-react.tsx",
         "src/components/tool-ui/geo-map/leaflet-styles.ts",
+        "src/components/tool-ui/geo-map/map-control-labels.ts",
         "src/components/tool-ui/stats-display/stats-display.tsx",
         "src/components/ui/card.tsx",
         "src/lib/card-bundles.ts",
-        "src/lib/card-copy.ts",
         "src/lib/maps-runtime.ts",
         "src/widget-cards.css"
       ],
@@ -569,7 +574,7 @@
         "supercluster@8.0.1"
       ]
     },
-    "js/admin-chunks/prova-page-CPp-Dh55.js": {
+    "js/admin-chunks/prova-page-DksEjeVy.js": {
       "sources": [
         "src/admin/components/assistant/prova-checks.tsx",
         "src/admin/components/assistant/prova-client.ts",
@@ -580,7 +585,7 @@
       ],
       "packages": []
     },
-    "js/admin-chunks/prova-reply-CIa2zSPE.js": {
+    "js/admin-chunks/prova-reply-D5Lmv4-f.js": {
       "sources": [
         "src/admin/components/assistant/prova-reply.tsx"
       ],
@@ -607,55 +612,39 @@
       ],
       "packages": []
     },
-    "js/admin-chunks/settings-page-CFWcIHKY.js": {
+    "js/admin-chunks/settings-page-Cw_lvnTU.js": {
       "sources": [
         "src/admin/components/integrations/google-calendar-setup.tsx",
+        "src/admin/components/integrations/number-field.tsx",
         "src/admin/components/integrations/woocommerce-setup.tsx",
         "src/admin/components/settings/advanced-section.tsx",
-        "src/admin/components/settings/ai-persona-section.tsx",
-        "src/admin/components/settings/avatar-picker.tsx",
-        "src/admin/components/settings/brand-color-choices.tsx",
         "src/admin/components/settings/calendly-row.tsx",
-        "src/admin/components/settings/chat-customizer.tsx",
         "src/admin/components/settings/contact-social-section.tsx",
         "src/admin/components/settings/csat-settings.tsx",
-        "src/admin/components/settings/customizer-tabs.tsx",
         "src/admin/components/settings/gdpr-settings-section.tsx",
         "src/admin/components/settings/google-calendar-row.tsx",
-        "src/admin/components/settings/image-field.tsx",
         "src/admin/components/settings/integration-logos.tsx",
         "src/admin/components/settings/integration-row-shared.tsx",
         "src/admin/components/settings/integrations-section.tsx",
         "src/admin/components/settings/legacy-access-section.tsx",
         "src/admin/components/settings/messages-settings.tsx",
         "src/admin/components/settings/notifications-section.tsx",
-        "src/admin/components/settings/preview-focus.ts",
         "src/admin/components/settings/privacy-policy-text.tsx",
         "src/admin/components/settings/settings-page.tsx",
         "src/admin/components/settings/support-team-section.tsx",
         "src/admin/components/settings/team-chat-alerts.tsx",
         "src/admin/components/settings/team-section.tsx",
-        "src/admin/components/settings/widget-editor-rows.tsx",
-        "src/admin/components/settings/widget-experience-controls.tsx",
-        "src/admin/components/settings/widget-number-field.tsx",
-        "src/admin/components/settings/widget-visibility-controls.tsx",
         "src/admin/components/settings/woocommerce-row.tsx",
         "src/admin/components/settings/zapier-model.ts",
         "src/admin/components/settings/zapier-row.tsx",
         "src/admin/components/settings/zendesk-row.tsx",
-        "src/admin/components/shared/color-picker.tsx",
-        "src/admin/components/team/team-scale-section.tsx",
-        "src/admin/lib/color.ts",
-        "src/admin/lib/wp-media.ts",
-        "src/lib/phone-frame.ts",
-        "src/lib/shop-nudge.ts",
-        "src/lib/widget-numbers.ts"
+        "src/admin/components/team/team-scale-section.tsx"
       ],
       "packages": [
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/stats-page-C812Qlkr.js": {
+    "js/admin-chunks/stats-page-DsQ6vgsV.js": {
       "sources": [
         "src/admin/components/dashboard/recent-conversations.tsx",
         "src/admin/components/dashboard/satisfaction-box.tsx",
@@ -664,9 +653,9 @@
         "src/admin/components/dashboard/stats-data.tsx",
         "src/admin/components/dashboard/stats-page.tsx",
         "src/admin/components/dashboard/stats-parts.tsx",
+        "src/admin/components/dashboard/use-waiting-threads.ts",
         "src/admin/components/team/team-report.tsx",
         "src/admin/hooks/use-report-share.ts",
-        "src/admin/lib/tool-labels.ts",
         "src/components/ui/chart.tsx"
       ],
       "packages": [
@@ -693,7 +682,7 @@
         "victory-vendor@36.9.2"
       ]
     },
-    "js/admin-chunks/strumenti-page-Bxq4lH5v.js": {
+    "js/admin-chunks/strumenti-page-DGkXrHyk.js": {
       "sources": [
         "src/admin/components/assistant/strumenti-page.tsx",
         "src/admin/components/settings/tool-plan.ts",
@@ -703,7 +692,7 @@
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/support-chat-popup-B09zMIaY.js": {
+    "js/admin-chunks/support-chat-popup-BvBxRbeF.js": {
       "sources": [
         "src/admin/components/support/support-action-card.tsx",
         "src/admin/components/support/support-chat-popup.tsx",
@@ -718,8 +707,51 @@
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/surface-portal-CAL0EBXl.js": {
+    "js/admin-chunks/surface-portal-T-Bpql24.js": {
       "sources": [
+        "src/components/icons/animated/arrow-left.tsx",
+        "src/components/icons/animated/arrow-right.tsx",
+        "src/components/icons/animated/arrow-up.tsx",
+        "src/components/icons/animated/bell.tsx",
+        "src/components/icons/animated/bot.tsx",
+        "src/components/icons/animated/brain.tsx",
+        "src/components/icons/animated/calendar-days.tsx",
+        "src/components/icons/animated/check-check.tsx",
+        "src/components/icons/animated/check.tsx",
+        "src/components/icons/animated/chevron-down.tsx",
+        "src/components/icons/animated/chevron-left.tsx",
+        "src/components/icons/animated/chevron-right.tsx",
+        "src/components/icons/animated/clock.tsx",
+        "src/components/icons/animated/copy.tsx",
+        "src/components/icons/animated/credit-card.tsx",
+        "src/components/icons/animated/download.tsx",
+        "src/components/icons/animated/eye-off.tsx",
+        "src/components/icons/animated/eye.tsx",
+        "src/components/icons/animated/file-text.tsx",
+        "src/components/icons/animated/grip-vertical.tsx",
+        "src/components/icons/animated/languages.tsx",
+        "src/components/icons/animated/layout-grid.tsx",
+        "src/components/icons/animated/lock.tsx",
+        "src/components/icons/animated/map-pin.tsx",
+        "src/components/icons/animated/message-circle.tsx",
+        "src/components/icons/animated/message-square.tsx",
+        "src/components/icons/animated/moon.tsx",
+        "src/components/icons/animated/phone.tsx",
+        "src/components/icons/animated/plus.tsx",
+        "src/components/icons/animated/refresh-cw.tsx",
+        "src/components/icons/animated/rotate-ccw.tsx",
+        "src/components/icons/animated/search.tsx",
+        "src/components/icons/animated/settings.tsx",
+        "src/components/icons/animated/shield-check.tsx",
+        "src/components/icons/animated/sparkles.tsx",
+        "src/components/icons/animated/sun.tsx",
+        "src/components/icons/animated/upload.tsx",
+        "src/components/icons/animated/user.tsx",
+        "src/components/icons/animated/users.tsx",
+        "src/components/icons/animated/wrench.tsx",
+        "src/components/icons/animated/x.tsx",
+        "src/components/icons/animated/zap.tsx",
+        "src/components/icons/index.ts",
         "src/components/ui/surface-portal.tsx"
       ],
       "packages": [
@@ -732,14 +764,17 @@
         "@radix-ui/react-portal@1.1.9",
         "@radix-ui/react-primitive@2.1.3",
         "@radix-ui/react-slot@1.2.3",
+        "@radix-ui/react-slot@1.2.4",
         "@radix-ui/react-use-callback-ref@1.1.1",
         "@radix-ui/react-use-controllable-state@1.2.2",
         "@radix-ui/react-use-escape-keydown@1.1.1",
         "@radix-ui/react-use-layout-effect@1.1.1",
-        "@radix-ui/react-use-size@1.1.1",
         "aria-hidden@1.2.6",
+        "framer-motion@12.38.0",
         "get-nonce@1.0.1",
         "lucide-react@0.469.0",
+        "motion-dom@12.38.0",
+        "motion-utils@12.36.0",
         "react-remove-scroll-bar@2.3.8",
         "react-remove-scroll@2.7.2",
         "react-style-singleton@2.2.3",
@@ -748,13 +783,19 @@
         "use-sidecar@1.1.3"
       ]
     },
-    "js/admin-chunks/tag-CLKh4AVb.js": {
+    "js/admin-chunks/tag-DTo2sT2w.js": {
       "sources": [],
       "packages": [
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/team-handoff-BNRFZpM_.js": {
+    "js/admin-chunks/team-gntXSlQQ.js": {
+      "sources": [
+        "src/admin/hooks/use-inbox-tools.ts"
+      ],
+      "packages": []
+    },
+    "js/admin-chunks/team-handoff-DT5QrId9.js": {
       "sources": [
         "src/admin/components/settings/team-handoff.tsx",
         "src/admin/hooks/use-checked-field.ts"
@@ -763,13 +804,13 @@
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/textarea-3xilm05W.js": {
+    "js/admin-chunks/textarea-Bb3e-RSw.js": {
       "sources": [
         "src/components/ui/textarea.tsx"
       ],
       "packages": []
     },
-    "js/admin-chunks/unanswered-questions-Cf5Zzy_M.js": {
+    "js/admin-chunks/unanswered-questions-Dkqutj0u.js": {
       "sources": [
         "src/admin/components/assistant/unanswered-questions.tsx",
         "src/admin/components/assistant/use-knowledge-gaps.ts"
@@ -778,7 +819,7 @@
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/upgrade-page-CcP3oLak.js": {
+    "js/admin-chunks/upgrade-page-BSvfvY05.js": {
       "sources": [
         "src/admin/components/upgrade/plan-advantage.ts",
         "src/admin/components/upgrade/pricing-copy.ts",
@@ -787,15 +828,14 @@
       ],
       "packages": []
     },
-    "js/admin-chunks/use-autosave-BkHhBR6D.js": {
+    "js/admin-chunks/use-autosave-pCSXQYqd.js": {
       "sources": [
         "src/admin/components/content/hours-editor.tsx",
-        "src/admin/hooks/use-autosave.ts",
-        "src/admin/lib/week-hours.ts"
+        "src/admin/hooks/use-autosave.ts"
       ],
       "packages": []
     },
-    "js/admin-chunks/use-google-calendar-connect-DZrtWI-o.js": {
+    "js/admin-chunks/use-google-calendar-connect-BxaBp3iU.js": {
       "sources": [
         "src/admin/components/integrations/use-google-calendar-connect.ts",
         "src/admin/components/shared/date-field.tsx",
@@ -808,7 +848,7 @@
         "react-day-picker@9.14.0"
       ]
     },
-    "js/admin-chunks/use-ingestion-_RXpWl9Y.js": {
+    "js/admin-chunks/use-ingestion-Z75ukDR4.js": {
       "sources": [
         "src/admin/hooks/use-ingestion.ts"
       ],
@@ -816,7 +856,7 @@
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/use-settings-CbziBlvp.js": {
+    "js/admin-chunks/use-settings-C8gkRJ2U.js": {
       "sources": [
         "src/admin/hooks/use-settings.ts",
         "src/admin/lib/save-note.tsx"
@@ -831,7 +871,13 @@
       ],
       "packages": []
     },
-    "js/admin-chunks/widget-colors-jVYNI70J.js": {
+    "js/admin-chunks/week-hours-ywmxQZh9.js": {
+      "sources": [
+        "src/admin/lib/week-hours.ts"
+      ],
+      "packages": []
+    },
+    "js/admin-chunks/widget-colors-Df6P8meH.js": {
       "sources": [
         "src/admin/components/settings/live-widget-preview.tsx",
         "src/admin/components/settings/widget-colors.ts",
@@ -859,15 +905,22 @@
         "lucide-react@0.469.0"
       ]
     },
-    "js/admin-chunks/widget-design-DMKI6Fpu.js": {
+    "js/admin-chunks/widget-design-D9iFGjZH.js": {
       "sources": [
         "src/lib/message-limit.ts",
+        "src/lib/widget-copy.ts",
         "src/lib/widget-limits.ts",
         "src/widget-design.css"
       ],
       "packages": []
     },
-    "js/admin-chunks/x-HmSH_gLN.js": {
+    "js/admin-chunks/wp-media-BpdX1rGr.js": {
+      "sources": [
+        "src/admin/lib/wp-media.ts"
+      ],
+      "packages": []
+    },
+    "js/admin-chunks/x-DM5x-8UY.js": {
       "sources": [],
       "packages": [
         "lucide-react@0.469.0"
@@ -1088,12 +1141,6 @@
     {
       "name": "@radix-ui/react-switch",
       "version": "1.2.6",
-      "license": "MIT",
-      "repository": "https://github.com/radix-ui/primitives"
-    },
-    {
-      "name": "@radix-ui/react-tabs",
-      "version": "1.1.13",
       "license": "MIT",
       "repository": "https://github.com/radix-ui/primitives"
     },

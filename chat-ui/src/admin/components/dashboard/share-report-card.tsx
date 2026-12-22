@@ -12,15 +12,10 @@ import {
   Trash2,
 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useApp } from "@/admin/app-context";
 import { interpolate } from "@/admin/lib/i18n";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 import { Segmented } from "@/admin/components/shared/kit";
 import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
 import {
@@ -35,7 +30,7 @@ const EXPIRIES = [7, 30, 90, 0] as const;
 export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
   const { t, settings, currentUser } = useApp();
   const tenantLanguage = String(settings.tenant_settings?.response_language || "").toLowerCase().startsWith("en") ? "en" : "it";
-  const { status, saving, error, create, revoke } = useReportShare();
+  const { status, loading, saving, error, create, revoke } = useReportShare();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [days, setDays] = useState<7 | 30 | 90>(period);
@@ -43,6 +38,7 @@ export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
   const [reportLanguage, setReportLanguage] = useState<"it" | "en">(tenantLanguage);
   const [clientName, setClientName] = useState(settings.tenant_domain || "");
   const [preparedBy, setPreparedBy] = useState(currentUser.name || "");
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
   useEffect(() => {
     // The period follows the page, not the last link: only the other choices are kept.
@@ -66,7 +62,7 @@ export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
     setOpen(true);
   };
 
-  const submit = async () => {
+  const createLink = async () => {
     const payload: CreateReportSharePayload = {
       days,
       expires_in_days: expires,
@@ -74,9 +70,24 @@ export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
       client_name: clientName.trim() || settings.tenant_domain,
       prepared_by: preparedBy.trim(),
     };
+    await create(payload);
+    toast.success(t("shareReport.created"));
+  };
+
+  const submit = async () => {
+    if (status.active) {
+      // A new link is a new address: the one already sent to a client stops opening.
+      setConfirm({
+        title: t("shareReport.regenerateTitle"),
+        description: t("shareReport.regenerateConfirm"),
+        confirmLabel: t("shareReport.regenerate"),
+        failed: t("shareReport.createFailed"),
+        run: createLink,
+      });
+      return;
+    }
     try {
-      await create(payload);
-      toast.success(t("shareReport.created"));
+      await createLink();
     } catch {
       toast.error(t("shareReport.createFailed"));
     }
@@ -94,7 +105,6 @@ export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
     }
   };
 
-  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const revokeLink = () => setConfirm({
     title: t("shareReport.revokeTitle"),
     description: t("shareReport.revokeConfirm"),
@@ -121,10 +131,7 @@ export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg overflow-x-hidden overflow-y-auto p-5 sm:p-6">
-          <DialogHeader className="min-w-0 pr-8">
-            <DialogTitle className="text-xl text-foreground">{t("shareReport.dialogTitle")}</DialogTitle>
-            <DialogDescription className="text-sm text-muted-foreground">{t("shareReport.dialogDescription")}</DialogDescription>
-          </DialogHeader>
+          <DialogHeadingWithHelp title={t("shareReport.dialogTitle")} help={t("shareReport.dialogDescription")} />
 
           <div className="mt-3 min-w-0 space-y-5">
             <div className="min-w-0">
@@ -141,6 +148,7 @@ export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
               <div className="min-w-0 space-y-2 text-sm font-semibold text-foreground">
                 <span>{t("shareReport.language")}</span>
                 <InlineSelect
+                  ariaLabel={t("shareReport.language")}
                   value={reportLanguage}
                   onChange={(value) => setReportLanguage(value === "en" ? "en" : "it")}
                   options={[
@@ -153,6 +161,7 @@ export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
               <div className="min-w-0 space-y-2 text-sm font-semibold text-foreground">
                 <span>{t("shareReport.expiry")}</span>
                 <InlineSelect
+                  ariaLabel={t("shareReport.expiry")}
                   value={String(expires)}
                   onChange={(value) => setExpires(Number(value) as 0 | 7 | 30 | 90)}
                   options={EXPIRIES.map((value) => ({
@@ -189,7 +198,7 @@ export function ShareReportCard({ period = 30 }: { period?: 7 | 30 | 90 }) {
             )}
 
             <div className="space-y-2.5 pt-1">
-              <Button type="button" onClick={submit} disabled={saving} className="h-11 w-full text-sm font-semibold">
+              <Button type="button" onClick={submit} disabled={saving || loading} className="h-11 w-full text-sm font-semibold">
                 {saving ? <Loader2 className="size-4 animate-spin" /> : status.active ? <RefreshCw className="size-4" /> : <ExternalLink className="size-4" />}
                 {saving ? t("shareReport.generating") : status.active ? t("shareReport.regenerate") : t("shareReport.createLink")}
               </Button>

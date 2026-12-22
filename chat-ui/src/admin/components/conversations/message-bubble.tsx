@@ -69,6 +69,37 @@ function linkify(html: string, links: string[]): string {
 }
 
 /**
+ * List lines grouped into <ol> / <ul>, so each list counts from its own first
+ * number. A blank line between two items of a kind does not end the list.
+ */
+function groupLists(html: string): string {
+  const out: string[] = [];
+  let list: { tag: "ol" | "ul"; items: string; blanks: number } | null = null;
+  const close = () => {
+    if (!list) return;
+    out.push(`${list.items}</${list.tag}>`, ...Array<string>(list.blanks).fill(""));
+    list = null;
+  };
+  for (const line of html.split("\n")) {
+    const item = /^(?:(\d{1,9})\.|-) (.+)\r?$/.exec(line);
+    if (!item) {
+      if (list && !line.trim()) list.blanks += 1;
+      else { close(); out.push(line); }
+      continue;
+    }
+    const tag = item[1] ? "ol" : "ul";
+    if (list?.tag !== tag) {
+      close();
+      list = { tag, items: tag === "ol" ? `<ol class="m-0 p-0" start="${Number(item[1])}">` : '<ul class="m-0 p-0">', blanks: 0 };
+    }
+    list.items += `<li class="ml-4 ${tag === "ol" ? "list-decimal" : "list-disc"}">${item[2]}</li>`;
+    list.blanks = 0;
+  }
+  close();
+  return out.join("\n");
+}
+
+/**
  * Markdown to HTML supporting headings, bold, italic, code, lists, tables, hr,
  * and (with `links`) clickable http/https/mailto/tel links.
  */
@@ -103,7 +134,7 @@ export function renderMarkdown(text: string, { links = false }: { links?: boolea
 
     if (isTableRow) {
       if (!inTable) {
-        out.push('<table class="text-xs w-full my-2">');
+        out.push('<div class="ar-msg-table"><table class="text-xs w-full my-2">');
         inTable = true;
         headerDone = false;
       }
@@ -118,14 +149,14 @@ export function renderMarkdown(text: string, { links = false }: { links?: boolea
       if (!headerDone) headerDone = true;
     } else {
       if (inTable) {
-        out.push("</table>");
+        out.push("</table></div>");
         inTable = false;
         headerDone = false;
       }
       out.push(lines[i]);
     }
   }
-  if (inTable) out.push("</table>");
+  if (inTable) out.push("</table></div>");
   html = out.join("\n");
 
   // Bold, italic, inline code
@@ -136,18 +167,17 @@ export function renderMarkdown(text: string, { links = false }: { links?: boolea
   html = html.replace(/(?<![\p{L}\p{N}_])_(?=[^\s_])(.+?)(?<=[^\s_])_(?![\p{L}\p{N}_])/gu, "<em>$1</em>");
   html = html.replace(/`(.+?)`/g, '<code class="px-1 py-0.5 rounded text-[0.85em] font-mono">$1</code>');
 
-  // Numbered lists
-  html = html.replace(/^\d+\. (.+)$/gm, '<li class="ml-4 list-decimal">$1</li>');
+  html = groupLists(html);
 
-  // Unordered lists
-  html = html.replace(/^- (.+)$/gm, '<li class="ml-4 list-disc">$1</li>');
+  // The line ends between a table's rows are not line breaks: the browser would move them above the table.
+  html = html.replace(/(<table [^>]*>|<\/tr>)\n/g, "$1");
 
   // Line breaks
   html = html.replace(/\n/g, "<br/>");
 
   // Clean up consecutive <br/> around block elements
-  html = html.replace(/<br\/>\s*<(h[2-4]|hr|table|li)/g, "<$1");
-  html = html.replace(/<\/(h[2-4]|table|li)>\s*<br\/>/g, "</$1>");
+  html = html.replace(/<br\/>\s*<(h[2-4]|hr|div|ol|ul)/g, "<$1");
+  html = html.replace(/<\/(h[2-4]|div|ol|ul)>\s*<br\/>/g, "</$1>");
 
   return anchors.length ? html.replace(/\u0000(\d+)\u0000/g, (_, i: string) => anchors[Number(i)] ?? "") : html;
 }

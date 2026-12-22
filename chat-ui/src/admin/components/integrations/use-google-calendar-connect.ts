@@ -119,7 +119,15 @@ export function useGoogleCalendarConnect({
     cleanupRef.current = null;
   };
 
-  useEffect(() => stop, []);
+  // Cleared on unmount: a connect still waiting for its address then starts no listener or watch.
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      stop();
+    };
+  }, []);
 
   const start = async () => {
     const result = await apiFetch<{ authorization_url: string; return_url_accepted?: boolean }>("/integrations/google-calendar/oauth/start", { method: "POST" });
@@ -150,6 +158,7 @@ export function useGoogleCalendarConnect({
       setConnecting(true);
       try {
         const result = await start();
+        if (!mountedRef.current) return;
         if (result.return_url_accepted === false) {
           // Google could not send the owner back here (older plugin, or a site
           // address the API does not recognise): only the popup works.
@@ -159,17 +168,21 @@ export function useGoogleCalendarConnect({
         }
         window.location.assign(result.authorization_url);
       } catch (cause) {
-        startFailed(cause);
+        if (mountedRef.current) startFailed(cause);
       }
       return;
     }
     setConnecting(true);
     try {
       const result = await start();
+      if (!mountedRef.current) {
+        popup.close();
+        return;
+      }
       popup.location.href = result.authorization_url;
     } catch (cause) {
       popup.close();
-      startFailed(cause);
+      if (mountedRef.current) startFailed(cause);
       return;
     }
 

@@ -25,10 +25,12 @@ export function hoursProblemKey(problem: DayProblem): string {
  * half hours suggested. Not <input type="time">: that one follows the browser's locale (AM/PM, which the
  * layout cannot fit, and a clock button in every field).
  */
-function TimeField({ value, label, invalid, onChange }: {
+function TimeField({ value, label, invalid, errorId, onChange }: {
   value: string;
   label: string;
   invalid: boolean;
+  /** The day's error line, read out with the field it is about. */
+  errorId: string;
   onChange: (value: string) => void;
 }) {
   return (
@@ -44,6 +46,7 @@ function TimeField({ value, label, invalid, onChange }: {
       placeholder="09:00"
       aria-label={label}
       aria-invalid={invalid || undefined}
+      aria-describedby={invalid ? errorId : undefined}
       onChange={(e) => onChange(e.target.value)}
       onBlur={(e) => {
         const tidy = normalizeTime(e.target.value);
@@ -71,7 +74,8 @@ export function HoursEditor({ days, value, onChange, t }: {
     }
     return [{ ...DEFAULT_SLOT }];
   };
-  // The day being typed in: a half-typed time ("9" on the way to "930") is not flagged until the field is left.
+  // The day being typed in: a half-typed time ("1" on the way to "18") is not a time, closes before it opens or
+  // overlaps, so nothing about its times is flagged until the day is left.
   const [typing, setTyping] = useState<string | null>(null);
   return (
     <div className="as-week" role="group" aria-labelledby="as-hours-title">
@@ -79,7 +83,10 @@ export function HoursEditor({ days, value, onChange, t }: {
       {days.map(({ key, label }, index) => {
         const day = value[key];
         const found = dayProblem(day);
-        const problem = found === "time" && typing === key ? null : found;
+        const aboutTimes = found === "time" || found === "order" || found === "overlap";
+        const problem = aboutTimes && typing === key ? null : found;
+        const invalid = aboutTimes && !!problem;
+        const extra = day.open && day.slots.length > 0 && day.slots.length < MAX_SLOTS ? nextSlot(day.slots) : null;
         const errorId = `business-hours-${key}-error`;
         const set = (next: Partial<DayHours>) => onChange(key, { ...day, ...next });
         const setSlot = (i: number, field: "from" | "to", value: string) =>
@@ -92,18 +99,21 @@ export function HoursEditor({ days, value, onChange, t }: {
                 id={`business-hours-${key}`}
                 checked={day.open}
                 aria-labelledby={`business-hours-${key}-name business-hours-${key}-state`}
-                onCheckedChange={(open) => set(open ? { open, slots: day.slots.length || day.note ? day.slots : slotsBefore(index) } : { open, slots: [], note: "" })}
+                // Closed, the day keeps its hours or text in the draft (writeDay saves it as ""): a switch touched
+                // by mistake gives them back.
+                onCheckedChange={(open) => set(open && !day.slots.length && !day.note ? { open, slots: slotsBefore(index) } : { open })}
               />
               <span id={`business-hours-${key}-state`} className="as-day-state">
                 {t(day.open ? "assistant.dati.hoursOpen" : "assistant.dati.hoursClosed")}
               </span>
             </span>
-            <div className="as-day-slots" aria-describedby={problem ? errorId : undefined}
+            <div className="as-day-slots"
               onFocus={() => setTyping(key)} onBlur={() => setTyping((now) => (now === key ? null : now))}>
               {day.open && day.note && !day.slots.length ? (
                 <span className="as-day-note">
                   <q>{day.note}</q>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => set({ slots: slotsBefore(index), note: "" })}>
+                  <Button type="button" variant="ghost" size="sm" aria-describedby={problem ? errorId : undefined}
+                    onClick={() => set({ slots: slotsBefore(index), note: "" })}>
                     {t("assistant.dati.hoursSet")}
                   </Button>
                 </span>
@@ -111,10 +121,10 @@ export function HoursEditor({ days, value, onChange, t }: {
               {day.open ? day.slots.map((slot, i) => (
                 <span key={i} className="as-slot">
                   <TimeField value={slot.from} label={interpolate(t("assistant.dati.hoursFrom"), { day: label })}
-                    invalid={!!problem && problem !== "note" && problem !== "empty"} onChange={(value) => setSlot(i, "from", value)} />
+                    invalid={invalid} errorId={errorId} onChange={(value) => setSlot(i, "from", value)} />
                   <span aria-hidden="true" className="as-slot-dash">–</span>
                   <TimeField value={slot.to} label={interpolate(t("assistant.dati.hoursTo"), { day: label })}
-                    invalid={!!problem && problem !== "note" && problem !== "empty"} onChange={(value) => setSlot(i, "to", value)} />
+                    invalid={invalid} errorId={errorId} onChange={(value) => setSlot(i, "to", value)} />
                   {day.slots.length > 1 ? (
                     <button type="button" className="as-slot-remove" aria-label={interpolate(t("assistant.dati.hoursRemove"), { day: label })}
                       onClick={() => set({ slots: day.slots.filter((_, j) => j !== i) })}>
@@ -123,8 +133,8 @@ export function HoursEditor({ days, value, onChange, t }: {
                   ) : null}
                 </span>
               )) : null}
-              {day.open && day.slots.length > 0 && day.slots.length < MAX_SLOTS ? (
-                <button type="button" className="as-slot-add" onClick={() => set({ slots: [...day.slots, nextSlot(day.slots)] })}
+              {extra ? (
+                <button type="button" className="as-slot-add" onClick={() => set({ slots: [...day.slots, extra] })}
                   aria-label={interpolate(t("assistant.dati.hoursAddFor"), { day: label })}>
                   <Plus aria-hidden="true" />{t("assistant.dati.hoursAdd")}
                 </button>

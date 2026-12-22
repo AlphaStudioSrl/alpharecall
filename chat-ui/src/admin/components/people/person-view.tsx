@@ -3,15 +3,16 @@
  * are (name, address, phone, one line of facts, the open chat's tags); below,
  * every chat and what came of it as one timeline, with one chat open whole
  * (ConversationDetail, embedded: its own head keeps Prendi in carico, Ridai,
- * Risolvi and its menu). The open chat is driven by useConversations without
- * its list (`listless`): transcript, poll, replies and status changes are the
- * inbox's own.
+ * Risolvi and its menu). The open chat is driven by useConversations:
+ * transcript, poll, replies and status changes are the inbox's own. What was
+ * typed and not sent waits in composerMemory while another chat is open.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/admin/app-context";
 import { Button } from "@/components/ui/button";
 import { Empty, IconButton, Tag } from "@/admin/components/shared/kit";
 import { ConversationDetail } from "@/admin/components/conversations/conversation-detail";
+import { composerMemory } from "@/admin/components/conversations/composer-memory";
 import { tf } from "@/admin/components/conversations/inbox-format";
 import { useConversations, type ChatThread, type ThreadUpdate } from "@/admin/hooks/use-conversations";
 import { usePerson } from "@/admin/hooks/use-people";
@@ -22,7 +23,7 @@ import { PersonMenu } from "./person-actions";
 import { OrderPanel } from "@/admin/components/conversations/order-panel";
 import type { ChatMessage } from "@/admin/hooks/use-conversations";
 
-/** One empty transcript, so the order panel's memo holds while a chat loads. */
+/** One empty transcript, so the chat's and the order panel's memos hold while a chat loads. */
 const NO_MESSAGES: ChatMessage[] = [];
 import "./people.css";
 
@@ -45,7 +46,7 @@ export interface PersonViewProps {
 export function PersonView({ personId, expandThreadId = null, onThreadChange, onResolved, onBack, onGone, onChanged }: PersonViewProps) {
   const { t, isAdmin } = useApp();
   const { detail, loading, error, gone, refresh } = usePerson(personId);
-  const chats = useConversations(true, { listless: true });
+  const chats = useConversations();
   const { selectThread, selectedThreadId } = chats;
   const [picked, setPicked] = useState<number | null>(expandThreadId);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -62,7 +63,7 @@ export function PersonView({ personId, expandThreadId = null, onThreadChange, on
     if (detail && openId !== null && picked !== openId) setPicked(openId);
   }, [detail, openId, picked]);
   // Asked for once per chat: a transcript that would not load (deleted, offline) clears the selection, and
-  // asking again on that would loop requests and toasts.
+  // asking again on that would loop requests and toasts. The pane then offers "Riprova" (loadFailed).
   const asked = useRef<number | null>(null);
   useEffect(() => { asked.current = null; }, [personId]);
   useEffect(() => {
@@ -109,7 +110,9 @@ export function PersonView({ personId, expandThreadId = null, onThreadChange, on
   }, [chats.labelSpam, changed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onDeleteThread = useCallback(async (threadId: number) => {
-    await chats.deleteThread(threadId);
+    // Not deleted (the toast said why): the person and the chat stay as they are.
+    if (!(await chats.deleteThread(threadId))) return;
+    composerMemory.forget(threadId);
     // The person's last chat: nothing of them is left to show.
     if (detail && detail.threads.every((thread) => thread.id === threadId)) onGone?.();
     else changed();
@@ -117,15 +120,29 @@ export function PersonView({ personId, expandThreadId = null, onThreadChange, on
 
   const threads = useMemo(() => (detail ? chatsOf(detail) : []), [detail]);
 
+  // Phones hide the list while a person is open: the way back is there before (and without) their data too.
+  const back = onBack && <IconButton icon={ArrowLeft} label={t("peoplePage.person.back")} onClick={onBack} className="ar-person-back" />;
+
   if (!detail) {
-    if (loading) return <div className="ar-person ar-person-loading" role="status" aria-label={t("peoplePage.person.loading")} />;
     return (
-      <div className="ar-person ar-person-empty">
-        <Empty
-          icon={Users}
-          title={error ? t("peoplePage.person.loadFailed") : t("peoplePage.person.gone")}
-          action={error ? <Button variant="secondary" size="sm" onClick={() => void refresh()}>{t("inboxPage.list.retry")}</Button> : undefined}
-        />
+      <div className="ar-person">
+        {back && <div className="ar-person-head">{back}</div>}
+        {loading ? (
+          <div className="ar-person-loading" role="status" aria-label={t("peoplePage.person.loading")}>
+            <span className="ar-skel" style={{ width: "38%" }} />
+            <span className="ar-skel" style={{ width: "26%" }} />
+            <span className="ar-skel" style={{ width: "62%" }} />
+            <span className="ar-skel ar-person-loading-chat" />
+          </div>
+        ) : (
+          <div className="ar-person-empty">
+            <Empty
+              icon={Users}
+              title={error ? t("peoplePage.person.loadFailed") : t("peoplePage.person.gone")}
+              action={error ? <Button variant="secondary" size="sm" onClick={() => void refresh()}>{t("inboxPage.list.retry")}</Button> : undefined}
+            />
+          </div>
+        )}
       </div>
     );
   }
@@ -134,11 +151,13 @@ export function PersonView({ personId, expandThreadId = null, onThreadChange, on
   const name = personLabel(person, t);
   const live = (thread: ChatThread) => (chats.selectedThread?.id === thread.id ? chats.selectedThread : thread);
   const mine = (thread: ChatThread) => chats.messagesThreadId === thread.id;
+  // The open chat's transcript would not load: the selection is empty and the hook holds the error.
+  const loadFailed = selectedThreadId === null && !!chats.error;
 
   return (
     <div className="ar-person">
       <header className="ar-person-head">
-        {onBack && <IconButton icon={ArrowLeft} label={t("peoplePage.person.back")} onClick={onBack} className="ar-person-back" />}
+        {back}
         <div className="ar-person-who">
           <div className="ar-person-name">
             <h2>{name}</h2>
@@ -170,10 +189,11 @@ export function PersonView({ personId, expandThreadId = null, onThreadChange, on
             key={thread.id}
             embedded
             thread={live(thread)}
-            messages={mine(thread) ? chats.messages : []}
+            messages={mine(thread) ? chats.messages : NO_MESSAGES}
             loading={chats.loadingMessages || !mine(thread)}
             sending={chats.sending}
             error={chats.error}
+            onRetryLoad={loadFailed ? () => selectThread(thread.id) : undefined}
             onSendReply={onSendReply}
             onUpdateThread={onUpdateThread}
             updating={chats.updating[thread.id] ?? null}
@@ -182,6 +202,7 @@ export function PersonView({ personId, expandThreadId = null, onThreadChange, on
             onToggleFavorite={chats.toggleFavorite}
             onLabelSpam={onLabelSpam}
             detailsSlot={slot}
+            memory={composerMemory}
           />
         )}
         renderAfter={(thread) => <OrderPanel threadId={thread.id} messages={mine(thread) ? chats.messages : NO_MESSAGES} />}

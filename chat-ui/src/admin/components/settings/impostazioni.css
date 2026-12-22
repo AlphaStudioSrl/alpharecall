@@ -151,6 +151,8 @@
   color: var(--ar-ink-2);
   line-height: 1.5;
 }
+/* The event and "te": fixed words of the sentence, so no pill (a pill is a button here). */
+#alpharecall-admin-app .ars-word { min-width: 0; font-weight: 500; color: var(--ar-ink); overflow-wrap: anywhere; }
 #alpharecall-admin-app .ars-chip {
   display: inline-flex;
   align-items: center;
@@ -200,9 +202,24 @@
 #alpharecall-admin-app .ars-rule-end { display: flex; align-items: center; gap: 6px; flex: none; }
 #alpharecall-admin-app .ars-rule-link { color: var(--ar-ink-3); font-size: var(--ar-fs-sm); text-decoration: none; }
 #alpharecall-admin-app .ars-rule-link:hover { color: var(--ar-ink); text-decoration: underline; }
+/* Inside a sentence the link reads as one without a hover: the text's colour, underlined like the footer's. */
+#alpharecall-admin-app .ars-note .ars-rule-link {
+  color: var(--ar-ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}
+#alpharecall-admin-app .ars-note .ars-rule-link:hover { text-decoration-color: currentColor; }
+/* The weekly report's values: a label on two lines never moves its field off its neighbour's line. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ars-report-values { align-items: end; }
 @container ar-page (max-width: 560px) {
   #alpharecall-admin-app .ars-rule { align-items: flex-start; padding: 12px; gap: 10px; }
   #alpharecall-admin-app .ars-rule-icon { margin-top: 6px; }
+  /* A long address wraps inside its pill instead of being cut. */
+  #alpharecall-admin-app .ars-rule .ars-chip { white-space: normal; overflow-wrap: anywhere; text-align: left; border-radius: 14px; }
+  /* The handoff rule ends with a link, not a switch: it goes under the sentence, lined up with its words. */
+  #alpharecall-admin-app .ars-rule[data-rule="escalation"] { flex-wrap: wrap; }
+  #alpharecall-admin-app .ars-rule[data-rule="escalation"] .ars-rule-end { flex-basis: 100%; padding-left: 26px; }
 }
 
 /* Inline fields inside rows (white on the fill). */
@@ -240,6 +257,10 @@
   #alpharecall-admin-app .ars-integrations .ark-row:not(.ark-row-button) { flex-wrap: nowrap; gap: 12px; }
   #alpharecall-admin-app .ars-integrations .ark-row > .ark-row-text { flex: 1 1 0; }
   #alpharecall-admin-app .ars-integrations .ark-row > :last-child:not(.ark-row-text) { flex: none; }
+  /* Two buttons with words ("Collega Slack", "Usa un webhook") leave the name no room: they take the line under it,
+     lined up with it past the logo (22px and the gap). */
+  #alpharecall-admin-app .ars-integrations .ark-row:has(> .ars-ctl > .ar-ui-button ~ .ar-ui-button) { flex-wrap: wrap; }
+  #alpharecall-admin-app .ars-integrations .ark-row > .ars-ctl:last-child:has(> .ar-ui-button ~ .ar-ui-button) { flex: 1 1 100%; flex-wrap: wrap; padding-left: 34px; }
 }
 #alpharecall-admin-app .ars-danger .ark-rows { background: var(--ar-red-soft); }
 #alpharecall-admin-app .ars-danger .ark-row + .ark-row { --ark-seam: color-mix(in srgb, var(--ar-red) 12%, transparent); }
@@ -384,17 +405,18 @@
 #alpharecall-admin-app .ars-plan-price b { font-weight: 600; font-size: var(--ar-fs-md); }
 #alpharecall-admin-app .ars-plan-price span { color: var(--ar-ink-3); font-size: var(--ar-fs-sm); }
 #alpharecall-admin-app .ars-plan-cta { width: 232px; flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
-#alpharecall-admin-app .ars-plan-cta > button { width: 100%; height: auto; min-height: 34px; white-space: nowrap; line-height: 1.2; }
+/* A long label ("Abbonati di nuovo a Performance") takes a second line instead of running to the button's edges. */
+#alpharecall-admin-app .ars-plan-cta > button { width: 100%; height: auto; min-height: 34px; white-space: normal; text-wrap: balance; line-height: 1.2; }
 #alpharecall-admin-app .ars-plan-cta > button.ars-plan-cta-quiet {
-  white-space: normal;
   background: transparent;
   color: var(--ar-ink-3);
   box-shadow: none;
   font-weight: 450;
 }
-/* The current plan's row is white: its second button needs a fill to read as a button. */
 /* "Hai già usato questa offerta": the box of a plan button, switched off. */
-#alpharecall-admin-app .ars-plan-cta > button.ars-plan-cta-used { white-space: normal; font-weight: 450; }
+#alpharecall-admin-app .ars-plan-cta > button.ars-plan-cta-used { font-weight: 450; }
+/* The current plan's row is white: its buttons (the other billing period, ending the subscription) need a fill to
+   read as buttons. */
 #alpharecall-admin-app .ars-plan-cta > button.ars-plan-cta-end { background: var(--ar-canvas); box-shadow: none; }
 #alpharecall-admin-app .ars-plan-cta > button.ars-plan-cta-end:hover:not(:disabled) { background: color-mix(in srgb, var(--ar-ink) 9%, var(--ar-canvas)); }
 @container ar-page (max-width: 640px) {
@@ -407,6 +429,7 @@
    cell in any row, so a wider "Rimborso parziale" chip no longer pushes its row's amount left. */
 #alpharecall-admin-app .ars-orders { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 16px; }
 #alpharecall-admin-app .ars-orders > [role="row"] { grid-column: 1 / -1; }
+#alpharecall-admin-app .ars-order-date { white-space: nowrap; }
 #alpharecall-admin-app .ars-order-amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #alpharecall-admin-app .ars-order > [role="cell"]:last-child { justify-self: start; }
 #alpharecall-admin-app .ars-order {
@@ -419,6 +442,12 @@
 }
 #alpharecall-admin-app .ars-order + .ars-order { background-image: linear-gradient(var(--ar-canvas), var(--ar-canvas)); background-repeat: no-repeat; background-size: calc(100% - 24px) 1px; background-position: 50% 0; }
 #alpharecall-admin-app .ars-order p { margin: 0; color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }
+/* On a phone the status goes under the amount: beside it the date had 30px and broke over three lines. */
+@container ar-page (max-width: 560px) {
+  #alpharecall-admin-app .ars-orders { grid-template-columns: minmax(0, 1fr) auto; }
+  #alpharecall-admin-app .ars-order { align-items: start; }
+  #alpharecall-admin-app .ars-order > [role="cell"]:last-child { grid-column: 2; justify-self: end; }
+}
 
 /* ─── Configurazione iniziale (full screen) ─── */
 #alpharecall-admin-app .ars-setup {
@@ -527,6 +556,8 @@ body.wp-admin.folded #alpharecall-admin-app .ars-setup { left: 36px; }
   flex: none;
   position: relative;
 }
+/* Dark: a near-black colour would melt into the panel, so each swatch gets a faint neutral edge inside. */
+#alpharecall-admin-app:not([data-theme="light"]) .ars-swatch:not([aria-checked="true"]) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ar-ink) 35%, transparent) !important; }
 #alpharecall-admin-app .ars-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--ar-panel), 0 0 0 4px var(--ar-ink) !important; }
 #alpharecall-admin-app .ars-swatch-custom {
   display: inline-grid;

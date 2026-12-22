@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { getGatedItem, removeGatedItem, setGatedItem, writeConsent } from "@/lib/consent-storage";
+import { currentChatSession } from "@/lib/chat-session";
 import { fetchWithProofOfWork } from "@/lib/pow-fetch";
-import { touchWidgetIdentity } from "@/lib/storage-expiry";
-import { siteStorageScope } from "@/lib/site-scope";
+import { touchWidgetIdentity, visitorNameKey, visitorTokenKey } from "@/lib/storage-expiry";
 
 interface WpUser {
   wp_user_id: number;
@@ -60,15 +60,19 @@ interface UseVisitorIdentityReturn {
    * visitor-info form makes the new one.
    */
   renewVisitorToken: () => Promise<string | null>;
+  /** The token as it is now, for a caller that awaited the session since its render (visitorToken is that render's). */
+  knownVisitorToken: () => string | null;
+  /** Goes up each time the WordPress user changed and the visitor of the one before was dropped: their chat goes too. */
+  visitorSwitches: number;
 }
 
-const getStorageKey = () => `alpharecall_visitor_token:${siteStorageScope()}`;
-const getNameKey = () => `alpharecall_visitor_name:${siteStorageScope()}`;
+/** `wpUserId`: the WordPress user who was logged in with this token, 0 when nobody was. */
+type StoredVisitor = { token: string; wpUserId: number };
 
-function readStoredToken(): string | null {
+function readStoredVisitor(): StoredVisitor | null {
   try {
     // visitor_token is strictly necessary (user submitted pre-chat form explicitly)
-    const raw = getGatedItem(getStorageKey(), { strictlyNecessary: true });
+    const raw = getGatedItem(visitorTokenKey(), { strictlyNecessary: true });
     if (!raw) return null;
 
     // Parse the current envelope and legacy { token, expiresAt } envelopes.
@@ -77,7 +81,8 @@ function readStoredToken(): string | null {
     try {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object" && typeof parsed.token === "string") {
-        return parsed.token;
+        const wpUserId = Number(parsed.wp_user_id);
+        return { token: parsed.token, wpUserId: Number.isInteger(wpUserId) && wpUserId > 0 ? wpUserId : 0 };
       }
     } catch {
       // Not JSON -- treat as legacy plain-text token and migrate below
@@ -85,16 +90,25 @@ function readStoredToken(): string | null {
 
     // Legacy plain-text token: migrate to envelope format
     const envelope = JSON.stringify({ token: raw });
-    setGatedItem(getStorageKey(), envelope, { strictlyNecessary: true });
-    return raw;
+    setGatedItem(visitorTokenKey(), envelope, { strictlyNecessary: true });
+    return { token: raw, wpUserId: 0 };
   } catch {
     return null;
   }
 }
 
+const readStoredToken = (): string | null => readStoredVisitor()?.token ?? null;
+
+/** Marks the stored token with the WordPress user it is used by, once. */
+function markStoredToken(token: string, wpUserId: number): void {
+  const stored = readStoredVisitor();
+  if (!stored || stored.token !== token || stored.wpUserId) return;
+  setGatedItem(visitorTokenKey(), JSON.stringify({ token, wp_user_id: wpUserId }), { strictlyNecessary: true });
+}
+
 function writeStoredToken(token: string): void {
   const envelope = JSON.stringify({ token });
-  if (setGatedItem(getStorageKey(), envelope, { strictlyNecessary: true })) touchWidgetIdentity();
+  if (setGatedItem(visitorTokenKey(), envelope, { strictlyNecessary: true })) touchWidgetIdentity();
 }
 
 /** Before the app starts: the visitor a case e-mail's link stands for (lib/case-link.ts). */
@@ -120,7 +134,7 @@ export function useVisitorIdentity({
   });
   const [visitorName, setVisitorName] = useState<string | null>(() => {
     // visitor_name is convenience (survives reload) — gated when privacyNotice configured
-    return getGatedItem(getNameKey(), {
+    return getGatedItem(visitorNameKey(), {
       strictlyNecessary: false,
       privacyNoticeConfigured: !!privacyNoticeConfigured,
     });
@@ -131,13 +145,19 @@ export function useVisitorIdentity({
   const visitorTokenRef = useRef(visitorToken);
   const autoRegistrationRef = useRef<Promise<string | null> | null>(null);
   const anonymousRegistrationRef = useRef<Promise<string | null> | null>(null);
+  const [visitorSwitches, setVisitorSwitches] = useState(0);
+  // Who is logged in to WordPress: 0 a guest, null until the chat session has said.
+  const sessionUserId = chatSig ? wpUser?.wp_user_id ?? 0 : null;
 
   useEffect(() => {
     visitorTokenRef.current = visitorToken;
   }, [visitorToken]);
 
-  /** POST /visitor-register with the session's headers, once more with a new session after a 403. */
-  const postRegister = useCallback(async (body: Record<string, unknown>): Promise<Response> => {
+  /**
+   * POST /visitor-register with the session's headers, once more with a new session after a 403.
+   * `heldToken`: the visitor this browser already is, so the server continues that session.
+   */
+  const postRegister = useCallback(async (body: Record<string, unknown>, heldToken?: string): Promise<Response> => {
     const send = (session: { chatSig?: string; chatTs?: string; nonce?: string }) => {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       // A guest sends no X-WP-Nonce at all.
@@ -145,6 +165,7 @@ export function useVisitorIdentity({
       if (session.chatSig) headers["X-AlphaRecall-Signature"] = session.chatSig;
       if (session.chatTs) headers["X-AlphaRecall-Timestamp"] = session.chatTs;
       if (deviceId) headers["X-AlphaRecall-Device-Id"] = deviceId;
+      if (heldToken) headers["X-Visitor-Token"] = heldToken;
       return fetchWithProofOfWork(`${restBase}/visitor-register`, {
         method: "POST",
         headers,
@@ -178,7 +199,10 @@ export function useVisitorIdentity({
       if (consent?.policyVersion) body.policy_version = consent.policyVersion;
       if (consent?.policyTextHash) body.policy_text_hash = consent.policyTextHash;
 
-      const res = await postRegister(body);
+      // Asked for their details again (a case e-mail's link, a new privacy policy), the visitor keeps their
+      // conversation. Never the token of a WordPress user who is not the one here now.
+      const held = readStoredVisitor();
+      const res = await postRegister(body, held && (!held.wpUserId || held.wpUserId === wpUserId) ? held.token : undefined);
       if (!res.ok) throw new Error("Registration failed");
       const data = await res.json();
       const token = data.visitor_token || data.data?.visitor_token;
@@ -192,7 +216,7 @@ export function useVisitorIdentity({
         writeConsent("granted");
       }
       writeStoredToken(token);
-      setGatedItem(getNameKey(), displayName, {
+      setGatedItem(visitorNameKey(), displayName, {
         strictlyNecessary: false,
         privacyNoticeConfigured: !!privacyNoticeConfigured,
       });
@@ -238,7 +262,51 @@ export function useVisitorIdentity({
     }
   }, [postRegister]);
 
+  const forgetVisitorToken = useCallback(() => {
+    removeGatedItem(visitorTokenKey());
+    removeGatedItem(visitorNameKey());
+    visitorTokenRef.current = null;
+    setVisitorToken(null);
+    setVisitorName(null);
+    // The next session is prepared as the first one was (effects below).
+    didRegisterAnonymous.current = false;
+    didAutoRegister.current = false;
+  }, []);
+
+  /**
+   * A token used by a logged-in WordPress user belongs to that user: after a logout, or with another
+   * user logged in, the next person at this browser must not read or continue their conversation.
+   * `userId` null (no session yet) decides nothing.
+   */
+  const dropOtherUsersToken = useCallback((userId: number | null): boolean => {
+    if (userId === null) return false;
+    const stored = readStoredVisitor();
+    if (!stored || !stored.wpUserId || stored.wpUserId === userId) return false;
+    // Another tab's visitor, not the one this tab is using.
+    if (visitorTokenRef.current && visitorTokenRef.current !== stored.token) return false;
+    forgetVisitorToken();
+    setVisitorSwitches((count) => count + 1);
+    return true;
+  }, [forgetVisitorToken]);
+
+  // The session as it is now, which can be newer than this render's.
+  const dropIfUserChanged = useCallback(() => {
+    const session = currentChatSession();
+    dropOtherUsersToken(session?.chatSig ? session.user?.wp_user_id ?? 0 : null);
+  }, [dropOtherUsersToken]);
+
+  const knownVisitorToken = useCallback((): string | null => {
+    dropIfUserChanged();
+    return visitorTokenRef.current;
+  }, [dropIfUserChanged]);
+
+  useEffect(() => {
+    if (sessionUserId === null || !visitorToken || dropOtherUsersToken(sessionUserId)) return;
+    if (sessionUserId) markStoredToken(visitorToken, sessionUserId);
+  }, [sessionUserId, visitorToken, dropOtherUsersToken]);
+
   const ensureVisitorToken = useCallback(async (): Promise<string | null> => {
+    dropIfUserChanged();
     if (visitorTokenRef.current) return visitorTokenRef.current;
     if (autoRegistrationRef.current) return autoRegistrationRef.current;
     if (!anonymousRegistrationRef.current) {
@@ -251,18 +319,7 @@ export function useVisitorIdentity({
       }).catch(() => undefined);
     }
     return anonymousRegistrationRef.current;
-  }, [registerAnonymousVisitor]);
-
-  const forgetVisitorToken = useCallback(() => {
-    removeGatedItem(getStorageKey());
-    removeGatedItem(getNameKey());
-    visitorTokenRef.current = null;
-    setVisitorToken(null);
-    setVisitorName(null);
-    // The next session is prepared as the first one was (effects below).
-    didRegisterAnonymous.current = false;
-    didAutoRegister.current = false;
-  }, []);
+  }, [dropIfUserChanged, registerAnonymousVisitor]);
 
   const renewVisitorToken = useCallback(async (): Promise<string | null> => {
     forgetVisitorToken();
@@ -327,7 +384,20 @@ export function useVisitorIdentity({
     };
   }, [sessionWanted, requireVisitorInfo, wpUser, visitorToken, autoRegisterWpUsers, ensureVisitorToken]);
 
-  const isIdentified = !requireVisitorInfo || !!visitorToken;
+  // Until the session says the same user is still logged in, a user's token is not handed out:
+  // the runtime would read their conversation with it.
+  const tokenUserId = useMemo(() => {
+    const stored = readStoredVisitor();
+    return stored && stored.token === visitorToken ? stored.wpUserId : 0;
+    // The session's user: the mark is written when it is known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visitorToken, sessionUserId]);
+  const usable = !tokenUserId || tokenUserId === sessionUserId;
+  const knownToken = usable ? visitorToken : null;
+  const isIdentified = !requireVisitorInfo || !!knownToken;
 
-  return { visitorToken, visitorName, isIdentified, isRegistering, registerVisitor, ensureVisitorToken, forgetVisitorToken, renewVisitorToken };
+  return {
+    visitorToken: knownToken, visitorName: usable ? visitorName : null, isIdentified, isRegistering, registerVisitor,
+    ensureVisitorToken, forgetVisitorToken, renewVisitorToken, knownVisitorToken, visitorSwitches,
+  };
 }

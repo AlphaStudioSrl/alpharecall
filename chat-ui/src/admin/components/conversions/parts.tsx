@@ -1,5 +1,5 @@
 /** Small pieces shared by the Richieste board, list, sheet and Agenda. */
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -46,16 +46,28 @@ export function columnLabel(column: Column, t: T): string {
  * In corso, Fatta), the one vocabulary of the board, the list and the sheet.
  * Each collection stores its own word (pending/read/replied, scheduled/
  * confirmed/completed...), and showing those next to the column names read
- * as two workflows. A lead has no column: its email opt-in state. A cancelled
+ * as two workflows. A lead has no column: its email opt-in state, in its own
+ * words ("pending" waits for the visitor to confirm, not for the owner). A cancelled
  * booking is done without having happened, and an escalation that could not
  * be delivered needs someone: both keep their own word.
  */
 export function stageLabel(kind: RequestKind, status: string, t: T, when?: Date | null): string {
   // A booking speaks Agenda's words (owner's pick 5): Da confermare, Confermato, Svolto ...
   if (kind === "appointment") return appointmentLabel(status, isOver(when), t);
+  if (kind === "lead" && status === "pending") return t("conversions.board.leadPending");
   const column = columnFor(kind, status);
   if (!column || ownWord(kind, status)) return statusLabel(t, status);
   return t(`conversions.board.stage.${column}`);
+}
+
+const CHANNEL_KEYS: Record<string, string> = {
+  auto: "auto", email: "email", webhook: "webhook", chat: "chat", support_chat: "chat", phone: "phone",
+};
+
+/** How a handoff was passed on ("auto", "support_chat" ... in the API), in the owner's words. */
+export function channelLabel(channel: string, t: T): string {
+  const key = CHANNEL_KEYS[channel.trim().toLowerCase()];
+  return key ? t(`conversions.board.channels.${key}`) : channel;
 }
 
 function ownWord(kind: RequestKind, status: string): boolean {
@@ -72,6 +84,8 @@ const STAGE_TONE: Record<Column, Tone> = { new: "warn", doing: "info", done: "ac
 /** The colour that goes with stageLabel: one per stage, red for the own words. */
 export function stageTone(kind: RequestKind, status: string, when?: Date | null): Tone {
   if (kind === "appointment") return appointmentTone(status, isOver(when));
+  // Nothing for the owner to do: not the orange of a request that waits for them.
+  if (kind === "lead" && status === "pending") return "mute";
   const column = columnFor(kind, status);
   if (!column) return statusTone(status);
   return ownWord(kind, status) ? "red" : STAGE_TONE[column];
@@ -81,9 +95,11 @@ export function stageTone(kind: RequestKind, status: string, when?: Date | null)
  * The keyboard (and touch) way to move a card: a menu of the statuses the
  * record can take, each named with the column it lands in.
  */
-export function StatusMenu({ item, t, onSet, onDelete, trigger, align = "end" }: {
+export function StatusMenu({ item, t, busy = false, onSet, onDelete, trigger, align = "end" }: {
   item: RequestItem;
   t: T;
+  /** A status change is in flight: no second one until it is saved (the trigger stays enabled, so it keeps the focus). */
+  busy?: boolean;
   onSet: (item: RequestItem, status: string) => void;
   /** Administrators: "Elimina" under the moves (the board's cards; it asks before deleting). */
   onDelete?: (item: RequestItem) => void;
@@ -102,7 +118,7 @@ export function StatusMenu({ item, t, onSet, onDelete, trigger, align = "end" }:
             <DropdownMenuLabel className="a3-menu-label">{t(item.kind === "appointment" ? "labels.status" : "conversions.board.moveTo")}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={item.status} onValueChange={(status) => status !== item.status && onSet(item, status)}>
               {options.map((o) => (
-                <DropdownMenuRadioItem key={o.status} value={o.status} className="a3-menu-item">
+                <DropdownMenuRadioItem key={o.status} value={o.status} disabled={busy} className="a3-menu-item">
                   {/* A booking moves between Agenda's states, not the board's columns. */}
                   <span>{item.kind === "appointment" ? stageLabel(item.kind, o.status, t, item.when) : columnLabel(o.column, t)}</span>
                 </DropdownMenuRadioItem>
@@ -140,6 +156,9 @@ export interface ConfirmRequest {
 /** "Eliminare questa richiesta?" before anything is deleted. */
 export function ConfirmDialog({ request, onClose, t }: { request: ConfirmRequest | null; onClose: () => void; t: T }) {
   const [busy, setBusy] = useState(false);
+  // The last question stays drawn while the dialog fades out, when `request` is already null.
+  const [shown, setShown] = useState(request);
+  if (request && request !== shown) setShown(request);
   const confirm = async () => {
     if (!request) return;
     setBusy(true);
@@ -155,17 +174,17 @@ export function ConfirmDialog({ request, onClose, t }: { request: ConfirmRequest
   return (
     <Dialog open={!!request} onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="a3-confirm max-w-sm">
-        {request && (
+        {shown && (
           <>
             <DialogHeader>
-              <DialogTitle>{request.title}</DialogTitle>
-              <DialogDescription>{request.description}</DialogDescription>
+              <DialogTitle>{shown.title}</DialogTitle>
+              <DialogDescription>{shown.description}</DialogDescription>
             </DialogHeader>
             <div className="a3-confirm-actions">
-              <Button variant="secondary" onClick={onClose} disabled={busy}>{request.dismissLabel || t("common.cancel") || "Annulla"}</Button>
-              <Button variant={request.destructive === false ? "default" : "destructive"} onClick={() => void confirm()} disabled={busy}>
+              <Button variant="secondary" onClick={onClose} disabled={busy}>{shown.dismissLabel || t("common.cancel") || "Annulla"}</Button>
+              <Button variant={shown.destructive === false ? "default" : "destructive"} onClick={() => void confirm()} disabled={busy}>
                 {busy && <RefreshCw className="animate-spin" aria-hidden="true" />}
-                {request.confirmLabel}
+                {shown.confirmLabel}
               </Button>
             </div>
           </>
@@ -173,6 +192,33 @@ export function ConfirmDialog({ request, onClose, t }: { request: ConfirmRequest
       </DialogContent>
     </Dialog>
   );
+}
+
+/** The question before a booking is cancelled: the connected calendar changes with it. */
+export function cancelBookingRequest(name: string, t: T, run: ConfirmRequest["run"]): ConfirmRequest {
+  return {
+    title: t("conversions.agenda.cancelTitle"),
+    description: t("conversions.agenda.cancelBody").replace("{name}", () => name),
+    confirmLabel: t("conversions.agenda.cancelConfirm"),
+    dismissLabel: t("conversions.agenda.cancelKeep"),
+    run,
+  };
+}
+
+/**
+ * The status change of the board and the list. A booking set to "Annullato" from a menu is asked about first, as
+ * Agenda's "Annulla" does; every other change goes through at once.
+ */
+export function useSetStatus(onSetStatus: (item: RequestItem, status: string) => void, t: T) {
+  const [asked, setAsked] = useState<ConfirmRequest | null>(null);
+  const setStatus = useCallback((item: RequestItem, status: string) => {
+    if (item.kind === "appointment" && status === "cancelled") {
+      setAsked(cancelBookingRequest(item.name, t, () => onSetStatus(item, status)));
+    } else {
+      onSetStatus(item, status);
+    }
+  }, [onSetStatus, t]);
+  return { setStatus, cancelDialog: <ConfirmDialog request={asked} onClose={() => setAsked(null)} t={t} /> };
 }
 
 /** "Mostrati X di Y" plus "Carica altri"; hidden once everything is loaded. */

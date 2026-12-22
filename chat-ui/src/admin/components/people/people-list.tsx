@@ -32,7 +32,9 @@ import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversio
 import { openInboxToolsManager, useInboxTools } from "@/admin/hooks/use-inbox-tools";
 import { searchTerm } from "@/admin/hooks/use-conversations";
 import type { PeopleFilters } from "@/admin/hooks/use-people";
-import { MatchSnippet } from "@/admin/components/conversations/inbox-tools";
+import { MatchSnippet, RowTags } from "@/admin/components/conversations/inbox-tools";
+import { RowTarget } from "@/admin/components/team/case-targets";
+import { useTeamTargetsPoll } from "@/admin/hooks/use-team";
 import { CaseOwnershipUpsell } from "@/admin/components/conversations/case-panel";
 import { tf, useBotName } from "@/admin/components/conversations/inbox-format";
 import { Check, CheckCheck, Download, Loader2, Lock, Trash2, Unlock, Users, X } from "@/components/icons";
@@ -42,7 +44,7 @@ import "./people.css";
 
 const VIEWS: PeopleView[] = ["attention", "ai", "all"];
 /** A keystroke reaches the list after this pause (at once when the box is emptied). */
-export const PEOPLE_SEARCH_DELAY_MS = 150;
+export const PEOPLE_SEARCH_DELAY_MS = 300;
 
 export interface PeopleListProps {
   items: PersonSummary[];
@@ -85,6 +87,8 @@ export function PeopleList({
   error, onRetry, now,
 }: PeopleListProps) {
   const { t, isAdmin, isWpAdmin } = useApp();
+  // Business: the targets the rows' clocks (and the open case's chips) read.
+  useTeamTargetsPoll();
   const bot = useBotName();
   const clock = now ?? new Date();
   const [draft, setDraft] = useSearchDraft(search, onSearchChange);
@@ -112,7 +116,8 @@ export function PeopleList({
   const threadIds = people.flatMap((p) => p.thread_ids);
   const visitorIds = people.flatMap((p) => p.visitor_ids);
   // Blocca for the people not blocked yet, Sblocca for the blocked ones; mark read only when there is something unread.
-  const freeVisitorIds = people.filter((p) => !p.banned).flatMap((p) => p.visitor_ids);
+  const free = people.filter((p) => !p.banned && p.visitor_ids.length > 0);
+  const freeVisitorIds = free.flatMap((p) => p.visitor_ids);
   const blockedVisitorIds = people.filter((p) => p.banned).flatMap((p) => p.visitor_ids);
   const unreadThreadIds = people.some((p) => p.unread > 0) ? threadIds : [];
   const pickAll = () => setPicked(new Set(items.map((p) => p.person_id)));
@@ -125,6 +130,9 @@ export function PeopleList({
   const n = (key: string, count: number) => tf(t, `peoplePage.bulk.${key}.${count === 1 ? "one" : "many"}`, { n: formatNumber(count) });
   const chats = n("chats", threadIds.length);
   const who = n("people", people.length);
+  // Blocking and erasing go by the visitor's record: a chat whose visitor is gone has none, and is skipped.
+  const recorded = people.filter((p) => p.visitor_ids.length > 0);
+  const unrecorded = people.length - recorded.length;
   const run = (path: string, body: Record<string, unknown>, rows: number[], done: string) => async () => {
     setBusy(true);
     try {
@@ -138,14 +146,19 @@ export function PeopleList({
       setBusy(false);
     }
   };
-  const ask = (key: "resolve" | "block" | "erase" | "delete", run: () => Promise<void>, destructive = true) => setConfirm({
-    title: tf(t, `peoplePage.bulk.${key}Title`, { chats, people: who }),
-    description: t(`peoplePage.bulk.${key}Body`),
-    confirmLabel: tf(t, `peoplePage.bulk.${key}Confirm`, { chats, people: who }),
-    failed: t("bulk.failed"),
-    destructive,
-    run,
-  });
+  const ask = (key: "resolve" | "block" | "erase" | "delete", run: () => Promise<void>, destructive = true) => {
+    const byRecord = key === "block" || key === "erase";
+    const touched = key === "block" ? n("people", free.length) : key === "erase" ? n("people", recorded.length) : who;
+    const body = t(`peoplePage.bulk.${key}Body`);
+    setConfirm({
+      title: tf(t, `peoplePage.bulk.${key}Title`, { chats, people: touched }),
+      description: byRecord && unrecorded > 0 ? `${body} ${n("noRecord", unrecorded)}` : body,
+      confirmLabel: tf(t, `peoplePage.bulk.${key}Confirm`, { chats, people: touched }),
+      failed: t("bulk.failed"),
+      destructive,
+      run,
+    });
+  };
 
   /* ----- Export (what Contatti's "Esporta" was: the people shown, as CSV) ----- */
   const [exporting, setExporting] = useState(false);
@@ -195,7 +208,7 @@ export function PeopleList({
         {items.length > 0 && (
           <div className="ar-people-head-actions">
             {!selecting && (
-              <IconButton icon={exporting ? Loader2 : Download} label={t("peoplePage.list.export")} disabled={exporting} onClick={() => void exportList()} />
+              <IconButton icon={exporting ? Loader2 : Download} className={exporting ? "[&>svg]:animate-spin" : undefined} label={t("peoplePage.list.export")} aria-busy={exporting || undefined} disabled={exporting} onClick={() => void exportList()} />
             )}
             {selecting && people.length < items.length && (
               <Button variant="ghost" size="sm" onClick={pickAll}>{t("peoplePage.bulk.selectAll")}</Button>
@@ -299,7 +312,13 @@ export function PeopleList({
       </div>
 
       <div ref={scrollRef} className="ar-inbox-scroll" aria-busy={loading || undefined}>
-        {ownerUpsell && !caseOwnership && <CaseOwnershipUpsell testId="case-filter-plan-note" />}
+        {ownerUpsell && !caseOwnership && (
+          // The plan's button under the sentence, so the X has the corner to itself at any width.
+          <div className="relative [&_.ark-lock-body]:!basis-full [&_.ark-lock-text]:!pr-7">
+            <CaseOwnershipUpsell testId="case-filter-plan-note" />
+            <IconButton icon={X} size="sm" label={t("common.close")} className="absolute right-3 top-2" onClick={() => setOwnerUpsell(false)} />
+          </div>
+        )}
         {error && (
           <div role="alert" className="ar-inbox-alert ar-inbox-list-alert">
             <span>{error}</span>
@@ -349,7 +368,15 @@ export function PeopleList({
                           </span>
                         ) : undefined}
                         preview={term && p.match ? <MatchSnippet match={p.match as never} /> : personStateLine(p, clock, t)}
-                        status={p.banned ? <Tag tone="red" className="ar-people-tag">{t("peoplePage.list.banned")}</Tag> : undefined}
+                        // One line under the preview, gone when the person has none of these.
+                        status={
+                          <span className="ar-people-tag flex min-w-0 items-center gap-2 empty:hidden">
+                            {p.banned && <Tag tone="red">{t("peoplePage.list.banned")}</Tag>}
+                            <RowTarget threadIds={p.thread_ids} />
+                            {/* A tag just set in the open chat shows at once only when that chat is all they have. */}
+                            <RowTags threadId={p.thread_ids.length === 1 ? p.thread_ids[0] : 0} tags={p.tags} />
+                          </span>
+                        }
                       />
                     </li>
                   );

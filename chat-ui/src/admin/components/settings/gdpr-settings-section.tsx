@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
@@ -22,15 +22,15 @@ import "./impostazioni.css";
 /* ------------------------------------------------------------------ */
 
 const RETENTION_FIELDS = [
-  { key: "retention_chat_messages_days", labelKey: "settings.gdpr.retentionChatMessages", fallback: "Chat messages" },
-  { key: "retention_analytics_events_days", labelKey: "settings.gdpr.retentionAnalyticsEvents", fallback: "Analytics events" },
-  { key: "retention_contact_submissions_days", labelKey: "settings.gdpr.retentionContactSubmissions", fallback: "Contact form submissions" },
-  { key: "retention_email_leads_days", labelKey: "settings.gdpr.retentionEmailLeads", fallback: "Collected contacts" },
-  { key: "retention_appointments_days", labelKey: "settings.gdpr.retentionAppointments", fallback: "Appointments" },
-  { key: "retention_feedbacks_days", labelKey: "settings.gdpr.retentionFeedbacks", fallback: "Feedback" },
-  { key: "retention_event_registrations_days", labelKey: "settings.gdpr.retentionEventRegistrations", fallback: "Event registrations" },
+  { key: "retention_chat_messages_days", labelKey: "settings.gdpr.retentionChatMessages" },
+  { key: "retention_analytics_events_days", labelKey: "settings.gdpr.retentionAnalyticsEvents" },
+  { key: "retention_contact_submissions_days", labelKey: "settings.gdpr.retentionContactSubmissions" },
+  { key: "retention_email_leads_days", labelKey: "settings.gdpr.retentionEmailLeads" },
+  { key: "retention_appointments_days", labelKey: "settings.gdpr.retentionAppointments" },
+  { key: "retention_feedbacks_days", labelKey: "settings.gdpr.retentionFeedbacks" },
+  { key: "retention_event_registrations_days", labelKey: "settings.gdpr.retentionEventRegistrations" },
   // Files sent in chats (card 2y11k1s05mvp): kept 30 days unless changed; empty = no limit.
-  { key: "retention_chat_attachments_days", labelKey: "settings.gdpr.retentionChatAttachments", fallback: "Attachments" },
+  { key: "retention_chat_attachments_days", labelKey: "settings.gdpr.retentionChatAttachments" },
 ] as const;
 
 /** The API's default for an entry the settings never carried (the others have none). */
@@ -72,11 +72,16 @@ export function buildRetentionPayload(
   return body;
 }
 
-export function retentionDraftFromSettings(tenant: Record<string, unknown>): Record<RetentionKey, string> {
+/** What the fields show: a conversation value stored before the cap reads as the cap, which is what the purge applies. */
+export function retentionDraftFromSettings(
+  tenant: Record<string, unknown>,
+  conversationMax: number = CONVERSATION_RETENTION_DEFAULT_MAX,
+): Record<RetentionKey, string> {
   const state = {} as Record<RetentionKey, string>;
   for (const { key } of RETENTION_FIELDS) {
     const v = tenant[key] === undefined ? RETENTION_DEFAULTS[key] : tenant[key];
-    state[key] = v == null ? "" : String(v);
+    const over = CONVERSATION_KEYS.has(key) && Number(v) > conversationMax;
+    state[key] = v == null ? "" : String(over ? conversationMax : v);
   }
   return state;
 }
@@ -99,7 +104,6 @@ export function GdprSettingsSection() {
   const { updateTenantDraft, commitTenantSettings } = useSettings({ revertOnFailure: true });
   const navigate = useNavigate();
   const note = useSaveNote();
-  const rootRef = useRef<HTMLDivElement>(null);
 
   const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
   const chatbotName = String(tenant.chatbot_name || "").trim() || t("notifRules.assistant");
@@ -156,25 +160,36 @@ export function GdprSettingsSection() {
   // endpoint (not through updateTenantDraft which strips these fields). Each field
   // saves on its own when it is left or on Enter.
   const [retentionDraft, setRetentionDraft] = useState<Record<RetentionKey, string>>(
-    () => retentionDraftFromSettings(tenant)
+    () => retentionDraftFromSettings(tenant, conversationMax)
   );
   const [savedRetention, setSavedRetention] = useState<Record<RetentionKey, string>>(
-    () => retentionDraftFromSettings(tenant)
+    () => retentionDraftFromSettings(tenant, conversationMax)
   );
   const [shownInvalid, setShownInvalid] = useState<Set<RetentionKey>>(() => new Set());
+  // Text a number field cannot read ("30e"): its value arrives as "", which must not pass for an emptied field.
+  const [unreadable, setUnreadable] = useState<Set<RetentionKey>>(() => new Set());
+  const markUnreadable = (key: RetentionKey, on: boolean) => setUnreadable((prev) => {
+    if (prev.has(key) === on) return prev;
+    const next = new Set(prev);
+    if (on) next.add(key);
+    else next.delete(key);
+    return next;
+  });
   const invalidRetentionKeys = RETENTION_FIELDS
-    .filter(({ key }) => shownInvalid.has(key) && !validFor(key, retentionDraft[key]))
+    .filter(({ key }) => shownInvalid.has(key) && (unreadable.has(key) || !validFor(key, retentionDraft[key])))
     .map(({ key }) => key);
   const hasInvalidRetention = invalidRetentionKeys.length > 0;
 
-  const saveRetentionField = async (key: RetentionKey) => {
+  const saveRetentionField = async (key: RetentionKey, field: HTMLInputElement) => {
     const raw = retentionDraft[key];
-    if (!validFor(key, raw)) {
-      // The reason is under the fields (role="alert"); no toast, however many times.
+    const bad = field.validity.badInput;
+    markUnreadable(key, bad);
+    if (bad || !validFor(key, raw)) {
+      // The reason is under the fields (role="alert"); no toast, however many times. The focus is
+      // not called back: this also runs when the field is left, and it could never be left.
       // The head says "Non salvato", never an earlier "Salvato".
       setShownInvalid((prev) => new Set(prev).add(key));
       note?.refuse(`retention:${key}`);
-      rootRef.current?.querySelector<HTMLInputElement>(`#ar-retention-${key}`)?.focus();
       return;
     }
     setShownInvalid((prev) => { const next = new Set(prev); next.delete(key); return next; });
@@ -184,7 +199,7 @@ export function GdprSettingsSection() {
     const job = apiFetch<Record<string, unknown>>("/tenant-retention", { method: "PATCH", body: JSON.stringify(body) });
     try {
       const saved = await (note ? note.track(job) : job);
-      const stored = retentionDraftFromSettings({ ...tenant, ...body, ...(saved || {}) });
+      const stored = retentionDraftFromSettings({ ...tenant, ...body, ...(saved || {}) }, conversationMax);
       setRetentionDraft((prev) => ({ ...prev, [key]: stored[key] }));
       setSavedRetention((prev) => ({ ...prev, [key]: stored[key] }));
       updateSettings({ tenant_settings: { ...settings.tenant_settings, ...body, ...(saved || {}) } });
@@ -206,7 +221,7 @@ export function GdprSettingsSection() {
   const botHelp = botOptions.map((option) => `${option.label}: ${option.description}`).join(" ");
 
   return (
-    <div className="ars-page ark-split" ref={rootRef}>
+    <div className="ars-page ark-split">
       <PageHead
         title={t("nav.leaves.impostazioni.privacy")}
         help={`${interpolate(t("privacyPage.subtitle"), { name: chatbotName })}. ${t("privacyPage.disclaimer")}.`}
@@ -274,7 +289,7 @@ export function GdprSettingsSection() {
           const invalid = invalidRetentionKeys.includes(key);
           const max = retentionMaxFor(key, conversationMax);
           const capped = max < 3650;
-          const empty = !retentionDraft[key].trim();
+          const empty = !unreadable.has(key) && !retentionDraft[key].trim();
           return (
             <Row
               key={key}
@@ -293,9 +308,13 @@ export function GdprSettingsSection() {
                   max={max}
                   className="ars-field-sm"
                   value={retentionDraft[key]}
-                  onChange={(e) => setRetentionDraft((prev) => ({ ...prev, [key]: e.target.value }))}
-                  onBlur={() => void saveRetentionField(key)}
-                  onKeyDown={(e) => { if (e.key === "Enter") void saveRetentionField(key); }}
+                  onChange={(e) => {
+                    const { value, validity } = e.target;
+                    setRetentionDraft((prev) => ({ ...prev, [key]: value }));
+                    markUnreadable(key, validity.badInput);
+                  }}
+                  onBlur={(e) => void saveRetentionField(key, e.currentTarget)}
+                  onKeyDown={(e) => { if (e.key === "Enter") void saveRetentionField(key, e.currentTarget); }}
                   placeholder={capped ? String(max) : t("privacyPage.forever")}
                   aria-invalid={invalid || undefined}
                   aria-describedby={invalid ? "retention-validation-error" : undefined}

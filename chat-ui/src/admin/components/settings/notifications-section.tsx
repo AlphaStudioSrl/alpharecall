@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
 import { useSettings } from "@/admin/hooks/use-settings";
@@ -14,10 +14,7 @@ import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog";
 import {
   Headset,
@@ -31,6 +28,7 @@ import {
   Loader2,
   type LucideIcon,
 } from "@/components/icons";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { PageHead, Group, Row, Toggle, SelectPill, type Tone } from "@/admin/components/shared/kit";
 import { saveNotificationPreferences, useNotificationPreferences, type NotificationType } from "@/admin/lib/notification-preferences";
@@ -84,6 +82,20 @@ function MoneySettingInput({
     setValue((normalized / 100).toFixed(2));
   }, [normalized]);
 
+  // What was typed and not committed yet: Escape closes the dialog with the field still focused, and a
+  // field that is removed gets no blur, so it is committed as it goes.
+  const pending = useRef<string | null>(null);
+  const commit = (typed: string) => {
+    pending.current = null;
+    const units = Number.parseFloat(typed);
+    onCommit(Number.isFinite(units) ? Math.max(0, Math.round(units * 100)) : 0);
+  };
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+  useEffect(() => () => {
+    if (pending.current !== null) commitRef.current(pending.current);
+  }, []);
+
   return (
     <Input
       id={id}
@@ -91,11 +103,11 @@ function MoneySettingInput({
       min="0"
       step="0.01"
       value={value}
-      onChange={(event) => setValue(event.target.value)}
-      onBlur={() => {
-        const units = Number.parseFloat(value);
-        onCommit(Number.isFinite(units) ? Math.max(0, Math.round(units * 100)) : 0);
+      onChange={(event) => {
+        pending.current = event.target.value;
+        setValue(event.target.value);
       }}
+      onBlur={() => commit(value)}
     />
   );
 }
@@ -103,7 +115,8 @@ function MoneySettingInput({
 /**
  * Notifiche e avvisi: every alert as a sentence ("Quando arriva una richiesta
  * avvisa te nel pannello e info@ via email"). Channels are chips that switch
- * on and off; the switch on the right turns the whole rule on or off.
+ * on and off (only what can be clicked is a chip, the fixed words are plain
+ * text); the switch on the right turns the whole rule on or off.
  */
 export function NotificationsSection() {
   const { t, settings, updateSettings } = useApp();
@@ -124,6 +137,7 @@ export function NotificationsSection() {
   const [weeklyRecipients, setWeeklyRecipients] = useState(configuredWeeklyRecipients);
   const [sendingWeeklyTest, setSendingWeeklyTest] = useState(false);
   const [recipientsOpen, setRecipientsOpen] = useState(false);
+  const recipientsField = useRef<HTMLInputElement>(null);
   const [recipientsDraft, setRecipientsDraft] = useState(notificationEmails);
   const [recipientsChecked, setRecipientsChecked] = useState(false);
   const [recipientsSaving, setRecipientsSaving] = useState(false);
@@ -262,7 +276,7 @@ export function NotificationsSection() {
                 <Icon className={`ars-rule-icon ark-c-${tone}`} aria-hidden="true" />
                 <p className="ars-rule-text">
                   <span>{t("notifRules.when")}</span>
-                  <span className="ars-chip">{t("notifRules.events.escalation")}</span>
+                  <span className="ars-word">{t("notifRules.events.escalation")}</span>
                   <span>{handoffState(t, tenant, "inline")}</span>
                 </p>
                 <div className="ars-rule-end">
@@ -280,9 +294,9 @@ export function NotificationsSection() {
               <Icon className={`ars-rule-icon ark-c-${tone}`} aria-hidden="true" />
               <p className="ars-rule-text">
                 <span>{t("notifRules.when")}</span>
-                <span className="ars-chip">{interpolate(t(`notifRules.events.${type}`), { name: chatbotName })}</span>
+                <span className="ars-word">{interpolate(t(`notifRules.events.${type}`), { name: chatbotName })}</span>
                 <span>{t("notifRules.notify")}</span>
-                <span className="ars-chip">{t("notifRules.you")}</span>
+                <span className="ars-word">{t("notifRules.you")}</span>
                 <button
                   type="button"
                   className="ars-chip"
@@ -349,11 +363,9 @@ export function NotificationsSection() {
 
       {/* Email recipients (tenant-wide) */}
       <Dialog open={recipientsOpen} onOpenChange={(open) => { if (!recipientsSaving) setRecipientsOpen(open); }}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("notifRules.recipientsTitle")}</DialogTitle>
-            <DialogDescription>{t("settings.notificationEmailsHelp")}</DialogDescription>
-          </DialogHeader>
+        {/* The one field takes the focus, not the title's "?" or the dialog. */}
+        <DialogContent className="max-w-md" onOpenAutoFocus={(event) => { event.preventDefault(); recipientsField.current?.focus(); }}>
+          <DialogHeadingWithHelp title={t("notifRules.recipientsTitle")} help={t("settings.notificationEmailsHelp")} />
           <form
             className="grid gap-2"
             id="ar-notification-emails-form"
@@ -361,6 +373,7 @@ export function NotificationsSection() {
           >
             <Label htmlFor="ar-notification-emails">{t("settings.notificationEmails")}</Label>
             <Input
+              ref={recipientsField}
               id="ar-notification-emails"
               type="text"
               value={recipientsDraft}
@@ -398,13 +411,12 @@ export function NotificationsSection() {
         }}
       >
         <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t("settings.weeklyReportTitle")}</DialogTitle>
-            <DialogDescription>{t("settings.weeklyReportDesc")} {t("settings.weeklyReportSchedule")}</DialogDescription>
-          </DialogHeader>
+          <DialogHeadingWithHelp title={t("settings.weeklyReportTitle")} help={t("settings.weeklyReportDesc")} />
           <div className="grid gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="ar-weekly-recipients">{t("settings.weeklyReportRecipients")}</Label>
+              <LabelWithHelp help={t("settings.weeklyReportRecipientsLimit")} label={t("settings.weeklyReportRecipients")}>
+                <Label htmlFor="ar-weekly-recipients">{t("settings.weeklyReportRecipients")}</Label>
+              </LabelWithHelp>
               <Input
                 id="ar-weekly-recipients"
                 type="text"
@@ -422,7 +434,7 @@ export function NotificationsSection() {
             <LabelWithHelp help={t("settings.weeklyReportAssumptionsHelp")} label={t("settings.weeklyReportAssumptions")}>
               <p className="text-sm font-medium">{t("settings.weeklyReportAssumptions")}</p>
             </LabelWithHelp>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="ars-report-values grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="grid gap-2">
                 <Label htmlFor="ar-weekly-currency">{t("settings.weeklyReportCurrency")}</Label>
                 <SelectPill
@@ -434,7 +446,7 @@ export function NotificationsSection() {
                     { value: "USD", label: "USD ($)" },
                     { value: "GBP", label: "GBP (£)" },
                   ]}
-                  className="w-full justify-between"
+                  className="ark-select-field"
                 />
               </div>
               <div className="grid gap-2">

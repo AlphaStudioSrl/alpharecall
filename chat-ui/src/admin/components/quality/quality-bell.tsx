@@ -125,3 +125,8 @@ export function QualityAlertRow({ onOpen }: { onOpen: () => void }) {
     </button>
   );
 }
+
+/** "Segna tutto come letto" of the bell covers this row too. */
+export function useMarkQualityAlertRead(): () => void {
+  return useQualityAlert().markRead;
+}

@@ -25,6 +25,10 @@ export function useCopilot(threadId: number | null, refreshKey: string) {
   const [translating, setTranslating] = useState(false);
   const run = useRef(0);
   const rounds = useRef(0);
+  /** The translation request under way for the open thread. It outlives a refresh of the state, not a change of thread. */
+  const flight = useRef<object | null>(null);
+  /** Counts the finished requests: each one looks again at what is still to translate. */
+  const [settled, setSettled] = useState(0);
 
   const path = threadId === null ? "" : `/chat-threads/${threadId}/copilot`;
 
@@ -39,7 +43,11 @@ export function useCopilot(threadId: number | null, refreshKey: string) {
     }
   }, [threadId, path]);
 
-  useEffect(() => { rounds.current = 0; }, [threadId]);
+  useEffect(() => {
+    rounds.current = 0;
+    flight.current = null;
+    setTranslating(false);
+  }, [threadId]);
   useEffect(() => {
     void load();
     return () => { run.current += 1; };
@@ -50,25 +58,29 @@ export function useCopilot(threadId: number | null, refreshKey: string) {
   // A thread in another language is translated as it is opened, without a click.
   const waiting = awaitingTranslation(state);
   useEffect(() => {
-    if (!waiting || translating || rounds.current >= TRANSLATE_ROUNDS || threadId === null) return;
-    let alive = true;
+    if (!waiting || flight.current || rounds.current >= TRANSLATE_ROUNDS || threadId === null) return;
+    const mine = {};
+    flight.current = mine;
     rounds.current += 1;
     setTranslating(true);
     apiFetch<{ translations?: Record<string, string> }>(`${path}/translate`, { method: "POST", body: "{}" })
       .then((res) => {
         const added = res?.translations ?? {};
-        if (!alive) return;
+        if (flight.current !== mine) return;
         // Nothing came back: stop asking for this opening instead of looping.
         if (!Object.keys(added).length) rounds.current = TRANSLATE_ROUNDS;
         setHeld((current) => current.threadId === threadId && current.state
           ? { threadId, state: mergeTranslations(current.state, added) } : current);
       })
-      .catch(() => { rounds.current = TRANSLATE_ROUNDS; })
-      .finally(() => { if (alive) setTranslating(false); });
-    return () => { alive = false; setTranslating(false); };
-    // `translating` is left out on purpose: the effect starts the next batch when the state changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waiting, threadId, path, state?.pending?.length]);
+      .catch(() => { if (flight.current === mine) rounds.current = TRANSLATE_ROUNDS; })
+      .finally(() => {
+        if (flight.current !== mine) return;
+        flight.current = null;
+        setTranslating(false);
+        setSettled((n) => n + 1);
+      });
+    // No cleanup: a message that arrives meanwhile must not throw the batch away; the next one starts when it settles.
+  }, [waiting, threadId, path, state?.pending?.length, settled]);
 
   const ask = useCallback(async <T,>(what: CopilotBusy, tail: string, method: "POST" | "PUT", body: unknown, failed: string): Promise<T | null> => {
     if (!path) return null;

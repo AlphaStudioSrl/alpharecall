@@ -8,7 +8,7 @@ interface CouponResultProps {
     tool?: string;
     title?: string;
     description?: string;
-    /** Why a code is not valid: expired, usage_limit_reached, not_found (newer backends). */
+    /** Why a code is not valid: expired, usage_limit_reached, not_found (newer backends); unavailable: the shop did not answer. */
     reason?: string;
     lines?: Array<{ label: string; value: string }>;
   };
@@ -31,17 +31,19 @@ function discountParts(value: string): { big: string; note: string } {
 /**
  * A discount code checked by the shop, as a ticket (picker A, "Biglietto"):
  * the discount big on the left half, the code and "Copia" on the right, notches
- * where the halves meet. A code that cannot be used dims and offers another try.
+ * where the halves meet. A code that cannot be used dims and offers another try;
+ * one the shop could not check says so (the backend's title) and offers the same code again.
  */
 export function CouponResult({ component, onSendMessage, live = false }: CouponResultProps) {
   const copy = cardCopy();
   const isValid = component.status === "valid";
+  const unchecked = component.status === "unchecked";
   const code = String(component.lines?.find((l) => /^(code|codice)$/i.test(l.label))?.value || "").trim();
   const discount = discountParts(String(component.lines?.find((l) => /^(discount|sconto)$/i.test(l.label))?.value || ""));
   const description = String(component.description || "").trim();
   const expired = component.reason === "expired" || (!component.reason && /^(scadut|expired)/i.test(description));
   const [copied, setCopied] = React.useState(false);
-  const [other, setOther] = React.useState("");
+  const [other, setOther] = React.useState(unchecked ? code : "");
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -52,12 +54,13 @@ export function CouponResult({ component, onSendMessage, live = false }: CouponR
     timer.current = setTimeout(() => setCopied(false), 1800);
   };
 
+  const title = String(component.title || "").trim();
   const big = isValid
     ? discount.big || copy.couponValidShort
-    : expired ? copy.couponExpired : component.reason === "usage_limit_reached" ? copy.couponUsedUp : copy.couponNotValid;
+    : unchecked ? title : expired ? copy.couponExpired : component.reason === "usage_limit_reached" ? copy.couponUsedUp : copy.couponNotValid;
   const small = isValid ? (discount.big ? discount.note || copy.couponOff : "") : description;
-  const label = isValid ? copy.couponValid : expired ? copy.couponExpiredTitle : copy.couponInvalid;
-  const fine = isValid ? description : copy.couponGone;
+  const label = isValid ? copy.couponValid : unchecked ? title : expired ? copy.couponExpiredTitle : copy.couponInvalid;
+  const fine = isValid ? description : unchecked ? "" : copy.couponGone;
 
   return (
     <div className="ar-ticket-wrap ar-m-card">

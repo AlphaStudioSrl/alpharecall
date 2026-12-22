@@ -20,21 +20,48 @@ export interface IndexedDocument {
   meta?: { language?: { lang?: string; translations?: Record<string, unknown> } | null } | null;
 }
 
-/** The list Contenuti reads when it opens (lib/page-prefetch warms it). */
+const PAGE_SIZE = 200;
+
+/** The first page of the list Contenuti reads when it opens (lib/page-prefetch warms it). */
 export const DOCUMENTS_PATH = "/documents?limit=200";
+
+const pagePath = (offset: number) => (offset ? `${DOCUMENTS_PATH}&offset=${offset}` : DOCUMENTS_PATH);
 
 function asDocuments(res: unknown): IndexedDocument[] {
   return (Array.isArray(res) ? res : (res as Record<string, unknown> | null)?.items ?? []) as IndexedDocument[];
+}
+
+/** The pages of up to five minutes ago as one list, or null when the first one is gone. */
+function rememberedDocuments(): IndexedDocument[] | null {
+  let list: IndexedDocument[] | null = null;
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const kept = staleGet<unknown>(pagePath(offset));
+    if (kept === null) return list;
+    const page = asDocuments(kept);
+    list = [...(list ?? []), ...page];
+    if (page.length < PAGE_SIZE) return list;
+  }
+}
+
+/**
+ * Reads every indexed source into `seen`, newest first: the library counts, searches and selects over the whole list,
+ * and a paid plan holds far more than one page. A source indexed meanwhile shifts the pages, so one already read is
+ * skipped; a page with nothing new ends the reading.
+ */
+async function readAllDocuments(seen: Map<string, IndexedDocument>): Promise<void> {
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const page = asDocuments(await apiFetch<unknown>(pagePath(offset)));
+    const before = seen.size;
+    for (const doc of page) if (!seen.has(doc.source_id)) seen.set(doc.source_id, doc);
+    if (page.length < PAGE_SIZE || seen.size === before) return;
+  }
 }
 
 export function useDocuments() {
   const { t } = useApp();
   // The list of up to five minutes ago, if there is one: on screen at once
   // while the first load asks again, instead of the skeleton.
-  const [seed] = useState(() => {
-    const kept = staleGet<unknown>(DOCUMENTS_PATH);
-    return kept === null ? null : asDocuments(kept);
-  });
+  const [seed] = useState(rememberedDocuments);
   const [documents, setDocuments] = useState<IndexedDocument[]>(seed ?? []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,11 +71,18 @@ export function useDocuments() {
     if (quietFirst.current) quietFirst.current = false;
     else setLoading(true);
     setError(null);
+    const read = new Map<string, IndexedDocument>();
     try {
-      const res = await apiFetch<unknown>(DOCUMENTS_PATH);
-      setDocuments(asDocuments(res));
+      await readAllDocuments(read);
+      setDocuments([...read.values()]);
     } catch (err) {
-      setError(errorText(err, t("toast.genericError")));
+      const msg = errorText(err, t("toast.genericError"));
+      setError(msg);
+      if (read.size) {
+        // A later page failed: what was read, unless a longer list is already on screen, and a word that it is not all.
+        setDocuments((prev) => (prev.length > read.size ? prev : [...read.values()]));
+        toast.error(msg);
+      }
     } finally {
       setLoading(false);
     }

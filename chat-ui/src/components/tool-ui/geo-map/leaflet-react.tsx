@@ -23,6 +23,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { mapControlLabels } from "./map-control-labels";
 
 type LatLngTuple = [number, number];
 type EventHandlers = L.LeafletEventHandlerFnMap;
@@ -124,7 +125,8 @@ export function MapContainer({
 export function ZoomControl({ position = "topleft" }: { position?: L.ControlPosition }) {
   const map = useMap();
   useEffect(() => {
-    const control = L.control.zoom({ position });
+    const labels = mapControlLabels();
+    const control = L.control.zoom({ position, zoomInTitle: labels.zoomIn, zoomOutTitle: labels.zoomOut });
     control.addTo(map);
     return () => {
       control.remove();
@@ -282,6 +284,10 @@ export function Popup({
   const [popup] = useState(() => {
     const created = L.popup(defined({ className, closeButton, closeOnEscapeKey, minWidth, maxWidth }));
     created.setContent(content);
+    // Leaflet has no option for this label ("Close popup"): the button exists once the popup is on the map.
+    created.on("add", () => {
+      created.getElement()?.querySelector(".leaflet-popup-close-button")?.setAttribute("aria-label", mapControlLabels().closePopup);
+    });
     return created;
   });
   useEventHandlers(popup, eventHandlers);

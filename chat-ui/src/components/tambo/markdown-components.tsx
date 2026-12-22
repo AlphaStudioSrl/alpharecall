@@ -20,14 +20,15 @@ import sql from "highlight.js/lib/languages/sql";
 import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
-import "highlight.js/styles/github.css";
+import "./markdown-code.css";
 
 for (const [name, language] of Object.entries({
   bash, css, javascript, json, markdown, php, plaintext, python, shell, sql, typescript, xml, yaml,
 })) {
   hljs.registerLanguage(name, language);
 }
-import { Check, Copy, ExternalLink, X } from "@/components/icons";
+// lucide-react, not @/components/icons: its hover-animated icons bring a motion library into the chat bundle.
+import { Check, Copy, ExternalLink, X } from "lucide-react";
 import * as React from "react";
 import { sanitizeHref } from "@/components/tool-ui/shared/media/sanitize-href";
 import { widgetCopy } from "@/lib/widget-copy";
@@ -126,7 +127,10 @@ const CodeHeader = ({
       console.error("Failed to copy code to clipboard:", err);
       setError(true);
     }
-    timeoutRef.current = setTimeout(() => setError(false), 2000);
+    timeoutRef.current = setTimeout(() => {
+      setCopied(false);
+      setError(false);
+    }, 2000);
   };
 
   const Icon = React.useMemo(() => {
@@ -178,7 +182,7 @@ export const createMarkdownComponents = (): Record<
 
     if (match && looksLikeCode(content)) {
       return (
-        <div className="relative border border-border rounded-md bg-muted max-w-[80ch] text-sm my-4">
+        <div className="ar-code relative border border-border rounded-md bg-muted max-w-[80ch] text-sm my-4">
           <CodeHeader language={match[1]} code={content} />
           <div
             className={cn(
@@ -328,10 +332,15 @@ export const createMarkdownComponents = (): Record<
         href={safeHref}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 text-foreground underline underline-offset-4 decoration-muted-foreground hover:text-foreground hover:decoration-foreground transition-colors"
+        className="text-foreground underline underline-offset-4 decoration-muted-foreground hover:text-foreground hover:decoration-foreground transition-colors"
       >
         <span>{children}</span>
-        <ExternalLink className="w-3 h-3" />
+        {/* Inline, so the link wraps with its sentence. The word joiners keep the icon with the last word and the punctuation after it. */}
+        <span aria-hidden="true">
+          {"\u2060"}
+          <ExternalLink className="ml-1 inline h-3 w-3 align-[-1px]" />
+          {"\u2060"}
+        </span>
       </a>
     );
   },
@@ -344,11 +353,13 @@ export const createMarkdownComponents = (): Record<
 
   /**
    * Table container component
-   * Handles overflow for wide tables with proper spacing
+   * Handles overflow for wide tables with proper spacing. No outline: the rows' own hairlines
+   * (streamdown's tr) divide it, except under the last one. border-0 also keeps a host theme's
+   * table borders out, here and on the cells.
    */
   table: ({ children }) => (
     <div className="overflow-x-auto my-4">
-      <table className="min-w-full border border-border">{children}</table>
+      <table className="min-w-full border-0 [&_tr:last-child]:border-b-0">{children}</table>
     </div>
   ),
 
@@ -357,7 +368,7 @@ export const createMarkdownComponents = (): Record<
    * Features bold text and distinct background
    */
   th: ({ children }) => (
-    <th className="border border-border px-4 py-2 bg-muted font-semibold">
+    <th className="border-0 px-4 py-2 bg-muted font-semibold">
       {children}
     </th>
   ),
@@ -367,7 +378,7 @@ export const createMarkdownComponents = (): Record<
    * Consistent styling with header cells
    */
   td: ({ children }) => (
-    <td className="border border-border px-4 py-2">{children}</td>
+    <td className="border-0 px-4 py-2">{children}</td>
   ),
 });
 

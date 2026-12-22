@@ -3,7 +3,7 @@
  * Plugin Name:       AlphaRecall – AI Chatbot for Customer Support & WooCommerce
  * Plugin URI:        https://alpharecall.com/
  * Description:       Site assistant that answers from your content, takes requests and bookings, and works with your WooCommerce store (products, order status, coupons). Answers as cards, training in wp-admin. Requires an AlphaRecall account (starts with a free trial).
- * Version:           0.8.17
+ * Version:           0.8.18
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            ALPHA STUDIO SRLS
@@ -18,7 +18,7 @@ if (!defined("ABSPATH")) {
     exit;
 }
 
-define("ALPHARECALL_PLUGIN_VERSION", "0.8.17");
+define("ALPHARECALL_PLUGIN_VERSION", "0.8.18");
 define("ALPHARECALL_PLUGIN_PATH", plugin_dir_path(__FILE__));
 define("ALPHARECALL_PLUGIN_URL", plugin_dir_url(__FILE__));
 
@@ -126,12 +126,15 @@ register_activation_hook(__FILE__, function ($network_wide = false) {
     wp_roles()->add_cap("administrator", "alpharecall_support");
     wp_roles()->add_cap("administrator", "alpharecall_admin");
     AlphaRecall_Support_Role::ensure_role();
+    // Whoever left the team while the plugin was off: nothing here saw it.
+    AlphaRecall_Support_Role::schedule_reconcile();
 });
 
 register_deactivation_hook(__FILE__, function () {
     AlphaRecall_WooCommerce::deactivate();
     AlphaRecall_Content_Sync::deactivate();
     wp_clear_scheduled_hook(AlphaRecall_Chat::REFRESH_HOOK);
+    wp_clear_scheduled_hook(AlphaRecall_Support_Role::RECONCILE_HOOK);
     $roles = wp_roles();
     foreach (array_keys($roles->roles) as $slug) {
         if ($slug === AlphaRecall_Support_Role::ROLE) {
@@ -143,9 +146,10 @@ register_deactivation_hook(__FILE__, function () {
     // Clean up per-user capabilities. Not `alpharecall_support`: on a user it
     // is the "Supporto AlphaRecall" role itself, and the Team di supporto must
     // still be there when the plugin is turned back on (uninstall removes it).
-    $all_user_ids = get_users(["fields" => "ID"]);
-    foreach ($all_user_ids as $uid) {
-        $u = new WP_User($uid);
+    // Only its holders: a shop can have a hundred thousand accounts. The roles
+    // lost it above, so the query finds the users who carry it themselves.
+    foreach (get_users(["capability" => "alpharecall_admin", "fields" => "ID"]) as $uid) {
+        $u = new WP_User((int) $uid);
         $u->remove_cap("alpharecall_admin");
     }
 });

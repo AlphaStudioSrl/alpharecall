@@ -81,6 +81,9 @@ export function SupportTeamSection({ addOpen: addOpenProp, onAddOpenChange, onCo
     onAddOpenChange?.(open);
   }, [onAddOpenChange]);
   const [removeTarget, setRemoveTarget] = useState<SupportTeamUser | null>(null);
+  // The last person stays named while the dialog fades out, when `removeTarget` is already null.
+  const [shownTarget, setShownTarget] = useState(removeTarget);
+  if (removeTarget && removeTarget !== shownTarget) setShownTarget(removeTarget);
   const [removing, setRemoving] = useState(false);
 
   const load = useCallback(() => {
@@ -186,7 +189,7 @@ export function SupportTeamSection({ addOpen: addOpenProp, onAddOpenChange, onCo
       <Dialog open={removeTarget !== null} onOpenChange={(open) => { if (!open && !removing) setRemoveTarget(null); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>{removeTarget && interpolate(t("supportTeam.removeTitle"), { name: removeTarget.name || removeTarget.email })}</DialogTitle>
+            <DialogTitle>{shownTarget && interpolate(t("supportTeam.removeTitle"), { name: shownTarget.name || shownTarget.email })}</DialogTitle>
             <DialogDescription>{t("supportTeam.removeBody")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -220,6 +223,8 @@ function AddSupportMemberDialog({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SupportTeamUser[] | null>(null);
   const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [searchTry, setSearchTry] = useState(0);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -238,6 +243,7 @@ function AddSupportMemberDialog({
   // Search as the admin types (2+ characters), last request wins.
   useEffect(() => {
     const term = query.trim();
+    setSearchFailed(false);
     if (!open || mode !== "existing" || term.length < 2) {
       setResults(null);
       setSearching(false);
@@ -248,11 +254,16 @@ function AddSupportMemberDialog({
     const timer = window.setTimeout(() => {
       apiFetch<{ users?: SupportTeamUser[] }>(`/support-team/search?q=${encodeURIComponent(term)}`, { cache: "reload" })
         .then((res) => { if (seq === searchSeq.current) setResults(Array.isArray(res?.users) ? res.users : []); })
-        .catch(() => { if (seq === searchSeq.current) setResults([]); })
+        .catch(() => {
+          // Not an empty result: "nobody found" would send the admin to create a second account.
+          if (seq !== searchSeq.current) return;
+          setResults(null);
+          setSearchFailed(true);
+        })
         .finally(() => { if (seq === searchSeq.current) setSearching(false); });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [query, open, mode]);
+  }, [query, open, mode, searchTry]);
 
   const memberIds = new Set(members.map((m) => m.id));
   const candidates = (results || []).filter((u) => !memberIds.has(u.id));
@@ -303,6 +314,9 @@ function AddSupportMemberDialog({
   };
 
   const term = query.trim();
+  // The search leaves out who is already on the team: said by name, or the admin would create a second account.
+  const needle = term.toLowerCase();
+  const alreadyMembers = members.filter((m) => m.name.toLowerCase().includes(needle) || m.email.toLowerCase().includes(needle));
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!creating && busyId === null) onOpenChange(next); }}>
@@ -330,6 +344,17 @@ function AddSupportMemberDialog({
               <p className="text-xs text-muted-foreground">{t("supportTeam.searchHint")}</p>
             ) : searching && results === null ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />{t("messages.loading")}</div>
+            ) : searchFailed ? (
+              <p className="text-sm text-muted-foreground" role="alert">
+                {t("supportTeam.searchFailed")}{" "}
+                <button type="button" className="underline underline-offset-2" onClick={() => setSearchTry((n) => n + 1)}>
+                  {t("billing.retry")}
+                </button>
+              </p>
+            ) : candidates.length === 0 && alreadyMembers.length > 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {interpolate(t("supportTeam.alreadyMembers"), { names: alreadyMembers.map((m) => m.name || m.email).join(", ") })}
+              </p>
             ) : candidates.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t("supportTeam.noResults")}{" "}

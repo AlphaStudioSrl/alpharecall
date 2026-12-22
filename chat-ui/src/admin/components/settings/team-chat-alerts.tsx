@@ -22,6 +22,7 @@ import { Group, Row, Toggle } from "@/admin/components/shared/kit";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import "./impostazioni.css";
 import { IntegrationLogo } from "./integration-logos";
+import { ConsentWaiting, DisconnectConfirm, RowLoading, SELECT_CLASS, reason as apiReason } from "./integration-row-shared";
 import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 
 export type ChannelName = "telegram" | "slack";
@@ -91,20 +92,16 @@ const POLL_MS = 3000;
 const TELEGRAM_LINK = /^https:\/\/t\.me\//;
 const SLACK_WEBHOOK = /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9]+(\/[A-Za-z0-9]+){1,3}$/;
 const HANDOFF = "escalation.created";
-// The native select of the other integration screens (google-calendar-setup.tsx).
-const SELECT_CLASS =
-  "flex min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 const PLAN_REQUIRED = "staff_alerts_plan_required";
 
 type T = (key: string) => string;
 
 /** What the API said went wrong, in the admin's words; the plan code becomes its sentence. */
 function reason(t: T, error: unknown, fallback: string): string {
-  if (error instanceof ApiRequestError) {
-    if (error.message === PLAN_REQUIRED || error.code === PLAN_REQUIRED) return t("teamAlerts.planRequired");
-    if (error.status >= 400 && error.status < 600 && error.message) return error.message;
+  if (error instanceof ApiRequestError && (error.message === PLAN_REQUIRED || error.code === PLAN_REQUIRED)) {
+    return t("teamAlerts.planRequired");
   }
-  return fallback;
+  return apiReason(error, fallback);
 }
 
 /** The line under a channel's name: where alerts go, or why they do not. */
@@ -264,7 +261,6 @@ export function TeamChatAlerts() {
         <Row label={t("teamAlerts.loadFailed")}>
           <Button
             variant="secondary"
-            size="sm"
             onClick={() => {
               setFailed(false);
               load(true).catch(() => alive.current && setFailed(true));
@@ -276,21 +272,29 @@ export function TeamChatAlerts() {
       </Group>
     );
   }
-  if (!data) return null;
+  if (!data) {
+    // The group's place while the settings are read, so the line under it does not move. Drawn, not announced.
+    return (
+      <div aria-hidden="true">
+        <Group label={t("teamAlerts.group")}>
+          {(["telegram", "slack"] as const).map((name) => (
+            <RowLoading key={name} name={name} label={t(`teamAlerts.${name}`)} />
+          ))}
+        </Group>
+      </div>
+    );
+  }
 
   // Not switched on yet on the service: both channels listed, nothing to press, the same on every plan.
   if (data.available === false) {
     return (
-      <>
-        <Group label={t("teamAlerts.group")}>
-          {(["telegram", "slack"] as const).map((name) => (
-            <Row key={name} leading={<IntegrationLogo name={name} />} label={t(`teamAlerts.${name}`)}>
-              <span className="ars-soon" data-testid={`team-alerts-soon-${name}`}>{t("teamAlerts.soon")}</span>
-            </Row>
-          ))}
-        </Group>
-        <p className="ars-note" data-testid="team-alerts-soon-note">{t("teamAlerts.soonBody")}</p>
-      </>
+      <Group label={t("teamAlerts.group")}>
+        {(["telegram", "slack"] as const).map((name) => (
+          <Row key={name} leading={<IntegrationLogo name={name} />} label={t(`teamAlerts.${name}`)} help={t("teamAlerts.soonBody")}>
+            <span className="ars-soon" data-testid={`team-alerts-soon-${name}`}>{t("teamAlerts.soon")}</span>
+          </Row>
+        ))}
+      </Group>
     );
   }
 
@@ -321,7 +325,7 @@ export function TeamChatAlerts() {
         return (
           <>
             {connectButton(t("teamAlerts.slackConnect"))}
-            <Button variant="ghost" size="sm" disabled={!data.plan_allowed} onClick={() => setConfiguring("slack")}>
+            <Button variant="ghost" disabled={!data.plan_allowed} onClick={() => setConfiguring("slack")}>
               {t("teamAlerts.slackUseWebhook")}
             </Button>
           </>
@@ -338,7 +342,7 @@ export function TeamChatAlerts() {
     return (
       <>
         {state.disabled_reason && canReconnect && connectButton(t("teamAlerts.reconnect"))}
-        <Button variant="secondary" size="sm" onClick={() => setConfiguring(state.channel)}>{t("teamAlerts.configure")}</Button>
+        <Button variant="secondary" onClick={() => setConfiguring(state.channel)}>{t("teamAlerts.configure")}</Button>
         <Toggle
           checked={state.enabled && data.plan_allowed}
           disabled={working || (!data.plan_allowed && !state.enabled)}
@@ -351,7 +355,6 @@ export function TeamChatAlerts() {
 
   return (
     <>
-      {!data.plan_allowed && <PlanLock plan="enterprise" text={t("planLock.teamAlerts")} testId="team-alerts-plan-note" />}
       <Group label={t("teamAlerts.group")}>
         {[data.telegram, data.slack].map((state) => {
           const line = statusLine(t, state, data.plan_allowed, state.channel === waiting);
@@ -373,6 +376,8 @@ export function TeamChatAlerts() {
           );
         })}
       </Group>
+      {/* Under the rows: above them it pushed this column's heading below the one beside it. */}
+      {!data.plan_allowed && <PlanLock plan="enterprise" text={t("planLock.teamAlerts")} testId="team-alerts-plan-note" />}
 
       <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
         <DialogContent className="max-w-md">
@@ -396,10 +401,7 @@ export function TeamChatAlerts() {
                   </Button>
                 )}
               </div>
-              <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-                <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
-                {t(linkSlack ? "teamAlerts.slackConnectWaiting" : "teamAlerts.connectWaiting")}
-              </p>
+              <ConsentWaiting text={t(linkSlack ? "teamAlerts.slackConnectWaiting" : "teamAlerts.connectWaiting")} />
               <p className="text-xs text-muted-foreground">
                 {t(linkSlack ? "teamAlerts.slackConnectExpires" : "teamAlerts.connectExpires")}
               </p>
@@ -465,6 +467,7 @@ function ChannelSettings({ state, events, planAllowed, onSaved, onDisconnected, 
   const [webhook, setWebhook] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [working, setWorking] = useState<"save" | "test" | "disconnect" | null>(null);
+  const [asking, setAsking] = useState(false);
   const [undelivered, setUndelivered] = useState<Delivery[]>([]);
 
   useEffect(() => {
@@ -700,31 +703,42 @@ function ChannelSettings({ state, events, planAllowed, onSaved, onDisconnected, 
 
           {problem && <p className="ar-field-error" role="alert">{problem}</p>}
         </form>
-        <DialogFooter className="gap-2 sm:justify-between">
-          <span className="flex flex-wrap gap-2">
-            {state.connected && (
-              <>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={!planAllowed || working !== null || Boolean(state.needs_channel)}
-                  onClick={() => void sendTest()}
-                >
-                  {working === "test" && <Loader2 className="size-4 animate-spin" />}
-                  {t("teamAlerts.test")}
-                </Button>
-                <Button type="button" variant="ghost" disabled={working !== null} onClick={() => void disconnect()}>
-                  {working === "disconnect" && <Loader2 className="size-4 animate-spin" />}
-                  {t("teamAlerts.disconnect")}
-                </Button>
-              </>
-            )}
-          </span>
-          <Button type="submit" form={`${id}-form`} disabled={working !== null}>
-            {working === "save" && <Loader2 className="size-4 animate-spin" />}
-            {t("teamAlerts.save")}
-          </Button>
-        </DialogFooter>
+        {asking ? (
+          <DisconnectConfirm
+            text={interpolate(t("teamAlerts.disconnectConfirm"), { channel: name })}
+            cancel={t("common.cancel")}
+            disconnect={t("teamAlerts.disconnect")}
+            disabled={working !== null}
+            busy={working === "disconnect"}
+            onCancel={() => setAsking(false)}
+            onConfirm={() => void disconnect()}
+          />
+        ) : (
+          <DialogFooter className="gap-2 sm:justify-between">
+            <span className="flex flex-wrap gap-2">
+              {state.connected && (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={!planAllowed || working !== null || Boolean(state.needs_channel)}
+                    onClick={() => void sendTest()}
+                  >
+                    {working === "test" && <Loader2 className="size-4 animate-spin" />}
+                    {t("teamAlerts.test")}
+                  </Button>
+                  <Button type="button" variant="ghost" disabled={working !== null} onClick={() => setAsking(true)}>
+                    {t("teamAlerts.disconnect")}
+                  </Button>
+                </>
+              )}
+            </span>
+            <Button type="submit" form={`${id}-form`} disabled={working !== null}>
+              {working === "save" && <Loader2 className="size-4 animate-spin" />}
+              {t("teamAlerts.save")}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

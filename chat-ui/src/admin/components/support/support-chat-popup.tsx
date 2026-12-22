@@ -61,9 +61,12 @@ export function SupportChatPopup({ onClose, threadId, closing = false }: { onClo
       done: run?.processed_items ?? progress?.processed ?? null,
       total: run?.total_items ?? progress?.total ?? null,
     },
-    startSync: () => { void ingestion.startSync({ include_posts: true, include_pages: true, replace_all: false }); },
+    startSync: () => { void ingestion.startSync({ replace_all: false }); },
     open: (action) => {
-      const went = navigate(ACTION_TARGET[action]);
+      let stayed = false;
+      const went = navigate(ACTION_TARGET[action], { onStay: () => { stayed = true; } });
+      // The owner kept their unsaved changes: nothing opened, the card stays offered.
+      if (stayed) return "stay";
       // On a phone the panel covers the page it just opened.
       if (went && isMobile) onClose();
       return went;

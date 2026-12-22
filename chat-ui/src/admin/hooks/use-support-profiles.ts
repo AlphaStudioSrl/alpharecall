@@ -46,11 +46,14 @@ export function useSupportProfiles() {
   const tRef = useRef(t);
   tRef.current = t;
   const [profiles, setProfiles] = useState<SupportProfile[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  /** The list could not be read: `profiles` is empty because it is unknown, not because there are none. */
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     setError(null);
     try {
       const data = await apiFetch<SupportProfile[] | { items?: SupportProfile[]; profiles?: SupportProfile[] }>(
@@ -64,8 +67,7 @@ export function useSupportProfiles() {
       }
       setProfiles(list);
     } catch (err) {
-      const message = errorText(err, tRef.current("supportTeam.loadError"));
-      setError(message);
+      setLoadError(errorText(err, tRef.current("team.page.profilesLoadError")));
       setProfiles([]);
     } finally {
       setLoading(false);
@@ -145,5 +147,5 @@ export function useSupportProfiles() {
     load();
   }, [load]);
 
-  return { profiles, loading, error, setError, load, add, update, remove };
+  return { profiles, loading, loadError, error, setError, load, add, update, remove };
 }

@@ -60,7 +60,7 @@
   min-width: 0;
 }
 #alpharecall-admin-app .a3-leads h2 { flex: none; font-size: var(--ar-fs-sm); font-weight: 500; color: var(--ar-ink); white-space: nowrap; }
-#alpharecall-admin-app .a3-leads h2 span { color: var(--ar-ink-3); font-weight: 400; font-variant-numeric: tabular-nums; margin-left: 4px; }
+#alpharecall-admin-app .a3-leads h2 span { color: var(--ar-ink-3); font-weight: 400; margin-left: 4px; }
 /* Chips keep their size and the row scrolls: shrinking them let a button
    overflow its item and slide under the next avatar ("Giulia Con"). */
 #alpharecall-admin-app .a3-leads ul {
@@ -153,7 +153,7 @@
   padding: 2px 4px 4px;
 }
 #alpharecall-admin-app .a3-col-head h2 { font-size: var(--ar-fs-sm); font-weight: 500; color: var(--ar-ink); }
-#alpharecall-admin-app .a3-col-head span { font-size: var(--ar-fs-sm); color: var(--ar-ink-3); font-variant-numeric: tabular-nums; }
+#alpharecall-admin-app .a3-col-head span { font-size: var(--ar-fs-sm); color: var(--ar-ink-3); } /* own digit widths: tabular ones read "11" as "1 1" */
 #alpharecall-admin-app .a3-col-list {
   display: flex;
   flex-direction: column;
@@ -307,7 +307,7 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .a3-menu-label { font-size: var(--ar-fs-xs); font-weight: 450; color: var(--ar-ink-3); padding: 6px 8px 4px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .a3-menu-item { display: flex; align-items: baseline; gap: 8px; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .a3-menu-item small { margin-left: auto; color: var(--ar-ink-3); font-size: var(--ar-fs-xs); }
-:is(#alpharecall-admin-app, [data-ar-portal]) .a3-menu-count { margin-left: auto; padding-left: 12px; color: var(--ar-ink-3); font-variant-numeric: tabular-nums; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .a3-menu-count { margin-left: auto; padding-left: 12px; color: var(--ar-ink-3); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .a3-danger { color: var(--ar-red); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .a3-danger:focus { color: var(--ar-red); }
 
@@ -549,8 +549,12 @@
 
 /* ─── Narrow pages ─── */
 @container ar-page (max-width: 1080px) {
-  #alpharecall-admin-app .a3-list { --a3-list-cols: minmax(110px, 0.9fr) minmax(140px, 1.3fr) minmax(120px, 0.9fr) 52px 36px; }
+  #alpharecall-admin-app .a3-list { --a3-list-cols: minmax(110px, 0.9fr) [who] minmax(140px, 1.3fr) minmax(120px, 0.9fr) 52px 36px; }
   #alpharecall-admin-app .a3-list :is(.a3-list-detail, .a3-list-detail-head) { display: none; }
+  /* A handoff is "Visitatore" with a status: its subject stays, on a line of its own from the person's name on
+     (36px: the avatar and its gap). */
+  #alpharecall-admin-app .a3-list .ark-tr { row-gap: 4px; }
+  #alpharecall-admin-app .a3-list .a3-row-handoff > .a3-list-detail { display: block; grid-row: 2; grid-column: who / -1; padding-left: 36px; }
 }
 @container ar-page (max-width: 760px) {
   /* Phone: the board scrolls sideways, a column at a time. */
@@ -576,8 +580,13 @@
   #alpharecall-admin-app .a3-chips-wrap { flex: none; }
   #alpharecall-admin-app .a3-chips-wrap .ark-chips { flex-wrap: nowrap; }
   #alpharecall-admin-app .a3-search { flex: none; width: 100%; }
-  #alpharecall-admin-app .a3-list { --a3-list-cols: minmax(0, 1fr) minmax(104px, auto) 36px; }
-  #alpharecall-admin-app .a3-list :is(.a3-list-kind, .a3-list-when) { display: none; }
+  #alpharecall-admin-app .a3-list { --a3-list-cols: [who] minmax(0, 1fr) minmax(104px, auto) 36px; }
+  /* The type and the age share a second line under the person; a handoff's subject is the third. */
+  #alpharecall-admin-app .a3-list .ark-th > :is(.a3-list-kind, .a3-list-when) { display: none; }
+  #alpharecall-admin-app .a3-list .ark-tr:not(.ark-th) > :is(.a3-list-kind, .a3-list-when) { grid-row: 2; grid-column: who / -1; }
+  #alpharecall-admin-app .a3-list .a3-list-kind { justify-self: start; padding-left: 36px; }
+  #alpharecall-admin-app .a3-list .a3-list-when { justify-self: end; }
+  #alpharecall-admin-app .a3-list .a3-row-handoff > .a3-list-detail { grid-row: 3; }
   /* Stacked: the list takes the full width (flex-start would shrink it to its content). */
   #alpharecall-admin-app .a3-agenda-split { flex-direction: column; align-items: stretch; }
   #alpharecall-admin-app .a3-agenda-row { padding: 10px 8px; gap: 10px; }

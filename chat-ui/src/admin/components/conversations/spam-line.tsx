@@ -1,4 +1,5 @@
 import { useApp } from "@/admin/app-context";
+import { HelpTooltip } from "@/admin/components/shared/help-tooltip";
 import { tf } from "./inbox-format";
 import type { ChatThread } from "@/admin/hooks/use-conversations";
 
@@ -20,13 +21,15 @@ export function SpamLine({ thread }: { thread: ChatThread }) {
   const { t } = useApp();
   const pitch = thread.spam_label === "pitch";
   // "team": someone marked it from the menu (app/spam_turn.label_fields).
-  const text = thread.spam_signals?.includes("team")
+  const byTeam = !!thread.spam_signals?.includes("team");
+  const text = byTeam
     ? t(pitch ? "inboxPage.spam.markedPitch" : "inboxPage.spam.markedSpam")
     : tf(t, pitch ? "inboxPage.spam.linePitch" : "inboxPage.spam.lineSpam", { reason: t(spamReason(thread)) });
   return (
-    <span className="ar-thread-status" data-testid="spam-line" title={t("inboxPage.spam.note")}>
+    <span className="ar-spam-line" data-testid="spam-line">
       <i className="ar-dot" data-tone="mute" aria-hidden="true" />
-      {text}
+      {/* The fixed reply is the shield's: a chat the team marked was answered as usual. */}
+      <span>{text}{!byTeam && <HelpTooltip text={t("inboxPage.spam.note")} />}</span>
     </span>
   );
 }

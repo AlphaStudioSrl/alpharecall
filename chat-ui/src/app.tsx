@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
 import { XIcon } from "lucide-react";
 import { MessageThreadFull } from "@/components/tambo/message-thread-full";
@@ -20,7 +21,6 @@ import {
   getGatedItem,
   readConsent,
   setGatedItem,
-  hasSessionChoice,
   rememberSessionChoice,
 } from "@/lib/consent-storage";
 import { createConsentSendGate, type ConsentSendGate } from "@/lib/consent-send-gate";
@@ -29,7 +29,7 @@ import { createConsentSendGate, type ConsentSendGate } from "@/lib/consent-send-
 import { contrastColor } from "@/lib/brand-color";
 import { applyWidgetRootTheme } from "@/lib/widget-root-theme";
 import { bootElapsedMs, widgetBoot } from "@/lib/widget-boot";
-import { TEASER_DISMISSED_KEY, TEASER_SESSION_KEY } from "@/lib/invite-gate";
+import { TEASER_DISMISSED_KEY, TEASER_SESSION_KEY, proactiveQuiet } from "@/lib/invite-gate";
 import { resolveShopNudge, shopNudgeDelaySeconds, type ShopNudge } from "@/lib/shop-nudge";
 import {
   EMPTY_CHAT_SESSION,
@@ -56,10 +56,11 @@ import { HeaderMenu, type HeaderMenuItem } from "@/components/chat/header-menu";
 import { HeaderContacts, headerInfoMode, showsContacts, showsHours, useOpeningLine, type BusinessInfo } from "@/components/chat/header-info";
 import { ChatSheetHost } from "@/components/chat/sheet";
 import { useVisitorIdentity } from "@/hooks/use-visitor-identity";
+import { useHelpdeskEntries } from "@/hooks/use-helpdesk-entries";
 import { isVisitorUnknown } from "@/lib/visitor-unknown";
 import { PreChatForm } from "@/components/pre-chat-form";
 import { getDeviceId } from "@/lib/device-id";
-import { chatStateKey, stampedChatState } from "@/lib/storage-expiry";
+import { chatStateKey, folderKey, preChatGateKey, stampedChatState } from "@/lib/storage-expiry";
 import { LegalFooter } from "@/components/chat/ai-disclosure";
 import { PRODUCT_LINK_EVENT } from "@/lib/product-format";
 import { widgetNumber } from "@/lib/widget-numbers";
@@ -67,7 +68,6 @@ import { detectHostTheme, rememberHostTheme, watchHostTheme, type ResolvedTheme 
 import { restEndpoint } from "@/lib/rest-url";
 import { lockPageScroll } from "@/lib/page-scroll-lock";
 import { PHONE_QUERY } from "@/launcher/phone-query";
-import { siteStorageScope } from "@/lib/site-scope";
 
 
 // config.stateScope keeps a second widget on the same host (the alpharecall.com demo) from
@@ -75,7 +75,6 @@ import { siteStorageScope } from "@/lib/site-scope";
 const getStorageKey = chatStateKey;
 
 const PRECHAT_GATE_VERSION = "3";
-const getPreChatGateKey = () => `alpharecall_prechat_gate:${siteStorageScope()}`;
 const getConsentGateVersion = (policyVersion?: string) =>
   `${PRECHAT_GATE_VERSION}:${policyVersion?.trim() || "unversioned"}`;
 
@@ -221,6 +220,10 @@ function useVisualViewportInsets(
   }, [active, shellRef, panelRef]);
 }
 
+/** The longest wait between two reads of a failing server, and the longest Retry-After we follow. */
+const POLL_BACKOFF_MAX_MS = 60_000;
+const POLL_RETRY_AFTER_MAX_MS = 300_000;
+
 const useHumanPolling = ({
   conversationId,
   restBase,
@@ -249,14 +252,17 @@ const useHumanPolling = ({
   renewSessionRef.current = renewSession;
   const lastSeenRef = React.useRef<string | null>(null);
   const seenHumanRef = React.useRef<Set<string>>(new Set());
+  // The first read of a conversation is its past: replies in it are shown, never announced with a sound.
+  const firstReadDoneRef = React.useRef(false);
 
+  // Per conversation, not per opening: closing and reopening the chat reads on from where it was.
   React.useEffect(() => {
-    if (!conversationId || !enabled) return;
     // Cursor timestamps come only from the server. Browser time can skip a
     // human reply committed before the first SSE frame or while reopening.
     lastSeenRef.current = null;
     seenHumanRef.current = new Set();
-  }, [conversationId, enabled]);
+    firstReadDoneRef.current = false;
+  }, [conversationId]);
 
   React.useEffect(() => {
     if (!conversationId || !enabled) return;
@@ -264,6 +270,9 @@ const useHumanPolling = ({
     let timer: number | null = null;
     let running = false;
     let idlePolls = 0;
+    // Failed reads in a row, and the wait the server asked for: a server in trouble is asked less and less.
+    let failures = 0;
+    let retryAfterMs = 0;
 
     const schedule = (delayMs: number) => {
       if (cancelled) return;
@@ -317,8 +326,15 @@ const useHumanPolling = ({
           if (res.status === 404) forgetConversation?.(conversationId);
           return;
         }
-        if (!res.ok) return;
+        if (!res.ok) {
+          failures += 1;
+          const seconds = Number(res.headers.get("Retry-After"));
+          retryAfterMs = Number.isFinite(seconds) ? Math.min(Math.max(seconds, 0) * 1000, POLL_RETRY_AFTER_MAX_MS) : 0;
+          return;
+        }
         const data = await res.json();
+        failures = 0;
+        retryAfterMs = 0;
         if (cancelled) return;
         if (!cancelled && !Array.isArray(data) && data?.status) {
           setConversationStatus(conversationId, String(data.status), data.handoff_contact ?? null);
@@ -348,17 +364,21 @@ const useHumanPolling = ({
         if (latestSeen) {
           lastSeenRef.current = latestSeen;
         }
-        if (humanMessages > 0) {
+        if (humanMessages > 0 && firstReadDoneRef.current) {
           playWidgetSound("reply");
         }
+        firstReadDoneRef.current = true;
         idlePolls = humanMessages > 0 ? 0 : Math.min(idlePolls + 1, 8);
       } catch (err) {
+        failures += 1;
+        retryAfterMs = 0;
         if (import.meta.env.DEV) console.warn("Human polling error:", err);
       } finally {
         running = false;
         if (cancelled) return;
-        const nextDelay = idlePolls >= 3 ? 8000 : 4000;
-        schedule(nextDelay);
+        const idleDelay = idlePolls >= 3 ? 8000 : 4000;
+        const backoff = failures > 0 ? Math.min(4000 * 2 ** (failures - 1), POLL_BACKOFF_MAX_MS) : 0;
+        schedule(Math.max(idleDelay, backoff, retryAfterMs));
       }
     };
 
@@ -388,6 +408,9 @@ const useHumanPolling = ({
 // The permissive index signature preserves the many ad-hoc config.* reads (previously
 // typed `any`) while documenting the fields PHP sends.
 type WidgetConfig = {
+  helpdeskEntries?: any[];
+  /** The page carries only the first questions: the list is read when the chat is on screen. */
+  helpdeskMore?: boolean;
   /** Solid hex selected Chat/FAQ fill; absent/empty uses the theme's neutral gray. */
   activeTabBackgroundColor?: string;
   requireVisitorInfo?: boolean;
@@ -435,7 +458,8 @@ type ChatShellProps = {
   consentOpen: boolean;
   dismissConsent: () => void;
   isRegistering: boolean;
-  registerVisitor: (name: string, email: string, notifyOptIn: boolean, consent?: { chatProcessing: boolean; notifications?: boolean; marketing?: boolean }, policyVersion?: string) => Promise<void>;
+  /** `onNewVisitor` runs before the waiting message is sent, when the server answered with another visitor. */
+  registerVisitor: (name: string, email: string, notifyOptIn: boolean, consent?: { chatProcessing: boolean; notifications?: boolean; marketing?: boolean }, policyVersion?: string, onNewVisitor?: () => void) => Promise<void>;
   privacyNoticeUrl?: string;
   policyVersion?: string;
   initialVisitorName?: string;
@@ -453,6 +477,8 @@ type ChatShellProps = {
   onShown: () => void;
   /** Ask for a new chat session (after a 403). */
   renewSession?: () => Promise<unknown>;
+  /** Goes up when the WordPress user changed: the conversation on screen was the one before's. */
+  visitorSwitches?: number;
 };
 
 // The launcher's exit and return, on the panel's clock (--ar-duration, --ar-ease): transform and
@@ -470,9 +496,9 @@ const LAUNCHER_RETURN_STYLE: React.CSSProperties = {
   transition: "opacity var(--ar-duration) ease, transform 160ms ease, filter 160ms ease",
 };
 
-const DOCK_DISMISSED_KEY = "alpharecall-dock-dismissed";
+const dockDismissedKey = () => folderKey("alpharecall-dock-dismissed");
 const readDockDismissed = () => {
-  try { return sessionStorage.getItem(DOCK_DISMISSED_KEY) === "1"; } catch { return false; }
+  try { return sessionStorage.getItem(dockDismissedKey()) === "1"; } catch { return false; }
 };
 
 function ChatShell({
@@ -483,7 +509,7 @@ function ChatShell({
   marginY,
   panelWidth,
   widgetStyle,
-  onOpenChange,
+  onOpenChange: setOpen,
   config,
   resolvedTheme,
   restBase,
@@ -512,9 +538,17 @@ function ChatShell({
   logoRemoval,
   onShown,
   renewSession,
+  visitorSwitches,
 }: ChatShellProps) {
   const runtime = useChatRuntime();
   const { clearConversation, isRunning } = runtime;
+  // Every opening from here is the visitor's (launcher, invite, a link of the page). A chat restored at page
+  // load or opened by the timer is App's own and leaves this false: keyboard focus then stays where it is.
+  const openedByVisitorRef = React.useRef(false);
+  const onOpenChange = React.useCallback((open: boolean) => {
+    openedByVisitorRef.current = open;
+    setOpen(open);
+  }, [setOpen]);
   const panelRef = React.useRef<HTMLDivElement>(null);
   const dock = useDockSlot(panelRef, isOpen);
   // The visitor can close the panel in the slot too: for the rest of this browser session the
@@ -541,6 +575,11 @@ function ChatShell({
   const humanJoined = !!runtime.humanJoined;
   const strings = getChatStrings();
   React.useEffect(() => registerHandoffNewChat(clearConversation), [clearConversation]);
+  React.useEffect(() => {
+    if (visitorSwitches) clearConversation?.();
+    // Once per switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visitorSwitches]);
   useVisitorPresence({
     conversationId,
     awaitingPerson: !!runtime.awaitingPerson,
@@ -650,7 +689,7 @@ function ChatShell({
       setDockSettling(true);
     }
     setDockDismissed(true);
-    try { sessionStorage.setItem(DOCK_DISMISSED_KEY, "1"); } catch { /* private mode: this page view only */ }
+    try { sessionStorage.setItem(dockDismissedKey(), "1"); } catch { /* private mode: this page view only */ }
     // The launcher comes back in place of the panel; keyboard focus goes with it.
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".ar-chat-launcher")?.focus({ preventScroll: true }));
   };
@@ -658,7 +697,7 @@ function ChatShell({
   // page showed it (card 9awgia5yoe8c: in the demo the floating popup came back at another size).
   const redock = () => {
     setDockDismissed(false);
-    try { sessionStorage.removeItem(DOCK_DISMISSED_KEY); } catch { /* private mode */ }
+    try { sessionStorage.removeItem(dockDismissedKey()); } catch { /* private mode */ }
     // The launcher hides with the slot back on screen; focus goes where an open panel puts it.
     requestAnimationFrame(() => panelRef.current?.querySelector<HTMLButtonElement>(".ar-chat-header-btn--close")?.focus({ preventScroll: true }));
   };
@@ -700,11 +739,13 @@ function ChatShell({
     // Only the moment the slot comes back: opening the panel must not close it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dock.inView]);
-  // The slot's own fallback (no JavaScript, chat unavailable) steps aside for the real panel.
+  // The slot's own fallback (no JavaScript, chat unavailable) steps aside for the real panel. "floating" is
+  // the chat open in its window; "dismissed" is the chat closed in the slot, with only the launcher left.
+  const dockState = panelDocked ? "docked" : isOpen ? "floating" : "dismissed";
   React.useEffect(() => {
     if (!dock.slot) return;
-    dock.slot.dataset.arDock = panelDocked ? "docked" : "floating";
-  }, [dock.slot, panelDocked]);
+    dock.slot.dataset.arDock = dockState;
+  }, [dock.slot, dockState]);
   const prefill = dock.slot?.dataset.alpharecallPrefill;
   // Once per page, even if the slot hides and returns at a breakpoint: later the composer belongs to the visitor.
   const prefilledRef = React.useRef(false);
@@ -785,9 +826,12 @@ function ChatShell({
   }, []);
   React.useEffect(() => {
     if (isOpen && !wasOpen.current) {
+      // Restored at load or opened by the timer, the chat leaves focus alone: the visitor may be typing in the
+      // page, and the next Space or Enter would close it. On a phone the panel covers the page and takes it.
+      const takesFocus = openedByVisitorRef.current || isMobile;
       // Barra domanda opened into the chat: the visitor clicked to type, so the cursor goes to the box.
-      if (askBar) focusComposerWhenReady();
-      else panelRef.current?.querySelector<HTMLButtonElement>(".ar-chat-header-btn--close")?.focus({ preventScroll: true });
+      if (takesFocus && askBar) focusComposerWhenReady();
+      else if (takesFocus) panelRef.current?.querySelector<HTMLButtonElement>(".ar-chat-header-btn--close")?.focus({ preventScroll: true });
     } else if (!isOpen && wasOpen.current) {
       // Re-docked by scrolling back while typing: the visitor stays in the composer.
       const keepFocus = dockRef.current.docked && dockRef.current.inView && panelRef.current?.contains(document.activeElement);
@@ -845,6 +889,12 @@ function ChatShell({
       panelRef.current?.querySelector<HTMLTextAreaElement>(".ar-chat-composer textarea")?.focus({ preventScroll: true });
     });
   };
+  // After the consent sheet, when the button that opened it is gone or off. On a phone the box would bring the
+  // keyboard up over the answer: the close button takes it, as when the panel opens.
+  const focusAfterConsent = () => {
+    panelRef.current?.querySelector<HTMLElement>(isMobile ? ".ar-chat-header-btn--close" : ".ar-chat-composer textarea")
+      ?.focus({ preventScroll: true });
+  };
   const dismissTeaser = () => {
     setShowTeaser(false);
     setTeaserDismissed(true);
@@ -856,6 +906,7 @@ function ChatShell({
     );
   };
 
+  const hasConversation = (runtime.messages || []).some((message: any) => !message?.metadata?.syntheticWelcome);
   const menuItems: HeaderMenuItem[] = [
     {
       id: "clear",
@@ -863,6 +914,8 @@ function ChatShell({
       icon: <RotateCcw aria-hidden="true" />,
       onSelect: () => clearConversation?.(),
       disabled: isRunning,
+      // The visitor cannot get the chat back, and a person of the team may be about to answer it.
+      confirm: hasConversation ? { title: `${strings.clearConversation}?`, back: strings.faqBack } : undefined,
     },
     ...(hasWidgetSounds(config) ? [{
       id: "sounds",
@@ -1087,6 +1140,7 @@ function ChatShell({
                     active={view === "faq"}
                     entries={helpdeskEntries}
                     assistantName={persona || title}
+                    askDisabled={isRunning}
                     onAskAbout={(q) => {
                       setView("chat");
                       void runtime.sendMessage?.(q);
@@ -1102,8 +1156,12 @@ function ChatShell({
             {consentOpen ? (
               <PreChatForm
                 strings={strings}
-                onSubmit={(n, e, opt, consent, polVer) => registerVisitor(n, e, opt, consent, polVer)}
+                onSubmit={(n, e, opt, consent, polVer) => registerVisitor(n, e, opt, consent, polVer, () => {
+                  // The conversation belongs to the visitor before: the API refuses it to the new one.
+                  if (conversationId) runtime.forgetConversation?.(conversationId);
+                })}
                 onDismiss={dismissConsent}
+                onFocusLost={focusAfterConsent}
                 isSubmitting={isRegistering}
                 privacyNoticeUrl={privacyNoticeUrl}
                 policyVersion={policyVersion}
@@ -1236,8 +1294,10 @@ export function App() {
   // visitor session may be prepared ahead of the first message. A hover that loads the app does not.
   const [chatShown, setChatShown] = React.useState(false);
   const markChatShown = React.useCallback(() => setChatShown(true), []);
+  const helpdeskEntries = useHelpdeskEntries(config, restBase, chatShown);
   const {
     visitorToken, visitorName, isRegistering, registerVisitor, ensureVisitorToken, forgetVisitorToken, renewVisitorToken,
+    knownVisitorToken, visitorSwitches,
   } = useVisitorIdentity({
     restBase,
     nonce,
@@ -1316,7 +1376,7 @@ export function App() {
       if (!token) return { ok: false, status: 403 };
       const response = await fetchWithChatSession(`${restBase}/visitor-request-draft`, (current) => ({
         method: "POST",
-        headers: visitorHeaders(current, token),
+        headers: visitorHeaders(current, token), keepalive: true,
         body: JSON.stringify({ draft_id: draftId, decision, ...(fields && Object.keys(fields).length ? { fields } : {}) }),
       }));
       if (!response.ok) return { ok: false, status: response.status };
@@ -1334,7 +1394,7 @@ export function App() {
   const consentGateVersion = getConsentGateVersion(policyVersion);
   const [consentGranted, setConsentGranted] = React.useState(() => {
     if (typeof window === "undefined" || readConsent() !== "granted") return false;
-    return getGatedItem(getPreChatGateKey(), { strictlyNecessary: true }) === consentGateVersion;
+    return getGatedItem(preChatGateKey(), { strictlyNecessary: true }) === consentGateVersion;
   });
   const [consentOpen, setConsentOpen] = React.useState(false);
   const consentSendGateRef = React.useRef<ConsentSendGate | null>(null);
@@ -1352,7 +1412,7 @@ export function App() {
       if (!requireVisitorInfo) {
         const signature = await ensureFreshPublicSignature();
         const token = await ensureVisitorToken();
-        if (!token) return { allowed: false };
+        if (!token) return { allowed: false, error: "No visitor session" };
         return {
           allowed: true,
           visitorToken: token,
@@ -1364,8 +1424,10 @@ export function App() {
       // Refresh before opening the consent gate so visitor registration also
       // receives a current anti-abuse capability after a long-idle tab.
       await ensureFreshPublicSignature();
-      const permission = consentGranted && visitorToken
-        ? { allowed: true, visitorToken }
+      // Read after the session: it may have just confirmed, or dropped, a logged-in user's token.
+      const knownToken = consentGranted ? knownVisitorToken() : null;
+      const permission = knownToken
+        ? { allowed: true, visitorToken: knownToken }
         : await consentSendGateRef.current!.request();
       if (!permission.allowed) return permission;
       const signature = await ensureFreshPublicSignature();
@@ -1377,9 +1439,9 @@ export function App() {
       };
     } catch (error) {
       if (import.meta.env.DEV) console.warn("Chat signature refresh failed:", error);
-      return { allowed: false };
+      return { allowed: false, error: (error instanceof Error && error.message) || "Chat session failed" };
     }
-  }, [consentGranted, ensureFreshPublicSignature, ensureVisitorToken, requireVisitorInfo, visitorToken]);
+  }, [consentGranted, ensureFreshPublicSignature, ensureVisitorToken, knownVisitorToken, requireVisitorInfo]);
 
   // The server no longer has this browser's visitor (visitor_unknown; a ban
   // never says so): drop the token, make a new visitor and hand it to the
@@ -1516,18 +1578,8 @@ export function App() {
     const nudgeDelay = shopNudgeDelaySeconds(config);
     const delay = nudgeDelay || Number(config.autoOpenDelay || config.auto_open_delay || 0);
     if (delay <= 0 || isOpen || teaserDismissed || findVisibleDockSlot()) return;
-    // Closed by hand, or the chat was opened, earlier in this visit: not again.
-    if (hasSessionChoice(TEASER_SESSION_KEY())) return;
-
-    const storageKey = TEASER_DISMISSED_KEY();
-    const dismissed = getGatedItem(storageKey, {
-      strictlyNecessary: false,
-      privacyNoticeConfigured: !!privacyNoticeUrl,
-    });
-    if (dismissed) {
-      const ts = parseInt(dismissed, 10);
-      if (Date.now() - ts < 24 * 60 * 60 * 1000) return; // 24h cooldown
-    }
+    // Closed by hand, or the chat was opened, earlier in this visit or under 24 hours ago: not again.
+    if (proactiveQuiet(config)) return;
 
     let stopped = false;
     const show = (shopNudge: ShopNudge | null) => {
@@ -1535,7 +1587,7 @@ export function App() {
       // For non-consenting users setGatedItem returns false silently: the
       // session flag (strictly necessary) keeps the invite from showing again
       // on the next page of this visit, and setTeaserDismissed(true) on this one.
-      setGatedItem(storageKey, String(Date.now()), {
+      setGatedItem(TEASER_DISMISSED_KEY(), String(Date.now()), {
         strictlyNecessary: false,
         privacyNoticeConfigured: !!privacyNoticeUrl,
       });
@@ -1702,7 +1754,7 @@ export function App() {
           consentOpen={consentOpen}
           dismissConsent={() => finishConsentRequest({ allowed: false })}
           isRegistering={isRegistering}
-          registerVisitor={async (n, e, opt, consent, polVer) => {
+          registerVisitor={async (n, e, opt, consent, polVer, onNewVisitor) => {
             const token = await registerVisitor(
               n,
               e,
@@ -1711,7 +1763,9 @@ export function App() {
               wpUser?.avatar_url,
               consent ? { consentPurposes: consent, policyVersion: polVer } : undefined
             );
-            setGatedItem(getPreChatGateKey(), consentGateVersion, { strictlyNecessary: true });
+            // Rendered at once: the waiting message goes out as soon as the permission below is given.
+            if (token !== visitorToken && onNewVisitor) flushSync(onNewVisitor);
+            setGatedItem(preChatGateKey(), consentGateVersion, { strictlyNecessary: true });
             setConsentGranted(true);
             finishConsentRequest({ allowed: true, visitorToken: token });
           }}
@@ -1725,10 +1779,11 @@ export function App() {
           nudge={nudge}
           teaserDismissed={teaserDismissed}
           setTeaserDismissed={setTeaserDismissed}
-          helpdeskEntries={config.helpdeskEntries || []}
+          helpdeskEntries={helpdeskEntries}
           logoRemoval={logoRemoval}
           onShown={markChatShown}
           renewSession={renewSession}
+          visitorSwitches={visitorSwitches}
         />
       </FollowupsProvider>
     </ChatRuntimeProvider>

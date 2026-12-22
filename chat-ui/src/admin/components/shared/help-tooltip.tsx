@@ -70,18 +70,24 @@ export function HelpTooltip({ text, label, className }: HelpTooltipProps) {
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
-    const dismiss = (event: KeyboardEvent) => { if (event.key === "Escape") setShow(false); };
+    // Escape closes the tooltip alone. Heard on the window while it goes down: Radix listens on the
+    // document in the capture phase, and a dialog under the "?" would close (and lose its text) first.
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setShow(false);
+    };
     const outside = (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (target && (ref.current?.contains(target) || tipRef.current?.contains(target))) return;
       setShow(false);
     };
-    window.addEventListener("keydown", dismiss);
+    window.addEventListener("keydown", dismiss, true);
     document.addEventListener("pointerdown", outside, true);
     return () => {
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
-      window.removeEventListener("keydown", dismiss);
+      window.removeEventListener("keydown", dismiss, true);
       document.removeEventListener("pointerdown", outside, true);
     };
   }, [show, place]);
@@ -102,8 +108,7 @@ export function HelpTooltip({ text, label, className }: HelpTooltipProps) {
           const was = press.current;
           press.current = null;
           setShow(was?.touch ? !was.open : true);
-        }}
-        onKeyDown={(event) => { if (event.key === "Escape" && show) { event.stopPropagation(); setShow(false); } }}>
+        }}>
         <HelpCircle aria-hidden="true" className="size-3.5" />
       </button>
       {/* Read by a screen reader as the button's description whether or not the tooltip is open. */}

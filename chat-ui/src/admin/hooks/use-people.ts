@@ -4,8 +4,10 @@
  */
 import { ApiRequestError } from "@/admin/lib/rate-limit";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiFetch } from "@/admin/lib/api";
+import { useApp } from "@/admin/app-context";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { usePoll } from "@/admin/lib/poll";
+import { reuseUnchanged, sameData } from "@/admin/lib/stable";
 import type { PeopleCounts, PeopleListResponse, PeopleView, PersonDetail, PersonSummary } from "@/admin/components/people/people-model";
 
 export interface PeopleFilters {
@@ -40,11 +42,13 @@ export function peopleQuery(view: PeopleView, search: string, filters: PeopleFil
 }
 
 export function usePeople({ view, search, filters }: { view: PeopleView; search: string; filters: PeopleFilters }) {
+  const { t } = useApp();
   const [items, setItems] = useState<PersonSummary[]>([]);
   const [counts, setCounts] = useState<PeopleCounts | null>(null);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<unknown>(null);
   const key = JSON.stringify([view, search.trim(), filters]);
   const shown = useRef(PEOPLE_PAGE);
   const generation = useRef(0);
@@ -62,22 +66,32 @@ export function usePeople({ view, search, filters }: { view: PeopleView; search:
         all.push(...res.items);
       }
       if (mine !== generation.current) return;
-      setItems(all);
-      setCounts(res?.counts ?? null);
+      // A poll that brings back the same people keeps the same objects: nothing renders again.
+      setItems((prev) => reuseUnchanged(prev, all, (person) => person.person_id));
+      const next = res?.counts ?? null;
+      setCounts((prev) => (sameData(prev, next) ? prev : next));
       setTotal(Number(res?.total) || 0);
       setError(null);
     } catch (err) {
-      if (mine === generation.current) setError(err instanceof Error ? err.message : String(err));
+      if (mine === generation.current) setError(err);
       if (fail) throw err;
     } finally {
-      if (mine === generation.current) setLoading(false);
+      // A poll that overtook "Mostra altre" reads the longer list too: the newest read ends the wait.
+      if (mine === generation.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
   useEffect(() => {
     shown.current = PEOPLE_PAGE;
+    // Another view, search or filter: the people (or the error) of the one before must not stand under it.
+    setItems([]);
+    setError(null);
     setLoading(true);
+    setLoadingMore(false);
     void load(PEOPLE_PAGE, false);
   }, [load]);
 
@@ -85,11 +99,14 @@ export function usePeople({ view, search, filters }: { view: PeopleView; search:
 
   const loadMore = useCallback(() => {
     shown.current += PEOPLE_PAGE;
+    setLoadingMore(true);
     void load(shown.current, true);
   }, [load]);
   const refresh = useCallback(() => load(shown.current, true), [load]);
 
-  return { items, counts, total, loading, error, loadMore, refresh, hasMore: items.length < total };
+  return {
+    items, counts, total, loading, loadingMore, error: error ? errorText(error, t("peoplePage.list.loadFailed")) : null, loadMore, refresh, hasMore: items.length < total,
+  };
 }
 
 export function usePerson(personId: string | null) {
@@ -106,7 +123,7 @@ export function usePerson(personId: string | null) {
     try {
       const res = await apiFetch<PersonDetail>(`/people/${encodeURIComponent(personId)}`, reload ? { cache: "reload" } : {});
       if (mine !== generation.current) return;
-      setDetail(res);
+      setDetail((prev) => (sameData(prev, res) ? prev : res));
       setError(null);
       setGone(false);
     } catch (err) {

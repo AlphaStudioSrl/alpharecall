@@ -1,12 +1,16 @@
-import { useState, useRef, useEffect, useCallback, useId, useLayoutEffect, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useState, useRef, useEffect, useCallback, useId, useLayoutEffect, useMemo, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { SurfacePortal } from "@/components/ui/surface-portal";
 import { ChevronDown, Check } from "@/components/icons";
 import { cn } from "@/lib/utils";
-import { createT, getStoredLang } from "@/admin/lib/i18n";
+import { createT, getStoredLang, interpolate } from "@/admin/lib/i18n";
+import { SearchField } from "@/admin/components/shared/kit";
+import { fold } from "@/admin/components/conversations/inbox-tools-model";
 
 interface SelectOption {
   value: string;
   label: string;
+  /** Other words the search field finds this option by; never shown. */
+  keywords?: string;
 }
 
 interface InlineSelectProps {
@@ -18,9 +22,16 @@ interface InlineSelectProps {
   /** id of the visible label element; gives the trigger an accessible name */
   ariaLabelledby?: string;
   ariaLabel?: string;
+  /**
+   * For a list too long to scroll: puts a search field with this placeholder at the top of the menu. The field takes
+   * the focus, so not for a select inside a modal dialog, which keeps the focus to itself.
+   */
+  searchLabel?: string;
 }
 
 const MENU_MAX_HEIGHT = 240;
+/** The search field and the space around it. */
+const SEARCH_HEIGHT = 46;
 /** The menu grows to its longest option up to this (owner 2026-12-17: a short trigger cut "Integrazioni" to "Integraz..."). */
 const MENU_MAX_WIDTH = 360;
 /** Letters typed within this pause make one type-ahead search ("eu" for Europe/...). */
@@ -36,6 +47,9 @@ const TYPEAHEAD_MS = 600;
  * letters, Enter or Space to choose, Escape or Tab to close. Before, the
  * options could only be clicked, so the business timezone (~420 zones) could
  * not be changed without a mouse.
+ *
+ * With `searchLabel` the open menu's search field has the focus and the same
+ * keys, and typing keeps the options that contain the text.
  */
 export function InlineSelect({
   value,
@@ -45,23 +59,39 @@ export function InlineSelect({
   className,
   ariaLabelledby,
   ariaLabel,
+  searchLabel,
 }: InlineSelectProps) {
+  const searchable = !!searchLabel;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [query, setQuery] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", at: 0 });
-  const [pos, setPos] = useState<{ top: number; left: number; right: number; width: number; above: boolean; alignRight: boolean } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; right: number; width: number; maxWidth: number; above: boolean; alignRight: boolean } | null>(null);
   const listId = useId();
   const optionId = (index: number) => `${listId}-o${index}`;
 
-  const selectedIndex = options.findIndex((o) => o.value === value);
-  const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : undefined;
+  const term = open && searchable ? fold(query.trim()) : "";
+  /** The options in the menu: all of them, or those the search keeps. The indexes below are positions in it. */
+  const shown = useMemo(
+    () => (term ? options.filter((o) => fold(`${o.label} ${o.keywords ?? ""}`).includes(term)) : options),
+    [options, term]
+  );
+  const selectedOption = options.find((o) => o.value === value);
+  const selectedIndex = shown.findIndex((o) => o.value === value);
 
-  const openMenu = useCallback((index: number) => {
+  const openMenu = useCallback((index: number, text = "") => {
+    setQuery(text);
     setActive(index);
     setOpen(true);
   }, []);
+
+  /** The first match is the active one; an emptied field goes back to the chosen option. */
+  const search = (text: string) => {
+    setQuery(text);
+    setActive(text.trim() ? 0 : options.findIndex((o) => o.value === value));
+  };
 
   const handleSelect = useCallback(
     (val: string) => {
@@ -77,20 +107,24 @@ export function InlineSelect({
     const trigger = triggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    const estimated = Math.min(MENU_MAX_HEIGHT, options.length * 36 + 8);
+    const estimated = searchable ? MENU_MAX_HEIGHT + SEARCH_HEIGHT : Math.min(MENU_MAX_HEIGHT, options.length * 36 + 8);
     const spaceBelow = window.innerHeight - rect.bottom;
     const above = spaceBelow < estimated + 8 && rect.top > estimated + 8;
-    // Near the window's right edge a menu wider than its trigger opens towards the left, from the trigger's right side.
-    const alignRight = rect.left + Math.max(rect.width, MENU_MAX_WIDTH) > window.innerWidth - 8;
+    // Near the window's right edge a menu wider than its trigger opens towards the left, from the trigger's right side,
+    // when there is more room there. Either way it stops 8px from the window's edge.
+    const roomRight = window.innerWidth - rect.left - 8;
+    const roomLeft = rect.right - 8;
+    const alignRight = roomRight < Math.max(rect.width, MENU_MAX_WIDTH) && roomLeft > roomRight;
     setPos({
       top: above ? rect.top - 4 : rect.bottom + 4,
       left: rect.left,
       right: window.innerWidth - rect.right,
       width: rect.width,
+      maxWidth: Math.min(MENU_MAX_WIDTH, alignRight ? roomLeft : roomRight),
       above,
       alignRight,
     });
-  }, [options.length]);
+  }, [options.length, searchable]);
 
   useLayoutEffect(() => {
     if (open) updatePosition();
@@ -129,14 +163,19 @@ export function InlineSelect({
     return () => document.removeEventListener("mousedown", handler);
   }, [open]);
 
-  // Escape closes it wherever the focus is (Safari does not focus a clicked button).
+  // Escape closes it wherever the focus is (Safari does not focus a clicked button). Taken on the way down and
+  // marked as handled, so the dialog the select sits in does not close with it.
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      // The search field goes away with the menu.
+      if (menuRef.current?.contains(document.activeElement)) triggerRef.current?.focus();
+      setOpen(false);
     };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
+    window.addEventListener("keydown", handler, true);
+    return () => window.removeEventListener("keydown", handler, true);
   }, [open]);
 
   /** The next option whose label starts with what was typed, from the active one on. */
@@ -154,9 +193,9 @@ export function InlineSelect({
     return -1;
   };
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (!options.length) return;
-    const last = options.length - 1;
+    const last = shown.length - 1;
     const current = active >= 0 ? active : selectedIndex;
     switch (event.key) {
       case "ArrowDown":
@@ -184,8 +223,8 @@ export function InlineSelect({
         // The button's own click would toggle the menu again.
         event.preventDefault();
         if (!open) openMenu(selectedIndex >= 0 ? selectedIndex : 0);
-        else if (active >= 0) handleSelect(options[active].value);
-        else setOpen(false);
+        else if (shown[active]) handleSelect(shown[active].value);
+        else if (!searchable) setOpen(false);
         return;
       case "Escape":
         if (!open) return;
@@ -193,10 +232,19 @@ export function InlineSelect({
         setOpen(false);
         return;
       case "Tab":
-        if (open) setOpen(false);
+        if (!open) return;
+        // From the search field, Tab goes on from the trigger: the menu sits at the end of the page.
+        if (menuRef.current?.contains(document.activeElement)) triggerRef.current?.focus();
+        setOpen(false);
         return;
       default:
         if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          if (searchable) {
+            event.preventDefault();
+            if (open) search(query + event.key);
+            else openMenu(0, event.key);
+            return;
+          }
           const found = typeAhead(event.key);
           if (found < 0) return;
           event.preventDefault();
@@ -206,6 +254,14 @@ export function InlineSelect({
     }
   };
 
+  // Home, End, Space and the letters are the field's own.
+  const onSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (["ArrowDown", "ArrowUp", "Enter", "Escape", "Tab"].includes(event.key)) onKeyDown(event);
+  };
+
+  const activeId = open && shown[active] ? optionId(active) : undefined;
+  const controls = open && shown.length ? listId : undefined;
+
   return (
     <>
       <button
@@ -214,8 +270,8 @@ export function InlineSelect({
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
+        aria-controls={controls}
+        aria-activedescendant={activeId}
         aria-labelledby={ariaLabelledby}
         aria-label={ariaLabel}
         onClick={() => (open ? setOpen(false) : openMenu(selectedIndex))}
@@ -250,44 +306,75 @@ export function InlineSelect({
               right: pos.alignRight ? pos.right : undefined,
               minWidth: pos.width,
               width: "max-content",
-              maxWidth: `min(${MENU_MAX_WIDTH}px, calc(100vw - 16px))`,
+              maxWidth: pos.maxWidth,
               zIndex: 100000,
               pointerEvents: "auto",
             }}
           >
-            <div
-              id={listId}
-              role="listbox"
-              aria-labelledby={ariaLabelledby}
-              aria-label={ariaLabel}
-              className="ar-ui-menu-list max-h-60 overflow-y-auto py-1"
-            >
-              {options.map((option, index) => (
-                <div
-                  key={option.value}
-                  id={optionId(index)}
-                  role="option"
-                  aria-selected={value === option.value}
-                  onClick={() => handleSelect(option.value)}
-                  onMouseEnter={() => setActive(index)}
-                  className={cn(
-                    "ar-ui-option flex w-full cursor-pointer items-center gap-2 py-2 pl-3 pr-4 text-sm transition-colors",
-                    "hover:bg-muted/50",
-                    value === option.value && "bg-muted",
-                    index === active && "bg-muted/50"
-                  )}
-                >
-                  <Check
-                    aria-hidden="true"
+            {searchable && (
+              <div className="flex p-2 pb-1">
+                <SearchField
+                  className="flex-1"
+                  value={query}
+                  onChange={search}
+                  placeholder={searchLabel}
+                  // On a touch screen the keyboard would cover the list before anyone asked to type.
+                  autoFocus={!window.matchMedia?.("(pointer: coarse)")?.matches}
+                  // Opened by typing, the field starts with that letter: the caret goes after it.
+                  onFocus={(event) => event.target.setSelectionRange(event.target.value.length, event.target.value.length)}
+                  onKeyDown={onSearchKeyDown}
+                  autoComplete="off"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={open}
+                  aria-controls={controls}
+                  aria-activedescendant={activeId}
+                />
+              </div>
+            )}
+            {searchable && !shown.length ? (
+              // As tall as the list: the menu keeps its place while the owner types.
+              <div className="h-60 px-3 py-2">
+                <p role="status" className="break-words text-sm text-muted-foreground">
+                  {interpolate(createT(getStoredLang())("nav.palette.empty"), { q: query.trim() })}
+                </p>
+              </div>
+            ) : (
+              <div
+                id={listId}
+                role="listbox"
+                aria-labelledby={ariaLabelledby}
+                aria-label={ariaLabel}
+                className={cn("ar-ui-menu-list max-h-60 overflow-y-auto py-1", searchable && "h-60")}
+              >
+                {shown.map((option, index) => (
+                  <div
+                    key={option.value}
+                    id={optionId(index)}
+                    role="option"
+                    aria-selected={value === option.value}
+                    onClick={() => handleSelect(option.value)}
+                    // Not mouseenter: rows that move under a still pointer (typing, arrows) must not take the choice.
+                    onMouseMove={() => setActive(index)}
                     className={cn(
-                      "size-3.5 shrink-0",
-                      value === option.value ? "opacity-100" : "opacity-0"
+                      "ar-ui-option flex w-full cursor-pointer items-center gap-2 py-2 pl-3 pr-4 text-sm transition-colors",
+                      "hover:bg-muted/50",
+                      value === option.value && "bg-muted",
+                      index === active && "bg-muted/50"
                     )}
-                  />
-                  <span className="truncate">{option.label}</span>
-                </div>
-              ))}
-            </div>
+                  >
+                    <Check
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3.5 shrink-0",
+                        value === option.value ? "opacity-100" : "opacity-0"
+                      )}
+                    />
+                    <span className="truncate">{option.label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </SurfacePortal>}
     </>

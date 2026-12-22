@@ -8,13 +8,14 @@ if (!defined("ABSPATH")) {
  * WooCommerce bridge for public catalog sync and privacy-safe order tools.
  *
  * WooCommerce remains the source of truth. Product changes are sent to the
- * AlphaRecall index through a durable local queue. Order events contain no
- * customer identity, address, payment data, or order key. Live order details
- * are returned only after the supplied checkout email matches exactly, or to
+ * AlphaRecall index through a durable local queue, which holds which products
+ * changed and no copy of them. Orders are never sent: live order details are
+ * returned only after the supplied checkout email matches exactly, or to
  * the signed-in customer who placed the order (class-ar-woocommerce-orders.php).
  */
 require_once __DIR__ . "/class-ar-woocommerce-orders.php";
 require_once __DIR__ . "/class-ar-woocommerce-catalog.php";
+require_once __DIR__ . "/class-ar-woocommerce-help.php";
 
 class AlphaRecall_WooCommerce
 {
@@ -29,7 +30,6 @@ class AlphaRecall_WooCommerce
     /** Set while WooCommerce is deactivated under an enabled connection. */
     private const PAUSED_OPTION = "alpharecall_woocommerce_paused";
     private const WOOCOMMERCE_PLUGIN = "woocommerce/woocommerce.php";
-    private const ACTION_GROUP = "alpharecall-woocommerce";
     private const MAX_QUEUE = 500;
     private const MAX_BATCH = 20;
     private const MAX_ATTEMPTS = 5;
@@ -81,9 +81,6 @@ class AlphaRecall_WooCommerce
         add_action("woocommerce_variation_set_stock", [$this, "stock_changed"]);
         add_action("wp_trash_post", [$this, "post_trashed"]);
         add_action("untrashed_post", [$this, "post_untrashed"]);
-        add_action("woocommerce_new_order", [$this, "order_created"], 10, 2);
-        add_action("woocommerce_order_status_changed", [$this, "order_updated"], 10, 4);
-        add_action("woocommerce_order_refunded", [$this, "order_refunded"], 10, 2);
         add_action("init", [$this, "ensure_worker_scheduled"], 20);
         add_action("deactivated_plugin", [$this, "woocommerce_deactivated"]);
         add_action("activated_plugin", [$this, "woocommerce_activated"]);
@@ -421,19 +418,17 @@ class AlphaRecall_WooCommerce
 
     public function product_created(int $product_id): void
     {
-        $this->queue_product("product.created", $product_id);
+        $this->queue_event("product.created", $product_id);
     }
 
     public function product_updated(int $product_id): void
     {
-        $this->queue_product("product.updated", $product_id);
+        $this->queue_event("product.updated", $product_id);
     }
 
     public function product_deleted(int $product_id): void
     {
-        if ($this->is_feature_enabled("sync_products")) {
-            $this->queue_event("product.deleted", ["id" => absint($product_id)]);
-        }
+        $this->queue_event("product.deleted", $product_id);
     }
 
     public function variation_changed(int $variation_id): void
@@ -444,7 +439,7 @@ class AlphaRecall_WooCommerce
         $variation = wc_get_product($variation_id);
         $parent_id = $variation ? absint($variation->get_parent_id()) : 0;
         if ($parent_id) {
-            $this->queue_product("product.updated", $parent_id);
+            $this->queue_event("product.updated", $parent_id);
         }
     }
 
@@ -454,10 +449,10 @@ class AlphaRecall_WooCommerce
             return;
         }
         if (method_exists($product, "get_parent_id") && $product->get_parent_id()) {
-            $this->queue_product("product.updated", absint($product->get_parent_id()));
+            $this->queue_event("product.updated", absint($product->get_parent_id()));
             return;
         }
-        $this->queue_product("product.updated", absint($product->get_id()));
+        $this->queue_event("product.updated", absint($product->get_id()));
     }
 
     public function post_trashed(int $post_id): void
@@ -480,90 +475,34 @@ class AlphaRecall_WooCommerce
         }
     }
 
-    public function order_created(int $order_id, mixed $order = null): void
+    /**
+     * Remembers that a product changed. Only its id is kept: the product is read when
+     * the event is sent, so the newest event of a product replaces the ones still
+     * waiting and a retry can never put an older price (or a deleted product) back.
+     */
+    private function queue_event(string $event_type, int $product_id): void
     {
-        $this->queue_order("order.created", $order ?: $order_id);
-    }
-
-    public function order_updated(int $order_id, string $from, string $to, mixed $order): void
-    {
-        if ($from !== $to) {
-            $this->queue_order("order.updated", $order ?: $order_id);
-        }
-    }
-
-    public function order_refunded(int $order_id, int $refund_id): void
-    {
-        $this->queue_order("order.refunded", $order_id, $refund_id);
-    }
-
-    private function queue_product(string $event_type, int $product_id): void
-    {
-        if (!$this->is_feature_enabled("sync_products")) {
-            return;
-        }
-        $payload = $this->product_payload($product_id);
-        if (!$payload) {
-            $this->queue_event("product.deleted", ["id" => absint($product_id)]);
-            return;
-        }
-        $this->queue_event($event_type, $payload);
-    }
-
-    private function queue_order(string $event_type, mixed $order_or_id, int $refund_id = 0): void
-    {
-        if (!$this->is_feature_enabled("sync_order_events")) {
-            return;
-        }
-        $order = is_object($order_or_id) ? $order_or_id : wc_get_order(absint($order_or_id));
-        if (!$order) {
-            return;
-        }
-        $payload = $this->order_event_payload($order, $refund_id);
-        $this->queue_event($event_type, $payload);
-    }
-
-    private function queue_event(string $event_type, array $data): void
-    {
-        if (
-            (str_starts_with($event_type, "product.") && !$this->is_feature_enabled("sync_products"))
-            || (str_starts_with($event_type, "order.") && !$this->is_feature_enabled("sync_order_events"))
-        ) {
-            return;
-        }
+        $product_id = absint($product_id);
         $tenant_id = $this->tenant_id();
-        if (!$tenant_id || empty($data["id"])) {
+        if (!$product_id || !$tenant_id || !$this->is_feature_enabled("sync_products")) {
             return;
         }
-        $encoded = wp_json_encode($data);
-        if (!is_string($encoded)) {
-            return;
-        }
-        $payload_hash = hash("sha256", $event_type . "\n" . $encoded);
         if (!$this->acquire_queue_lock()) {
-            $this->schedule_deferred_event($event_type, $data);
+            // Another request holds the queue: again in a few seconds.
+            wp_schedule_single_event(time() + 5, self::DEFERRED_HOOK, [$event_type, ["id" => $product_id]]);
             return;
         }
         try {
-            $queue = $this->get_queue();
-            foreach ($queue as $entry) {
-                if (
-                    (string) ($entry["event_type"] ?? "") === $event_type
-                    && (string) ($entry["payload_hash"] ?? "") === $payload_hash
-                ) {
-                    $this->schedule_worker(time());
-                    return;
-                }
-            }
-            $nonce = str_replace("-", "", wp_generate_uuid4());
+            $queue = array_filter(
+                $this->get_queue(),
+                static fn(array $entry): bool => self::entry_product_id($entry) !== $product_id
+            );
             $webhook_id = "wc_" . $tenant_id . "_" . str_replace(".", "_", $event_type)
-                . "_" . absint($data["id"]) . "_" . substr($payload_hash, 0, 16)
-                . "_" . $nonce;
+                . "_" . $product_id . "_" . str_replace("-", "", wp_generate_uuid4());
             $queue[$webhook_id] = [
                 "webhook_id" => $webhook_id,
                 "event_type" => $event_type,
-                "data" => $data,
-                "payload_hash" => $payload_hash,
+                "product_id" => $product_id,
                 "attempts" => 0,
                 "next_attempt" => time(),
                 "queued_at" => gmdate("Y-m-d\TH:i:s\Z"),
@@ -582,53 +521,70 @@ class AlphaRecall_WooCommerce
         $this->schedule_worker(time());
     }
 
+    /** The product a waiting entry is about; entries queued by an earlier version carry the whole product in "data". */
+    private static function entry_product_id(array $entry): int
+    {
+        return self::is_product_event($entry)
+            ? absint($entry["product_id"] ?? $entry["data"]["id"] ?? 0)
+            : 0;
+    }
+
+    /**
+     * An event the queue lock held back. Whatever it was, the product's state is settled
+     * by now: queued as an update, which is sent as a deletion when the product is gone.
+     */
     public function queue_deferred_event(string $event_type, array $data): void
     {
-        $this->queue_event($event_type, $data);
-    }
-
-    private function schedule_deferred_event(string $event_type, array $data): void
-    {
-        $timestamp = time() + 5;
-        $args = [$event_type, $data];
-        if (
-            function_exists("as_schedule_single_action")
-            && class_exists("Action_Scheduler")
-            && method_exists("Action_Scheduler", "is_initialized")
-            && Action_Scheduler::is_initialized()
-        ) {
-            as_schedule_single_action($timestamp, self::DEFERRED_HOOK, $args, self::ACTION_GROUP, false);
-            return;
+        if (str_starts_with($event_type, "product.")) {
+            $this->queue_event("product.updated", absint($data["id"] ?? 0));
         }
-        wp_schedule_single_event($timestamp, self::DEFERRED_HOOK, $args);
     }
 
+    /** What a waiting entry sends: the product as it is now, or its deletion when the shop no longer shows it. */
+    private function event_request(array $entry): array
+    {
+        $product_id = self::entry_product_id($entry);
+        $event_type = (string) $entry["event_type"];
+        $data = $event_type === "product.deleted" ? null : $this->product_payload($product_id);
+        if ($data === null) {
+            $event_type = "product.deleted";
+            $data = ["id" => $product_id];
+        }
+        // The API refuses a known webhook_id with another content (409): the content is part of the id.
+        $hash = hash("sha256", $event_type . "\n" . (string) wp_json_encode($data));
+        return [
+            "webhook_id" => $entry["webhook_id"] . "_" . substr($hash, 0, 16),
+            "event_type" => $event_type,
+            "data" => $data,
+        ];
+    }
+
+    /** On every page: a queue with work in it has its worker, at the time its first entry is due. */
     public function ensure_worker_scheduled(): void
     {
-        if ($this->get_queue()) {
-            $this->schedule_worker(time());
+        $queue = $this->get_queue();
+        if ($queue && $this->is_available() && !empty($this->get_config()["enabled"])) {
+            $this->schedule_worker(self::next_attempt($queue));
         }
     }
 
+    private static function next_attempt(array $queue): int
+    {
+        return min(array_map(static fn(array $entry): int => (int) ($entry["next_attempt"] ?? time()), $queue));
+    }
+
+    /** One worker at a time: a later one (a retry waiting out its backoff) gives way to an earlier one. */
     private function schedule_worker(int $timestamp): void
     {
         $timestamp = max(time(), $timestamp);
-        if (
-            function_exists("as_enqueue_async_action")
-            && class_exists("Action_Scheduler")
-            && method_exists("Action_Scheduler", "is_initialized")
-            && Action_Scheduler::is_initialized()
-        ) {
-            if ($timestamp <= time() + 1) {
-                as_enqueue_async_action(self::WORKER_HOOK, [], self::ACTION_GROUP, true);
-            } elseif (function_exists("as_schedule_single_action")) {
-                as_schedule_single_action($timestamp, self::WORKER_HOOK, [], self::ACTION_GROUP, true);
-            }
+        $scheduled = wp_next_scheduled(self::WORKER_HOOK);
+        if ($scheduled && $scheduled <= $timestamp) {
             return;
         }
-        if (!wp_next_scheduled(self::WORKER_HOOK)) {
-            wp_schedule_single_event($timestamp, self::WORKER_HOOK);
+        if ($scheduled) {
+            wp_clear_scheduled_hook(self::WORKER_HOOK);
         }
+        wp_schedule_single_event($timestamp, self::WORKER_HOOK);
     }
 
     public function process_queue(): array
@@ -636,7 +592,7 @@ class AlphaRecall_WooCommerce
         $queue = $this->get_queue();
         $stats = $this->get_stats();
         $tenant_id = $this->tenant_id();
-        if (!$queue || !$tenant_id || empty($this->get_config()["enabled"])) {
+        if (!$queue || !$tenant_id || !$this->is_available() || empty($this->get_config()["enabled"])) {
             return ["delivered" => 0, "failed" => 0, "remaining" => count($queue)];
         }
         $now = time();
@@ -646,16 +602,29 @@ class AlphaRecall_WooCommerce
         $removals = [];
         $updates = [];
         $dropped_product = false;
+        $silent_until = 0;
+        // The least tried first: an entry the API keeps failing on does not hold the others back.
+        uasort($queue, static fn(array $a, array $b): int => (int) ($a["attempts"] ?? 0) <=> (int) ($b["attempts"] ?? 0));
         foreach ($queue as $webhook_id => $entry) {
-            if ($processed >= self::MAX_BATCH || (int) ($entry["next_attempt"] ?? 0) > $now) {
+            if (!self::is_product_event($entry)) {
+                // An order event queued by an earlier version: orders are no longer sent.
+                $removals[] = $webhook_id;
+                continue;
+            }
+            if ((int) ($entry["next_attempt"] ?? 0) > $now) {
+                continue;
+            }
+            if ($silent_until) {
+                // The API is not answering: the rest waits for the same retry, not a timeout each.
+                $entry["next_attempt"] = $silent_until;
+                $updates[$webhook_id] = $entry;
+                continue;
+            }
+            if ($processed >= self::MAX_BATCH) {
                 continue;
             }
             $processed++;
-            $result = AlphaRecall_Client::get_instance()->send_woocommerce_event($tenant_id, [
-                "webhook_id" => (string) $entry["webhook_id"],
-                "event_type" => (string) $entry["event_type"],
-                "data" => (array) $entry["data"],
-            ]);
+            $result = AlphaRecall_Client::get_instance()->send_woocommerce_event($tenant_id, $this->event_request($entry));
             if (!is_wp_error($result)) {
                 $removals[] = $webhook_id;
                 $delivered++;
@@ -668,12 +637,18 @@ class AlphaRecall_WooCommerce
             $failed++;
             $stats["last_error_at"] = gmdate("Y-m-d\TH:i:s\Z");
             $stats["last_error"] = substr(wp_strip_all_tags($result->get_error_message()), 0, 500);
+            $retry_at = $now + min(3600, 60 * (2 ** ($attempts - 1)));
+            // No answer has no HTTP status; a 4xx is about this entry alone.
+            $status = (int) (((array) $result->get_error_data())["status"] ?? 0);
+            if ($status === 0 || $status >= 500) {
+                $silent_until = $retry_at;
+            }
             if ($attempts >= self::MAX_ATTEMPTS) {
                 $removals[] = $webhook_id;
-                $dropped_product = $dropped_product || self::is_product_event($entry);
+                $dropped_product = true;
             } else {
                 $entry["attempts"] = $attempts;
-                $entry["next_attempt"] = $now + min(3600, 60 * (2 ** ($attempts - 1)));
+                $entry["next_attempt"] = $retry_at;
                 $updates[$webhook_id] = $entry;
             }
         }
@@ -707,8 +682,7 @@ class AlphaRecall_WooCommerce
             $this->release_queue_lock();
         }
         if ($queue) {
-            $next = min(array_map(static fn(array $entry): int => (int) ($entry["next_attempt"] ?? time()), $queue));
-            $this->schedule_worker($next);
+            $this->schedule_worker(self::next_attempt($queue));
         }
         return ["delivered" => $delivered, "failed" => $failed, "remaining" => count($queue)];
     }
@@ -764,7 +738,7 @@ class AlphaRecall_WooCommerce
             "name" => $product->get_name(),
             "quantity" => $quantity,
             "url" => esc_url_raw($url),
-            "price" => (string) $product->get_price(),
+            "price" => AlphaRecall_WooCommerce_Help::display_price($product, (string) $product->get_price()),
             "currency" => get_woocommerce_currency(),
             "requires_options" => $requires_options,
             "message" => $requires_options
@@ -826,48 +800,12 @@ class AlphaRecall_WooCommerce
             "attributes" => array_slice($attributes, 0, 100),
             "images" => $images,
             "image_alts" => array_values(array_filter(array_column($images, "alt"))),
-            "price" => (string) $product->get_price(),
+            "price" => AlphaRecall_WooCommerce_Help::display_price($product, (string) $product->get_price()),
             "currency" => get_woocommerce_currency(),
             "permalink" => esc_url_raw($product->get_permalink()),
             "stock_status" => sanitize_key($product->get_stock_status()),
             "on_sale" => (bool) $product->is_on_sale(),
             "average_rating" => (string) $product->get_average_rating(),
-        ];
-    }
-
-    private function order_event_payload(object $order, int $refund_id = 0): array
-    {
-        $product_ids = [];
-        $quantities = [];
-        $item_count = 0;
-        foreach ($order->get_items("line_item") as $item) {
-            $quantity = max(0, (int) $item->get_quantity());
-            $item_count += $quantity;
-            $product_id = absint($item->get_product_id());
-            if ($product_id) {
-                $product_ids[] = $product_id;
-                $quantities[] = $quantity;
-            }
-        }
-        $created = $order->get_date_created();
-        $updated = $order->get_date_modified();
-        $refund_total = null;
-        if ($refund_id) {
-            $refund = wc_get_order($refund_id);
-            $refund_total = $refund ? (string) abs((float) $refund->get_amount()) : null;
-        }
-        return [
-            "id" => $order->get_id(),
-            "number" => (string) $order->get_order_number(),
-            "status" => (string) $order->get_status(),
-            "total" => (string) $order->get_total(),
-            "currency" => (string) $order->get_currency(),
-            "item_count" => $item_count,
-            "product_ids" => $product_ids,
-            "quantities" => $quantities,
-            "created_at" => $created ? $created->date("c") : null,
-            "updated_at" => $updated ? $updated->date("c") : null,
-            "refund_total" => $refund_total,
         ];
     }
 
@@ -916,6 +854,7 @@ class AlphaRecall_WooCommerce
         ];
     }
 
+    /** "sync_order_events" is kept for the API's contract; this plugin sends no order events. */
     private function get_config(): array
     {
         $stored = get_option(self::CONFIG_OPTION, []);

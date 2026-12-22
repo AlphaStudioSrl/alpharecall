@@ -3,6 +3,8 @@
 import * as React from "react";
 import { useMemo, useState } from "react";
 import { BookOpen, ChevronDown, MessageCircle, Search, X } from "lucide-react";
+import { SafeMarkdown } from "@/components/safe-markdown";
+import { markdownComponents } from "@/components/tambo/markdown-components";
 import { getChatStrings } from "@/strings";
 
 interface FaqEntry {
@@ -18,6 +20,8 @@ interface FaqTabProps {
   entries: FaqEntry[];
   /** Sends the question to the chat ("Chiedi in chat" under an answer). */
   onAskAbout?: (question: string) => void;
+  /** An answer is being written: a second question cannot be sent yet. */
+  askDisabled?: boolean;
   /** Back to the chat composer ("Non trovi? Chiedi a ..."). */
   onOpenChat?: () => void;
   /** The assistant's name for the bottom call to action. */
@@ -35,7 +39,7 @@ const INTRO_MS = 1200;
  * group of questions that open in place. Every answer can continue in the chat
  * so nobody hits a dead end.
  */
-export function FaqTab({ entries, onAskAbout, onOpenChat, assistantName, active = true, className }: FaqTabProps) {
+export function FaqTab({ entries, onAskAbout, askDisabled = false, onOpenChat, assistantName, active = true, className }: FaqTabProps) {
   const strings = getChatStrings();
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<FaqEntry["id"] | null>(null);
@@ -109,6 +113,13 @@ export function FaqTab({ entries, onAskAbout, onOpenChat, assistantName, active 
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              // Escape empties a search first; on an empty box it closes the chat, as anywhere in the panel.
+              if (e.key !== "Escape" || !search) return;
+              e.preventDefault();
+              e.stopPropagation();
+              setSearch("");
+            }}
             aria-label={strings.faqSearchPlaceholder}
             placeholder={strings.faqSearchPlaceholder}
           />
@@ -151,9 +162,11 @@ export function FaqTab({ entries, onAskAbout, onOpenChat, assistantName, active 
                       </button>
                       {expanded ? (
                         <div id={panelId} role="region" aria-label={entry.question} className="ar-faq-answer">
-                          <p>{entry.answer}</p>
+                          <div className="ar-faq-answer-text">
+                            <SafeMarkdown components={markdownComponents}>{entry.answer}</SafeMarkdown>
+                          </div>
                           {onAskAbout ? (
-                            <button type="button" className="ar-faq-ask" onClick={() => onAskAbout(entry.question)}>
+                            <button type="button" className="ar-faq-ask" disabled={askDisabled} onClick={() => onAskAbout(entry.question)}>
                               <MessageCircle aria-hidden="true" />{strings.faqAskAbout}
                             </button>
                           ) : null}

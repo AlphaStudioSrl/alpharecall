@@ -61,9 +61,11 @@ const PeoplePage = page(() => import("./components/people/people-page"), "People
 const ContentPage = page<{ view?: "knowledge" | "business" }>(() => import("./components/content/content-page"), "ContentPage");
 const HelpdeskPage = page(() => import("./components/helpdesk/helpdesk-page"), "HelpdeskPage");
 const ConversionsPage = page<{ initialTab?: string }>(() => import("./components/conversions/conversions-page"), "ConversionsPage");
-const SettingsView = page<{ view: "widget" | "team" | "access" | "messages" | "notifications" | "privacy" | "advanced" | "integrations" }>(
+const SettingsView = page<{ view: "team" | "access" | "messages" | "notifications" | "privacy" | "advanced" | "integrations" }>(
   () => import("./components/settings/settings-page"), "SettingsView",
 );
+/** Personalizzazione: the editor with its live preview, which no other page needs. */
+const ChatCustomizer = page(() => import("./components/settings/chat-customizer"), "ChatCustomizer");
 const StrumentiPage = page(() => import("./components/assistant/strumenti-page"), "StrumentiPage");
 const ProvaPage = page(() => import("./components/assistant/prova-page"), "ProvaPage");
 const UpgradePage = page(() => import("./components/upgrade/upgrade-page"), "UpgradePage");
@@ -84,7 +86,7 @@ const LEAF_CHUNK: Record<string, { prefetch: () => Promise<unknown> }> = {
   "assistente/faq": HelpdeskPage,
   "assistente/strumenti": StrumentiPage,
   "assistente/prova": ProvaPage,
-  "widget/widget": SettingsView,
+  "widget/widget": ChatCustomizer,
   "statistiche/statistiche": StatsPage,
   "impostazioni/team": SettingsView,
   "impostazioni/accessi": SettingsView,
@@ -193,7 +195,7 @@ function LeafPage({ id, params }: { id: string; params: Record<string, string> }
     case "assistente/prova":
       return <ProvaPage />;
     case "widget/widget":
-      return <SettingsView view="widget" />;
+      return <ChatCustomizer />;
     case "statistiche/statistiche":
       return <StatsPage />;
     case "impostazioni/team":
@@ -270,13 +272,27 @@ function PageLoading({ leaf }: { leaf: NavLeaf }) {
   return HEADLESS_LEAVES.has(leaf.id) ? <WithoutDefaultHead>{body}</WithoutDefaultHead> : body;
 }
 
+/**
+ * A notice in place of the page. A leaf whose page pads itself (frame `panels`
+ * or `flush`) leaves the frame with no padding, and `panels` with no surface
+ * either: the notice brings them (frame.css).
+ */
+function FrameNotice({ children }: { children: ReactNode }) {
+  const { leaf } = useNav();
+  if (leaf.frame?.panels) return <Panel grow className="ar-frame-notice">{children}</Panel>;
+  if (leaf.frame?.flush) return <div className="ar-frame-notice">{children}</div>;
+  return <>{children}</>;
+}
+
 function ChunkFailed() {
   const { t } = useApp();
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 py-6">
-      <p className="text-sm">{t("nav.shell.pageLoadFailed")}</p>
-      <Button variant="secondary" onClick={() => window.location.reload()}>{t("nav.shell.reload")}</Button>
-    </div>
+    <FrameNotice>
+      <div role="alert" className="flex flex-col items-start gap-3 py-6">
+        <p className="text-sm">{t("nav.shell.pageLoadFailed")}</p>
+        <Button variant="secondary" onClick={() => window.location.reload()}>{t("nav.shell.reload")}</Button>
+      </div>
+    </FrameNotice>
   );
 }
 
@@ -322,11 +338,16 @@ function useLatch(want: boolean): boolean {
  */
 export function SupportTeamPaused() {
   const { t } = useApp();
+  const { leaf } = useNav();
+  // Where the frame draws no title of its own (Messaggi), this is the screen's.
+  const Title = leaf.frame?.panels ? "h1" : "h2";
   return (
-    <div role="status" className="flex max-w-xl flex-col items-start gap-2 py-6" data-testid="support-team-paused">
-      <p className="text-base font-semibold">{t("supportTeam.pausedTitle")}</p>
-      <p className="text-sm">{t("supportTeam.pausedBody")}</p>
-    </div>
+    <FrameNotice>
+      <div role="status" className="flex max-w-xl flex-col items-start gap-2 py-6" data-testid="support-team-paused">
+        <Title className="p-0 text-base font-semibold">{t("supportTeam.pausedTitle")}</Title>
+        <p className="text-sm">{t("supportTeam.pausedBody")}</p>
+      </div>
+    </FrameNotice>
   );
 }
 

@@ -1,8 +1,8 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
-import { useSettings } from "@/admin/hooks/use-settings";
-import { apiFetch, errorText } from "@/admin/lib/api";
+import { apiFetch, ApiRequestError, errorText } from "@/admin/lib/api";
+import { NavLink } from "@/admin/lib/nav-context";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,10 @@ import { assistantName } from "@/admin/components/assistant/shared";
 import { Wand2, Loader2, MessageSquare, Check } from "@/components/icons";
 import { clampText, CUSTOM_TONE_MAX, ROLE_MAX, textLength, WELCOME_MESSAGE_MAX } from "@/lib/widget-limits";
 import { isReplyStyle, normalizeReplyStyle, REPLY_STYLES } from "@/admin/lib/reply-style";
+
+/** Where the API cuts the assistant's name and the special instructions (PUT /tenants/{id}/settings). */
+const NAME_MAX = 80;
+const INSTRUCTIONS_MAX = 2000;
 
 /** The four reply styles (tone and answer length), then Personalizzato. */
 const PERSONALITY_PRESETS = REPLY_STYLES.map((tone) => ({ key: tone, tone }));
@@ -69,9 +73,23 @@ export function PersonaFields({ tenant, updateTenant: updateTenantDraft, updateC
   // The tone in effect before this round of custom typing: emptying the field
   // goes back to it, so the last letter typed is never left as the tone.
   const toneBeforeCustom = useRef<string | null>(null);
+  // The tone this form set last. A tone that is not it came from outside (Annulla in the save bar,
+  // a reload): the field shows that one, not the text it had.
+  const ownTone = useRef(botTone);
+  const setTone = (tone: string) => {
+    ownTone.current = normalizeReplyStyle(tone);
+    updateTenantDraft({ chatbot_tone: tone });
+  };
+  useEffect(() => {
+    if (botTone === ownTone.current) return;
+    ownTone.current = botTone;
+    toneBeforeCustom.current = null;
+    setCustomOpen(false);
+    setCustomTone(isReplyStyle(botTone) || botTone === "custom" ? "" : botTone);
+  }, [botTone]);
   const customInputRef = useRef<HTMLInputElement>(null);
   const [generating, setGenerating] = useState(false);
-  const [generateError, setGenerateError] = useState<string | null>(null);
+  const [generateError, setGenerateError] = useState<React.ReactNode>(null);
   // The call also picks the tools again (Addestramento > Strumenti): said and confirmed first.
   const [generateAsk, setGenerateAsk] = useState<ConfirmRequest | null>(null);
   const askGenerate = () => setGenerateAsk({
@@ -132,6 +150,7 @@ export function PersonaFields({ tenant, updateTenant: updateTenantDraft, updateC
       }
       if (result.chatbot_tone) {
         tenantPatch.chatbot_tone = result.chatbot_tone;
+        ownTone.current = normalizeReplyStyle(result.chatbot_tone);
         setCustomOpen(false);
         toneBeforeCustom.current = null;
         if (isReplyStyle(normalizeReplyStyle(result.chatbot_tone))) {
@@ -159,7 +178,10 @@ export function PersonaFields({ tenant, updateTenant: updateTenantDraft, updateC
       if (Object.keys(chatPatch).length) updateChatDraft(chatPatch);
       toast.success(t("toast.personaGenerated"));
     } catch (e) {
-      setGenerateError(errorText(e, t("common.generationFailed")));
+      // The API's only 400 here: no page of the site has been read yet.
+      setGenerateError(e instanceof ApiRequestError && e.status === 400
+        ? <>{t("persona.generateNoContent")} <NavLink to="assistente/contenuti" className="ars-link">{t("persona.generateOpenContent")}</NavLink></>
+        : errorText(e, t("common.generationFailed")));
       toast.error(t("toast.personaFailed"));
     } finally {
       setGenerating(false);
@@ -170,7 +192,7 @@ export function PersonaFields({ tenant, updateTenant: updateTenantDraft, updateC
     // The custom description is kept: picking Personalizzato again restores it.
     setCustomOpen(false);
     toneBeforeCustom.current = null;
-    updateTenantDraft({ chatbot_tone: tone });
+    setTone(tone);
   }
 
   /**
@@ -185,7 +207,7 @@ export function PersonaFields({ tenant, updateTenant: updateTenantDraft, updateC
     if (customTone.trim()) {
       setCustomOpen(namesAStyle(customTone));
       if (toneBeforeCustom.current === null) toneBeforeCustom.current = botTone;
-      if (customTone.trim() !== botTone) updateTenantDraft({ chatbot_tone: customTone.trim() });
+      if (customTone.trim() !== botTone) setTone(customTone.trim());
       return;
     }
     if (toneBeforeCustom.current === null) toneBeforeCustom.current = botTone;
@@ -198,14 +220,14 @@ export function PersonaFields({ tenant, updateTenant: updateTenantDraft, updateC
     if (toneBeforeCustom.current === null) toneBeforeCustom.current = botTone;
     if (value.trim()) {
       setCustomOpen(namesAStyle(value));
-      updateTenantDraft({ chatbot_tone: value.trim() });
+      setTone(value.trim());
       return;
     }
     // Emptied: the tone from before the typing comes back (the hint says the
     // assistant keeps talking as before), instead of the first letter typed.
     setCustomOpen(true);
     const previous = toneBeforeCustom.current;
-    if (previous && previous !== botTone) updateTenantDraft({ chatbot_tone: previous });
+    if (previous && previous !== botTone) setTone(previous);
   }
 
   return (
@@ -216,6 +238,7 @@ export function PersonaFields({ tenant, updateTenant: updateTenantDraft, updateC
           <Input
             id="agent-name"
             value={botName}
+            maxLength={NAME_MAX}
             onChange={(e) => updateTenantDraft({ chatbot_name: e.target.value })}
             placeholder={t("persona.assistantNamePlaceholder")}
           />
@@ -249,7 +272,14 @@ export function PersonaFields({ tenant, updateTenant: updateTenantDraft, updateC
             : autoConfiguredLabel ? t("persona.autoGeneratedOn").replace("%s", autoConfiguredLabel) : undefined}
         >
           <ConfirmDialog request={generateAsk} onClose={() => setGenerateAsk(null)} t={t} />
-          <Button variant="secondary" size="sm" onClick={askGenerate} disabled={generating}>
+          {/* aria-disabled, not disabled: the confirmation gives the focus back to this button once it has started. */}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="aria-disabled:cursor-default aria-disabled:opacity-60"
+            onClick={() => { if (!generating) askGenerate(); }}
+            aria-disabled={generating || undefined}
+          >
             {generating ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
             {generating ? t("persona.generating") : t("persona.generate")}
           </Button>
@@ -342,30 +372,17 @@ export function PersonaFields({ tenant, updateTenant: updateTenantDraft, updateC
           <Textarea
             id="agent-instructions"
             value={customPrompt}
+            maxLength={INSTRUCTIONS_MAX}
+            aria-describedby={`${identityId}-instructions-count`}
             onChange={(e) => updateTenantDraft({ custom_prompt: e.target.value })}
             placeholder={t("persona.specialInstructionsPlaceholder")}
             aria-label={t("persona.specialInstructions")}
             rows={3}
             className="min-h-[76px] resize-y leading-relaxed"
           />
+          <small id={`${identityId}-instructions-count`} className="we-count">{textLength(customPrompt)}/{INSTRUCTIONS_MAX}</small>
         </div>
       </Group>
     </>
-  );
-}
-
-/** The persona on its own drafts, outside the widget editor (tests, and any page without the editor's save bar). */
-export function AiPersonaSection({ onTry }: { onTry?: () => void } = {}) {
-  const { settings } = useApp();
-  const { updateTenantDraft, updateChatDraft } = useSettings();
-  return (
-    <div className="we-topic">
-      <PersonaFields
-        tenant={(settings.tenant_settings || {}) as Record<string, unknown>}
-        updateTenant={updateTenantDraft}
-        updateChat={updateChatDraft}
-        onTry={onTry}
-      />
-    </div>
   );
 }

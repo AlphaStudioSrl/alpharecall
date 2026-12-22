@@ -36,7 +36,7 @@ function MemberCells({ t, numbers }: { t: T; numbers: ReportNumbers }) {
       </td>
       <td data-label={t("teamScale.report.resolution")}>
         <span>{median(t, numbers.resolution.median_seconds)}
-          <small>{tf(t, "teamScale.report.resolvedShort", { count: formatNumber(numbers.resolution.count) })}</small></span>
+          <small>{tf(t, numbers.resolution.count === 1 ? "teamScale.report.resolvedShortOne" : "teamScale.report.resolvedShort", { count: formatNumber(numbers.resolution.count) })}</small></span>
       </td>
       <td data-label={t("teamScale.report.reopened")}>
         <span>{numbers.reopened.of > 0

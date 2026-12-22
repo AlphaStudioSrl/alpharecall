@@ -45,6 +45,12 @@ function summaryBy(summary: CopilotSummary, t: (key: string) => string): string 
   return summary.author_name ? tf(t, "inboxPage.copilot.summary.byStaff", { name: summary.author_name }) : t("inboxPage.copilot.summary.byStaffUnnamed");
 }
 
+/** In a menu, under an action the month's allowance switched off: why. Visible, since a disabled item shows no tooltip. */
+export function CopilotCapNote({ id }: { id: string }) {
+  const { t } = useApp();
+  return <p id={id} className="m-0 px-2 pb-1.5 text-xs leading-[18px] text-muted-foreground">{t("inboxPage.copilot.capReached")}</p>;
+}
+
 /** The handoff summary: read, edited in place, or asked again. */
 export function CopilotSummaryBlock({ summary, busy, capReached, onWrite, onSave }: {
   summary: CopilotSummary; busy: CopilotBusy | null; capReached: boolean;
@@ -58,6 +64,7 @@ export function CopilotSummaryBlock({ summary, busy, capReached, onWrite, onSave
   const textRef = useRef<HTMLParagraphElement>(null);
   const [draft, setDraft] = useState(summary.text);
   const fieldId = useId();
+  const capId = useId();
   // A summary written again while the editor is closed is the new starting text.
   useEffect(() => { if (!editing) setDraft(summary.text); }, [summary.text, editing]);
   useLayoutEffect(() => {
@@ -90,10 +97,11 @@ export function CopilotSummaryBlock({ summary, busy, capReached, onWrite, onSave
                 <Pencil className="h-4 w-4 mr-2" />
                 {t("inboxPage.copilot.summary.edit")}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={busy !== null || capReached} title={capReached ? t("inboxPage.copilot.capReached") : undefined} onClick={() => void onWrite()}>
+              <DropdownMenuItem disabled={busy !== null || capReached} aria-describedby={capReached ? capId : undefined} onClick={() => void onWrite()}>
                 <RefreshCw className="h-4 w-4 mr-2" />
                 {t("inboxPage.copilot.summary.again")}
               </DropdownMenuItem>
+              {capReached && <CopilotCapNote id={capId} />}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -153,7 +161,7 @@ export function CopilotBar({ state, busy, translating, canSuggest, showUpsellAct
     const action = (
       <Button type="button" variant="ghost" size="sm" onClick={onUpsell} data-testid="copilot-suggest">
         <Sparkles className="size-3.5" aria-hidden="true" />
-        {t("inboxPage.copilot.suggest")}
+        <span className="ar-copilot-label">{t("inboxPage.copilot.suggest")}</span>
       </Button>
     );
     if (part === "actions") return <span className="ar-copilot-bar-actions">{action}</span>;
@@ -167,7 +175,12 @@ export function CopilotBar({ state, busy, translating, canSuggest, showUpsellAct
   const capReached = !!state.cap?.reached;
   const language = state.visitor_language_name || state.visitor_language || "";
   const note = capReached ? (
-    <span className="ar-copilot-bar-note" role="status">{t("inboxPage.copilot.capReached")}</span>
+    <span className="ar-copilot-bar-note" role="status">
+      <span>
+        {t("inboxPage.copilot.capReached")}
+        {state.translate && ` ${tf(t, "inboxPage.copilot.capReachedTranslate", { language })}`}
+      </span>
+    </span>
   ) : state.translate ? (
     <span className="ar-copilot-bar-note" role="status" data-testid="copilot-translate-note">
       {translating ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Languages aria-hidden="true" />}
@@ -184,7 +197,7 @@ export function CopilotBar({ state, busy, translating, canSuggest, showUpsellAct
       )}
       <Button type="button" variant="ghost" size="sm" disabled={busy !== null || capReached || !canSuggest} aria-busy={busy === "suggest" || undefined} onClick={onSuggest} data-testid="copilot-suggest">
         {busy === "suggest" ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
-        {busy === "suggest" ? t("inboxPage.copilot.suggesting") : t("inboxPage.copilot.suggest")}
+        <span className="ar-copilot-label">{busy === "suggest" ? t("inboxPage.copilot.suggesting") : t("inboxPage.copilot.suggest")}</span>
       </Button>
     </span>
   );
@@ -249,16 +262,18 @@ export function SuggestionCard({ suggestion, onUse, onDiscard }: { suggestion: S
   );
 }
 
-export interface ReplyPreviewState { draft: string; text?: string; language?: string }
+export interface ReplyPreviewState { draft: string; text?: string; language?: string; /** The translation did not come back. */ failed?: boolean }
 
 /** What the customer will receive, before it leaves. */
-export function TranslationPreview({ preview, sending, onSend, onSendAsIs, onEdit }: {
+export function TranslationPreview({ preview, sending, onSend, onSendAsIs, onEdit, onRetry }: {
   preview: ReplyPreviewState; sending: boolean; onSend: () => void; onSendAsIs: () => void; onEdit: () => void;
+  /** Ask for the translation again, after a failure (absent once translations are used up). */
+  onRetry?: () => void;
 }) {
   const { t } = useApp();
   const ready = typeof preview.text === "string";
   return (
-    <div className="ar-copilot-card" data-testid="copilot-reply-preview" aria-busy={!ready || undefined}>
+    <div className="ar-copilot-card" data-testid="copilot-reply-preview" aria-busy={(!ready && !preview.failed) || undefined}>
       {ready ? (
         <>
           <div className="ar-copilot-card-head">
@@ -266,6 +281,8 @@ export function TranslationPreview({ preview, sending, onSend, onSendAsIs, onEdi
           </div>
           <p className="ar-copilot-card-text">{preview.text}</p>
         </>
+      ) : preview.failed ? (
+        <p className="ar-copilot-card-text" role="alert">{t("inboxPage.copilot.errors.translateReply")}</p>
       ) : (
         <div className="ar-copilot-card-text ar-copilot-card-wait" role="status">
           <Loader2 className="animate-spin" aria-hidden="true" />
@@ -275,7 +292,9 @@ export function TranslationPreview({ preview, sending, onSend, onSendAsIs, onEdi
       <div className="ar-copilot-actions">
         <Button type="button" variant="ghost" size="sm" onClick={onEdit} disabled={sending}>{t("inboxPage.copilot.translate.editReply")}</Button>
         <Button type="button" variant="ghost" size="sm" onClick={onSendAsIs} disabled={sending}>{t("inboxPage.copilot.translate.sendAsIs")}</Button>
-        <Button type="button" size="sm" onClick={onSend} disabled={!ready || sending}>{t("inboxPage.copilot.translate.sendTranslated")}</Button>
+        {preview.failed
+          ? onRetry && <Button type="button" size="sm" onClick={onRetry} disabled={sending}>{t("inboxPage.list.retry")}</Button>
+          : <Button type="button" size="sm" onClick={onSend} disabled={!ready || sending}>{t("inboxPage.copilot.translate.sendTranslated")}</Button>}
       </div>
     </div>
   );

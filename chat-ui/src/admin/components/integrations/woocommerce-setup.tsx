@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { apiFetch, errorText } from "@/admin/lib/api";
+import { createT, interpolate, plural, type TFunction } from "@/admin/lib/i18n";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
+import { Toggle } from "@/admin/components/shared/kit";
 import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
+import { NumberField, clampWhole } from "./number-field";
 
 export type WooCommerceConnection = {
   slug: "woocommerce";
@@ -67,10 +68,6 @@ const LIMITS = {
   cache_ttl_seconds: { min: 30, max: 86400 },
 } as const;
 
-function clampWhole(value: number, min: number, max: number, fallback: number): number {
-  return Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
-}
-
 /** The draft as saved: the two numbers inside their limits, whatever is typed. */
 function withinLimits(config: WooCommerceConfig): WooCommerceConfig {
   return {
@@ -80,40 +77,8 @@ function withinLimits(config: WooCommerceConfig): WooCommerceConfig {
   };
 }
 
-/**
- * A whole number field that can be emptied while typing: it used to snap an
- * empty field back to 1 or 30 at once, so a value could not be retyped. The
- * number is kept inside its limits when the field is left.
- */
-function NumberField({ id, min, max, value, onChange }: { id: string; min: number; max: number; value: number; onChange: (value: number) => void }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => {
-    setText((current) => (Number(current) === value && current.trim() !== "" ? current : String(value)));
-  }, [value]);
-  return (
-    <Input
-      id={id}
-      type="number"
-      inputMode="numeric"
-      min={min}
-      max={max}
-      value={text}
-      onChange={(event) => {
-        const raw = event.target.value;
-        setText(raw);
-        if (raw.trim() !== "" && Number.isFinite(Number(raw))) onChange(Number(raw));
-      }}
-      onBlur={() => {
-        const next = clampWhole(text.trim() === "" ? Number.NaN : Number(text), min, max, value);
-        setText(String(next));
-        if (next !== value) onChange(next);
-      }}
-    />
-  );
-}
-
 export function WooCommerceSetup({ locale, connection, loading, onConnectionChange }: Props) {
-  const en = locale === "en";
+  const t = useMemo(() => createT(locale), [locale]);
   const [draft, setDraft] = useState<WooCommerceConfig>(connection?.config || defaults);
   const [busy, setBusy] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
@@ -139,9 +104,9 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
         body: JSON.stringify(withinLimits(draft)),
       });
       onConnectionChange(result);
-      toast.success(en ? "WooCommerce settings saved." : "Impostazioni WooCommerce salvate.");
+      toast.success(t("wooSetup.saved"));
     } catch (cause) {
-      fail(cause, en ? "Couldn't save your settings." : "Non è stato possibile salvare le impostazioni.");
+      fail(cause, t("wooSetup.saveFailed"));
     } finally {
       setBusy(null);
     }
@@ -154,9 +119,9 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
         method: "POST",
         body: JSON.stringify(withinLimits(draft)),
       });
-      toast.success(en ? "Store API access is working." : "Il collegamento con il negozio funziona.");
+      toast.success(t("wooSetup.testOk"));
     } catch (cause) {
-      fail(cause, en ? "The connection test didn't work." : "Il test della connessione non è riuscito.");
+      fail(cause, t("wooSetup.testFailed"));
     } finally {
       setBusy(null);
     }
@@ -167,25 +132,22 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
     try {
       await apiFetch("/integrations/woocommerce/sync", { method: "POST" });
       setSyncStatus(await apiFetch<SyncStatus>("/integrations/woocommerce/sync-status"));
-      toast.success(en ? "Product sync started." : "Sincronizzazione dei prodotti avviata.");
+      toast.success(t("wooSetup.syncStarted"));
     } catch (cause) {
-      fail(cause, en ? "Couldn't start the product sync." : "Non è stato possibile avviare la sincronizzazione.");
+      fail(cause, t("wooSetup.syncFailed"));
     } finally {
       setBusy(null);
     }
   };
 
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
-  const confirmT = (key: string) => (key === "common.cancel" ? (en ? "Cancel" : "Annulla") : "");
   const askDisconnect = () => setConfirm({
-    title: en ? "Disconnect WooCommerce?" : "Scollegare WooCommerce?",
-    description: en
-      ? "The assistant stops reading products and orders, and events still waiting to be sent are cleared. Your store and its orders are not touched."
-      : "L'assistente smette di leggere prodotti e ordini e gli eventi ancora in attesa di invio vengono cancellati. Il negozio e i suoi ordini non vengono toccati.",
-    confirmLabel: en ? "Disconnect" : "Scollega",
+    title: t("wooSetup.disconnectTitle"),
+    description: t("wooSetup.disconnectBody"),
+    confirmLabel: t("wooSetup.disconnect"),
     run: disconnect,
   });
-  const confirmDialog = <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={confirmT} />;
+  const confirmDialog = <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} t={t} />;
 
   const disconnect = async () => {
     setBusy("disconnect");
@@ -193,9 +155,9 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
       const result = await apiFetch<WooCommerceConnection>("/integrations/woocommerce", { method: "DELETE" });
       onConnectionChange(result);
       setSyncStatus(null);
-      toast.success(en ? "WooCommerce disconnected." : "WooCommerce scollegato.");
+      toast.success(t("wooSetup.disconnected"));
     } catch (cause) {
-      fail(cause, en ? "Couldn't disconnect." : "Non è stato possibile scollegare.");
+      fail(cause, t("wooSetup.disconnectFailed"));
     } finally {
       setBusy(null);
     }
@@ -214,19 +176,19 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
   }, [syncStatus]);
 
   if (loading) {
-    return <div className="min-h-32 animate-pulse rounded-lg bg-muted" aria-label={en ? "Loading your WooCommerce settings" : "Carico le impostazioni di WooCommerce"} />;
+    return <div className="min-h-32 animate-pulse rounded-lg bg-muted" aria-label={t("wooSetup.loading")} />;
   }
 
   if (!connection?.plugin_detected) {
     return (
       <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm" role="alert">
-        <p className="font-medium text-destructive">{en ? "WooCommerce isn't active" : "WooCommerce non è attivo"}</p>
+        <p className="font-medium text-destructive">{t("wooSetup.missingTitle")}</p>
         <p className="mt-1 text-muted-foreground">
-          {en ? "Install and activate WooCommerce on this WordPress site, then reopen this panel." : "Installa e attiva WooCommerce su questo sito WordPress, poi riapri questo pannello."}
+          {t("wooSetup.missingBody")}
         </p>
         {connection?.config.enabled ? (
           <Button className="mt-4 min-h-11" variant="destructive" disabled={busy !== null} onClick={askDisconnect}>
-            {busy === "disconnect" ? (en ? "Disconnecting..." : "Disconnessione...") : (en ? "Disconnect" : "Scollega")}
+            {busy === "disconnect" ? t("wooSetup.disconnecting") : t("wooSetup.disconnect")}
           </Button>
         ) : null}
         {confirmDialog}
@@ -238,24 +200,27 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
   // store (orders, coupons, cart links) is switched in Addestramento > Strumenti.
   // The other features stay as stored and are sent back unchanged.
   const switches: Array<[keyof WooCommerceConfig, string, string]> = [
-    ["enabled", en ? "Enable WooCommerce" : "Abilita WooCommerce", en ? "Turns on the connector, with automatic retries." : "Attiva il collegamento con il negozio."],
-    ["sync_products", en ? "Product catalog sync" : "Sincronizzazione catalogo", en ? "Indexes your public products and keeps them up to date." : "Legge i prodotti pubblicati e li tiene aggiornati."],
+    ["enabled", t("wooSetup.enable"), t("wooSetup.enableHelp")],
+    ["sync_products", t("wooSetup.catalog"), t("wooSetup.catalogHelp")],
   ];
+
+  // The sync runs on the saved settings: a switch not saved yet does not allow it.
+  const canSync = connection.config.enabled && connection.config.sync_products;
 
   return (
     <div className="space-y-5">
       <div className="grid gap-3 rounded-lg border bg-muted/30 p-4 text-sm sm:grid-cols-2">
-        <div><span className="text-muted-foreground">{en ? "Store" : "Negozio"}</span><p className="break-all font-medium">{connection.store_url}</p></div>
+        <div><span className="text-muted-foreground">{t("wooSetup.store")}</span><p className="break-all font-medium">{connection.store_url}</p></div>
         <div><span className="text-muted-foreground">WooCommerce</span><p className="font-medium">{connection.plugin_version || "-"}</p></div>
-        <div><span className="text-muted-foreground">{en ? "Published products" : "Prodotti pubblicati"}</span><p className="font-medium">{connection.product_count}</p></div>
-        <div><span className="text-muted-foreground">{en ? "Waiting to send" : "In attesa di invio"}</span><p className="font-medium">{connection.queue_count}</p></div>
+        <div><span className="text-muted-foreground">{t("wooSetup.products")}</span><p className="font-medium">{connection.product_count}</p></div>
+        <div><span className="text-muted-foreground">{t("wooSetup.waiting")}</span><p className="font-medium">{connection.queue_count}</p></div>
       </div>
 
       <div className="space-y-3">
         {switches.map(([key, label, description]) => (
           <div key={key} className="flex min-h-11 items-center justify-between gap-4 rounded-lg border p-3">
             <LabelWithHelp help={description} label={label}><Label htmlFor={`woo-${key}`}>{label}</Label></LabelWithHelp>
-            <Switch
+            <Toggle
               id={`woo-${key}`}
               checked={Boolean(draft[key])}
               disabled={busy !== null}
@@ -265,49 +230,55 @@ export function WooCommerceSetup({ locale, connection, loading, onConnectionChan
         ))}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      {/* On the bottom line: the label with its "?" is taller than the other one. */}
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
         <div className="space-y-2">
-          <Label htmlFor="woo-page-size">{en ? "Products per answer" : "Prodotti per risposta"}</Label>
+          <Label htmlFor="woo-page-size">{t("wooSetup.pageSize")}</Label>
           <NumberField id="woo-page-size" {...LIMITS.default_page_size} value={draft.default_page_size} onChange={(value) => setDraft((current) => ({ ...current, default_page_size: value }))} />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="woo-cache-ttl">{en ? "Live data cache (seconds)" : "Ogni quanto rileggere prezzi e disponibilità (secondi)"}</Label>
+          <LabelWithHelp
+            help={t("wooSetup.cacheHelp")}
+            label={t("wooSetup.cache")}
+          >
+            <Label htmlFor="woo-cache-ttl">{t("wooSetup.cache")}</Label>
+          </LabelWithHelp>
           <NumberField id="woo-cache-ttl" {...LIMITS.cache_ttl_seconds} value={draft.cache_ttl_seconds} onChange={(value) => setDraft((current) => ({ ...current, cache_ttl_seconds: value }))} />
         </div>
       </div>
 
+      {/* The stored reason is the API's or cURL's own English: the owner reads what it means and that it is retried. */}
       {(connection.last_error || syncStatus?.last_sync_status) && (
         <div className="rounded-lg border p-3 text-xs" role={connection.last_error ? "alert" : "status"}>
-          {connection.last_error ? <p className="text-destructive">{connection.last_error}</p> : null}
-          {syncStatus?.last_sync_status ? <p>{syncStatusText(syncStatus, en)}</p> : null}
+          {connection.last_error ? <p className="text-destructive">{t("wooSetup.lastSendFailed")}</p> : null}
+          {syncStatus?.last_sync_status ? <p>{syncStatusText(syncStatus, t, locale)}</p> : null}
         </div>
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button className="min-h-11" disabled={busy !== null} onClick={() => void save()}>{busy === "save" ? (en ? "Saving..." : "Salvataggio...") : (en ? "Save settings" : "Salva impostazioni")}</Button>
-        <Button className="min-h-11" variant="outline" disabled={busy !== null} onClick={() => void test()}>{busy === "test" ? (en ? "Testing..." : "Test...") : (en ? "Test connection" : "Prova il collegamento")}</Button>
-        <Button className="min-h-11" variant="outline" disabled={busy !== null || !draft.enabled || !draft.sync_products} onClick={() => void sync()}>{busy === "sync" ? (en ? "Starting..." : "Avvio...") : (en ? "Sync products" : "Sincronizza prodotti")}</Button>
+        <Button className="min-h-11" disabled={busy !== null} onClick={() => void save()}>{busy === "save" ? t("common.saving") : t("wooSetup.save")}</Button>
+        <Button className="min-h-11" variant="outline" disabled={busy !== null} onClick={() => void test()}>{busy === "test" ? t("wooSetup.testing") : t("wooSetup.test")}</Button>
+        <Button className="min-h-11" variant="outline" disabled={busy !== null || !canSync} onClick={() => void sync()}>{busy === "sync" ? t("wooSetup.starting") : t("wooSetup.sync")}</Button>
         {connection.config.enabled ? (
-          <Button className="min-h-11" variant="destructive" disabled={busy !== null} onClick={askDisconnect}>{busy === "disconnect" ? (en ? "Disconnecting..." : "Disconnessione...") : (en ? "Disconnect" : "Scollega")}</Button>
+          <Button className="min-h-11 sm:ml-auto" variant="destructive" disabled={busy !== null} onClick={askDisconnect}>{busy === "disconnect" ? t("wooSetup.disconnecting") : t("wooSetup.disconnect")}</Button>
         ) : null}
       </div>
+      {!canSync && draft.enabled && draft.sync_products ? (
+        <p className="text-xs text-muted-foreground" role="status">{t("wooSetup.saveFirst")}</p>
+      ) : null}
       {confirmDialog}
     </div>
   );
 }
 
 /** The last catalog sync as the owner reads it: "Catalogo sincronizzato: 6 prodotti, oggi alle 21:04". */
-function syncStatusText(status: SyncStatus, en: boolean): string {
-  const count = status.last_sync_product_count ?? 0;
-  const products = en ? `${count} ${count === 1 ? "product" : "products"}` : `${count} ${count === 1 ? "prodotto" : "prodotti"}`;
-  if (status.last_sync_status === "syncing") return en ? "Syncing the catalog..." : "Sincronizzazione del catalogo in corso...";
-  if (status.last_sync_status === "failed") {
-    return en ? "The last catalog sync didn't finish. Try again in a few minutes." : "L'ultima sincronizzazione del catalogo non è riuscita. Riprova tra qualche minuto.";
-  }
+function syncStatusText(status: SyncStatus, t: TFunction, locale: "it" | "en"): string {
+  if (status.last_sync_status === "syncing") return t("wooSetup.syncing");
+  if (status.last_sync_status === "failed") return t("wooSetup.lastSyncFailed");
+  const products = plural(t, "wooSetup.productOne", "wooSetup.productMany", status.last_sync_product_count ?? 0);
   const when = status.last_sync_at ? new Date(status.last_sync_at) : null;
   const at = when && !Number.isNaN(when.getTime())
-    ? when.toLocaleString(en ? "en" : "it", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    ? when.toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
     : "";
-  if (en) return `Catalog synced: ${products}${at ? `, ${at}` : ""}.`;
-  return `Catalogo sincronizzato: ${products}${at ? `, ${at}` : ""}.`;
+  return interpolate(t(at ? "wooSetup.syncedAt" : "wooSetup.synced"), { products, at });
 }

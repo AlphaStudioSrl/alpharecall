@@ -80,31 +80,3 @@ export const ThreadContainer = React.forwardRef<
   );
 });
 ThreadContainer.displayName = "ThreadContainer";
-
-/**
- * Hook that provides positioning context for thread containers
- *
- * @returns {Object} Object containing:
- *   - containerRef: Reference to container element
- *   - hasCanvasSpace: Whether canvas space is available
- *   - canvasIsOnLeft: Whether canvas is positioned on the left
- *   - isLeftPanel: Whether the container is positioned as a left panel
- *   - historyPosition: Position of history sidebar ("left" or "right")
- */
-export function useThreadContainerContext() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { hasCanvasSpace, canvasIsOnLeft } = useCanvasDetection(containerRef);
-  const { isLeftPanel, historyPosition } = usePositioning(
-    "",
-    canvasIsOnLeft,
-    hasCanvasSpace,
-  );
-
-  return {
-    containerRef,
-    hasCanvasSpace,
-    canvasIsOnLeft,
-    isLeftPanel,
-    historyPosition,
-  };
-}

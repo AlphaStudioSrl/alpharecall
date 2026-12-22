@@ -60,7 +60,15 @@
   color: var(--ar-ink-3);
   white-space: nowrap;
 }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-save-note:empty { display: none; }
+/* Nothing to say yet: out of the layout but still in the accessibility tree. A live region that appears together with
+   its first text ("display: none" until then) may not be announced. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-save-note:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-save-note[data-state="failed"] { color: var(--ar-red); }
 
 /* ─── Panels and boxes ─── */
@@ -247,7 +255,19 @@
   min-width: 0;
   max-width: 100%;
 }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-text > .ark-help-line { align-self: flex-start; }
+/* In a row the "?" follows the label's last word when the label wraps (in a flex line it floated beside the control).
+   It takes no width in the line (its margins cancel it, the padding keeps its place), so it never wraps alone, and
+   "top" centres its 22px box on the 22px line: the widget editor's rows do the same (.we-row-label). */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-text > .ark-help-line {
+  display: block;
+  align-self: flex-start;
+  padding-inline-end: 26px;
+  font-size: var(--ar-fs-md);
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-text > .ark-help-line > button {
+  vertical-align: top;
+  margin: -1px -27px -1px 3px;
+}
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-row-with-help {
   display: flex;
   align-items: center;
@@ -312,6 +332,20 @@
   opacity: 1;
 }
 
+/* A text field in a row sits on the group's fill: the panel colour tells it apart, on every page. */
+#alpharecall-admin-app .ark-row :is(input:not([type="range"]):not([type="checkbox"]), textarea) {
+  background: var(--ar-panel);
+}
+
+/* A select that is a field of a form: the size of the inputs beside it, not a row's compact pill. */
+:is(#alpharecall-admin-app, [data-ar-portal]) button.ark-select.ark-select-field {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--ar-r-control);
+  font-size: var(--ar-fs-md);
+}
+
 /* ─── Segmented (x-seg) and chips (x-chips) ─── */
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-seg {
   display: inline-flex;
@@ -354,11 +388,9 @@
   box-shadow: none !important;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-seg em,
-:is(#alpharecall-admin-app, [data-ar-portal]) .ark-chips em {
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-}
-/* Counts are quieter than the label but must stay readable (4.5:1): ink-3
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-chips em { font-style: normal; }
+/* Own digit widths: tabular ones read "11" as "1 1".
+   Counts are quieter than the label but must stay readable (4.5:1): ink-3
    holds that on every track, where the old 60% opacity gave 2.5:1. A chosen
    chip sits on ink, so its count keeps the chip's own colour. */
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-seg em,
@@ -469,6 +501,24 @@
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-ib-filled { background: hsl(var(--ar-control)); }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-ib-filled:hover:not(:disabled) { background: hsl(var(--ar-control-hover)); }
+/* Disabled, a bare icon stays bare: ui-surfaces.css's disabled fill made it the only one with a tile. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ark-ib:not(.ark-ib-filled):disabled {
+  background-color: transparent;
+  color: color-mix(in srgb, var(--ar-ink) 35%, transparent);
+}
+
+/* ─── Checkbox, unchecked ─── the panel colour with a drawn edge (neutral ink, inset), so an empty box does
+   not read as a grey, filled one. (!important: ui-surfaces.css clears every button's shadow with it.) */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-check[data-state="unchecked"]:not(.ar-chat-shell *) {
+  background: var(--ar-panel);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ar-ink) 50%, transparent) !important;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-check[data-state="unchecked"]:hover:not(:disabled, .ar-chat-shell *) {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ar-ink) 70%, transparent) !important;
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-check[data-state="unchecked"]:disabled:not(.ar-chat-shell *) {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ar-ink) 22%, transparent) !important;
+}
 
 /* ─── Tone pairs: b- = soft fill + ink (tags, avatars), c- = ink only ─── */
 :is(#alpharecall-admin-app, [data-ar-portal]) .ark-b-accent { background: var(--ar-accent-soft); color: var(--ar-accent); }
@@ -680,6 +730,9 @@
   text-underline-offset: 4px;
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) :is(button, a).bg-primary:not(.ar-chat-shell *):focus-visible { opacity: 0.86; }
+
+/* A dialog's title that wraps breaks into even lines, as the page's headings do (admin.css): never one word alone. */
+[data-ar-portal] .ar-ui-dialog h2 { text-wrap: balance; }
 
 /* ─── Confirm dialog (ConfirmDialog in conversions/parts.tsx) ───
    Here, not in conversions.css: Messaggi, Statistiche, Addestramento and the integrations open it

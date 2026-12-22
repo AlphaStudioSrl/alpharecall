@@ -17,7 +17,7 @@ import { chatStateKey, stampedChatState } from "@/lib/storage-expiry";
 import { storedVisitorToken, storeVisitorToken } from "@/hooks/use-visitor-identity";
 import { widgetBoot } from "@/lib/widget-boot";
 
-export type CaseLinkProblem = "invalid" | "expired" | "failed";
+export type CaseLinkProblem = "invalid" | "expired" | "used" | "failed";
 export type CaseLinkResult = { ok: true; threadId: number } | { ok: false; problem: CaseLinkProblem };
 
 /** The app waits this long for the exchange before it draws without it. */
@@ -66,7 +66,10 @@ async function exchange(restBase: string, token: string): Promise<CaseLinkResult
   } catch {
     return { ok: false, problem: "failed" };
   }
-  if (response.status === 410) return { ok: false, problem: "expired" };
+  if (response.status === 410) {
+    const refused = await response.json().catch(() => null);
+    return { ok: false, problem: refused?.code === "case_link_used" ? "used" : "expired" };
+  }
   if (response.status === 404 || response.status === 400) return { ok: false, problem: "invalid" };
   if (!response.ok) return { ok: false, problem: "failed" };
   const data = await response.json().catch(() => null);

@@ -129,8 +129,8 @@ export function CaseNoteBlock({ note }: { note: Note }) {
       <div className="ar-case-note-head">
         <Lock aria-hidden="true" />
         <b>{t("inboxPage.case.noteTitle")}</b>
-        <span>{t("inboxPage.case.noteOnlyTeam")}</span>
-        <span aria-hidden="true">·</span>
+        {/* The space goes after this one, so a phone's second line starts at the edge with no stray dot. */}
+        <span className="mr-1.5">{t("inboxPage.case.noteOnlyTeam")}</span>
         <span>{[note.author, formatTime(note.created_at)].filter(Boolean).join(" · ")}</span>
       </div>
       <p className="ar-case-note-body">{note.content}</p>
@@ -138,7 +138,7 @@ export function CaseNoteBlock({ note }: { note: Note }) {
   );
 }
 
-/** Under a message (or for the receipt, on its own line): how its e-mail went, with resend when it failed. */
+/** Under a message (or for the receipt, on its own line): how its e-mail went, with resend when it did not leave (a bounced one is refused). */
 export function CaseMailState({ email, side, busy, onResend }: {
   email: CaseEmail;
   side: "team" | "visitor" | "center";
@@ -158,6 +158,9 @@ export function CaseMailState({ email, side, busy, onResend }: {
   } else if (email.status === "failed") {
     state = "failed";
     text = tf(t, receipt ? "inboxPage.case.mail.receiptFailed" : "inboxPage.case.mail.failed", { email: address });
+  } else if (email.status === "bounced") {
+    state = "failed";
+    text = tf(t, "inboxPage.case.mail.bounced", { email: address });
   } else if (email.status === "pending") {
     state = "pending";
     text = tf(t, receipt ? "inboxPage.case.mail.receiptPending" : "inboxPage.case.mail.pending", { email: address });
@@ -169,7 +172,7 @@ export function CaseMailState({ email, side, busy, onResend }: {
     <div className="ar-case-mailstate" data-side={side} data-state={state} data-testid="case-mail-state">
       {state === "pending" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Mail aria-hidden="true" />}
       <span>{text}</span>
-      {state === "failed" && onResend && (
+      {email.status === "failed" && onResend && (
         <button type="button" className="ark-focus" disabled={resending} onClick={() => void onResend(email.id)}>
           {t(resending ? "inboxPage.case.mail.resending" : "inboxPage.case.mail.resend")}
         </button>

@@ -116,8 +116,18 @@
 #alpharecall-admin-app .ar-team-save > span { color: var(--ar-ink-3); font-size: var(--ar-fs-sm); margin-right: auto; }
 #alpharecall-admin-app .ar-team-save > span[role="alert"] { color: var(--ar-red); }
 /* In line with the rows above and below (16px), and the time fields white on the group's fill. */
-#alpharecall-admin-app .ar-team-week { padding: 4px 16px; }
+#alpharecall-admin-app .ar-team-week { container: ar-team-week / inline-size; padding: 4px 16px; }
 #alpharecall-admin-app .ar-team-week input.as-time { background: var(--ar-panel); }
+/* Two time ranges and "+ Fascia" share the day's line where the panel is at its full width (706px); narrower, each
+   range has its own line and "+ Fascia" stays beside the last one. Never "+ Fascia" alone on a line. */
+#alpharecall-admin-app .ar-team-week .as-day-slots { column-gap: 10px; max-width: 320px; }
+@container ar-team-week (min-width: 694px) {
+  /* [data-look]: over the day's columns in looks.css. */
+  #alpharecall-admin-app[data-look] .ar-team-week .as-day { grid-template-columns: minmax(84px, max-content) minmax(90px, max-content) minmax(0, 1fr); column-gap: 12px; }
+  #alpharecall-admin-app .ar-team-week .as-day-slots { max-width: none; }
+  #alpharecall-admin-app .ar-team-week .as-slot-remove { width: 26px; margin-left: -2px; }
+  #alpharecall-admin-app .ar-team-week .as-slot-add { padding: 0 7px 0 5px; }
+}
 
 /* ─── Statistiche > Il team, persona per persona: one row per person, the whole team last. No boxes. ─── */
 #alpharecall-admin-app .ar-team-report { min-width: 0; }
@@ -143,3 +153,5 @@
 }
 /* Rows on hairlines, like the report's other lists: no stripes, no hover fill. */
 #alpharecall-admin-app table.ar-team-table:not(.ar-chat-shell *) :is(tbody, tfoot) tr:is(:nth-child(odd), :hover) { background: none; }
+/* The admin's tables round a row's ends (components.css): the hairline would curl down there. */
+#alpharecall-admin-app table.ar-team-table:not(.ar-chat-shell *) tbody td:is(:first-child, :last-child) { border-radius: 0; }

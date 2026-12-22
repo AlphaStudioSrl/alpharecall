@@ -21,8 +21,9 @@ import { getConfig } from "@/admin/lib/config";
 import { interpolate, numberArticle, plural } from "@/admin/lib/i18n";
 import { formatNumber, toNumber } from "@/admin/lib/format";
 import { CHAT_INBOX_CHANGED } from "@/admin/lib/chat-inbox";
+import { planUsageOf } from "@/admin/lib/plan-usage";
 import { usePoll } from "@/admin/lib/poll";
-import { HelpTooltip } from "@/admin/components/shared/help-tooltip";
+import { HelpTooltip, LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { NavLink, type NavTarget } from "@/admin/lib/nav-context";
 import { FirstSteps } from "./first-steps";
 import { ChatVisibilityLine } from "./chat-visibility-line";
@@ -76,6 +77,8 @@ export function ProvisioningCard() {
 
   const retry = async () => {
     setRetrying(true);
+    // Cleared first, so the same failure again is a new alert and not a button that did nothing.
+    setLastError("");
     try {
       const res = await apiFetch<{ tenant_id?: string; error?: string; error_code?: string }>("/bootstrap", {
         method: "POST",
@@ -102,11 +105,8 @@ export function ProvisioningCard() {
       icon={Plug}
       title={t("messages.provisioningTitle")}
       description={
-        <>
-          {/* "A few seconds" would contradict a refused address: then only the cause shows. */}
-          {lastError !== t("messages.provisioningBadAddress") && t("messages.provisioningHint")}
-          {lastError && <span className="ar-today-error">{lastError}</span>}
-        </>
+        // "A few seconds" would contradict a failure: then only the cause shows.
+        lastError ? <span className="ar-today-error" role="alert">{lastError}</span> : t("messages.provisioningHint")
       }
       action={
         <Button type="button" variant="secondary" onClick={retry} disabled={retrying}>
@@ -140,12 +140,21 @@ interface Decision {
   alert?: boolean;
 }
 
-/** A content sync ran and its latest run did not fail: the assistant has the site's pages. */
+const SYNC_DONE = /complete|success|done/i;
+
+/** A content sync was completed and the latest one did not fail: the assistant has the site's pages. */
 export function siteWasRead(data: DashboardData | null | undefined): boolean {
   const runs = Array.isArray(data?.ingestions) ? data!.ingestions! : [];
-  if (!runs.length) return false;
+  // The first sync still waiting or running has read nothing yet.
+  if (!runs.some((run) => SYNC_DONE.test(String(run.status ?? "")))) return false;
   const latest = [...runs].sort((a, b) => (timeOf(ingestionStarted(b)) ?? 0) - (timeOf(ingestionStarted(a)) ?? 0))[0];
   return !/fail|error/i.test(String(latest.status ?? ""));
+}
+
+/** A person of the team wrote last (app/people.py `_answered`): nobody is waiting in this chat. */
+function answeredByTeam(thread: DashboardThread): boolean {
+  const last = thread.last_message;
+  return typeof last === "object" && last !== null && "role" in last && last.role === "human";
 }
 
 /** The things waiting for the owner behind the rows; optional setup steps are not among them. */
@@ -191,7 +200,7 @@ export function buildDecisions({
   /** The inbox's own thread list when loaded (same request as the Inbox count). */
   threads?: DashboardThread[] | null;
   /**
-   * How many chats wait for a person over the whole inbox, when known. The
+   * How many chats are handed to the team over the whole inbox, when known. The
    * thread lists are capped (the newest 100 or 200): an older waiting chat
    * is not in them but still counts.
    */
@@ -205,6 +214,8 @@ export function buildDecisions({
 }): Decision[] {
   const items: Decision[] = [];
   const plan = "impostazioni/piano";
+  // The free trial's replies count for life: they never come back next month.
+  const trialReplies = planUsageOf(data.quota)?.lifetime ?? false;
 
   // 1. The chat is off on the site: nothing else matters until it is back.
   if (chatOff) {
@@ -213,20 +224,23 @@ export function buildDecisions({
       icon: AlertCircle,
       tone: "red",
       title: t("today.chatOffTitle"),
-      detail: chatOff === "trial" ? t("today.chatOffTrial") : t("today.chatOffQuota"),
+      detail: t(chatOff === "trial" ? "today.chatOffTrial" : trialReplies ? "today.chatOffQuotaTrial" : "today.chatOffQuota"),
       action: t("dashboard.chatDisabledCta"),
       to: plan,
       alert: true,
     });
   }
 
-  // 2. People waiting for a person, oldest first.
-  const waiting = (threads ? threads.filter((th) => th.thread_type !== "support") : visitorThreads(data))
-    .filter((th) => NEEDS_PERSON.has(String(th.status)))
+  // 2. People waiting for a person, oldest first. A chat the team answered stays
+  // handed over ("In carico al team" in Messaggi) but its visitor is not waiting.
+  const handedOver = (threads ? threads.filter((th) => th.thread_type !== "support") : visitorThreads(data))
+    .filter((th) => NEEDS_PERSON.has(String(th.status)));
+  const unanswered = handedOver.filter((th) => !answeredByTeam(th));
+  const waiting = unanswered
     .map((th) => ({ th, since: timeOf(th.last_visitor_message?.created_at ?? th.last_message_at ?? th.created_at) ?? now }))
     .sort((a, b) => a.since - b.since);
   // The rows name the chats loaded; the count is over the whole inbox when known.
-  const waitingAll = Math.max(waitingTotal ?? 0, waiting.length);
+  const waitingAll = Math.max((waitingTotal ?? 0) - (handedOver.length - unanswered.length), waiting.length);
   const shown = waitingAll > 3 ? waiting.slice(0, 2) : waiting;
   for (const { th, since } of shown) {
     const topic = th.title?.trim();
@@ -258,12 +272,14 @@ export function buildDecisions({
   }
 
   // 3. Bookings still waiting for the practice's confirmation: Agenda's
-  // "Da confermare" rule (status scheduled, a known time still ahead).
+  // "Da confermare" rule (status scheduled, its time still ahead or only
+  // asked for in words: "martedì pomeriggio" waits for an answer too).
   // Not with the booking tool off: Richieste does not list them then.
   const toConfirm = (collections.includes("appointments") ? rows(data, "appointments") : [])
     .map((r) => ({ r, when: appointmentDate(r as unknown as AppointmentRecord) }))
-    .filter(({ r, when }) => String(r.status || "scheduled") === "scheduled" && when !== null && when.getTime() >= now)
-    .sort((a, b) => a.when!.getTime() - b.when!.getTime());
+    .filter(({ r, when }) => String(r.status || "scheduled") === "scheduled" && (!when || when.getTime() >= now))
+    // By date; those without one last.
+    .sort((a, b) => (a.when?.getTime() ?? Infinity) - (b.when?.getTime() ?? Infinity) || 0);
   if (toConfirm.length) {
     const one = toConfirm.length === 1;
     items.push({
@@ -274,7 +290,7 @@ export function buildDecisions({
       count: toConfirm.length,
       detail: toConfirm
         .slice(0, 3)
-        .map(({ r, when }) => [rowName(r), slotLabel(when)].filter(Boolean).join(" "))
+        .map(({ r, when }) => [rowName(r), when ? slotLabel(when) : String(r.timeslot ?? "").trim()].filter(Boolean).join(" "))
         .join(" · "),
       action: t("today.confirm"),
       to: "richieste/agenda",
@@ -285,17 +301,21 @@ export function buildDecisions({
   // 4. New requests: Richieste's Nuove column (waitingKinds, newTotal) without
   // the bookings, which have the row above. Contact, quote and call-back
   // requests nobody opened, escalations not resolved, feedback not read.
+  // The escalation of a chat handed over is that chat, not a second thing to do.
+  const chats = new Set(handedOver.map((th) => Number(th.id)));
+  const ofChat = ({ r, kind }: { r: ConversionRow; kind: RequestKind }) => kind === "escalation" && chats.has(Number(r.conversation_id));
   const kinds: RequestKind[] = waitingKinds(collections).filter((k) => k !== "appointment");
-  const fresh = [
+  const allFresh = [
     ...contactSubmissions(data).map((r) => ({ r, kind: submissionKind(String(r.type ?? "")) })),
     ...rows(data, "escalations").map((r) => ({ r, kind: "escalation" as RequestKind })),
     ...rows(data, "feedback").map((r) => ({ r, kind: "feedback" as RequestKind })),
   ]
     .filter(({ r, kind }) => kinds.includes(kind) && columnFor(kind, String(r.status || defaultStatus(kind))) === "new")
     .sort((a, b) => (timeOf(b.r.created_at) ?? 0) - (timeOf(a.r.created_at) ?? 0));
+  const fresh = allFresh.filter((item) => !ofChat(item));
   // How many wait over the whole collections; the rows fetched name a few of them.
   const counted = data.conversions?.counts ? newTotal(data.conversions.counts, kinds) : null;
-  const unreadTotal = Math.max(counted ?? fresh.length, fresh.length);
+  const unreadTotal = Math.max((counted ?? 0) - (allFresh.length - fresh.length), fresh.length);
   const tabOf = (kind: RequestKind) => (kind === "feedback" ? "feedback" : "submissions");
   if (unreadTotal === 1 && fresh.length === 1) {
     const { r, kind } = fresh[0];
@@ -360,7 +380,7 @@ export function buildDecisions({
       key: "quota",
       icon: AlertTriangle,
       tone: "warn",
-      title: interpolate(t("today.quotaTitle"), { pct: Math.min(pct, 100), il: numberArticle(Math.min(pct, 100)) }),
+      title: interpolate(t(trialReplies ? "today.quotaTitleTrial" : "today.quotaTitle"), { pct: Math.min(pct, 100), il: numberArticle(Math.min(pct, 100)) }),
       detail: interpolate(t("today.quotaDetail"), { used: plain(used), limit: plain(limit) }),
       action: t("today.seePlan"),
       to: plan,
@@ -578,8 +598,12 @@ function WeekBox({ t, report, range, setRange }: {
         />
       </div>
       <dl className="ar-today-kpis">
-        <div title={report?.truncated ? interpolate(t("today.lowerBound"), { count: formatNumber(m?.conversations ?? 0) }) : undefined}>
-          <dt>{t("today.kpiConversations")}</dt>
+        <div>
+          <dt>
+            <LabelWithHelp help={report?.truncated ? interpolate(t("today.lowerBound"), { count: formatNumber(total) }) : undefined}>
+              {t("today.kpiConversations")}
+            </LabelWithHelp>
+          </dt>
           <dd>{formatNumber(m?.conversations ?? 0)}{lower}</dd>
         </div>
         <div>
@@ -597,7 +621,7 @@ function WeekBox({ t, report, range, setRange }: {
       </dl>
       <Sparkline
         values={values}
-        label={interpolate(t("today.sparkLabel"), { days: range, total })}
+        label={interpolate(t(report?.truncated ? "today.sparkLabelMin" : "today.sparkLabel"), { days: range, total })}
         className="ar-today-spark"
       />
     </section>
@@ -623,7 +647,7 @@ function UsageLine({ t, data }: { t: T; data: DashboardData }) {
   return (
     <div className="ar-today-usage">
       <div className="ar-today-usage-row">
-        <span>{interpolate(t("today.usage"), { used: plain(used), limit: plain(limit) })}</span>
+        <span>{interpolate(t(planUsageOf(quota)?.lifetime ? "today.usageTrial" : "today.usage"), { used: plain(used), limit: plain(limit) })}</span>
         <NavLink to="impostazioni/piano" className="ar-today-usage-link">
           {planLabel ? interpolate(t("today.usagePlan"), { plan: planLabel }) : t("today.seePlan")}
         </NavLink>
@@ -664,7 +688,7 @@ export function useFeed(t: T, data: DashboardData, assistant: string, now: numbe
     }
     for (const run of Array.isArray(data.ingestions) ? data.ingestions : []) {
       const status = String(run.status ?? "");
-      if (/complete|success|done/i.test(status)) {
+      if (SYNC_DONE.test(status)) {
         push(`i-${run.id}`, timeOf(ingestionFinished(run)), plural(t, "today.feedSyncedOne", "today.feedSynced", ingestionPages(run), { count: formatNumber(ingestionPages(run)) }));
       } else if (/fail|error/i.test(status)) {
         push(`i-${run.id}`, timeOf(ingestionFinished(run)), t("today.feedSyncFailed"));
@@ -791,10 +815,12 @@ export function DashboardPage() {
   // Sentence under the greeting: what waits, and what the assistant handled.
   const week = weekReport?.current;
   const handled = week ? Math.max(0, week.conversations - Math.min(week.handedOff, week.conversations)) : 0;
+  // A collection never read (useDashboard): an empty list then does not mean nothing is waiting.
+  const incomplete = Boolean(data?.conversions?.missing?.length);
   const waiting = waitingCount(decisions);
   const waitingText =
     waiting === 0
-      ? t("today.summaryNone")
+      ? (incomplete ? "" : t("today.summaryNone"))
       : waiting === 1
         ? t("today.summaryOne")
         : interpolate(t("today.summaryMany"), { count: countWord(t, waiting) });
@@ -807,7 +833,8 @@ export function DashboardPage() {
       ? interpolate(t("today.handledAllOne"), { name: assistant })
       : interpolate(t("today.handledAll"), { name: assistant, count: formatNumber(handled) }));
   }
-  const subtitle = data ? [waitingText, handledText].filter(Boolean).join(" ") : undefined;
+  // While loading, an empty line of the same height: the list below does not move when the sentence arrives.
+  const subtitle = data ? [waitingText, handledText].filter(Boolean).join(" ") : loading ? "\u00a0" : undefined;
 
   const head = <PageHead eyebrow={eyebrow} title={greeting} subtitle={subtitle} size="lg" className="ar-today-hello" />;
 
@@ -873,14 +900,14 @@ export function DashboardPage() {
         {firstSteps_ && !urgent && firstSteps_}
         <Bones name="dashboard" loading={false}>
           {/* A new site with nothing waiting: the first steps say what to do, not "Tutto in ordine". */}
-          {stepsShown && decisions.length === 0 ? null : <DecisionList items={decisions} t={t} assistant={assistant} />}
+          {(stepsShown || incomplete) && decisions.length === 0 ? null : <DecisionList items={decisions} t={t} assistant={assistant} />}
         </Bones>
         {firstSteps_ && urgent && firstSteps_}
       </div>
       <Bones name="dashboard-side" loading={false}>
         <aside className="ar-today-side">
           <WeekBox t={t} report={report} range={range} setRange={setRange} />
-          <ChatVisibilityLine t={t} chat={settings.chat_config as Record<string, unknown> | undefined} />
+          <ChatVisibilityLine t={t} chat={settings.chat_config as Record<string, unknown> | undefined} off={chatDisabledReason(data) !== null} />
           <UsageLine t={t} data={data} />
           <RecentActivity t={t} data={data} assistant={assistant} now={now} collections={collections} />
         </aside>

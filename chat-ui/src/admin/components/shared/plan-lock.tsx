@@ -4,16 +4,19 @@
  * with that plan selected (`?plan=<tier>`, read by upgrade-page.tsx). Never a price or a saving.
  */
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Loader2, Lock } from "@/components/icons";
 import { useApp } from "@/admin/app-context";
 import { useNavigate } from "@/admin/lib/nav-context";
+import { errorText } from "@/admin/lib/api";
 import { interpolate } from "@/admin/lib/i18n";
 import { cn } from "@/admin/lib/utils";
 import "./plan-lock.css";
 
 /** The paid tiers a feature can need: Base (pro), Performance (business), Business (enterprise). */
 export type LockPlan = "pro" | "business" | "enterprise";
+const LOCK_PLANS: readonly string[] = ["pro", "business", "enterprise"];
 
 export function PlanLock({ plan, text, testId, refresh = false, className }: {
   plan: LockPlan;
@@ -43,7 +46,11 @@ export function PlanLock({ plan, text, testId, refresh = false, className }: {
             onClick={async () => {
               setRefreshing(true);
               try {
-                await refreshLicenseTier();
+                const tier = await refreshLicenseTier({ throwOnError: true });
+                // With the plan it needs, the lock goes away by itself; otherwise the click needs an answer.
+                if (LOCK_PLANS.indexOf(tier) < LOCK_PLANS.indexOf(plan)) toast.info(t("plans.notChangedYet"));
+              } catch (error) {
+                toast.error(errorText(error, t("plans.checkFailed")));
               } finally {
                 setRefreshing(false);
               }

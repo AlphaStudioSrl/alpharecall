@@ -98,8 +98,13 @@ class AlphaRecall_Admin_UI
         header("Content-Type: application/zip");
         header('Content-Disposition: attachment; filename="' . sanitize_file_name($result["filename"]) . '"');
         header("Content-Length: " . (string) filesize($result["path"]));
+        // PHP ends the script inside readfile() when the browser cancels the
+        // download: the archive goes at shutdown, which runs then too.
+        register_shutdown_function("wp_delete_file", $result["path"]);
+        while (ob_get_level() > 0 && ob_end_clean()) {
+            continue;
+        }
         readfile($result["path"]); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- streams the ZIP without loading it in memory.
-        wp_delete_file($result["path"]);
         exit;
     }
 
@@ -133,15 +138,11 @@ class AlphaRecall_Admin_UI
         // 0.1.86), fall back to tenant setting
         $cookie = isset($_COOKIE["alpharecall_lang"]) ? "alpharecall_lang" : "ar_lang";
         $lang = isset($_COOKIE[$cookie]) ? sanitize_text_field(wp_unslash($_COOKIE[$cookie])) : null;
-        if (!$lang || !isset(self::TRANSLATIONS[$lang])) {
+        if (!$lang || ($lang !== "en" && !isset(self::TRANSLATIONS[$lang]))) {
             $options = AlphaRecall_Settings::get_options();
             $lang = $options["tenant_settings"]["response_language"] ?? "it";
-            // Map "en-US" to "en-US" key in translations
-            if ($lang === "en-US") {
-                $lang = "en-US";
-            }
         }
-        // Cookie uses "en", tenant settings uses "en-US" — normalize
+        // The cookie says "en", the tenant setting and the labels "en-US".
         if ($lang === "en") {
             $lang = "en-US";
         }
@@ -261,6 +262,7 @@ class AlphaRecall_Admin_UI
             html[data-ar-theme="light"] body, html[data-ar-theme="light"] body.wp-admin { background: #eeeeeb !important; color: #111312 !important; }
             html[data-ar-theme="light"] #wpcontent, html[data-ar-theme="light"] #wpbody, html[data-ar-theme="light"] #wpbody-content, html[data-ar-theme="light"] #wpwrap { background: #eeeeeb !important; padding-bottom: 0 !important; }
             html[data-ar-theme="light"] #alpharecall-admin-app, html[data-ar-theme="light"] #ar-boot-loader { background: #eeeeeb !important; }
+            html[data-ar-theme="light"] #ar-boot-loader .ar-boot-name { color: #5f6360 !important; }
             #wpfooter { display: none !important; }
             .wrap.alpharecall-admin { margin: 0 !important; padding: 0 !important; }
             /* Other plugins\' cosmetic notices would be spliced into the app by common.js; keep them off these
@@ -328,6 +330,12 @@ class AlphaRecall_Admin_UI
         wp_register_script("alpharecall-admin-healthcheck", "", [], ALPHARECALL_PLUGIN_VERSION, true);
         wp_enqueue_script("alpharecall-admin-healthcheck");
         $admin_failed_msg = esc_js(__("AlphaRecall couldn't load. Please reload the page.", "alpharecall"));
+        $admin_failed_hint = sprintf(
+            /* translators: 1: plugin version, 2: path of the dashboard's script */
+            esc_js(__('Expected version: %1$s. If the dashboard still does not appear, clear the cache of your optimization plugin or CDN for %2$s and reload.', "alpharecall")),
+            "<code>v" . esc_js(ALPHARECALL_PLUGIN_VERSION) . "</code>",
+            "<code>/wp-content/plugins/alpharecall/assets/js/admin.js</code>"
+        );
         $healthcheck_js = implode("\n", [
             '(function () {',
             '  var expected = String(window.__AlphaRecallExpectedVersion || "").trim();',
@@ -341,9 +349,7 @@ class AlphaRecall_Admin_UI
             '    hint.style.cssText =',
             '      "margin:16px 0;padding:12px 14px;border:1px solid #f0b429;background:#fff8e6;color:#5f370e;border-radius:8px;font:13px/1.45 -apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;";',
             '    hint.innerHTML =',
-            '      "<strong>' . $admin_failed_msg . '</strong><br/>" +',
-            '      "Expected version: <code>v" + (expected || "unknown") + "</code>. " +',
-            '      "If the UI does not appear, clear optimizer/CDN cache for <code>/wp-content/plugins/alpharecall/assets/js/admin.js</code> and reload.";',
+            '      "<strong>' . $admin_failed_msg . '</strong><br/>' . $admin_failed_hint . '";',
             '    if (!root.querySelector(".ar-admin-runtime-hint")) {',
             '      root.prepend(hint);',
             '    }',
@@ -385,7 +391,11 @@ class AlphaRecall_Admin_UI
             try {
                 if ($domain && !$held_off) {
                     $client = AlphaRecall_Client::get_instance();
-                    $tenant_info = $client->resolve_tenant($domain);
+                    // The page's HTML waits for this answer: a slow API gets a few seconds, not the default 20.
+                    $tenant_info = $client->with_timeout_cap(
+                        AlphaRecall_Chat::PAGE_FETCH_TIMEOUT,
+                        static fn(): array|WP_Error => $client->resolve_tenant($domain)
+                    );
                     if (!is_wp_error($tenant_info) && is_array($tenant_info)) {
                         // Reuse the payload to warm the widget plan-features cache (no extra call)
                         AlphaRecall_Client::cache_plan_features($tenant_info);
@@ -547,7 +557,7 @@ class AlphaRecall_Admin_UI
                             border-radius:50%;
                             animation:ar-spin 0.8s linear infinite;
                         "></div>
-                        <div style="color:#8e928f;font:13px system-ui,sans-serif;letter-spacing:0.5px;">
+                        <div class="ar-boot-name" style="color:#8e928f;font:13px system-ui,sans-serif;letter-spacing:0.5px;">
                             AlphaRecall
                         </div>
                     </div>

@@ -1,7 +1,7 @@
 /**
  * Team scale on a case (Business): under the case strip, the topic the case was given, its
  * two targets with the time left or the delay, and why it has no owner when the routing
- * left it without one. In an inbox row, the one target that needs attention first.
+ * left it without one. In a person's row of the list, the one target that needs attention first.
  *
  * Times are the team's working time: outside its hours, and while the case waits for the
  * customer, the clock does not run.
@@ -88,13 +88,16 @@ export function CaseTeamRow({ team, caseId, conversationId, resolved, onChanged 
 }
 
 /**
- * In an inbox row: a clock when the case's target is close ("12 min" left) or past ("+25 min").
- * A target with time to spare shows nothing: the row is already full, and nothing needs doing.
+ * In a person's row: a clock when a target of one of their chats is close ("12 min" left) or past
+ * ("+25 min"), the most urgent one. A target with time to spare shows nothing: nothing needs doing.
  */
-export function RowTarget({ threadId }: { threadId: number }) {
+export function RowTarget({ threadIds }: { threadIds: number[] }) {
   const { t } = useApp();
-  const targets = useTeamTargets()[String(threadId)];
-  const urgent = rowUrgency(targets);
+  const targets = useTeamTargets();
+  const urgent = threadIds
+    .map((id) => rowUrgency(targets[String(id)]))
+    .filter((item) => item !== null)
+    .sort((a, b) => a.target.remaining_seconds - b.target.remaining_seconds)[0];
   if (!urgent) return null;
   const chip = targetChip(urgent.name, urgent.target, t);
   if (!chip) return null;

@@ -34,6 +34,27 @@
   background: var(--ar-fill);
   box-shadow: none !important;
 }
+/* Why Invito shows no invite: right under the controls, on every device and width. It floats, so the preview does
+   not resize when it comes and goes. */
+#alpharecall-admin-app .we-stage-hint {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(480px, calc(100% - 28px));
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--ar-panel);
+  box-shadow: var(--ar-sh-float);
+  color: var(--ar-ink-2);
+  font-size: var(--ar-fs-xs);
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
 #alpharecall-admin-app .we-stage-area {
   position: relative;
   flex: 1 1 auto;

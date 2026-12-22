@@ -1,10 +1,11 @@
-import { isValidElement, type CSSProperties, type ReactNode } from "react";
+import { isValidElement, useEffect, type CSSProperties, type ReactNode } from "react";
 import { useApp } from "@/admin/app-context";
 import { ToolSlotBoundary } from "@/components/chat/tool-slot";
 import { TableCard } from "@/components/generative-ui/table-card";
 import { Chart } from "@/components/tool-ui/chart";
 import { chartFromModel } from "@/components/tool-ui/chart/from-model";
 import { StatsDisplay } from "@/components/tool-ui/stats-display";
+import { drawableStats } from "@/components/tool-ui/stats-display/stats-display";
 import { contrastColor } from "@/lib/brand-color";
 import widgetCardsCss from "@/widget-cards.css?raw";
 import widgetDesignCss from "@/widget-design.css?raw";
@@ -46,7 +47,7 @@ export function widgetCard(components: Record<string, unknown>[]): { component: 
   for (const component of ordered) {
     const type = widgetType(component);
     if (rank(component) < 2) return { component, drawable: false };
-    // An empty table, or choices without options, is skipped by the widget too.
+    // An empty table, a chart with nothing to plot, figures without a value, or choices without options, is skipped by the widget too.
     if (TABLES.has(type)) {
       if (hasItems(component.data)) return { component, drawable: true };
       continue;
@@ -55,17 +56,49 @@ export function widgetCard(components: Record<string, unknown>[]): { component: 
       if (hasItems(component.items) || hasItems(component.options)) return { component, drawable: false };
       continue;
     }
-    if (CHARTS.has(type) || STATS.has(type)) return { component, drawable: true };
+    if (CHARTS.has(type)) {
+      if (chartFromModel(component)) return { component, drawable: true };
+      continue;
+    }
+    if (STATS.has(type)) {
+      if (drawableStats(component.stats).length) return { component, drawable: true };
+      continue;
+    }
     if (INTERACTIVE.has(type)) return { component, drawable: false };
     if (type === "tool_status" && String(component.status ?? "").toLowerCase() !== "error") return { component, drawable: false };
   }
   return null;
 }
 
+let previewsOnScreen = 0;
+
+/**
+ * The cards read their language from the widget's page config, which wp-admin does not have: they fell back to the
+ * dashboard's. The site's is set while a preview is on screen, and taken away with the last one (the attachments
+ * and the Markdown of the other sections read it too).
+ */
+function useWidgetLanguage(language: string) {
+  const page = window as any;
+  // Before the cards render, not after.
+  if (page.AlphaRecallChat?.language !== language) page.AlphaRecallChat = { ...page.AlphaRecallChat, language };
+  useEffect(() => {
+    const chat = window as any;
+    chat.AlphaRecallChat = { ...chat.AlphaRecallChat, language };
+    previewsOnScreen += 1;
+    return () => {
+      previewsOnScreen -= 1;
+      if (previewsOnScreen === 0) delete chat.AlphaRecallChat?.language;
+    };
+  }, [language]);
+}
+
 /** A read-only copy of the card the visitor sees under the answer. */
 export function ProvaComponentPreview({ component }: { component: Record<string, unknown> }) {
   const { theme, settings } = useApp();
   const chat = (settings.chat_config || {}) as Record<string, unknown>;
+  // As the plugin prints it for the widget (class-ar-chat.php).
+  const language = String(settings.tenant_settings?.response_language || "it");
+  useWidgetLanguage(language);
   const brand = /^#[0-9a-f]{6}$/i.test(String(chat.primaryColor || "")) ? String(chat.primaryColor) : "";
   const id = widgetType(component);
   const style = brand ? ({ "--ar-tenant": brand, "--ar-on-tenant": contrastColor(brand) } as CSSProperties) : undefined;
@@ -79,7 +112,7 @@ export function ProvaComponentPreview({ component }: { component: Record<string,
     const plot = chartFromModel(component);
     card = plot ? <Chart {...(component as any)} {...plot} type={chartType} /> : null;
   } else if (STATS.has(id)) {
-    card = <StatsDisplay locale="it-IT" {...(component as any)} />;
+    card = <StatsDisplay locale={language.startsWith("it") ? "it-IT" : language} {...(component as any)} />;
   }
   if (!card) return null;
   return (

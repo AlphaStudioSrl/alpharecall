@@ -1,4 +1,3 @@
-import { ChatCustomizer } from "./chat-customizer";
 import { AccessSection, TeamSection } from "./team-section";
 import { AdvancedSection } from "./advanced-section";
 import { IntegrationsSection } from "./integrations-section";
@@ -11,7 +10,6 @@ import "./impostazioni.css";
 
 /**
  * The old Impostazioni tabs, one per leaf of the new IA (lib/nav.ts):
- *   widget        -> Widget
  *   team          -> Impostazioni > Team (the handoff, routing)
  *   access        -> Impostazioni > Accessi (the Team di supporto, older access rules, operator profiles)
  *   messages      -> Impostazioni > Messaggi (saved replies, tags, the satisfaction question)
@@ -21,16 +19,13 @@ import "./impostazioni.css";
  *   advanced      -> Impostazioni > Avanzate
  *
  * The Impostazioni pages save every change at once and say "Salvato" in their head
- * (lib/save-note.tsx, owner pick 15); Personalizzazione keeps its own save bar.
+ * (lib/save-note.tsx, owner pick 15). Personalizzazione is a chunk of its own (app.tsx ChatCustomizer):
+ * the editor and its live preview are not downloaded to open these pages.
  */
-export type SettingsViewKey = "widget" | "team" | "access" | "messages" | "notifications" | "privacy" | "advanced" | "integrations";
+export type SettingsViewKey = "team" | "access" | "messages" | "notifications" | "privacy" | "advanced" | "integrations";
 
 export function SettingsView({ view }: { view: SettingsViewKey }) {
   switch (view) {
-    case "widget":
-      // Widget appearance: single editor with live preview.
-      return <ChatCustomizer />;
-
     case "team":
       // What happens when a visitor asks for a person, and the Business routing.
       return (

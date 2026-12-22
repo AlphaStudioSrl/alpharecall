@@ -60,7 +60,7 @@ class AlphaRecall_WooCommerce_Help
     }
 
     /** The price the shop page shows (with or without tax, as the store displays it), "" when none is set. */
-    private static function display_price(object $product, string $raw): string
+    public static function display_price(object $product, string $raw): string
     {
         if ($raw === "") {
             return "";
@@ -275,20 +275,26 @@ class AlphaRecall_WooCommerce_Help
         return false;
     }
 
-    /** Cart lines for the products asked about: only what needs shipping. */
+    /**
+     * Cart lines for the products asked about: only what needs shipping. "missing" are the
+     * ids the shop shows no product for (they come from the model, so they can be wrong).
+     */
     private static function package_contents(array $items): array
     {
         $display_incl = get_option("woocommerce_tax_display_cart", "excl") === "incl";
         $contents = [];
         $listed = [];
+        $missing = [];
         $subtotal = 0.0;
         $cost = 0.0;
         foreach (array_slice($items, 0, 20) as $item) {
-            if (!is_array($item)) {
+            $product_id = is_array($item) ? absint($item["product_id"] ?? 0) : 0;
+            $product = self::public_product($product_id);
+            if (!$product) {
+                $missing[] = $product_id;
                 continue;
             }
-            $product = self::public_product(absint($item["product_id"] ?? 0));
-            if (!$product || !$product->needs_shipping()) {
+            if (!$product->needs_shipping()) {
                 continue;
             }
             $quantity = max(1, min(100, absint($item["quantity"] ?? 1)));
@@ -314,7 +320,7 @@ class AlphaRecall_WooCommerce_Help
             $cost += $line;
             $subtotal += $shown;
         }
-        return [$contents, $listed, $cost, $subtotal];
+        return [$contents, $listed, $cost, $subtotal, $missing];
     }
 
     /** The tax on a shipping cost for a destination, as WooCommerce's own rates give it. */
@@ -411,8 +417,12 @@ class AlphaRecall_WooCommerce_Help
         }
 
         $items = is_array($input["items"] ?? null) ? $input["items"] : [];
-        [$contents, $listed, $cost, $subtotal] = self::package_contents($items);
-        if ($items && !$contents) {
+        [$contents, $listed, $cost, $subtotal, $missing] = self::package_contents($items);
+        if ($missing) {
+            // Part of the order is unknown: the quote is the one for no products named,
+            // never "nothing to ship" or the cost of the rest alone.
+            [$contents, $listed, $cost, $subtotal] = self::package_contents([]);
+        } elseif ($items && !$contents) {
             return ["status" => "no_shipping_needed", "destination" => $destination];
         }
         $package = [
@@ -499,6 +509,9 @@ class AlphaRecall_WooCommerce_Help
             "items" => $listed,
             "prices_include_tax" => wc_tax_enabled() ? $display_incl : null,
         ];
+        if ($missing) {
+            $result["not_found"] = $missing;
+        }
         if ($contents) {
             $result["subtotal"] = self::money($subtotal);
         }

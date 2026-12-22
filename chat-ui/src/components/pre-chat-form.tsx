@@ -16,6 +16,8 @@ interface PreChatFormProps {
     policyVersion?: string
   ) => Promise<void> | void;
   onDismiss?: () => void;
+  /** The sheet closed and what had focus before it cannot take it back: the panel picks a place. */
+  onFocusLost?: () => void;
   isSubmitting: boolean;
   privacyNoticeUrl?: string;
   policyVersion?: string;
@@ -23,12 +25,15 @@ interface PreChatFormProps {
   initialEmail?: string;
 }
 
+type FormField = "name" | "email" | "consent";
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function PreChatForm({
   strings,
   onSubmit,
   onDismiss,
+  onFocusLost,
   isSubmitting,
   privacyNoticeUrl,
   policyVersion,
@@ -39,9 +44,17 @@ export function PreChatForm({
   const [email, setEmail] = useState(initialEmail);
   const [chatConsent, setChatConsent] = useState(false);
   const [error, setError] = useState("");
+  /** The field the error is about; null when it is about the whole form (the save failed). */
+  const [errorField, setErrorField] = useState<FormField | null>(null);
   const submittingRef = useRef(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const consentRef = useRef<HTMLInputElement>(null);
+  // Read while rendering, before the thread behind the sheet turns inert and drops its focus.
+  const [returnTo] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+  const focusLostRef = useRef(onFocusLost);
+  focusLostRef.current = onFocusLost;
   const titleId = useId();
   const descriptionId = useId();
   const errorId = useId();
@@ -81,24 +94,47 @@ export function PreChatForm({
     };
   }, []);
 
-  const validate = () => {
-    if (!name.trim()) return strings.nameRequired || "Inserisci il tuo nome.";
-    if (!email.trim()) return strings.emailRequired || "Inserisci la tua email.";
-    if (!EMAIL_PATTERN.test(email.trim())) return strings.emailInvalid || "Inserisci un indirizzo email valido.";
-    if (!chatConsent) return strings.consentRequired || "Ci serve il tuo consenso per inviare il messaggio.";
-    return "";
+  // However the sheet closes (saved, dismissed), focus goes back to where the visitor was. One frame later: by then
+  // the send button is on again after a dismissal, and a tapped question is gone after a save. A visitor who has
+  // moved on to something else in the meantime keeps their place.
+  useEffect(() => () => {
+    window.requestAnimationFrame(() => {
+      const nowhere = () => !document.activeElement || document.activeElement === document.body;
+      if (!nowhere()) return;
+      if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+      if (nowhere()) focusLostRef.current?.();
+    });
+  }, [returnTo]);
+
+  const validate = (): { field: FormField; message: string } | null => {
+    if (!name.trim()) return { field: "name", message: strings.nameRequired || "Inserisci il tuo nome." };
+    if (!email.trim()) return { field: "email", message: strings.emailRequired || "Inserisci la tua email." };
+    if (!EMAIL_PATTERN.test(email.trim())) return { field: "email", message: strings.emailInvalid || "Inserisci un indirizzo email valido." };
+    if (!chatConsent) return { field: "consent", message: strings.consentRequired || "Ci serve il tuo consenso per inviare il messaggio." };
+    return null;
   };
+
+  const clearError = () => {
+    setError("");
+    setErrorField(null);
+  };
+
+  /** Marks the field the error is about, and names the message for a screen reader. */
+  const invalidProps = (field: FormField) =>
+    error && errorField === field ? { "aria-invalid": true, "aria-describedby": errorId } : {};
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (isSubmitting || submittingRef.current) return;
-    const validationError = validate();
-    if (validationError) {
-      setError(validationError);
+    const invalid = validate();
+    if (invalid) {
+      setError(invalid.message);
+      setErrorField(invalid.field);
+      ({ name: nameRef, email: emailRef, consent: consentRef })[invalid.field].current?.focus();
       return;
     }
 
-    setError("");
+    clearError();
     submittingRef.current = true;
     try {
       await onSubmit(
@@ -187,8 +223,9 @@ export function PreChatForm({
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
-                if (error) setError("");
+                if (error) clearError();
               }}
+              {...invalidProps("name")}
               placeholder={strings.namePlaceholder || "Come ti chiami?"}
             />
           </label>
@@ -196,6 +233,7 @@ export function PreChatForm({
           <label htmlFor={emailId} className="ar-field">
             <span className="ar-field-label">{strings.emailLabel || "Email"}</span>
             <input
+              ref={emailRef}
               type="email"
               id={emailId}
               inputMode="email"
@@ -204,22 +242,25 @@ export function PreChatForm({
               value={email}
               onChange={(event) => {
                 setEmail(event.target.value);
-                if (error) setError("");
+                if (error) clearError();
               }}
+              {...invalidProps("email")}
               placeholder={strings.emailPlaceholder || "nome@azienda.it"}
             />
           </label>
 
           <label htmlFor={consentId} className="ar-check">
             <input
+              ref={consentRef}
               type="checkbox"
               id={consentId}
               required
               checked={chatConsent}
               onChange={(event) => {
                 setChatConsent(event.target.checked);
-                if (error) setError("");
+                if (error) clearError();
               }}
+              {...invalidProps("consent")}
             />
             <span>
               {privacyNoticeUrl ? (

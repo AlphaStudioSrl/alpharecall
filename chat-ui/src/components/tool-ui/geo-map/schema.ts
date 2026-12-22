@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { CSSProperties } from "react";
-import { defineToolUiContract } from "../shared/contract";
 import {
   ToolUIIdSchema,
   ToolUIReceiptSchema,
@@ -191,15 +190,3 @@ export type GeoMapProps = z.infer<typeof GeoMapPropsSchema> & GeoMapClientProps;
 export const SerializableGeoMapSchema = GeoMapPropsSchema;
 
 export type SerializableGeoMap = z.infer<typeof SerializableGeoMapSchema>;
-
-const SerializableGeoMapSchemaContract = defineToolUiContract(
-  "GeoMap",
-  SerializableGeoMapSchema,
-);
-
-export const parseSerializableGeoMap: (input: unknown) => SerializableGeoMap =
-  SerializableGeoMapSchemaContract.parse;
-
-export const safeParseSerializableGeoMap: (
-  input: unknown,
-) => SerializableGeoMap | null = SerializableGeoMapSchemaContract.safeParse;

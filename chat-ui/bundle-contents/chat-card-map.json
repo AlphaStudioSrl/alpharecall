@@ -9,7 +9,9 @@
         "src/components/tool-ui/geo-map/geo-map-overlays.tsx",
         "src/components/tool-ui/geo-map/leaflet-react.tsx",
         "src/components/tool-ui/geo-map/leaflet-styles.ts",
-        "src/lib/card-bundle-shared.ts"
+        "src/components/tool-ui/geo-map/map-control-labels.ts",
+        "src/lib/card-bundle-shared.ts",
+        "src/lib/number-format.ts"
       ],
       "packages": [
         "kdbush@4.0.2",

@@ -29,6 +29,12 @@ const DialogOverlay = React.forwardRef<
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
+/** Whether the first control a dialog would focus is a "?" (HelpTooltip), whose text opens on focus. */
+function startsWithHelp(content: HTMLElement): boolean {
+  const first = content.querySelector('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')
+  return !!first?.hasAttribute("data-help-tooltip")
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
@@ -47,6 +53,12 @@ const DialogContent = React.forwardRef<
         const active = document.activeElement
         returnFocus.current = active instanceof HTMLElement && active !== document.body ? active : null
         onOpenAutoFocus?.(event)
+        // The explanation would open over the title, unasked: the dialog itself takes the focus.
+        const content = event.currentTarget
+        if (!event.defaultPrevented && content instanceof HTMLElement && startsWithHelp(content)) {
+          event.preventDefault()
+          content.focus()
+        }
       }}
       onCloseAutoFocus={(event) => {
         onCloseAutoFocus?.(event)
@@ -57,17 +69,22 @@ const DialogContent = React.forwardRef<
         el.focus()
       }}
       className={cn(
-        "ar-ui-dialog fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-w-lg max-h-[85dvh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border-0 bg-card text-foreground p-6 shadow-xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]",
+        "ar-ui-dialog fixed left-[50%] top-[50%] z-50 flex flex-col [&>*]:shrink-0 w-[calc(100%-2rem)] max-w-lg max-h-[85dvh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border-0 bg-card text-foreground p-6 shadow-xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]",
         className
       )}
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+      {/* 32px to hit, and sticky: it stays in the corner while a long dialog scrolls under it (sticky needs the
+          content to be a flex column: in a grid it would stop at its own row). Drawn first and last in the DOM, so
+          it is not what the dialog focuses; its margins cancel its height and the gap, so it takes no room. A sticky offset counts from
+          inside the padding (24px), so -top-4 is 8px from the corner. */}
+      <DialogPrimitive.Close className="sticky -top-4 z-10 order-first -mb-8 -mr-4 -mt-4 flex h-8 w-8 items-center justify-center self-end rounded-lg bg-inherit text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none">
         <X className="h-4 w-4" />
         {/* Only the admin uses these primitives: its language, not English. */}
         <span className="sr-only">{getStoredLang() === "en" ? "Close" : "Chiudi"}</span>
       </DialogPrimitive.Close>
+      <span aria-hidden="true" className="ar-dialog-fade" />
     </DialogPrimitive.Content>
   </DialogPortal>
   );
@@ -94,7 +111,7 @@ const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
+      "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
       className
     )}
     {...props}
@@ -109,7 +126,8 @@ const DialogTitle = React.forwardRef<
   <DialogPrimitive.Title
     ref={ref}
     className={cn(
-      "text-lg font-semibold leading-none tracking-tight text-foreground",
+      // The padding keeps the words clear of the close button (both sides while centred, on a phone).
+      "px-6 text-lg font-semibold leading-6 tracking-tight text-foreground [overflow-wrap:anywhere] sm:pl-0",
       className
     )}
     {...props}

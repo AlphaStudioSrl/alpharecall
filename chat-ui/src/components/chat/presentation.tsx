@@ -68,12 +68,12 @@ const STATUS_ICONS: Record<StatusIconKind, LucideIcon> = {
  * visitor. A new tool gets its line here: src/__tests__/widget-live-status.test.tsx fails until it has one.
  */
 export const TOOL_STATUS_ICONS: Record<string, StatusIconKind> = {
-  appointment_availability: "calendar", restaurant_availability: "calendar", lodging_availability: "calendar",
+  appointment_availability: "calendar",
   appointment: "calendar", appointment_get: "calendar", appointment_update: "calendar", appointment_delete: "calendar",
   event_list: "calendar", event_register: "calendar",
   email_lead: "mail", email_lead_get: "mail", email_lead_update: "mail", email_lead_delete: "mail",
   newsletter_subscribe: "mail",
-  contact_form: "send", quote_request: "send", job_application: "send", property_inquiry: "send", feedback: "send",
+  contact_form: "send", quote_request: "send", feedback: "send",
   callback_request: "phone",
   knowledge_search: "search", faq_search: "search", product_search: "search", order_lookup: "search",
   product_details: "search", shipping_quote: "search",
@@ -116,7 +116,7 @@ export function ChatWorking({ children, tool }: { children: React.ReactNode; too
 }
 
 export function ChatWelcome({ title, subtitle, intro, avatar }: {
-  title: string; subtitle?: string; intro?: string; avatar?: React.ReactNode;
+  title?: string; subtitle?: string; intro?: string; avatar?: React.ReactNode;
 }) {
   return (
     <div className="ar-welcome">
@@ -126,9 +126,13 @@ export function ChatWelcome({ title, subtitle, intro, avatar }: {
       <div className="ar-welcome-bubbles">
         {/* The title is clamped (see .ar-welcome-clamp): a long one used to grow
             upward under the header. The full text stays in the tooltip. */}
-        <h2 className="ar-welcome-title" title={title.length > 60 ? title : undefined}>
-          {intro ? <><span className="ar-welcome-intro">{intro}</span>{" "}<span className="ar-welcome-clamp">{title}</span></> : <span className="ar-welcome-clamp" data-plain="">{title}</span>}
-        </h2>
+        {intro || title ? (
+          <h2 className="ar-welcome-title" title={title && title.length > 60 ? title : undefined}>
+            {intro ? <span className="ar-welcome-intro">{intro}</span> : null}
+            {intro && title ? " " : null}
+            {title ? <span className="ar-welcome-clamp" data-plain={intro ? undefined : ""}>{title}</span> : null}
+          </h2>
+        ) : null}
         {/* Same cap as the editor and the PHP save; a longer text saved before it is cut on a word. */}
         {subtitle ? <p className="ar-welcome-text">{clampText(subtitle, WELCOME_MESSAGE_MAX)}</p> : null}
       </div>
@@ -270,10 +274,22 @@ export const COMPOSER_AGENT_TOOL = {
 type ModelContextEvents = { addEventListener?: (type: string, fn: (event: Event & { toolName?: string }) => void) => void;
   removeEventListener?: (type: string, fn: (event: Event & { toolName?: string }) => void) => void };
 
-export function ChatComposer({ value, onChange, onSubmit, busy, disabled = false,
+/**
+ * The text a paste carries beside its files, "" for a paste of files only. Office programs put a picture of
+ * the copied text on the clipboard next to the text; a file manager puts the files' own names there.
+ */
+function pastedText(data: DataTransfer): string {
+  const text = (data.getData("text/plain") || "").trim();
+  const names = Array.from(data.files, (file) => file.name);
+  return text.split(/[\r\n]+/).every((line) => names.some((name) => line.trim().endsWith(name))) ? "" : text;
+}
+
+export function ChatComposer({ value, onChange, onSubmit, busy, disabled: unavailable = false, sending = false,
   onCancel, placeholder, inputLabel, sendLabel, stopLabel, attachments, limit, agentTool = false }: {
   value: string; onChange: (value: string) => void; onSubmit: () => void;
   busy: boolean; disabled?: boolean; onCancel?: () => void;
+  /** The message is on its way out: nothing can be changed, but the field keeps its focus (a disabled one loses it). */
+  sending?: boolean;
   placeholder: string; inputLabel: string; sendLabel: string; stopLabel?: string;
   attachments?: AttachmentDraft;
   /** The message length limit (CHAT_MESSAGE_MAX) with the notice for a paste it cut; none means no limit. */
@@ -281,6 +297,7 @@ export function ChatComposer({ value, onChange, onSubmit, busy, disabled = false
   /** Declare the composer as the ask_site_assistant WebMCP tool (visitor widget only). */
   agentTool?: boolean;
 }) {
+  const disabled = unavailable || sending;
   const length = useMessageLimit(value, limit?.max ?? Number.POSITIVE_INFINITY);
   const limitId = React.useId();
   const fieldRef = React.useRef<HTMLTextAreaElement | null>(null);
@@ -325,7 +342,7 @@ export function ChatComposer({ value, onChange, onSubmit, busy, disabled = false
         if (!busy && !disabled && !attachments.busy) void attachments.add(Array.from(event.dataTransfer.files));
       }
     }} onPaste={event => {
-      if (attachments && event.clipboardData.files.length) {
+      if (attachments && event.clipboardData.files.length && !pastedText(event.clipboardData)) {
         event.preventDefault();
         if (!busy && !disabled && !attachments.busy) void attachments.add(Array.from(event.clipboardData.files));
       }
@@ -338,7 +355,7 @@ export function ChatComposer({ value, onChange, onSubmit, busy, disabled = false
         <textarea
           ref={fieldRef}
           name="message" {...(agentTool ? { toolparamdescription: COMPOSER_AGENT_TOOL.param, required: true } : {})}
-          placeholder={placeholder} aria-label={inputLabel} rows={1} value={value} disabled={disabled}
+          placeholder={placeholder} aria-label={inputLabel} rows={1} value={value} disabled={unavailable} readOnly={sending}
           maxLength={limit?.max} onPaste={limit ? length.onPaste : undefined}
           aria-describedby={limit && (length.showCount || length.cut) ? limitId : undefined}
           onChange={(event) => onChange(event.target.value)}
@@ -364,7 +381,8 @@ export function ChatComposer({ value, onChange, onSubmit, busy, disabled = false
       {limit && (
         <div id={limitId} className="ar-composer-limit" aria-live="polite">
           {length.cut && <span>{limit.truncated}</span>}
-          {length.showCount && <small data-full={length.count >= limit.max ? "" : undefined}>{length.count}/{limit.max}</small>}
+          {/* Changes at every key: read with the field (aria-describedby), not announced over the typing. */}
+          {length.showCount && <small aria-live="off" data-full={length.count >= limit.max ? "" : undefined}>{length.count}/{limit.max}</small>}
         </div>
       )}
     </div>

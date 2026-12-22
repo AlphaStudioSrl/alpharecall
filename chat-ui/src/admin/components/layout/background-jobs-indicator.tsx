@@ -21,14 +21,16 @@ export function BackgroundJobsIndicator() {
   const processed = ingestionProgress?.processed ?? 0;
   const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : null;
 
+  const label = `${t("jobs.title")}: ${count}`;
+
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
           className="ark-ib w-auto gap-1.5 px-2.5 text-xs font-medium text-primary inline-flex"
-          aria-label={t("jobs.title") || "Attività in corso"}
-          title={t("jobs.title") || "Attività in corso"}
+          aria-label={label}
+          title={label}
         >
           <Loader2 className="size-4 animate-spin" />
           <span className="tabular-nums">{count}</span>
@@ -36,18 +38,25 @@ export function BackgroundJobsIndicator() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-3 p-3">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {t("jobs.title") || "Attività in corso"}
+          {t("jobs.title")}
         </p>
 
         {ingestionActive && (
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-sm text-foreground">
               <RefreshCw className="size-3.5 animate-spin text-primary" />
-              <span className="font-medium">{t("jobs.reindexing") || "Reindicizzazione contenuti"}</span>
+              <span className="font-medium">{t("jobs.reindexing")}</span>
             </div>
             {pct !== null ? (
               <>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                  role="progressbar"
+                  aria-label={t("jobs.reindexing")}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={pct}
+                >
                   <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${pct}%` }} />
                 </div>
                 <p className="text-[length:var(--ar-fs-2xs)] text-muted-foreground tabular-nums">
@@ -58,7 +67,7 @@ export function BackgroundJobsIndicator() {
               <p className="text-[length:var(--ar-fs-2xs)] text-muted-foreground">{t("messages.loading")}</p>
             )}
             {ingestionProgress?.current && (
-              <p className="truncate text-[length:var(--ar-fs-2xs)] text-muted-foreground">{ingestionProgress.current}</p>
+              <p className="truncate text-[length:var(--ar-fs-2xs)] text-muted-foreground" title={ingestionProgress.current}>{ingestionProgress.current}</p>
             )}
           </div>
         )}

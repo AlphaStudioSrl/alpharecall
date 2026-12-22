@@ -4,12 +4,14 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { useNotifications, type NotificationItem } from "@/admin/hooks/use-notifications";
 import { useApp } from "@/admin/app-context";
 import { formatRelativeTime } from "@/admin/lib/format";
+import { plural } from "@/admin/lib/i18n";
 import { cn } from "@/admin/lib/utils";
 import { useNav } from "@/admin/lib/nav-context";
+import { IconButton } from "@/admin/components/shared/kit";
 import { SupportReplyRow, useSupportReplyCount } from "@/admin/components/support/support-button";
-import { QualityAlertRow, useQualityAlertCount, useQualityAlertShown } from "@/admin/components/quality/quality-bell";
-import { useTeamAlertsPoll, useTeamPresence } from "@/admin/hooks/use-team";
-import { TeamAlertRows, useMarkTeamAlertsRead, useTeamAlertCount, useTeamAlertsShown } from "@/admin/components/team/team-bell";
+import { QualityAlertRow, useMarkQualityAlertRead, useQualityAlertCount, useQualityAlertShown } from "@/admin/components/quality/quality-bell";
+import { useTeamAlerts, useTeamAlertsPoll, useTeamPresence } from "@/admin/hooks/use-team";
+import { TeamAlertRows, useMarkTeamAlertsRead, useTeamAlertCount } from "@/admin/components/team/team-bell";
 
 const TYPE_CONFIG: Record<string, { icon: typeof Bell; color: string }> = {
   escalation: { icon: AlertTriangle, color: "text-rose-500" },
@@ -104,11 +106,14 @@ function NotificationRow({
   );
 }
 
+const FADE = "linear-gradient(to bottom, #000 calc(100% - 20px), transparent)";
+const LIST_FADE = { maskImage: FADE, WebkitMaskImage: FADE };
+
 export function NotificationBell() {
   const { t } = useApp();
   const { navigate } = useNav();
   const [open, setOpen] = useState(false);
-  const { items, unreadCount: listUnread, truncated, markAsRead, markAllAsRead, clearAll } = useNotifications();
+  const { items, unreadCount: listUnread, truncated, loading, failed, markAsRead, markAllAsRead, clearAll } = useNotifications();
   // A reply from the AlphaRecall support team counts as one unread and leads the list.
   const supportReplies = useSupportReplyCount();
   // Test questions that stopped finding their page after a sync: one item, for administrators.
@@ -121,9 +126,13 @@ export function NotificationBell() {
   // One poll here; the count, the rows and "Segna tutto come letto" read its store.
   useTeamAlertsPoll();
   const teamAlerts = useTeamAlertCount();
-  const teamShown = useTeamAlertsShown();
   const markTeamRead = useMarkTeamAlertsRead();
+  const markQualityRead = useMarkQualityAlertRead();
+  const teamRows = useTeamAlerts().length;
   const unreadCount = listUnread + supportReplies + qualityAlerts + teamAlerts;
+  // Every row of the list, the same ones the unread count is made of.
+  const total = items.length + supportReplies + (qualityShown ? 1 : 0) + teamRows;
+  const unreadWord = plural(t, "notifications.unreadOne", "notifications.unread", unreadCount);
   // Same screen, no reload: the router opens the section and the page reads
   // thread= / item= / tab= from the URL as it mounts.
   const openHref = (href: string) => {
@@ -137,8 +146,8 @@ export function NotificationBell() {
         <button
           type="button"
           className="ark-ib relative"
-          aria-label={unreadCount > 0 ? `${t("notifications.title") || "Notifications"}: ${unreadCount} ${t("notifications.unread") || "unread"}` : t("notifications.title") || "Notifications"}
-          title={t("notifications.title") || "Notifications"}
+          aria-label={unreadCount > 0 ? `${t("notifications.title")}: ${unreadCount} ${unreadWord}` : t("notifications.title")}
+          title={t("notifications.title")}
         >
           <Bell aria-hidden="true" />
           {unreadCount > 0 && (
@@ -150,46 +159,31 @@ export function NotificationBell() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         {/* Header */}
-        <div className="flex items-center justify-between px-3 py-2.5">
+        <div className="flex min-h-12 items-center justify-between px-3">
           <span className="text-sm font-semibold text-foreground">
-            {t("notifications.title") || "Notifications"}
+            {t("notifications.title")}
           </span>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 -mr-1.5">
             {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={() => { markAllAsRead(); markTeamRead(); }}
-                className="p-1 rounded hover:bg-muted transition-colors"
-                title={t("notifications.markAllRead") || "Mark all as read"}
-                aria-label={t("notifications.markAllRead") || "Mark all as read"}
-              >
-                <CheckCheck className="size-3.5 text-muted-foreground" />
-              </button>
+              <IconButton icon={CheckCheck} size="sm" label={t("notifications.markAllRead")} onClick={() => { markAllAsRead(); markTeamRead(); markQualityRead(); }} />
             )}
             {items.length > 0 && (
-              <button
-                type="button"
-                onClick={clearAll}
-                className="p-1 rounded hover:bg-muted transition-colors"
-                title={t("notifications.clearAll") || "Clear all"}
-                aria-label={t("notifications.clearAll") || "Clear all"}
-              >
-                <Trash2 className="size-3.5 text-muted-foreground" />
-              </button>
+              <IconButton icon={Trash2} size="sm" label={t("notifications.clearAll")} onClick={clearAll} />
             )}
           </div>
         </div>
 
-        {/* List */}
-        <div className="max-h-[320px] overflow-y-auto scrollbar-none">
+        {/* List: the last 20px fade, so a row is never cut through a line, over 20px of
+            padding, so nothing is faded once it is scrolled to the end. */}
+        <div className={cn("max-h-[320px] overflow-y-auto scrollbar-none", total > 0 && "pb-5")} style={LIST_FADE}>
           <SupportReplyRow onOpen={() => setOpen(false)} />
           <QualityAlertRow onOpen={() => setOpen(false)} />
           <TeamAlertRows onOpen={() => setOpen(false)} />
-          {items.length === 0 && supportReplies === 0 && !qualityShown && !teamShown ? (
+          {total === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 gap-2">
               <Bell className="size-6 text-muted-foreground/30" />
-              <p className="text-xs text-muted-foreground">
-                {t("notifications.empty") || "No notifications"}
+              <p className="px-3 text-center text-xs text-muted-foreground" role="status">
+                {t(loading ? "messages.loading" : failed ? "notifications.loadFailed" : "notifications.empty")}
               </p>
             </div>
           ) : items.length === 0 ? null : (
@@ -200,10 +194,10 @@ export function NotificationBell() {
         </div>
 
         {/* Footer with count */}
-        {items.length > 0 && (
+        {total > 0 && (
           <div className="bg-muted/40 px-3 py-2 text-center">
             <span className="text-[length:var(--ar-fs-2xs)] text-muted-foreground">
-              {items.length + supportReplies}{truncated ? "+" : ""} {t("notifications.total") || "notifications"} · {unreadCount}{truncated ? "+" : ""} {t("notifications.unread") || "unread"}
+              {total}{truncated ? "+" : ""} {plural(t, "notifications.totalOne", "notifications.total", total)} · {unreadCount}{truncated ? "+" : ""} {unreadWord}
             </span>
           </div>
         )}

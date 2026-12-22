@@ -111,6 +111,11 @@ export interface ConversionCounts {
    * API, which leaves only the 200 rows fetched to count.
    */
   counts?: CollectionCounts;
+  /**
+   * Collections the last load could not read and that have no earlier rows
+   * to show: empty here means unknown, not that nothing arrived.
+   */
+  missing?: RowsKey[];
 }
 
 export interface DashboardThread {
@@ -164,9 +169,9 @@ interface UseDashboardReturn {
   loading: boolean;
   /** Only when there is nothing to show; a failed background refresh sets `stale` instead. */
   error: string | null;
-  /** The last refresh failed and `data` is the previous payload. */
+  /** The last refresh failed, whole or for a collection: what it could not read is as it was before. */
   stale: boolean;
-  /** When `data` was fetched (ms), null before the first load. */
+  /** When `data` was last read whole (ms), null before the first load. */
   updatedAt: number | null;
   /** `refresh(true)` goes past the 15s caches to the server. */
   refresh: (force?: boolean) => void;
@@ -197,9 +202,58 @@ export const DASHBOARD_ROWS = {
   feedback: "/feedback?limit=200&with_total=1&with_counts=1",
   escalations: "/tools/escalations?limit=200&with_total=1&with_counts=1",
 } as const;
+type RowsKey = keyof typeof DASHBOARD_ROWS;
+interface RowsSlice {
+  items: ConversionRow[];
+  total: number;
+  counts: ReturnType<typeof asCounts>;
+}
 let cachedData: DashboardData | null = null;
 let cachedAt = 0;
 let cachedTenant = "";
+/** False when a collection of `cachedData` could not be read: shown as stale and never served as fresh. */
+let cachedWhole = true;
+/** The last answer of each collection: a request that fails keeps it instead of reading as "nothing". */
+let lastRows: Partial<Record<RowsKey, RowsSlice>> = {};
+let lastRowsTenant = "";
+
+/** A collection's answer: with_total=1 gives {items, total}, an older API a bare array. */
+function rowsSlice(value: unknown): RowsSlice {
+  if (Array.isArray(value)) return { items: value as ConversionRow[], total: value.length, counts: null };
+  const obj = (value ?? {}) as { items?: unknown; total?: unknown; counts?: unknown };
+  const items = Array.isArray(obj.items) ? (obj.items as ConversionRow[]) : [];
+  return { items, total: typeof obj.total === "number" ? obj.total : items.length, counts: asCounts(obj.counts) };
+}
+
+/** Oggi reads on up to here, as Agenda does (READ_ON_MAX). */
+const APPOINTMENTS_MAX = 2000;
+const APPOINTMENTS_PAGE = 500;
+const toConfirm = (status: unknown) => String(status || "scheduled") === "scheduled";
+
+/**
+ * The bookings, newest made first as the API lists them. One made long ago for tomorrow is past the first
+ * page: read on while the counts say some still to confirm are not here. An older API sends no counts and
+ * leaves the first page alone; a later page that fails leaves what was read.
+ */
+async function appointmentRows(live: RequestInit): Promise<RowsSlice> {
+  const first = rowsSlice(await apiFetch<unknown>(DASHBOARD_ROWS.appointments, live));
+  const wanted = (first.counts ?? []).reduce((sum, row) => sum + (toConfirm(row.status) ? row.count : 0), 0);
+  const items = [...first.items];
+  const seen = new Set(items.map((row) => row.id));
+  let found = items.filter((row) => toConfirm(row.status)).length;
+  while (found < wanted && items.length < Math.min(first.total, APPOINTMENTS_MAX)) {
+    const page = await apiFetch<unknown>(`/tools/appointments?limit=${APPOINTMENTS_PAGE}&offset=${items.length}&with_total=1`, live)
+      .then(rowsSlice, () => null);
+    const fresh = (page?.items ?? []).filter((row) => !seen.has(row.id));
+    if (!fresh.length) break;
+    for (const row of fresh) {
+      seen.add(row.id);
+      items.push(row);
+    }
+    found += fresh.filter((row) => toConfirm(row.status)).length;
+  }
+  return { ...first, items };
+}
 
 export function useDashboard(): UseDashboardReturn {
   const { settings, updateSettings, t } = useApp();
@@ -216,8 +270,9 @@ export function useDashboard(): UseDashboardReturn {
   const [error, setError] = useState<string | null>(null);
   // A background refresh that fails keeps the last payload on screen and
   // only flags it; the error state is for when there is nothing to show.
-  const [stale, setStale] = useState(false);
+  const [stale, setStale] = useState(Boolean(seed) && !cachedWhole);
   const fetchedAtRef = useRef(seed ? cachedAt : 0);
+  const wholeRef = useRef(cachedWhole);
   const dataRef = useRef<DashboardData | null>(seed);
   // Loads overlap (mount, the live poller's refresh(true), "riprova"): only
   // the latest one may write, or an older slow answer overwrote a newer one
@@ -232,7 +287,7 @@ export function useDashboard(): UseDashboardReturn {
       return;
     }
     const now = Date.now();
-    if (!force && fetchedAtRef.current && now - fetchedAtRef.current < CACHE_TTL_MS) {
+    if (!force && wholeRef.current && fetchedAtRef.current && now - fetchedAtRef.current < CACHE_TTL_MS) {
       return;
     }
     // Only show the skeleton when there is nothing to show; a cached payload
@@ -248,7 +303,7 @@ export function useDashboard(): UseDashboardReturn {
     // second round trip, and the bell (which shares them) waited with them.
     const collections = Promise.allSettled([
       apiFetch<unknown>(DASHBOARD_ROWS.leads, live),
-      apiFetch<unknown>(DASHBOARD_ROWS.appointments, live),
+      appointmentRows(live),
       apiFetch<unknown>(DASHBOARD_ROWS.submissions, live),
       apiFetch<unknown>(DASHBOARD_ROWS.feedback, live),
       apiFetch<unknown>(DASHBOARD_ROWS.escalations, live),
@@ -269,52 +324,57 @@ export function useDashboard(): UseDashboardReturn {
     try {
       const result = await apiFetch<DashboardData>("/dashboard", live);
 
-      // Conversion counts (best-effort). with_total=1 makes the API answer
-      // {items, total}: the badge must show the collection size, not the
-      // length of the page fetched for the chart buckets.
-      type Rows = ConversionRow[];
-      const extract = (res: PromiseSettledResult<unknown>): { items: Rows; total: number } => {
-        if (res.status !== "fulfilled") return { items: [], total: 0 };
-        const v = res.value as unknown;
-        if (Array.isArray(v)) return { items: v as Rows, total: v.length };
-        const obj = (v ?? {}) as { items?: unknown; total?: unknown };
-        const items = Array.isArray(obj.items) ? (obj.items as Rows) : [];
-        return { items, total: typeof obj.total === "number" ? obj.total : items.length };
-      };
+      // The badge must show the collection size (the API's total), not the
+      // length of the page fetched for the chart buckets. A collection that
+      // failed is not an empty one: it keeps its last rows, and the page
+      // says it could not refresh.
       const [leadsRes, apptRes, subRes, fbRes, escRes] = await collections;
-      const leads = extract(leadsRes);
-      const appts = extract(apptRes);
-      const subs = extract(subRes);
-      const fb = extract(fbRes);
+      if (!latest()) return;
+      const known = lastRowsTenant === settings.tenant_id ? lastRows : {};
+      const kept: Partial<Record<RowsKey, RowsSlice>> = { ...known };
+      const missing: RowsKey[] = [];
+      const read = (key: RowsKey, res: PromiseSettledResult<unknown>): RowsSlice => {
+        if (res.status === "fulfilled") return (kept[key] = rowsSlice(res.value));
+        const before = known[key];
+        if (!before) missing.push(key);
+        return before ?? { items: [], total: 0, counts: null };
+      };
+      const leads = read("leads", leadsRes);
+      const appts = read("appointments", apptRes);
+      const subs = read("submissions", subRes);
+      const fb = read("feedback", fbRes);
       // Risultati lists escalations under "Richieste"; count them the same
       // way here or the two pages disagree on the same label.
-      const escs = extract(escRes);
-      // "200 richieste da leggere" was the pending rows among the 200 fetched.
-      const countsOf = (res: PromiseSettledResult<unknown>) =>
-        res.status === "fulfilled" ? asCounts((res.value as { counts?: unknown } | null)?.counts) : null;
+      const escs = read("escalations", escRes);
+      const whole = [leadsRes, apptRes, subRes, fbRes, escRes].every((res) => res.status === "fulfilled");
+      lastRows = kept;
+      lastRowsTenant = settings.tenant_id;
       result.conversions = {
+        // "200 richieste da leggere" was the pending rows among the 200 fetched.
         counts: {
-          leads: countsOf(leadsRes),
-          appointments: countsOf(apptRes),
-          submissions: mergeSubmissionCounts(countsOf(subRes), countsOf(escRes)),
-          feedback: countsOf(fbRes),
+          leads: leads.counts,
+          appointments: appts.counts,
+          submissions: mergeSubmissionCounts(subs.counts, escs.counts),
+          feedback: fb.counts,
         },
         leads: { total: leads.total, items: leads.items },
         appointments: { total: appts.total, items: appts.items },
         submissions: { total: subs.total + escs.total, items: [...subs.items, ...escs.items] },
         feedback: { total: fb.total, items: fb.items },
-        escalations: escs,
+        escalations: { total: escs.total, items: escs.items },
+        ...(missing.length ? { missing } : {}),
       };
 
-      if (!latest()) return;
       setData(result);
       dataRef.current = result;
       // The top bar's plan chip reads it from here instead of asking /quota.
       publishPlanUsage(result.quota);
-      setStale(false);
-      fetchedAtRef.current = now;
+      setStale(!whole);
+      wholeRef.current = whole;
+      if (whole || !fetchedAtRef.current) fetchedAtRef.current = now;
       cachedData = result;
-      cachedAt = now;
+      cachedAt = fetchedAtRef.current;
+      cachedWhole = whole;
       cachedTenant = settings.tenant_id;
     } catch (err) {
       if (!latest()) return;

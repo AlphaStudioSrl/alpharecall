@@ -46,8 +46,9 @@ function Calendar({
         selected:
           "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground rounded-md",
         today: "bg-accent text-accent-foreground rounded-md",
-        outside: "text-muted-foreground aria-selected:bg-accent/50 aria-selected:text-muted-foreground",
-        disabled: "text-muted-foreground opacity-50",
+        // A chosen day of the month beside keeps the chosen look: it was so faint that no day seemed chosen.
+        outside: "text-muted-foreground aria-selected:text-primary-foreground",
+        disabled: "text-muted-foreground opacity-50 [&>button]:!bg-transparent",
         hidden: "invisible",
         ...classNames,
       }}

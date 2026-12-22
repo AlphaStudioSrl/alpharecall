@@ -37,7 +37,7 @@ import { DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { useApp } from "@/admin/app-context";
 import { useNav } from "@/admin/lib/nav-context";
 import { allLeaves, canOpenLeaf, getLeaf, getSection } from "@/admin/lib/nav";
-import { apiFetch } from "@/admin/lib/api";
+import { apiFetch, errorText } from "@/admin/lib/api";
 import { getConfig } from "@/admin/lib/config";
 import { interpolate, named } from "@/admin/lib/i18n";
 import { assistantName } from "@/admin/components/assistant/shared";
@@ -70,6 +70,7 @@ interface PaletteItem {
 const GROUP_ORDER: GroupKey[] = ["recent", "people", "conversations", "requests", "pages", "actions"];
 const GROUP_LIMIT: Record<GroupKey, number> = { recent: 5, people: 4, conversations: 4, requests: 4, pages: 6, actions: 5 };
 const RECENT_MAX = 5;
+const NO_ITEMS: PaletteItem[] = [];
 const MIN_REMOTE_QUERY = 2;
 
 function recentKey(): string {
@@ -195,33 +196,35 @@ const SUBMISSION_LABEL: Record<string, string> = { quote: "nav.palette.quote", c
  */
 function useRemoteResults(query: string, enabled: boolean, canRequests: boolean) {
   const { t } = useApp();
-  const [items, setItems] = useState<PaletteItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  // The answer and the query it belongs to: under a newer query it is not shown, or Enter would open a record
+  // of the search before.
+  const [answer, setAnswer] = useState<{ term: string; items: PaletteItem[]; failure: unknown } | null>(null);
   const version = useRef(0);
+  const term = query.trim().replace(/\s+/g, " ");
+  const searching = enabled && term.length >= MIN_REMOTE_QUERY;
 
   useEffect(() => {
-    const term = query.trim().replace(/\s+/g, " ");
-    if (!enabled || term.length < MIN_REMOTE_QUERY) {
+    if (!searching) {
       version.current++;
-      setItems([]);
-      setLoading(false);
+      setAnswer(null);
       return;
     }
     const mine = ++version.current;
     const controller = new AbortController();
-    setLoading(true);
     const timer = window.setTimeout(async () => {
       const read = (path: string, params: Record<string, string>) =>
         apiFetch<unknown>(`${path}?${new URLSearchParams({ ...params, search: term })}`, { signal: controller.signal });
       const none = Promise.resolve([] as unknown);
-      const [people, threads, leads, appointments, submissions] = await Promise.allSettled([
+      const reads = await Promise.allSettled([
         read("/visitors", { limit: "6" }),
         read("/chat-threads", { limit: String(GROUP_LIMIT.conversations + 2) }),
         canRequests ? read("/tools/leads", { limit: "4" }) : none,
         canRequests ? read("/tools/appointments", { limit: "4" }) : none,
         canRequests ? read("/contact-submissions", { limit: "4" }) : none,
       ]);
-      if (mine !== version.current) return;
+      if (mine !== version.current || controller.signal.aborted) return;
+      const [people, threads, leads, appointments, submissions] = reads;
+      const failed = reads.find((result): result is PromiseRejectedResult => result.status === "rejected");
       const out: PaletteItem[] = [];
 
       if (people.status === "fulfilled") {
@@ -307,16 +310,16 @@ function useRemoteResults(query: string, enabled: boolean, canRequests: boolean)
         }
       }
 
-      setItems(out);
-      setLoading(false);
+      setAnswer({ term, items: out, failure: failed?.reason ?? null });
     }, 180);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, enabled, canRequests, t]);
+  }, [term, searching, canRequests, t]);
 
-  return { items, loading };
+  const current = searching && answer?.term === term ? answer : null;
+  return { items: current?.items ?? NO_ITEMS, failure: current?.failure ?? null, loading: searching && !current };
 }
 
 // Lives with the frame events: the frame's launcher needs it before this chunk loads.
@@ -670,7 +673,11 @@ export function CommandPalette() {
             {q.length >= MIN_REMOTE_QUERY && remote.loading && (
               <p className="ar-palette-note" role="status">{t("nav.palette.loading")}</p>
             )}
-            {q && !remote.loading && flat.length === 0 && (
+            {/* A search that did not run is not "no results": the record may well exist. */}
+            {remote.failure != null && (
+              <p className="ar-palette-note" role="status">{errorText(remote.failure, t("nav.palette.failed"))}</p>
+            )}
+            {q && !remote.loading && remote.failure == null && flat.length === 0 && (
               <p className="ar-palette-note" role="status">{interpolate(t("nav.palette.empty"), { q })}</p>
             )}
             {q.length > 0 && q.length < MIN_REMOTE_QUERY && (

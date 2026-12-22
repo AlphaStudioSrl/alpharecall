@@ -63,7 +63,8 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
  * A solid color: the presets, a saturation/brightness area with a hue slider,
  * and a field that takes a pasted #RRGGBB, #RGB or rgb() code. Every pick
  * calls onChange with a lowercase #rrggbb; a code that is not a color says so
- * under the field and changes nothing.
+ * under the field, once it was entered (Enter, or leaving the field), and
+ * changes nothing.
  */
 export function ColorPanel({ value, onChange, label, presets = PRESET_COLORS, onPick }: {
   value: string;
@@ -130,12 +131,18 @@ export function ColorPanel({ value, onChange, label, presets = PRESET_COLORS, on
   const typeCode = (next: string) => {
     setText(next);
     const parsed = parseColorInput(next);
-    setInvalid(!parsed && next.trim() !== "");
+    // A half-typed code is not an error yet: `checkCode` says it when the owner is done.
+    if (parsed || !next.trim()) setInvalid(false);
     if (parsed && parsed !== emitted.current) {
       emitted.current = parsed;
       setHsv(hexToHsv(parsed));
       onChange(parsed);
     }
+  };
+
+  const checkCode = () => {
+    if (text.trim()) setInvalid(!parseColorInput(text));
+    else { setText(solid ?? ""); setInvalid(false); }
   };
 
   const current = solid ?? hsvToHex(hsv);
@@ -202,8 +209,12 @@ export function ColorPanel({ value, onChange, label, presets = PRESET_COLORS, on
           aria-label={label ? `${label}: ${t("colorPicker.code")}` : t("colorPicker.code")}
           value={text}
           onChange={(e) => typeCode(e.target.value)}
-          onBlur={() => { if (!text.trim()) { setText(solid ?? ""); setInvalid(false); } }}
-          onKeyDown={(e) => { if (e.key === "Enter" && parseColorInput(text)) onPick?.(); }}
+          onBlur={checkCode}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            if (parseColorInput(text)) onPick?.();
+            else checkCode();
+          }}
           placeholder="#2b59a8"
           spellCheck={false}
           autoComplete="off"
@@ -287,7 +298,9 @@ export function ColorPicker({ value, onChange, label, defaultLabel, enableGradie
         sideOffset={4}
         aria-label={label || t("colorPicker.pickCustomColor")}
         className={cn(
-          "ar-ui-menu min-w-[260px] rounded-lg border-0 bg-card p-0 shadow-lg overflow-hidden",
+          "ar-ui-menu min-w-[260px] rounded-lg border-0 bg-card p-0 shadow-lg",
+          // A short window scrolls the panel instead of cutting the code field off.
+          "max-h-[var(--radix-popover-content-available-height)] overflow-x-hidden overflow-y-auto",
           trigger ? "w-[272px]" : "w-[var(--radix-popover-trigger-width)]"
         )}
       >

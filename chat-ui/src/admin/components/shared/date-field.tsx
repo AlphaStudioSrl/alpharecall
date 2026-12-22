@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { it as itLocale } from "date-fns/locale/it";
+// The picker's own Italian: date-fns' one has no `labels`, so the arrows and the days were named in English.
+import { it as itLocale } from "react-day-picker/locale/it";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CalendarDays } from "@/components/icons";
@@ -30,6 +31,7 @@ export function DateField({
   id,
   className,
   trigger,
+  min,
 }: {
   /** YYYY-MM-DD, or "" for none. */
   value: string;
@@ -40,10 +42,13 @@ export function DateField({
   className?: string;
   /** Drawn in place of the day (e.g. "+ Aggiungi giorno" for a picker that adds). */
   trigger?: ReactNode;
+  /** YYYY-MM-DD: the days before it cannot be chosen. */
+  min?: string;
 }) {
   const [open, setOpen] = useState(false);
   const en = getStoredLang().startsWith("en");
   const selected = fromKey(value);
+  const first = min ? fromKey(min) : undefined;
   const label = selected
     ? new Intl.DateTimeFormat(en ? "en-GB" : "it-IT", { day: "numeric", month: "long", year: "numeric" }).format(selected)
     : placeholder ?? "";
@@ -72,7 +77,9 @@ export function DateField({
         <Calendar
           mode="single"
           selected={selected}
-          defaultMonth={selected}
+          // A day before the first one allowed would open on a month with nothing to choose.
+          defaultMonth={selected && first && selected < first ? first : selected}
+          disabled={first ? { before: first } : undefined}
           onSelect={(day) => {
             if (!day) return;
             onChange(dateKey(day));

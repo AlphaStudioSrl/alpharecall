@@ -38,12 +38,6 @@ export function writeConsent(state: Exclude<ConsentState, null>): void {
   } catch { /* storage disabled / full */ }
 }
 
-export function clearConsent(): void {
-  try {
-    window.localStorage.removeItem(CONSENT_KEY());
-  } catch { /* ignored */ }
-}
-
 interface Options {
   strictlyNecessary?: boolean;
   /** When no privacyNoticeUrl is configured, fall back to unconditional access

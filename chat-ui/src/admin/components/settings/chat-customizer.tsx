@@ -17,7 +17,8 @@ import { ColorPicker } from "@/admin/components/shared/color-picker";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { LiveWidgetPreview, previewStrings, type LauncherStyle, type PreviewFaqEntry } from "@/admin/components/settings/live-widget-preview";
 import { unlockAudio } from "@/sounds";
@@ -43,9 +44,9 @@ const CORNER_PRESETS = [
 ] as const;
 
 const PANEL_PRESETS = [
-  { label: "panelCompact", height: 520, width: 380 },
+  { label: "panelNarrow", height: 520, width: 380 },
   { label: "panelRegular", height: 640, width: 420 },
-  { label: "panelTall", height: 900, width: 480 },
+  { label: "panelWide", height: 900, width: 480 },
 ] as const;
 
 const POPUP_PRESETS = [
@@ -101,12 +102,15 @@ const FIELD_DEFAULTS: Record<string, unknown> = {
   notificationSound: "none", attention_sound: "none", soundVolume: 35,
 };
 /** Aliases saved with another key; one edit is one change. */
-const ALIAS_KEYS = new Set(["starter_questions", "bot_role"]);
+const ALIASES = new Set(["chat:starter_questions", "chat:bot_role", "tenant:bot_role"]);
 const TOPIC_KEYS = ["look", "identity", "welcome", "launcher", "behaviour"] as const;
 /** A tenant setting never saved reads as off or empty. */
 const tenantValue = (value: unknown) => (value === undefined || value === null || value === false ? "" : value);
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+const questionList = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((q): q is string => typeof q === "string" && !!q.trim()) : [];
 
 type Baseline = { chat: Record<string, unknown>; tenant: Record<string, unknown> };
 
@@ -134,6 +138,8 @@ export function ChatCustomizer() {
     ? widgetNumber(key as WidgetNumberKey, chat[key] ?? fallback)
     : Number(chat[key] ?? fallback);
   const [marginHint, setMarginHint] = useState("");
+  // Counts Annulla: the margin fields are keyed on it, so an undo also drops the entry and hint they hold.
+  const [undoRound, setUndoRound] = useState(0);
 
   const [previewDemo, setPreviewDemo] = useState<PreviewDemo>({ id: 0, event: "open" });
   const [previewFocus, setPreviewFocus] = useState<PreviewFocus | null>(null);
@@ -162,7 +168,7 @@ export function ChatCustomizer() {
   const chatValue = (key: string) => key in chat ? chat[key] : (key === "accentColor" || key === "buttonColor" ? chat.primaryColor ?? FIELD_DEFAULTS.primaryColor : FIELD_DEFAULTS[key]);
   const changed = touched.filter((entry) => {
     const [scope, key] = entry.split(/:(.*)/s);
-    if (ALIAS_KEYS.has(key)) return false;
+    if (ALIASES.has(entry)) return false;
     if (scope === "tenant") return !same(tenantValue(tenantSettings[key]), tenantValue(baseline.current?.tenant[key]));
     return !same(chatValue(key), baselineChat(key));
   });
@@ -176,6 +182,7 @@ export function ChatCustomizer() {
   };
   const changeCount = new Set(changed
     .map((entry) => (brandChanged && followsBrand(entry) ? "chat:primaryColor" : entry))
+    .map((entry) => (entry === "tenant:starter_questions" ? "chat:starterQuestions" : entry))
     .map((entry) => (entry === "chat:panelWidth" ? "chat:panelHeight" : entry))).size;
 
   function update(patch: Record<string, unknown>) {
@@ -199,7 +206,8 @@ export function ChatCustomizer() {
         const before = baseline.current?.tenant[key];
         tenantPatch[key] = before ?? (typeof tenantSettings[key] === "string" ? "" : typeof tenantSettings[key] === "boolean" ? false : before);
       }
-      else chatPatch[key] = baselineChat(key);
+      // null, not undefined: JSON drops undefined, and the server keeps the edited value of a key it is not sent.
+      else chatPatch[key] = baselineChat(key) ?? null;
     }
     if (Object.keys(chatPatch).length) {
       updateChatDraft(chatPatch);
@@ -217,6 +225,9 @@ export function ChatCustomizer() {
     // An invalid draft was never saved: Annulla drops it with the rest.
     setTextDrafts({});
     textBefore.current = {};
+    // Nor does the margins' out-of-range note apply to the value put back.
+    setMarginHint("");
+    setUndoRound((round) => round + 1);
     undoChanges();
   }
 
@@ -296,11 +307,13 @@ export function ChatCustomizer() {
   }
 
   /* ── Published FAQs: the welcome falls back to them, the preview shows them ── */
+  // Switched off, the page gets none of them (AlphaRecall_Chat::helpdesk_enabled; never saved is on).
+  const faqOn = tenantSettings.helpdesk_enabled === undefined || !!tenantSettings.helpdesk_enabled;
   const [helpdeskEntries, setHelpdeskEntries] = useState<PreviewFaqEntry[]>([]);
   useEffect(() => {
     let active = true;
     setHelpdeskEntries([]);
-    if (!settings.tenant_id) return;
+    if (!settings.tenant_id || !faqOn) return;
     void apiFetch<PreviewFaqEntry[]>("/helpdesk")
       .then((entries) => {
         if (active) setHelpdeskEntries(Array.isArray(entries)
@@ -308,12 +321,20 @@ export function ChatCustomizer() {
           : []);
       }).catch(() => { /* Keep the localized example questions if unavailable. */ });
     return () => { active = false; };
-  }, [settings.tenant_id]);
+  }, [settings.tenant_id, faqOn]);
 
+  // Until the owner writes their own, the chat shows the ones generated from the site
+  // (AlphaRecall_Chat::with_generated_texts), as many as it has room for.
+  const generatedStarters = useMemo(() => questionList(tenantSettings.starter_questions).slice(0, MAX_STARTERS), [tenantSettings.starter_questions]);
   const customStarters = useMemo(() => {
-    const sq = chat.starterQuestions ?? chat.starter_questions;
-    return Array.isArray(sq) ? sq.filter((q): q is string => typeof q === "string" && !!q.trim()) : [];
-  }, [chat]);
+    const own = questionList(chat.starterQuestions ?? chat.starter_questions);
+    return own.length ? own : generatedStarters;
+  }, [chat, generatedStarters]);
+  const saveStarters = (questions: string[]) => {
+    update({ starterQuestions: questions, starter_questions: questions });
+    // Removing the last one means none of ours either, or the generated ones would come back.
+    if (!questions.length && generatedStarters.length) updateTenant({ starter_questions: [] });
+  };
   const starterQuestions = useMemo(() => {
     if (customStarters.length) return customStarters;
     return helpdeskEntries.slice(0, MAX_STARTER_QUESTIONS).map((entry) => entry.question.trim());
@@ -353,7 +374,9 @@ export function ChatCustomizer() {
       defaultAvatarUrl: str("defaultAvatarUrl"),
       // As class-ar-chat.php: the credit shows only where the owner turned it on.
       logoRemoval: attribution?.shown !== true,
-      welcomeMessage: str("welcomeMessage", ""),
+      // Empty: the chat shows the greeting generated from the site, when there is one.
+      welcomeMessage: str("welcomeMessage", "").trim() ? str("welcomeMessage", "") : String(tenantSettings.welcome_message || ""),
+      welcomeGenerated: !str("welcomeMessage", "").trim(),
       welcomeIntro: chat.welcomeIntro,
       theme: str("theme", "system"),
       radius: num("radius", 18),
@@ -461,6 +484,12 @@ export function ChatCustomizer() {
   const isPopup = str("widgetStyle", "sidepanel") === "popup";
   const sizePresets = isPopup ? POPUP_PRESETS : PANEL_PRESETS;
   const sizeValue = sizePresets.find((p) => num("panelHeight", 640) === p.height && num("panelWidth", 420) === p.width)?.label ?? "";
+  /** The other window type has its own three sizes: the chosen one moves to the same place in that list. */
+  const setWidgetStyle = (style: string) => {
+    const size = (style === "popup" ? POPUP_PRESETS : PANEL_PRESETS)[sizePresets.findIndex((p) => p.label === sizeValue)];
+    const resized = size && (size.height !== num("panelHeight", 640) || size.width !== num("panelWidth", 420));
+    update({ widgetStyle: style, ...(resized ? { panelHeight: size.height, panelWidth: size.width } : {}) });
+  };
   const delay = num("auto_open_delay", 0);
   const greeting = str("auto_open_greeting");
   const [startersOpen, setStartersOpen] = useState(false);
@@ -537,7 +566,7 @@ export function ChatCustomizer() {
     <Group label={t("widget.editor.groupHeader")}>
       <StackRow label={t("labels.chatTitle")} help={t("widget.helpHeaderTitle")} htmlFor="widget-header-title">
         {/* Same cap as AlphaRecall_Settings::HEADER_TITLE_MAX; the header cuts a longer saved name with an ellipsis. */}
-        <Input id="widget-header-title" placeholder="AlphaRecall" maxLength={HEADER_TITLE_MAX}
+        <Input id="widget-header-title" placeholder={t("widget.editor.headerTitlePlaceholder")} maxLength={HEADER_TITLE_MAX}
           aria-describedby="widget-header-title-count" aria-invalid={!!headerTitleError || undefined}
           value={textValue("headerTitle")} onChange={(e) => editText("headerTitle", e.target.value)} onBlur={() => endTextRound("headerTitle")} />
         <TextLimit id="widget-header-title-count" value={textValue("headerTitle")} max={HEADER_TITLE_MAX} error={headerTitleError}
@@ -585,7 +614,7 @@ export function ChatCustomizer() {
       </StackRow>
       <StackRow label={t("labels.welcomeMessage")} help={t("widget.helpWelcomeMessage")} htmlFor="widget-welcome-message">
         {/* Same cap as AlphaRecall_Settings::WELCOME_MESSAGE_MAX; the widget clamps longer saved welcomes. */}
-        <Textarea id="widget-welcome-message" rows={2} className="min-h-[64px] resize-y" placeholder={t("widget.editor.welcomePlaceholder")}
+        <Textarea id="widget-welcome-message" rows={2} className="min-h-[64px] resize-y" placeholder={String(tenantSettings.welcome_message || "") || t("widget.editor.welcomePlaceholder")}
           maxLength={WELCOME_MESSAGE_MAX} aria-describedby="widget-welcome-count" aria-invalid={!!welcomeError || undefined}
           value={textValue("welcomeMessage")} onChange={(e) => editText("welcomeMessage", e.target.value)} onBlur={() => endTextRound("welcomeMessage")} />
         <TextLimit id="widget-welcome-count" value={textValue("welcomeMessage")} max={WELCOME_MESSAGE_MAX} error={welcomeError} held={"welcomeMessage" in textDrafts} />
@@ -664,12 +693,12 @@ export function ChatCustomizer() {
         <span className="we-margins">
           <label className="we-margin">
             <span>{t("widget.editor.marginSide")}</span>
-            <WidgetNumberField field="marginX" label={t("labels.marginX")} name={t("widget.editor.marginSide")} hintId="widget-margin-hint"
+            <WidgetNumberField key={`marginX-${undoRound}`} field="marginX" label={t("labels.marginX")} name={t("widget.editor.marginSide")} hintId="widget-margin-hint"
               value={num("marginX", 24)} onCommit={(value) => update({ marginX: value })} onHint={setMarginHint} />
           </label>
           <label className="we-margin">
             <span>{t("widget.editor.marginBottom")}</span>
-            <WidgetNumberField field="marginY" label={t("labels.marginY")} name={t("widget.editor.marginBottom")} hintId="widget-margin-hint"
+            <WidgetNumberField key={`marginY-${undoRound}`} field="marginY" label={t("labels.marginY")} name={t("widget.editor.marginBottom")} hintId="widget-margin-hint"
               value={num("marginY", 24)} onCommit={(value) => update({ marginY: value })} onHint={setMarginHint} />
           </label>
         </span>
@@ -737,7 +766,7 @@ export function ChatCustomizer() {
   const groupWindow = (
     <Group label={t("widget.editor.groupWindow")}>
       <SettingRow label={t("widget.widgetStyle")} help={t("widget.helpWidgetStyle")}>
-        <Segmented aria-label={t("widget.widgetStyle")} size="sm" value={str("widgetStyle", "sidepanel")} onValueChange={(v) => update({ widgetStyle: v })} options={[
+        <Segmented aria-label={t("widget.widgetStyle")} size="sm" value={str("widgetStyle", "sidepanel")} onValueChange={setWidgetStyle} options={[
           { value: "sidepanel", label: t("widget.styleSidepanel") },
           { value: "popup", label: t("widget.stylePopup") },
         ]} />
@@ -770,16 +799,16 @@ export function ChatCustomizer() {
   const groupColors = (
     <Group label={t("widget.editor.groupColors")}>
       <ColorRow label={t("widget.editor.primaryColor")} help={t("widget.helpPrimaryColor")} ariaLabel={t("labels.primaryColor")}
-        value={primary} onChange={setPrimaryColor} />
+        value={primary} onChange={setPrimaryColor} onOpenChange={holdChatSaves} />
       <ColorRow label={t("widget.editor.buttonColor")} help={t("widget.helpButtonColor")} ariaLabel={t("labels.buttonColor")}
-        value={str("buttonColor", primary)} onChange={(v) => update({ buttonColor: v })} />
+        value={str("buttonColor", primary)} onChange={(v) => update({ buttonColor: v })} onOpenChange={holdChatSaves} />
       <ColorRow label={t("widget.editor.sendColor")} help={t("widget.helpAccentColor")} ariaLabel={t("labels.accentColor")}
-        value={str("accentColor", primary)} onChange={(v) => update({ accentColor: v })} />
+        value={str("accentColor", primary)} onChange={(v) => update({ accentColor: v })} onOpenChange={holdChatSaves} />
       <ColorRow label={t("widget.editor.titleColor")} help={t("widget.helpTitleColor")} ariaLabel={t("labels.titleColor")}
-        value={str("titleColor", "#ffffff")} onChange={(v) => update({ titleColor: v })} />
+        value={str("titleColor", "#ffffff")} onChange={(v) => update({ titleColor: v })} onOpenChange={holdChatSaves} />
       <ColorRow label={t("widget.editor.activeTabColor")} help={t("widget.helpActiveTabBackgroundColor")} ariaLabel={t("labels.activeTabBackgroundColor")}
         value={str("activeTabBackgroundColor")} defaultLabel={t("widget.activeTabThemeDefault")}
-        onChange={(v) => update({ activeTabBackgroundColor: v })}
+        onChange={(v) => update({ activeTabBackgroundColor: v })} onOpenChange={holdChatSaves}
         extra={<IconButton icon={RotateCcw} size="sm" label={t("widget.resetActiveTabBackgroundColor")}
           disabled={!str("activeTabBackgroundColor")} onClick={() => update({ activeTabBackgroundColor: "" })} />} />
     </Group>
@@ -828,7 +857,7 @@ export function ChatCustomizer() {
         onOpenChange={setStartersOpen}
         questions={customStarters}
         fallback={starterQuestions}
-        onChange={(questions) => update({ starterQuestions: questions, starter_questions: questions })}
+        onChange={saveStarters}
       />
     </div>
   );
@@ -861,21 +890,26 @@ function TextLimit({ id, value, max, error, held, clampedKey = "widget.editor.te
   );
 }
 
-function ColorRow({ label, help, ariaLabel, value, onChange, defaultLabel, extra }: {
+function ColorRow({ label, help, ariaLabel, value, onChange, onOpenChange, defaultLabel, extra }: {
   label: string;
   help: string;
   ariaLabel: string;
   value: string;
   onChange: (v: string) => void;
+  /** The picker opened or closed: its color is saved once, on close (use-settings holdChatSaves). */
+  onOpenChange?: (open: boolean) => void;
   defaultLabel?: string;
   extra?: React.ReactNode;
 }) {
   return (
     <SettingRow label={label} help={help}>
-      <div className="we-color">
-        <ColorPicker value={value} onChange={onChange} label={ariaLabel} defaultLabel={defaultLabel} enableGradients={false} />
+      {/* One group: on a phone the reset button stays beside its field instead of wrapping below it. */}
+      <div className="flex min-w-0 max-w-full items-center gap-2">
+        <div className="we-color">
+          <ColorPicker value={value} onChange={onChange} onOpenChange={onOpenChange} label={ariaLabel} defaultLabel={defaultLabel} enableGradients={false} />
+        </div>
+        {extra}
       </div>
-      {extra}
     </SettingRow>
   );
 }
@@ -929,19 +963,23 @@ function StarterQuestionsDialog({ open, onOpenChange, questions, fallback, onCha
   const { t } = useApp();
   const [draft, setDraft] = useState("");
   const full = questions.length >= MAX_STARTERS;
+  const listed = questions.includes(draft.trim());
   const add = () => {
     const q = draft.trim();
-    if (!q || full || questions.includes(q)) return;
+    if (!q || full || listed) return;
     onChange([...questions, q]);
     setDraft("");
+  };
+  const done = () => {
+    // A question still in the field counts: Fatto adds it, as Aggiungi would.
+    add();
+    setDraft("");
+    onOpenChange(false);
   };
   return (
     <Dialog open={open} onOpenChange={(next) => { setDraft(""); onOpenChange(next); }}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("widget.editor.starters")}</DialogTitle>
-          <DialogDescription>{t("widget.editor.startersHelp")}</DialogDescription>
-        </DialogHeader>
+        <DialogHeadingWithHelp title={t("widget.editor.starters")} help={t("widget.editor.startersHelp")} />
         {questions.length ? (
           <ul className="we-starters" aria-label={t("widget.editor.starters")}>
             {questions.map((question, index) => (
@@ -959,11 +997,12 @@ function StarterQuestionsDialog({ open, onOpenChange, questions, fallback, onCha
         )}
         <form className="we-starter-add" onSubmit={(event) => { event.preventDefault(); add(); }}>
           <Input value={draft} onChange={(e) => setDraft(e.target.value)} disabled={full} maxLength={120}
-            aria-label={t("widget.editor.newQuestion")} placeholder={t(full ? "widget.editor.startersFull" : "widget.editor.newQuestionPlaceholder")} />
-          <Button type="submit" variant="secondary" disabled={full || !draft.trim()}><Plus aria-hidden="true" />{t("widget.editor.add")}</Button>
+            aria-label={t("widget.editor.newQuestion")} aria-describedby={listed ? "widget-starter-listed" : undefined} placeholder={t(full ? "widget.editor.startersFull" : "widget.editor.newQuestionPlaceholder")} />
+          <Button type="submit" variant="secondary" disabled={full || listed || !draft.trim()}><Plus aria-hidden="true" />{t("widget.editor.add")}</Button>
         </form>
+        {listed && <p id="widget-starter-listed" role="alert" className="text-sm text-ink-2">{t("widget.editor.starterListed")}</p>}
         <DialogFooter>
-          <Button type="button" onClick={() => onOpenChange(false)}>{t("widget.editor.done")}</Button>
+          <Button type="button" onClick={done}>{t("widget.editor.done")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

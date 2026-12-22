@@ -357,7 +357,5 @@ export function useSettings(options: UseSettingsOptions = {}) {
     updateChatDraft,
     holdChatSaves,
     updateTenantDraft,
-    debouncedSaveChatConfig,
-    debouncedSaveTenantSettings,
   };
 }

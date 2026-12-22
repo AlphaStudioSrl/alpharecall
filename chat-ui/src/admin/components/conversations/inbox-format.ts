@@ -130,8 +130,6 @@ const TOOL_STATUS: Record<string, { key: string; tone: Tone }> = {
   newsletter_subscribe: { key: "lead", tone: "accent" },
   contact_form: { key: "request", tone: "accent" },
   callback_request: { key: "request", tone: "accent" },
-  property_inquiry: { key: "request", tone: "accent" },
-  job_application: { key: "request", tone: "accent" },
   event_register: { key: "request", tone: "accent" },
 };
 
@@ -246,10 +244,6 @@ export function toolNote(message: ChatMessage, t: TFunction): { icon: LucideIcon
       return { icon: Star, text: t("inboxPage.tools.feedback") };
     case "event_register":
       return { icon: CalendarDays, text: t("inboxPage.tools.event") };
-    case "job_application":
-      return { icon: FileText, text: t("inboxPage.tools.job") };
-    case "property_inquiry":
-      return { icon: FileText, text: t("inboxPage.tools.property") };
     case "order_lookup":
       return { icon: FileText, text: t("inboxPage.tools.order") };
     case "order_request":
@@ -257,9 +251,6 @@ export function toolNote(message: ChatMessage, t: TFunction): { icon: LucideIcon
       return out.status === "request_sent" ? { icon: FileText, text: t("inboxPage.tools.orderRequest") } : null;
     case "product_search":
       return { icon: FileText, text: t("inboxPage.tools.products") };
-    case "restaurant_availability":
-    case "lodging_availability":
-      return { icon: CalendarDays, text: t("inboxPage.tools.availability") };
     case "appointment_get":
       return { icon: CalendarDays, text: t("inboxPage.tools.appointmentGet") };
     case "email_lead_get":

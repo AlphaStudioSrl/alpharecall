@@ -16,6 +16,8 @@ import type {
 
 let held: InboxToolsState | null = null;
 let asked = false;
+/** The last read of the lists failed: the settings page offers to try again. */
+let failedLoad = false;
 const listeners = new Set<() => void>();
 
 function publish(next: InboxToolsState | null): void {
@@ -27,14 +29,24 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 const snapshot = () => held;
+const failedSnapshot = () => failedLoad;
+
+function markFailed(next: boolean): void {
+  if (failedLoad === next) return;
+  failedLoad = next;
+  listeners.forEach((listener) => listener());
+}
 
 async function loadState(): Promise<void> {
+  markFailed(false);
   try {
     const state = await apiFetch<InboxToolsState>("/inbox-tools", { cache: "reload" });
-    if (state && typeof state.available === "boolean") publish(state);
+    if (!state || typeof state.available !== "boolean") throw new Error("inbox tools: unexpected answer");
+    publish(state);
   } catch {
     // Messaggi works without its tools: an older API has no such route. Asked again at the next visit.
     asked = false;
+    markFailed(true);
   }
 }
 
@@ -51,6 +63,7 @@ export type InboxToolsBusy = "reply" | "tag" | "csat";
 export function useInboxTools() {
   const { t } = useApp();
   const state = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const failed = useSyncExternalStore(subscribe, failedSnapshot, failedSnapshot);
   const [busy, setBusy] = useState<InboxToolsBusy | null>(null);
 
   useEffect(() => {
@@ -118,7 +131,7 @@ export function useInboxTools() {
     return true;
   }, [write, t]);
 
-  return { state, busy, saveReply, deleteReply, createTag, renameTag, deleteTag, saveCsat, reload: loadState };
+  return { state, failed, busy, saveReply, deleteReply, createTag, renameTag, deleteTag, saveCsat, reload: loadState };
 }
 
 /** A conversation gained or lost a tag: the site's list learns a new name and the new counts. */

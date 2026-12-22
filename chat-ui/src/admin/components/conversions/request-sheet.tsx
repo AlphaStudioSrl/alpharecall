@@ -14,12 +14,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SurfacePortal } from "@/components/ui/surface-portal";
 import { IconButton, KeyValue, Segmented, Status } from "@/admin/components/shared/kit";
+import { useApp } from "@/admin/app-context";
 import { NavLink } from "@/admin/lib/nav-context";
 import { formatLongDateTime } from "@/admin/lib/datetime";
 import { leadConsent, statusLabel } from "@/admin/lib/record-fields";
 import type { AppointmentRecord, ContactSubmission, FeedbackRecord, Lead } from "@/admin/hooks/use-conversions-data";
 import { ArrowRight, Check, Download, Mail, MessageCircle, MoreHorizontal, Phone, RotateCcw, Trash2, X } from "@/components/icons";
-import { KindTag, stageLabel, stageTone, stars } from "./parts";
+import { channelLabel, KindTag, stageLabel, stageTone, stars } from "./parts";
 import { exportItemCSV } from "./exports";
 import {
   appointmentChatNote,
@@ -41,11 +42,14 @@ const SHOWN_KEYS = new Set([
   "interest", "telefono", "conversation_id",
 ]);
 
+/** What the server notes for itself on a lead ("source: newsletter", "consent_purpose"): the Consenso row says it. */
+const INTERNAL_KEY = /^(source|consent_.*)$/;
+
 /** Fields the API returned that have no dedicated row: shown as they are, so nothing is hidden. */
 function otherFields(source: unknown): [string, string][] {
   if (!source || typeof source !== "object") return [];
   return Object.entries(source as Record<string, unknown>)
-    .filter(([key, value]) => !SHOWN_KEYS.has(key) && value !== null && value !== "" && typeof value !== "object")
+    .filter(([key, value]) => !SHOWN_KEYS.has(key) && !INTERNAL_KEY.test(key) && value !== null && value !== "" && typeof value !== "object")
     .map(([key, value]) => [key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), String(value)]);
 }
 
@@ -70,9 +74,29 @@ function headline(item: RequestItem, t: T): string {
   }
 }
 
-export function RequestSheet({ item, t, botName, onClose, onSetStatus, onDelete }: {
+/** The subject of the reply e-mail, which the customer reads: what they asked about, never a title of the dashboard. */
+export function replySubject(item: RequestItem, t: T): string {
+  let about = "";
+  switch (item.kind) {
+    case "appointment":
+      about = item.when ? longWhen(item.when) : appointmentService(item.record as AppointmentRecord) || "";
+      break;
+    case "quote":
+    case "contact":
+    case "callback": {
+      const s = item.record as ContactSubmission;
+      about = s.subject || s.service_type || "";
+      break;
+    }
+  }
+  return about ? `Re: ${about}` : t("conversions.board.replySubject");
+}
+
+export function RequestSheet({ item, t, botName, busy = false, onClose, onSetStatus, onDelete }: {
   item: RequestItem | null;
   t: T;
+  /** This request's status is being saved: no second change until it is (a double click on "Segna come fatta" reopened it). */
+  busy?: boolean;
   botName: string;
   onClose: () => void;
   onSetStatus: (item: RequestItem, status: string) => void;
@@ -105,21 +129,23 @@ export function RequestSheet({ item, t, botName, onClose, onSetStatus, onDelete 
       <SurfacePortal portal={DialogPrimitive.Portal}>
         <DialogPrimitive.Overlay className="a3-scrim" />
         <DialogPrimitive.Content className="a3-sheet" aria-describedby={undefined} onCloseAutoFocus={restoreFocus}>
-          {item && <SheetBody item={item} t={t} botName={botName} onClose={onClose} onSetStatus={onSetStatus} onDelete={onDelete} />}
+          {item && <SheetBody item={item} t={t} botName={botName} busy={busy} onClose={onClose} onSetStatus={onSetStatus} onDelete={onDelete} />}
         </DialogPrimitive.Content>
       </SurfacePortal>
     </DialogPrimitive.Root>
   );
 }
 
-function SheetBody({ item, t, botName, onClose, onSetStatus, onDelete }: {
+function SheetBody({ item, t, botName, busy, onClose, onSetStatus, onDelete }: {
   item: RequestItem;
   t: T;
   botName: string;
+  busy: boolean;
   onClose: () => void;
   onSetStatus: (item: RequestItem, status: string) => void;
   onDelete?: (item: RequestItem) => void;
 }) {
+  const { isAdmin } = useApp();
   const title = headline(item, t);
   const received = receivedLabel(item.createdAt, t);
   const who = title === item.name ? "" : item.name;
@@ -135,8 +161,9 @@ function SheetBody({ item, t, botName, onClose, onSetStatus, onDelete }: {
       const l = item.record as Lead;
       const consent = leadConsent(l);
       rows.push([t("labels.consent"), <span className={consent ? "ark-c-accent" : "ark-c-mute"}>{consent ? t("badges.consented") : t("badges.notConsented")}</span>]);
-      rows.push([t("conversions.board.emailStatus"), statusLabel(t, l.status)]);
+      rows.push([t("conversions.board.emailStatus"), stageLabel("lead", l.status, t)]);
       if (l.confirmed_at) rows.push([t("conversions.board.confirmedAt"), formatLongDateTime(l.confirmed_at)]);
+      else if (consent && l.extra?.consent_recorded_at) rows.push([t("conversions.board.consentAt"), formatLongDateTime(l.extra.consent_recorded_at)]);
       if (l.tags?.length) rows.push([t("conversions.tags"), l.tags.map((tag) => (tag === "newsletter" ? t("conversions.newsletter") : tag)).join(", ")]);
       rows.push(...otherFields(l.extra));
       if (l.notes) notes.push({ label: t("conversions.notes"), text: l.notes });
@@ -165,13 +192,14 @@ function SheetBody({ item, t, botName, onClose, onSetStatus, onDelete }: {
     }
     case "escalation": {
       const r = item.record as unknown as Record<string, unknown>;
-      if (r._channel) rows.push([t("conversions.board.channel"), String(r._channel)]);
+      if (r._channel) rows.push([t("conversions.board.channel"), channelLabel(String(r._channel), t)]);
       rows.push([t("conversions.board.delivery"), r._delivered_at ? formatLongDateTime(r._delivered_at) : statusLabel(t, item.status)]);
       if (r._error) rows.push([t("conversions.board.deliveryError"), String(r._error)]);
       break;
     }
     default: {
-      const s = item.record as ContactSubmission;
+      const s = item.record as ContactSubmission & { preferred_time?: string | null };
+      if (s.preferred_time) rows.push([t("conversions.preferredTime"), s.preferred_time]);
       if (s.company) rows.push([t("conversions.company"), s.company]);
       if (s.service_type && s.service_type !== title) rows.push([t("conversions.service"), s.service_type]);
       if (s.budget_range) rows.push([t("conversions.budget"), s.budget_range]);
@@ -184,31 +212,37 @@ function SheetBody({ item, t, botName, onClose, onSetStatus, onDelete }: {
   const options = statusOptions(item);
   const done = targetStatus(item, "done");
   const reopen = targetStatus(item, "new");
-  const subject = `Re: ${title}`;
+  const subject = replySubject(item, t);
 
   return (
     <>
       <div className="a3-sheet-top">
         <KindTag kind={item.kind} t={t} />
-        <Status tone={stageTone(item.kind, item.status, item.when)}>{stageLabel(item.kind, item.status, t, item.when)}</Status>
+        {/* A lead has no stage: its e-mail signup is a row below. */}
+        {item.kind !== "lead" && <Status tone={stageTone(item.kind, item.status, item.when)}>{stageLabel(item.kind, item.status, t, item.when)}</Status>}
         <span className="a3-sp" />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton icon={MoreHorizontal} label={t("common.actions")} />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="a3-menu">
-            <DropdownMenuItem onSelect={() => exportItemCSV(item, t)}>
-              <Download aria-hidden="true" />
-              {t("conversions.board.exportOne")}
-            </DropdownMenuItem>
-            {onDelete && (
-              <DropdownMenuItem className="a3-danger" onSelect={() => onDelete(item)}>
-                <Trash2 aria-hidden="true" />
-                {t("conversions.delete")}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {/* Export is an administrator's, as on the page: the support role works the requests, it does not take them away. */}
+        {(isAdmin || onDelete) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton icon={MoreHorizontal} label={t("common.actions")} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="a3-menu">
+              {isAdmin && (
+                <DropdownMenuItem onSelect={() => exportItemCSV(item, t)}>
+                  <Download aria-hidden="true" />
+                  {t("conversions.board.exportOne")}
+                </DropdownMenuItem>
+              )}
+              {onDelete && (
+                <DropdownMenuItem className="a3-danger" onSelect={() => onDelete(item)}>
+                  <Trash2 aria-hidden="true" />
+                  {t("conversions.delete")}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         <DialogPrimitive.Close asChild>
           <IconButton icon={X} label={t("common.close")} />
         </DialogPrimitive.Close>
@@ -251,8 +285,13 @@ function SheetBody({ item, t, botName, onClose, onSetStatus, onDelete }: {
               aria-label={t("labels.status")}
               value={item.status}
               onValueChange={(status) => status !== item.status && onSetStatus(item, status)}
-              options={options.map((o) => ({ value: o.status, label: stageLabel(item.kind, o.status, t, item.when) }))}
+              // The choice just made stays enabled while it saves: it has the keyboard's focus.
+              options={options.map((o) => ({ value: o.status, label: stageLabel(item.kind, o.status, t, item.when), disabled: busy && o.status !== item.status }))}
             />
+            {/* The chat moves its request, never the other way round: said before "Fatta" is pressed. */}
+            {item.kind === "escalation" && item.conversationId && item.column !== "done" && (
+              <span className="a3-faint">{t("conversions.board.chatStaysOpen")}</span>
+            )}
           </div>
         ) : item.kind === "lead" ? (
           <div className="a3-sheet-status">
@@ -266,12 +305,12 @@ function SheetBody({ item, t, botName, onClose, onSetStatus, onDelete }: {
 
       <div className="a3-sheet-foot">
         {item.column !== "done" && done ? (
-          <Button variant="secondary" onClick={() => onSetStatus(item, done)}>
+          <Button variant="secondary" disabled={busy} onClick={() => onSetStatus(item, done)}>
             <Check aria-hidden="true" />
             {t("conversions.board.markDone")}
           </Button>
         ) : item.column === "done" && reopen ? (
-          <Button variant="secondary" onClick={() => onSetStatus(item, reopen)}>
+          <Button variant="secondary" disabled={busy} onClick={() => onSetStatus(item, reopen)}>
             <RotateCcw aria-hidden="true" />
             {t("conversions.board.reopen")}
           </Button>

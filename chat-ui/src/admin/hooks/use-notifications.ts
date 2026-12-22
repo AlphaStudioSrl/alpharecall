@@ -32,9 +32,18 @@ export interface NotificationItem {
   meta?: Record<string, unknown>;
 }
 
-export function notificationStorageKey(): string {
+function storageKeyFor(name: string): string {
   const config = window.AlphaRecallAdmin as (typeof window.AlphaRecallAdmin & { currentUser?: { id: number } });
-  return `ar-notifications-read:${config?.siteUrl ?? ""}:${config?.settings?.tenant_id ?? ""}:${config?.currentUser?.id ?? ""}`;
+  return `${name}:${config?.siteUrl ?? ""}:${config?.settings?.tenant_id ?? ""}:${config?.currentUser?.id ?? ""}`;
+}
+
+export function notificationStorageKey(): string {
+  return storageKeyFor("ar-notifications-read");
+}
+
+/** The rows "Cancella tutto" removed: every poll reads them again from the server. */
+export function dismissedStorageKey(): string {
+  return storageKeyFor("ar-notifications-dismissed");
 }
 
 /**
@@ -50,9 +59,9 @@ export function newestReadIds(ids: Iterable<unknown>, max = READ_IDS_MAX): strin
   return list.length > max ? list.slice(list.length - max) : list;
 }
 
-export function getReadIds(): Set<string> {
+function loadIds(key: string): Set<string> {
   try {
-    const raw = localStorage.getItem(notificationStorageKey());
+    const raw = localStorage.getItem(key);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     return new Set(newestReadIds(Array.isArray(parsed) ? parsed : []));
   } catch {
@@ -60,12 +69,20 @@ export function getReadIds(): Set<string> {
   }
 }
 
-export function saveReadIds(ids: Set<string>) {
+function storeIds(key: string, ids: Set<string>) {
   try {
-    localStorage.setItem(notificationStorageKey(), JSON.stringify(newestReadIds(ids)));
+    localStorage.setItem(key, JSON.stringify(newestReadIds(ids)));
   } catch {
     // Private browsing and storage quotas must not break notification actions.
   }
+}
+
+export function getReadIds(): Set<string> {
+  return loadIds(notificationStorageKey());
+}
+
+export function saveReadIds(ids: Set<string>) {
+  storeIds(notificationStorageKey(), ids);
 }
 
 function collectionItems(value: unknown): Record<string, unknown>[] {
@@ -107,6 +124,26 @@ export function appointmentNotificationText(
   const slot = when ? `${shortDay(when)}, ${clock(when)}` : String(a.timeslot || "");
   return [name, appointmentService(a), slot].filter(Boolean).join(" · ");
 }
+
+/** The kinds the Ctrl K palette names too (SUBMISSION_LABEL); any other is a plain request. */
+const SUBMISSION_TYPE_KEYS: Record<string, string> = {
+  quote: "nav.palette.quote",
+  callback: "nav.palette.callback",
+  job_application: "nav.palette.job",
+};
+
+/** "Mario Rossi · Preventivo impianto", or the kind of request when it has no subject. */
+export function submissionNotificationText(
+  row: Record<string, unknown>,
+  t: TFunction = createT(getStoredLang()),
+): string {
+  const name = personName(row.name) || t("conversions.board.visitor");
+  const subject = String(row.subject || "").trim();
+  return `${name} · ${subject || t(SUBMISSION_TYPE_KEYS[String(row.type)] ?? "nav.palette.inquiry")}`;
+}
+
+/** Escalations nobody has taken yet (the API's _ESCALATION_OPEN_STATUSES). */
+const OPEN_ESCALATION_STATUSES = new Set(["pending", "delivered", "failed"]);
 
 /** Convert the chat thread summary into notification entries for the bell. */
 export function buildChatNotifications(
@@ -384,15 +421,18 @@ export function useNotifications() {
   const preferences = useNotificationPreferences();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [truncated, setTruncated] = useState(false);
-  const [loading, setLoading] = useState(false);
+  // Until the first round ends, an empty list says nothing yet.
+  const [loading, setLoading] = useState(true);
+  // The last round read none of the sections: an empty list is not "nothing new".
+  const [failed, setFailed] = useState(false);
   const readIdsRef = useRef(getReadIds());
+  const dismissedIdsRef = useRef(loadIds(dismissedStorageKey()));
   const loadVersion = useRef(0);
 
   // A round that started before a chat was read here must not undo that read.
   const roundVersion = useRef(0);
   const startRound = useCallback(() => {
     roundVersion.current = ++loadVersion.current;
-    setLoading(true);
   }, []);
   // Each round of the top bar's poll (useBellPoll): its failures drive the backoff there.
   const applyRound = useCallback((round: BellRound) => {
@@ -413,8 +453,10 @@ export function useNotifications() {
 
     // Escalations → notifications
     if (escalations.status === "fulfilled") {
-      // The 50 newest, whichever request answered (Oggi's has 200).
+      // The 50 newest, whichever request answered (Oggi's has 200). One that
+      // was taken over or resolved has nothing left to say, whatever its age.
       for (const e of collectionItems(escalations.value).slice(0, 50)) {
+        if (!OPEN_ESCALATION_STATUSES.has(String(e.status || "pending"))) continue;
         const id = `esc-${e.id}`;
         notifications.push({
           id,
@@ -462,7 +504,7 @@ export function useNotifications() {
           id,
           type: "submission",
           title: "notifications.submission",
-          description: `${s.name || "Visitor"} · ${s.subject || s.type || ""}`,
+          description: submissionNotificationText(s),
           timestamp: created,
           read: readIds.has(id),
           meta: s,
@@ -513,14 +555,16 @@ export function useNotifications() {
     }
 
     // Sort by timestamp descending
-    notifications.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+    const kept = notifications.filter((item) => !dismissedIdsRef.current.has(item.id));
+    kept.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
     if (version === loadVersion.current) {
-      setItems((prev) => chatThreadsRes.status === "fulfilled" ? notifications : [
-        ...notifications, ...prev.filter((item) => item.type === "chat" || item.type === "message"),
+      setItems((prev) => chatThreadsRes.status === "fulfilled" ? kept : [
+        ...kept, ...prev.filter((item) => item.type === "chat" || item.type === "message"),
       ]);
       if (chatThreadsRes.status === "fulfilled") setTruncated(chatThreadsRes.value.truncated);
+      setFailed(BELL_OWN_SECTIONS.every((section) => round[section]?.status !== "fulfilled"));
+      setLoading(false);
     }
-    if (version === loadVersion.current) setLoading(false);
   }, []);
 
   // One trigger path: the shared poll, plus one debounced refresh when the
@@ -571,7 +615,7 @@ export function useNotifications() {
         // The bell updates from the CHAT_INBOX_CHANGED this publishes.
         await markThreadRead(item.conversationId, item.lastVisitorMessageId);
       } catch (err) {
-        toast.error(errorText(err, "Impossibile segnare la notifica come letta."));
+        toast.error(errorText(err, createT(getStoredLang())("notifications.markReadFailed")));
       }
       return;
     }
@@ -597,24 +641,30 @@ export function useNotifications() {
       }
     } catch (err) {
       // The server's own text can be a validation array or English.
-      toast.error(err instanceof RateLimitError ? err.message : "Impossibile segnare le notifiche come lette.");
+      toast.error(err instanceof RateLimitError ? err.message : createT(getStoredLang())("notifications.markAllReadFailed"));
       return;
     }
     for (const item of chats) {
       try {
         await markThreadRead(item.conversationId!, item.lastVisitorMessageId!);
       } catch (err) {
-        toast.error(errorText(err, "Impossibile segnare la notifica come letta."));
+        toast.error(errorText(err, createT(getStoredLang())("notifications.markReadFailed")));
         if (err instanceof RateLimitError) break;
       }
     }
   }, [visibleItems, markLocal]);
 
   const clearAll = useCallback(async () => {
+    // Chats leave by being read on the server; the other rows are remembered
+    // here, or the next poll would list them again.
+    const dismissed = new Set(dismissedIdsRef.current);
+    for (const item of visibleItems) if (!item.lastVisitorMessageId) dismissed.add(item.id);
+    dismissedIdsRef.current = new Set(newestReadIds(dismissed));
+    storeIds(dismissedStorageKey(), dismissedIdsRef.current);
     await markAllAsRead();
     setItems((prev) => prev.filter((item) => !item.read));
-  }, [markAllAsRead]);
+  }, [visibleItems, markAllAsRead]);
 
   // `truncated`: more unread chats than were read (UNREAD_MAX_PAGES), so the count is a floor.
-  return { items: visibleItems, unreadCount, truncated, loading, markAsRead, markAllAsRead, clearAll, reload };
+  return { items: visibleItems, unreadCount, truncated, loading, failed, markAsRead, markAllAsRead, clearAll, reload };
 }

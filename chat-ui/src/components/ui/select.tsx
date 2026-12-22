@@ -40,7 +40,7 @@ const SelectScrollUpButton = React.forwardRef<
   <SelectPrimitive.ScrollUpButton
     ref={ref}
     className={cn(
-      "flex cursor-default items-center justify-center py-1",
+      "ar-ui-scroll-up flex cursor-default items-center justify-center py-1",
       className
     )}
     {...props}
@@ -57,7 +57,7 @@ const SelectScrollDownButton = React.forwardRef<
   <SelectPrimitive.ScrollDownButton
     ref={ref}
     className={cn(
-      "flex cursor-default items-center justify-center py-1",
+      "ar-ui-scroll-down flex cursor-default items-center justify-center py-1",
       className
     )}
     {...props}
@@ -72,7 +72,7 @@ const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
 >(({ className, children, position = "popper", ...props }, ref) => (
-  <SurfacePortal portal={SelectPrimitive.Portal}>
+  <SurfacePortal portal={SelectPrimitive.Portal} rendersClosed>
     <SelectPrimitive.Content
       ref={ref}
       className={cn(

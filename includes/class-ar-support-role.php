@@ -33,11 +33,13 @@ final class AlphaRecall_Support_Role
     public const CAP = "alpharecall_support";
     public const LABEL = "Supporto AlphaRecall";
     /** Bump when the role's capabilities or the migration below change. */
-    public const VERSION = "2";
+    public const VERSION = "3";
     public const VERSION_OPTION = "alpharecall_support_role_version";
     private const SETTINGS_OPTION = "alpharecall_settings";
     /** The capability "Accesso completo" handed to single users; now administrators only. */
     public const ADMIN_CAP = "alpharecall_admin";
+    /** wp-cron: tell the service who is no longer in the team (reconcile_team()). */
+    public const RECONCILE_HOOK = "alpharecall_team_reconcile";
 
     /** @return array<string, bool> */
     public static function capabilities(): array
@@ -49,6 +51,85 @@ final class AlphaRecall_Support_Role
     public static function register_hooks(): void
     {
         add_filter("user_has_cap", [self::class, "filter_user_caps"], 10, 4);
+        // Someone may have left the team, from this dashboard or from the Users screen.
+        add_action("remove_user_role", static function ($user_id, $role): void {
+            self::staff_roles_lost([$role]);
+        }, 10, 2);
+        add_action("set_user_role", static function ($user_id, $role, $old_roles = []): void {
+            self::staff_roles_lost(array_diff((array) $old_roles, [$role]));
+        }, 10, 3);
+        add_action("deleted_user", static function ($user_id, $reassign = null, $user = null): void {
+            self::staff_roles_lost($user instanceof WP_User ? (array) $user->roles : [self::ROLE]);
+        }, 10, 3);
+        add_action("remove_user_from_blog", static function ($user_id): void {
+            $user = get_userdata((int) $user_id);
+            self::staff_roles_lost($user instanceof WP_User ? (array) $user->roles : []);
+        }, 10, 1);
+        add_action(self::RECONCILE_HOOK, [self::class, "reconcile_team"]);
+    }
+
+    /** @param string[] $roles roles an account no longer has: only one that opened Messaggi matters (not a customer's) */
+    private static function staff_roles_lost(array $roles): void
+    {
+        foreach ($roles as $slug) {
+            if (in_array($slug, [self::ROLE, "administrator"], true) || !empty(wp_roles()->roles[$slug]["capabilities"]["manage_options"])) {
+                self::schedule_reconcile();
+                return;
+            }
+        }
+    }
+
+    /** In the background, so removing someone never waits for the service. */
+    public static function schedule_reconcile(int $delay = 0): void
+    {
+        if (!wp_next_scheduled(self::RECONCILE_HOOK)) {
+            wp_schedule_single_event(time() + $delay, self::RECONCILE_HOOK);
+        }
+    }
+
+    /**
+     * The service keeps a row for whoever took part in the team (Business) and
+     * e-mails target alerts to it: a person who is no longer staff here is removed
+     * there, with their open cases left to the others, and one who is no longer an
+     * administrator stops receiving the administrators' alerts.
+     */
+    public static function reconcile_team(): void
+    {
+        $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
+        if (!$tenant_id) {
+            return;
+        }
+        $client = AlphaRecall_Client::get_instance();
+        $state = $client->team($tenant_id, "GET", "/state");
+        $failed = is_wp_error($state) ? $state : null;
+        foreach (!$failed && is_array($state["members"] ?? null) ? $state["members"] : [] as $member) {
+            $id = (int) ($member["wp_user_id"] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            $user = get_userdata($id);
+            $admin = $user instanceof WP_User && self::is_site_admin($user);
+            $result = null;
+            if (!$admin && !($user instanceof WP_User && $user->has_cap(self::CAP))) {
+                $result = $client->team($tenant_id, "DELETE", "/people/" . $id);
+            } elseif (!$admin && !empty($member["is_admin"])) {
+                $result = $client->team($tenant_id, "PUT", "/members/" . $id, [
+                    "languages" => (array) ($member["languages"] ?? []),
+                    "topics" => (array) ($member["topics"] ?? []),
+                    "auto_assign" => !empty($member["auto_assign"]),
+                    "is_admin" => false,
+                ]);
+            }
+            $failed = is_wp_error($result) ? $result : $failed;
+        }
+        if ($failed) {
+            // Out of reach: again in an hour. A refusal (4xx) would only be refused again.
+            $data = $failed->get_error_data();
+            $status = is_array($data) ? (int) ($data["status"] ?? 0) : 0;
+            if ($status < 400 || $status >= 500) {
+                self::schedule_reconcile(HOUR_IN_SECONDS);
+            }
+        }
     }
 
     /** Once per role version (plugins_loaded): register the role and migrate. */
@@ -60,6 +141,8 @@ final class AlphaRecall_Support_Role
         self::ensure_role();
         self::migrate_legacy_roles();
         self::revoke_admin_access();
+        // Version 3: people who left before the service was told.
+        self::schedule_reconcile();
         update_option(self::VERSION_OPTION, self::VERSION, true);
     }
 

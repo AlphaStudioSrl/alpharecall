@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { ArrowLeft, Image, Loader2, Upload } from "@/components/icons";
 import { Link, Undo2 } from "lucide-react";
 import { useApp } from "@/admin/app-context";
@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
-import { isImageFile, uploadImageFile } from "@/admin/lib/wp-media";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { imageLoads, isImageFile, uploadImageFile } from "@/admin/lib/wp-media";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 import { AvatarPicker } from "./avatar-picker";
 import { portraitForName } from "@/lib/portrait-gender";
 
@@ -103,6 +104,32 @@ export function ImageField({
     }
   }
 
+  async function onUrl(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    let href = "";
+    try {
+      const url = new URL(draft.trim());
+      if (["http:", "https:"].includes(url.protocol)) href = url.href;
+    } catch { /* not an address: the message below */ }
+    if (!href) {
+      setError(t("widget.invalidAvatarUrl"));
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const revision = uploadRevision.current;
+    const loads = await imageLoads(href);
+    // Closed while the address was being checked: nothing is applied.
+    if (revision !== uploadRevision.current) return;
+    if (loads) {
+      choose(href);
+      return;
+    }
+    setBusy(false);
+    setError(t("widget.avatarUrlNotImage"));
+  }
+
   const image = portraitForName(value || fallbackUrl, portraitName);
   const showThumb = HTTP_URL.test(image);
   // A settings row (kit .ark-row): label and help on the left, the image and
@@ -126,11 +153,11 @@ export function ImageField({
         <Dialog open={open} onOpenChange={changeOpen}>
           <DialogTrigger asChild><Button id={id} type="button" variant="secondary" size="sm" aria-label={action}>{action}</Button></DialogTrigger>
           <DialogContent className="max-w-lg" aria-busy={busy}>
-            <DialogHeader>
-              <DialogTitle>{view === "presets" ? t("widget.selectPresetAvatars") : view === "url" ? t("widget.enterAvatarUrl") : action}</DialogTitle>
-              <DialogDescription>{view === "presets" ? t("widget.avatarPoolHelp") : t("widget.changeAvatarHelp")}</DialogDescription>
-            </DialogHeader>
-            {view !== "choices" && <Button ref={backRef} type="button" variant="ghost" className="w-fit gap-2" onClick={() => { setError(""); setView("choices"); }}><ArrowLeft className="size-4" />{t("common.back")}</Button>}
+            <DialogHeadingWithHelp
+              title={view === "presets" ? t("widget.selectPresetAvatars") : view === "url" ? t("widget.enterAvatarUrl") : action}
+              help={view === "presets" ? t("widget.avatarPoolHelp") : t("widget.changeAvatarHelp")}
+            />
+            {view !== "choices" && <Button ref={backRef} type="button" variant="ghost" disabled={busy} className="w-fit gap-2" onClick={() => { setError(""); setView("choices"); }}><ArrowLeft className="size-4" />{t("common.back")}</Button>}
             {view === "choices" && <div className="grid gap-2">
               {avatarPool && <Button ref={choiceRef} type="button" variant="secondary" disabled={busy} className="h-auto min-h-14 justify-start gap-3 px-4 py-3 text-left whitespace-normal" onClick={() => { setError(""); setView("presets"); }}><Image className="size-5 shrink-0" />{t("widget.selectPresetAvatars")}</Button>}
               <Button type="button" variant="secondary" disabled={busy} className="h-auto min-h-14 justify-start gap-3 px-4 py-3 text-left whitespace-normal" onClick={() => fileRef.current?.click()}>{busy ? <Loader2 className="size-5 shrink-0 animate-spin" /> : <Upload className="size-5 shrink-0" />}{t("widget.uploadAvatarPhoto")}</Button>
@@ -138,16 +165,9 @@ export function ImageField({
               {clearLabel && value && <Button type="button" variant="ghost" disabled={busy} className="h-auto min-h-11 justify-start gap-3 px-4 py-2 text-left whitespace-normal" onClick={() => choose("")}><Undo2 className="size-5 shrink-0" />{clearLabel}</Button>}
             </div>}
             {view === "presets" && <AvatarPicker value={value} fallbackUrl={fallbackUrl} name={portraitName} restoreLabel={clearLabel} onChange={choose} />}
-            {view === "url" && <form className="space-y-4" onSubmit={(event) => {
-              event.preventDefault();
-              try {
-                const url = new URL(draft.trim());
-                if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid image URL");
-                choose(url.href);
-              } catch { setError(t("widget.invalidAvatarUrl")); }
-            }}>
-              <div className="space-y-2"><Label htmlFor={`${id}-url`}>{t("widget.avatarUrl")}</Label><Input ref={urlRef} id={`${id}-url`} value={draft} onChange={(event) => { setDraft(event.target.value); setError(""); }} placeholder="https://…" autoComplete="url" aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} /></div>
-              <Button type="submit" className="w-full" disabled={!draft.trim()}>{t("widget.uploadImageUse")}</Button>
+            {view === "url" && <form className="space-y-4" onSubmit={(event) => void onUrl(event)}>
+              <div className="space-y-2"><Label htmlFor={`${id}-url`}>{t("widget.avatarUrl")}</Label><Input ref={urlRef} id={`${id}-url`} value={draft} readOnly={busy} onChange={(event) => { setDraft(event.target.value); setError(""); }} placeholder="https://…" autoComplete="url" aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} /></div>
+              <Button type="submit" className="w-full" disabled={busy || !draft.trim()}>{busy && <Loader2 className="size-4 animate-spin" />}{t("widget.uploadImageUse")}</Button>
             </form>}
             {error && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
           </DialogContent>

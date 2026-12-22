@@ -48,12 +48,20 @@ export function ratedMessageId(metadata: Record<string, unknown> | undefined, ch
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+const THANKS_MS = 4000;
+
 /** Thumbs up / down next to copy and retry on an assistant answer (bare icons, w-answer A). */
 export function MessageRating({ messageId, initial = null }: { messageId: number | null; initial?: MessageRatingValue }) {
   const copy = cardCopy();
   const send = useSender();
   const [value, setValue] = React.useState<MessageRatingValue>(() => (messageId ? ratings.get(messageId) ?? initial : initial));
   const [state, setState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
+  // The thanks are read once and go; an error stays until the next tap.
+  React.useEffect(() => {
+    if (state !== "saved") return;
+    const timer = window.setTimeout(() => setState("idle"), THANKS_MS);
+    return () => window.clearTimeout(timer);
+  }, [state]);
   if (!send || !messageId) return null;
 
   const rate = async (next: Exclude<MessageRatingValue, null>) => {

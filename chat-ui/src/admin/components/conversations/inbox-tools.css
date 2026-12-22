@@ -25,6 +25,13 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  /* The rows below fade out, over padding of the same height: nothing is faded once it is scrolled to the end,
+     and the row the arrow keys reach stops above the fade. */
+  margin-bottom: -6px;
+  padding-bottom: 16px;
+  scroll-padding-bottom: 16px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
 }
 #alpharecall-admin-app .ar-replies-list::-webkit-scrollbar { display: none; }
 #alpharecall-admin-app .ar-replies-list li { margin: 0; }
@@ -144,10 +151,16 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  max-height: 176px;
+  max-height: 228px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  /* As the saved replies: tags further down show through the fade. */
+  margin-bottom: -6px;
+  padding-bottom: 16px;
+  scroll-padding-bottom: 16px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-choices::-webkit-scrollbar { display: none; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-tags-choices li { margin: 0; }
@@ -187,7 +200,16 @@
 #alpharecall-admin-app .ar-row-tags :is(svg, .ar-aicon) { width: 12px; height: 12px; flex: none; color: var(--ar-ink-3); }
 #alpharecall-admin-app .ar-match mark { background: var(--ar-warn-soft); color: var(--ar-ink); border-radius: 3px; padding: 0 1px; font-weight: 600; }
 #alpharecall-admin-app .ar-match-kind { color: var(--ar-ink-3); }
-:is(#alpharecall-admin-app, [data-ar-portal]) .ar-filter-tags { max-height: 190px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-filter-tags {
+  max-height: 190px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-bottom: 16px;
+  scroll-padding-bottom: 16px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+}
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-filter-tags::-webkit-scrollbar { display: none; }
 
 /* ─── The customer's answer, under the case strip ─── */
@@ -221,7 +243,13 @@
   max-height: 96px;
   overflow-y: auto;
   scrollbar-width: none;
+  /* A long comment fades at the cut, over padding of the same height. */
+  margin-bottom: -4px;
+  padding-bottom: 14px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent);
 }
+#alpharecall-admin-app .ar-csat-comment:last-child { margin-bottom: -9px; }
 #alpharecall-admin-app .ar-csat-comment::-webkit-scrollbar { display: none; }
 #alpharecall-admin-app .ar-csat-wait { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; line-height: 1.45; }
 
@@ -293,8 +321,11 @@
   background-position: 50% 0;
 }
 #alpharecall-admin-app .ars-tools-host :is(.ar-tools-actions, .ar-tools-new, .ar-tools-pane > .ar-tools-hint) { padding: 0 8px 0 14px; }
+/* The edit form lines up with the rows it replaces; its own buttons are already inside that padding. */
+#alpharecall-admin-app .ars-tools-host .ar-tools-form { padding: 6px 8px 0 14px; }
+#alpharecall-admin-app .ars-tools-host .ar-tools-form .ar-tools-actions { padding: 0; }
 #alpharecall-admin-app .ars-tools-host .ar-tools-empty { background: transparent; padding: 10px 14px; }
-#alpharecall-admin-app .ars-tools-host .ar-tools-list .ar-tools-inline .ar-tools-input { background: hsl(var(--ar-control)); }
+#alpharecall-admin-app .ars-tools-host .ar-tools-list .ar-tools-inline .ar-tools-input { background: var(--ar-panel); }
 
 @media (max-width: 640px) {
   #alpharecall-admin-app .ar-csat-answer > .ar-csat-when { margin-left: 0; flex: 0 0 100%; }
@@ -303,4 +334,7 @@
   #alpharecall-admin-app .ar-replies-head > span { display: none; }
   #alpharecall-admin-app .ar-replies-foot > span { display: none; }
   #alpharecall-admin-app .ar-replies-foot { justify-content: flex-end; }
+  /* A finger's worth of target around a tag's x, inside the gap to the next tag. */
+  #alpharecall-admin-app .ar-tag button { position: relative; }
+  #alpharecall-admin-app .ar-tag button::after { content: ""; position: absolute; inset: -8px -6px -8px -10px; }
 }

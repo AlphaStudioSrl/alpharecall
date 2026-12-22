@@ -100,6 +100,7 @@ const IT = {
   caseLink: {
     invalid: "Questo link non è valido. Puoi scriverci qui: ti rispondiamo in chat.",
     expired: "Questo link è scaduto. Puoi scriverci qui: ti rispondiamo in chat.",
+    used: "Questo link è già stato usato. Puoi scriverci qui: ti rispondiamo in chat.",
     failed: "Non riusciamo ad aprire la conversazione. Riprova tra poco dal link nell'e-mail.",
   },
 };
@@ -205,6 +206,7 @@ const EN: WidgetCopy = {
   caseLink: {
     invalid: "This link is not valid. You can write to us here: we reply in the chat.",
     expired: "This link has expired. You can write to us here: we reply in the chat.",
+    used: "This link has already been used. You can write to us here: we reply in the chat.",
     failed: "We cannot open the conversation. Try the link in the e-mail again in a moment.",
   },
 };

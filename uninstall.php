@@ -42,6 +42,7 @@ function alpharecall_uninstall_site(): void
         "alpharecall_ninja_forms_reverse_sync",
         "alpharecall_purge_page_caches",
         "alpharecall_refresh_widget_data",
+        "alpharecall_team_reconcile",
         "alpharecall_woocommerce_deferred_event",
         "alpharecall_woocommerce_process_queue",
         "alpharecall_woocommerce_resync",
@@ -83,6 +84,14 @@ function alpharecall_uninstall_site(): void
         wp_roles()->remove_cap($role, "alpharecall_support");
         wp_roles()->remove_cap($role, "alpharecall_admin");
     }
+    // Per-user capabilities granted from the Team page, kept per site. Only their
+    // holders are loaded: a shop can have a hundred thousand accounts. The roles
+    // lost them above, so the query does not match everyone who has such a role.
+    foreach (get_users(["capability__in" => ["alpharecall_admin", "alpharecall_support"], "fields" => "ID"]) as $user_id) {
+        $user = new WP_User((int) $user_id);
+        $user->remove_cap("alpharecall_admin");
+        $user->remove_cap("alpharecall_support");
+    }
     // The rows above were deleted behind the options API: drop its cached copies.
     wp_cache_delete("alloptions", "options");
     wp_cache_delete("notoptions", "options");
@@ -112,10 +121,4 @@ foreach (["alpharecall\\_notification\\_preferences\\_%", "ar\\_notification\\_p
 if (is_multisite()) {
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off cleanup on uninstall.
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->sitemeta} WHERE meta_key LIKE %s", "alpharecall\\_zone\\_purge\\_%"));
-}
-// Per-user capabilities granted from the Team page.
-foreach (get_users(["fields" => "ID", "blog_id" => 0]) as $alpharecall_user_id) {
-    $alpharecall_user = new WP_User((int) $alpharecall_user_id);
-    $alpharecall_user->remove_cap("alpharecall_admin");
-    $alpharecall_user->remove_cap("alpharecall_support");
 }

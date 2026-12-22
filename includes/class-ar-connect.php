@@ -44,14 +44,15 @@ class AlphaRecall_Connect
     /**
      * The Terms of Service version an administrator accepts on these screens. A new
      * value asks every site's administrator to accept again (render_terms_update()).
-     * OWNER: set the final version and the art. 24 clause list (specific_approval_clauses())
-     * from the lawyer-reviewed Terms before release; see docs/LAUNCH-COMPLIANCE.md.
+     * OWNER: set the final version and check the clause list (specific_approval_clauses())
+     * against the lawyer-reviewed Terms before release; see docs/LAUNCH-COMPLIANCE.md.
      */
     public const TERMS_VERSION = "2026-11-draft";
     /**
      * Whether TERMS_VERSION and the clause list are the final, lawyer-reviewed text. While
      * false, sites already connected are not asked to accept (no record of a draft); new
-     * connections still tick both boxes. OWNER: set true together with the final text.
+     * connections still tick both boxes. OWNER (2026-12-22): wait for the lawyer's review,
+     * then set true together with the final text.
      */
     public const TERMS_FINAL = false;
     private const TERMS_SYNC_RETRY = 5 * MINUTE_IN_SECONDS;
@@ -68,21 +69,21 @@ class AlphaRecall_Connect
     }
 
     /**
-     * The clauses of art. 24 of the Terms that the administrator approves specifically
-     * (art. 1341-1342 of the Italian Civil Code), listed beside the second checkbox.
-     * DRAFT until the lawyer-reviewed Terms are published (docs/LAUNCH-COMPLIANCE.md).
+     * The clauses of the Terms that the administrator approves specifically (art. 1341-1342
+     * of the Italian Civil Code), listed beside the second checkbox with the articles of the
+     * published Terms they are in: check the numbers whenever the Terms change.
      *
      * @return string[]
      */
     public static function specific_approval_clauses(): array
     {
         return [
-            __("limitation of AlphaRecall's liability;", "alpharecall"),
-            __("AlphaRecall's right to suspend or interrupt the service;", "alpharecall"),
-            __("automatic renewal of the subscription and how to cancel it;", "alpharecall"),
-            __("changes to the Terms and to the prices;", "alpharecall"),
-            __("withdrawal and termination of the contract;", "alpharecall"),
-            __("governing law and exclusive place of jurisdiction.", "alpharecall"),
+            __("limitation of AlphaRecall's liability (articles 11 and 12);", "alpharecall"),
+            __("AlphaRecall's right to suspend or interrupt the service (articles 5, 8 and 9);", "alpharecall"),
+            __("automatic renewal of the subscription and how to cancel it (articles 5 and 7);", "alpharecall"),
+            __("changes to the Terms and to the prices (articles 4 and 14);", "alpharecall"),
+            __("withdrawal and termination of the contract (articles 7 and 9);", "alpharecall"),
+            __("governing law and exclusive place of jurisdiction (article 15).", "alpharecall"),
         ];
     }
 
@@ -690,7 +691,7 @@ class AlphaRecall_Connect
 
     /**
      * The two required checkboxes, not ticked: the Terms with the professional declaration,
-     * and the specific approval with the art. 24 clauses listed beside it.
+     * and the specific approval with its clauses listed beside it.
      */
     private static function render_terms_fields(array $errors): void
     {
@@ -718,7 +719,7 @@ class AlphaRecall_Connect
         <div class="ar-connect-check">
             <input type="checkbox" id="alpharecall-clauses" name="alpharecall_clauses" value="1" required aria-describedby="alpharecall-clauses-list alpharecall-error-clauses" <?php echo isset($errors["clauses"]) ? 'aria-invalid="true"' : ""; ?> />
             <div>
-                <label for="alpharecall-clauses"><?php esc_html_e("Under articles 1341 and 1342 of the Italian Civil Code, I specifically approve the clauses of article 24 of the Terms of Service:", "alpharecall"); ?></label>
+                <label for="alpharecall-clauses"><?php esc_html_e("Under articles 1341 and 1342 of the Italian Civil Code, I specifically approve these clauses of the Terms of Service:", "alpharecall"); ?></label>
                 <ul id="alpharecall-clauses-list" class="ar-connect-clauses">
                     <?php foreach (self::specific_approval_clauses() as $clause) : ?>
                         <li><?php echo esc_html($clause); ?></li>
@@ -819,7 +820,7 @@ class AlphaRecall_Connect
             . ".ar-connect-check>input{margin-top:3px;flex:none}"
             . ".ar-connect-check label{display:block}"
             . ".ar-connect label.ar-connect-optional{display:flex;gap:8px;align-items:flex-start;margin:12px 0}"
-            . ".ar-connect label.ar-connect-optional input{margin-top:3px}"
+            . ".ar-connect label.ar-connect-optional input{margin-top:3px;flex:none}"
             . ".ar-connect ul.ar-connect-clauses{margin:6px 0 0 18px}"
             . ".ar-connect ul.ar-connect-clauses li{margin:2px 0}"
             . ".ar-connect-billing{margin:20px 0 8px;padding:0;border:0;min-width:0}"
@@ -833,8 +834,8 @@ class AlphaRecall_Connect
             // Neutral focus, no coloured ring (WordPress draws a blue one by default).
             . ".ar-connect input[type=text]:focus{border-color:#50575e;box-shadow:0 0 0 1px #50575e;outline:0}"
             . ".ar-connect input[type=checkbox]:focus{border-color:#50575e;box-shadow:0 0 0 1px #50575e;outline:0}"
-            . ".ar-connect-field--company-name{grid-column:span 4}"
-            . ".ar-connect-field--vat-number{grid-column:span 2}"
+            . ".ar-connect-field--company-name{grid-column:span 3}"
+            . ".ar-connect-field--vat-number{grid-column:span 3}"
             . ".ar-connect-field--postal-code{grid-column:span 1}"
             . ".ar-connect-field--city{grid-column:span 2}"
             . ".ar-connect-field--province{grid-column:span 1}"
@@ -842,9 +843,9 @@ class AlphaRecall_Connect
             . ".ar-connect-field--country{grid-column:span 2}"
             . ".ar-connect-error{margin:0;color:#b32d2e;font-size:13px}"
             . ".ar-connect-error[hidden]{display:none}"
-            . "@media (max-width:600px){.ar-connect .card{padding:18px 16px}.ar-connect-grid{grid-template-columns:repeat(2,minmax(0,1fr))}"
-            . ".ar-connect-field{grid-column:span 2}.ar-connect-field--postal-code,.ar-connect-field--province{grid-column:span 1}"
-            . ".ar-connect-field--company-name,.ar-connect-field--vat-number,.ar-connect-field--city,.ar-connect-field--country{grid-column:span 2}}"
+            // 782px is where WordPress enlarges its form text: CAP + city and province + country share a row each.
+            . "@media (max-width:782px){.ar-connect .card{padding:18px 16px}.ar-connect-field--company-name,.ar-connect-field--vat-number{grid-column:span 6}"
+            . ".ar-connect-field--postal-code,.ar-connect-field--province{grid-column:span 2}.ar-connect-field--city,.ar-connect-field--country{grid-column:span 4}}"
         );
         // Inline checks of the signup form (assets/js/connect.js), the same rules as
         // validate_billing(); the server checks again after the submit.

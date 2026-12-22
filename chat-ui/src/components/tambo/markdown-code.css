@@ -1,0 +1,35 @@
+/* Highlighted code in answers (markdown-components.tsx). highlight.js's own stylesheets are bare
+   `.hljs-*` rules: they recoloured the code blocks of the client's page, and the light one is
+   unreadable on the dark widget. Every rule here starts from our `.ar-code` block. */
+.ar-code {
+  --ar-code-keyword: #cf222e;
+  --ar-code-title: #8250df;
+  --ar-code-constant: #0550ae;
+  --ar-code-string: #0a3069;
+  --ar-code-builtin: #953800;
+  --ar-code-comment: #59636e;
+  --ar-code-tag: #116329;
+}
+/* The admin is dark unless it says light (use-theme.ts); a widget drawn inside it follows its own theme. */
+:is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-code,
+#alpharecall-admin-app:not([data-theme="light"]) .ar-code:not(:is(.ar-chat-shell, .lp-root) *) {
+  --ar-code-keyword: #ff7b72;
+  --ar-code-title: #d2a8ff;
+  --ar-code-constant: #79c0ff;
+  --ar-code-string: #a5d6ff;
+  --ar-code-builtin: #ffa657;
+  --ar-code-comment: #9198a1;
+  --ar-code-tag: #7ee787;
+}
+
+.ar-code :is(.hljs-doctag, .hljs-keyword, .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-variable.language_) { color: var(--ar-code-keyword); }
+.ar-code .hljs-title { color: var(--ar-code-title); }
+.ar-code :is(.hljs-attr, .hljs-attribute, .hljs-literal, .hljs-meta, .hljs-number, .hljs-operator, .hljs-section, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id),
+.ar-code .hljs-variable:not(.language_) { color: var(--ar-code-constant); }
+.ar-code :is(.hljs-regexp, .hljs-string) { color: var(--ar-code-string); }
+.ar-code :is(.hljs-built_in, .hljs-bullet, .hljs-symbol) { color: var(--ar-code-builtin); }
+.ar-code :is(.hljs-code, .hljs-comment) { color: var(--ar-code-comment); }
+.ar-code :is(.hljs-name, .hljs-quote, .hljs-selector-pseudo, .hljs-selector-tag) { color: var(--ar-code-tag); }
+.ar-code .hljs-subst { color: hsl(var(--foreground)); }
+.ar-code :is(.hljs-section, .hljs-strong) { font-weight: 700; }
+.ar-code .hljs-emphasis { font-style: italic; }

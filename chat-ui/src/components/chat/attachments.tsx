@@ -2,6 +2,8 @@ import * as React from "react";
 import { FileText, ImageIcon, Loader2, Paperclip, X, Download } from "lucide-react";
 import { ATTACHMENT_ACCEPT, ATTACHMENT_MAX_FILES, AttachmentUploadError, attachmentBlob, attachmentErrorText, attachmentExpiry, attachmentLabels,
   attachmentOverflowText, checkAttachmentFile, formatAttachmentSize, type AttachmentClient, type ChatAttachment } from "@/lib/chat-attachments";
+import { cardCopy } from "@/lib/card-copy";
+import { Button } from "@/components/ui/button";
 import { SurfacePortal } from "@/components/ui/surface-portal";
 import "./attachments.css";
 
@@ -71,7 +73,9 @@ export function useAttachmentDraft(client?: AttachmentClient, scope?: string, lo
     update(items.current.filter(value => value.key !== key)); setError("");
   };
   const clearSent = () => { update([]); setError(""); };
-  return { files, error, add, remove, clearSent, labels, client, locale,
+  /** Files of a message the server refused: already uploaded, they go back as they are. */
+  const restore = (sent: ChatAttachment[]) => update([...sent.map(attachment => ({ key: attachment.id, filename: attachment.filename, state: "ready" as const, attachment })), ...items.current]);
+  return { files, error, add, remove, clearSent, restore, labels, client, locale,
     busy: files.some(file => file.state === "uploading"),
     blocked: files.some(file => file.state !== "ready"),
     ready: files.flatMap(file => file.attachment ? [file.attachment] : []),
@@ -140,7 +144,9 @@ function AttachmentPreviewDialog({ file, client, locale, onClose, returnTo }: { 
   const dialog = React.useRef<HTMLDialogElement>(null);
   const [url, setUrl] = React.useState("");
   const [text, setText] = React.useState("");
-  const [failed, setFailed] = React.useState(false);
+  // "gone": the server says the file is no longer there. "error": network, session or server trouble, worth another try.
+  const [failed, setFailed] = React.useState<"" | "gone" | "error">("");
+  const [attempt, setAttempt] = React.useState(0);
   const labels = attachmentLabels(locale);
   const closeRef = React.useRef(onClose); closeRef.current = onClose;
   React.useLayoutEffect(() => {
@@ -163,9 +169,18 @@ function AttachmentPreviewDialog({ file, client, locale, onClose, returnTo }: { 
     void client.read(file.id, controller.signal).then(content => {
       if (controller.signal.aborted) return;
       objectUrl = URL.createObjectURL(attachmentBlob(content)); setUrl(objectUrl); setText(content.text || "");
-    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    }).catch(cause => {
+      if (controller.signal.aborted) return;
+      const status = cause instanceof AttachmentUploadError ? cause.status : undefined;
+      setFailed(status === 404 || status === 410 ? "gone" : "error");
+    });
     return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [file.id, client]);
+  }, [file.id, client, attempt]);
+  const retry = () => {
+    // The button goes away with the message: the focus stays in the preview, on the close button.
+    dialog.current?.querySelector<HTMLButtonElement>("header button")?.focus();
+    setFailed(""); setAttempt(value => value + 1);
+  };
   return <dialog ref={dialog} className="ar-attachment-modal" aria-label={file.filename}
     onCancel={event => { event.preventDefault(); onClose(); }}
     onKeyDown={event => {
@@ -175,7 +190,10 @@ function AttachmentPreviewDialog({ file, client, locale, onClose, returnTo }: { 
     }}
     onClick={event => { if (isBackdropClick(event.currentTarget, event)) onClose(); }}>
     <header><strong>{file.filename}</strong><button type="button" onClick={onClose} aria-label={labels.close} autoFocus><X size={20} /></button></header>
-    {failed ? <p role="alert">{labels.unavailable}</p> : !url ? <p role="status">{labels.loading}</p>
+    {failed === "gone" ? <p role="alert">{labels.unavailable}</p>
+      : failed ? <><p role="alert">{attachmentErrorText({ code: "attachment_undecodable" }, locale)}.</p>
+        <Button type="button" variant="secondary" className="mt-3" onClick={retry}>{cardCopy(locale).draftRetry}</Button></>
+      : !url ? <p role="status">{labels.loading}</p>
       : file.kind === "image" ? <img src={url} alt={file.filename} /> : <pre>{text}</pre>}
     {url && <a href={url} download={file.kind === "pdf" ? `${file.filename}.txt` : file.kind === "image" ? `${file.filename.replace(/\.[^.]+$/, "")}.jpg` : file.filename}>
       <Download size={16} />{file.kind === "pdf" ? labels.extracted : labels.download}</a>}

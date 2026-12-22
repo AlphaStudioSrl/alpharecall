@@ -47,7 +47,7 @@ describe("personStateLine", () => {
 
 const detail = (over: Partial<PersonDetail> = {}): PersonDetail => ({
   person: person({ thread_count: 3 }), phone: null, notification_consent: true, wp_user_id: 9,
-  threads: [], timeline: [], ...over,
+  threads: [], ...over,
 });
 
 describe("personFacts", () => {
@@ -67,12 +67,32 @@ describe("personFacts", () => {
   });
 });
 
+describe("Italian dates after an article", () => {
+  const lastOn = (day: string) => personStateLine(person({ last_activity: `2026-11-${day}T09:00:00Z` }), NOW, t);
+  const first = (day: string, count: number) =>
+    personFacts(detail({ person: person({ thread_count: count, first_seen: `2026-11-${day}T09:00:00Z` }) }), NOW, t).split(".")[0];
+
+  it("elides the article before the 8th and the 11th and writes the 1st as an ordinal", () => {
+    expect(lastOn("08")).toBe("Ultima chat l'8 nov");
+    expect(lastOn("11")).toBe("Ultima chat l'11 nov");
+    expect(lastOn("01")).toBe("Ultima chat il 1º nov");
+    expect(first("11", 1)).toBe("Ha scritto una volta, l'11 nov");
+    expect(first("08", 3)).toBe("Ha scritto 3 volte, dall'8 nov");
+    expect(first("01", 3)).toBe("Ha scritto 3 volte, dal 1º nov");
+  });
+
+  it("leaves every other day alone", () => {
+    expect(lastOn("10")).toBe("Ultima chat il 10 nov");
+    expect(lastOn("18")).toBe("Ultima chat il 18 nov");
+    expect(first("28", 3)).toBe("Ha scritto 3 volte, dal 28 nov");
+  });
+});
+
 describe("chatsOf", () => {
   it("lists the person's chats newest first, nothing else", () => {
     const thread = (id: number, at: string) => ({ id, status: "closed", last_message_at: at, created_at: at } as PersonDetail["threads"][number]);
     const chats = chatsOf(detail({
       threads: [thread(1, "2026-12-01T10:00:00Z"), thread(2, "2026-12-16T10:00:00Z")],
-      timeline: [{ kind: "csat", at: "2026-12-16T11:00:00Z", thread_id: 2, data: {} }],
     }));
     expect(chats.map((c) => c.id)).toEqual([2, 1]);
   });

@@ -44,9 +44,10 @@ export function useHelpdesk(enabled = true) {
     setItems(next);
   }, []);
 
-  const load = useCallback(async () => {
+  /** `keep`: the list stays on screen while it is read again, and when that read fails. */
+  const load = useCallback(async ({ keep = false }: { keep?: boolean } = {}) => {
     if (!settings.tenant_id || !enabled) return;
-    const quiet = quietFirst.current;
+    const quiet = keep || quietFirst.current;
     quietFirst.current = false;
     if (!quiet) setLoading(true);
     setError(null);
@@ -55,14 +56,15 @@ export function useHelpdesk(enabled = true) {
       setConfirmedItems(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(faqErrorText(err, "load", tr));
-      setConfirmedItems([]);
+      if (!keep) setConfirmedItems([]);
     } finally {
       setLoading(false);
     }
   }, [settings.tenant_id, enabled, setConfirmedItems]);
 
+  /** `restored`: a deleted entry put back as it was (a draft stays a draft, to be reviewed). */
   const add = useCallback(
-    async (question: string, answer: string, category?: string, category_id?: number | null) => {
+    async (question: string, answer: string, category?: string, category_id?: number | null, restored?: Pick<HelpdeskItem, "source" | "generated" | "enabled">) => {
       setError(null);
       try {
         const item = await apiFetch<HelpdeskItem>("/helpdesk", {
@@ -72,7 +74,8 @@ export function useHelpdesk(enabled = true) {
             answer,
             category: category || undefined,
             category_id: category_id ?? undefined,
-            enabled: true,
+            enabled: restored?.enabled ?? true,
+            ...(restored && { source: restored.source ?? undefined, generated: restored.generated }),
           }),
         });
         if (item && item.id) {
@@ -132,8 +135,9 @@ export function useHelpdesk(enabled = true) {
     [update]
   );
 
+  /** `quiet`: no toast here, the caller says what happened (a discarded draft). */
   const remove = useCallback(
-    async (id: number | string) => {
+    async (id: number | string, { quiet = false }: { quiet?: boolean } = {}) => {
       setError(null);
       try {
         await apiFetch(`/helpdesk/${id}`, { method: "DELETE" });
@@ -142,7 +146,7 @@ export function useHelpdesk(enabled = true) {
           confirmedItemsRef.current = next;
           return next;
         });
-        toast.success(t("toast.faqDeleted"));
+        if (!quiet) toast.success(t("toast.faqDeleted"));
       } catch (err) {
         setError(faqErrorText(err, "delete", tr));
         throw err;
@@ -152,7 +156,7 @@ export function useHelpdesk(enabled = true) {
   );
 
   const reorder = useCallback(
-    async (reorderedItems: HelpdeskItem[]) => {
+    async (reorderedItems: HelpdeskItem[]): Promise<boolean> => {
       const previous = confirmedItemsRef.current;
       setItems(reorderedItems);
       setError(null);
@@ -164,19 +168,24 @@ export function useHelpdesk(enabled = true) {
           }),
         });
         confirmedItemsRef.current = reorderedItems;
+        return true;
       } catch (err) {
         setError(faqErrorText(err, "reorder", tr));
         setItems(previous);
+        return false;
       }
     },
     []
   );
 
-  const generate = useCallback(async (opts?: { max_pairs?: number; max_pages?: number; overwrite?: boolean }) => {
-    setLoading(true);
+  /**
+   * May take minutes: the list stays readable and editable meanwhile (the button shows the job).
+   * Resolves to how many questions were created (0 when the pages gave nothing new).
+   */
+  const generate = useCallback(async (opts?: { max_pairs?: number; max_pages?: number; overwrite?: boolean }): Promise<number> => {
     setError(null);
     try {
-      await apiFetch<HelpdeskItem[]>("/helpdesk/generate", {
+      const created = await apiFetch<HelpdeskItem[]>("/helpdesk/generate", {
         method: "POST",
         // The proxy waits up to 180 s for the LLM; give up shortly after so
         // the button cannot stay in "Generazione…" forever.
@@ -190,18 +199,18 @@ export function useHelpdesk(enabled = true) {
       // The response holds only the batch just created. Without overwrite the
       // API appends to what exists, so showing the response alone made the
       // earlier FAQs look deleted until the next page load.
-      await load();
+      await load({ keep: true });
+      return Array.isArray(created) ? created.length : 0;
     } catch (err) {
       setError(faqErrorText(err, "generate", tr));
-      try { await load(); } catch { /* already handled */ }
+      await load({ keep: true });
       throw err;
-    } finally {
-      setLoading(false);
     }
   }, [load]);
 
+  /** Resolves to how many questions the file added (0 when all were already there). */
   const importFromFile = useCallback(
-    async (file: File) => {
+    async (file: File): Promise<number> => {
       if (file.size > 600000) {
         const tooBig = new FaqFileTooBig(600000);
         setError(faqErrorText(tooBig, "import", tr));
@@ -214,13 +223,15 @@ export function useHelpdesk(enabled = true) {
           method: "POST",
           body: JSON.stringify({ text, source: file.name }),
         });
-        setConfirmedItems(Array.isArray(result) ? result : []);
+        // Only the entries just created come back: the list is read again, as in generate().
+        await load();
+        return Array.isArray(result) ? result.length : 0;
       } catch (err) {
         setError(faqErrorText(err, "import", tr));
         throw err;
       }
     },
-    []
+    [load]
   );
 
   /**

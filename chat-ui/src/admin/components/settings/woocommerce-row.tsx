@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, useNavIntent } from "@/admin/lib/nav-context";
 import { useApp } from "@/admin/app-context";
 import { apiFetch } from "@/admin/lib/api";
@@ -13,6 +13,7 @@ import {
 import { Row, Status } from "@/admin/components/shared/kit";
 import { WooCommerceSetup, type WooCommerceConnection } from "@/admin/components/integrations/woocommerce-setup";
 import { IntegrationLogo } from "./integration-logos";
+import { RowLoadFailed, RowLoading } from "./integration-row-shared";
 
 /**
  * WooCommerce in Integrazioni e canali: one row that says whether the store is
@@ -24,23 +25,33 @@ import { IntegrationLogo } from "./integration-logos";
 export function WooCommerceRow() {
   const { t, lang } = useApp();
   const [connection, setConnection] = useState<WooCommerceConnection | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const alive = useRef(true);
   const [open, setOpen] = useState(false);
   // Strumenti's "Configura" lands on the dialog, not only on the page that has it.
   useNavIntent("woocommerce", () => setOpen(true));
 
-  useEffect(() => {
-    let alive = true;
+  const read = useCallback(() => {
+    setFailed(false);
     apiFetch<WooCommerceConnection>("/integrations/woocommerce")
-      .then((current) => alive && setConnection(current))
-      .catch(() => alive && setConnection(null))
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
+      .then((current) => alive.current && setConnection(current))
+      .catch(() => alive.current && setFailed(true));
   }, []);
+  useEffect(() => {
+    alive.current = true;
+    read();
+    return () => {
+      alive.current = false;
+    };
+  }, [read]);
 
-  if (loading || !connection) return null;
+  if (!connection) {
+    // Until the state is read, only a site that runs WooCommerce has a row to expect here.
+    if (!window.AlphaRecallAdmin?.storeActive) return null;
+    return failed
+      ? <RowLoadFailed name="woocommerce" label="WooCommerce" onRetry={read} />
+      : <RowLoading name="woocommerce" label="WooCommerce" controlHeight={36} />;
+  }
   if (!connection.plugin_detected && !connection.config.enabled) return null;
 
   const on = connection.plugin_detected && connection.config.enabled;

@@ -51,6 +51,11 @@
   max-height: 168px;
   overflow-y: auto;
   scrollbar-width: none;
+  /* More text below fades out, over padding of the same height: nothing is faded once it is scrolled to the end. */
+  margin-bottom: -6px;
+  padding-bottom: 16px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
 }
 #alpharecall-admin-app .ar-copilot-summary-text::-webkit-scrollbar { display: none; }
 #alpharecall-admin-app .ar-copilot-more {
@@ -117,7 +122,11 @@
 #alpharecall-admin-app .ar-copilot-card-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--ar-fs-xs); color: var(--ar-ink-2); }
 #alpharecall-admin-app .ar-copilot-card-head b { font-weight: 600; font-size: var(--ar-fs-sm); color: var(--ar-ink); }
 #alpharecall-admin-app .ar-copilot-card-text {
-  margin: 0;
+  margin: 0 0 -8px;
+  /* As the summary: a long draft or translation shows there is more to read before it is used or sent. */
+  padding-bottom: 16px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
   font-size: var(--ar-fs-md);
   line-height: 1.5;
   white-space: pre-wrap;
@@ -127,7 +136,7 @@
   scrollbar-width: none;
 }
 #alpharecall-admin-app .ar-copilot-card-text::-webkit-scrollbar { display: none; }
-#alpharecall-admin-app .ar-copilot-card-wait { display: flex; align-items: center; gap: 8px; color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-copilot-card-wait { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; color: var(--ar-ink-2); }
 #alpharecall-admin-app .ar-copilot-card-wait :is(svg, .ar-aicon) { width: 14px; height: 14px; flex: none; }
 #alpharecall-admin-app .ar-copilot-card-note { margin: 0; font-size: var(--ar-fs-xs); line-height: 1.45; color: var(--ar-ink-2); }
 #alpharecall-admin-app .ar-copilot-sources { display: flex; gap: 8px; font-size: var(--ar-fs-xs); color: var(--ar-ink-2); min-width: 0; }
@@ -152,7 +161,10 @@
   /* A card in the composer takes the note's place and stays short: the messages keep their room. */
   #alpharecall-admin-app .ar-composer:has(.ar-copilot-card) .ar-copilot-bar-note { display: none; }
   #alpharecall-admin-app .ar-copilot-card { padding: 10px; gap: 6px; }
-  #alpharecall-admin-app .ar-copilot-card-text { max-height: 96px; }
+  #alpharecall-admin-app .ar-copilot-card-text { max-height: 112px; }
   #alpharecall-admin-app .ar-copilot-bar { flex-wrap: wrap; }
   #alpharecall-admin-app .ar-copilot-msg-note[data-side="team"] { padding-left: 0; }
+  /* A finger's worth of target around the small text button. */
+  #alpharecall-admin-app .ar-copilot-msg-note button { position: relative; }
+  #alpharecall-admin-app .ar-copilot-msg-note button::after { content: ""; position: absolute; inset: -11px -8px; }
 }

@@ -9,7 +9,7 @@
 import type { AppointmentRecord, ContactSubmission, FeedbackRecord, Lead } from "@/admin/hooks/use-conversions-data";
 import { getTimezone, parseApiDate, toZonedDateKey } from "@/admin/lib/datetime";
 import { appointmentEmail, appointmentName, appointmentPhone, leadConsent, leadName, personName } from "@/admin/lib/record-fields";
-import { stageLabel } from "./parts";
+import { channelLabel, stageLabel } from "./parts";
 import { appointmentService, kindInfo, type RequestItem, type RequestKind } from "./request-model";
 
 type T = (key: string) => string;
@@ -144,6 +144,7 @@ const SUBMISSION_COLUMNS: ExportColumn<ContactSubmission>[] = [
   { key: "subject", value: (s) => s.subject || "" },
   { key: "service", value: (s) => s.service_description || s.service_type || "" },
   { key: "budget", value: (s) => s.budget_range || "" },
+  { key: "preferredTime", value: (s) => s.preferred_time || "" },
   { key: "message", value: (s) => s.message || "" },
   { key: "status", value: (s, t) => stageLabel(submissionKind(s.type), s.status || "pending", t) },
   { key: "created", value: (s) => exportDate(s.created_at) },
@@ -175,7 +176,7 @@ export interface EscalationRecord {
 const ESCALATION_COLUMNS: ExportColumn<EscalationRecord>[] = [
   { key: "id", value: id },
   { key: "subject", value: (e) => str(e.issue) },
-  { key: "channel", value: (e) => str(e.channel) },
+  { key: "channel", value: (e, t) => channelLabel(str(e.channel), t) },
   { key: "status", value: (e, t) => stageLabel("escalation", e.status || "pending", t) },
   { key: "delivered", value: (e) => exportDate(e.delivered_at) },
   { key: "error", value: (e) => str(e.error) },
@@ -231,7 +232,7 @@ export function exportWriter<C extends ExportCollection>(collection: C, format: 
 
 /** Fields the columns above already carry, left out of a record's other fields. */
 const COVERED = new Set([
-  "id", "type", "name", "email", "phone", "company", "subject", "service_description", "service_type", "budget_range",
+  "id", "type", "name", "email", "phone", "company", "subject", "service_description", "service_type", "budget_range", "preferred_time",
   "message", "status", "created_at", "rating", "comment", "category", "notes", "starts_at", "ends_at", "timeslot",
   "tags", "consent",
 ]);

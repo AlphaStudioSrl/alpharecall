@@ -19,7 +19,7 @@ import { createAttachmentClient, type AttachmentClient, type ChatAttachment } fr
 import { parsePowChallenge, powHeader, solveProofOfWork, type PowChallenge } from "@/lib/proof-of-work";
 import { operatorOf } from "@/lib/operator-name";
 import { pageLanguagePath, restEndpoint } from "@/lib/rest-url";
-import { touchWidgetActivity } from "@/lib/storage-expiry";
+import { folderKey, touchWidgetActivity } from "@/lib/storage-expiry";
 import { isVisitorUnknown, VISITOR_UNKNOWN } from "@/lib/visitor-unknown";
 
 export type RuntimeConfig = {
@@ -58,7 +58,12 @@ export type SendPermission = {
   chatTs?: string;
   /** The session's wp_rest nonce: "" for a guest, who sends no X-WP-Nonce. */
   nonce?: string;
+  /** Not allowed because the session or the registration failed; absent when the visitor closed the consent form. */
+  error?: string;
 };
+
+/** A message that never left the browser: the thread says so and Riprova sends it again. */
+export type FailedSend = { text: string; attachments?: ChatAttachment[]; error: string };
 
 type ContentPart = TamboAI.Beta.Threads.ChatCompletionContentPart;
 type MessageRowsResponse = { messages?: any[]; status?: string; ai_enabled?: boolean } | any[];
@@ -108,6 +113,7 @@ type ChatRuntimeContextValue = {
   handoffContact: string | null;
   awaitingPerson: boolean;
   error: string | null;
+  failedSend?: FailedSend | null;
   sendMessage: (text: string, attachments?: ChatAttachment[]) => Promise<boolean>;
   attachmentClient: AttachmentClient;
   conversationKey: string;
@@ -123,7 +129,7 @@ type ChatRuntimeContextValue = {
 const ChatRuntimeContext = React.createContext<ChatRuntimeContextValue | null>(null);
 
 const LOCAL_PROJECT_ID = "alpharecall-local";
-const STREAM_DISABLED_KEY = "alpharecall_stream_disabled";
+const streamDisabledKey = () => folderKey("alpharecall_stream_disabled");
 const DEFAULT_TOOL_NAME = "tool";
 /** Statuses the stream proxy uses to refuse one request (body too long, bad
  * attachment, malformed visitor token), with a visitor-facing SSE error frame. */
@@ -419,6 +425,33 @@ const mapStoredRowToMessages = (row: any, threadId: string): TamboThreadMessage[
   });
 
   return [assistantWithTool, toolMessage];
+};
+
+/** Waits before the history of a restored chat is asked for again: a lost connection, a 429, a 5xx. */
+const HISTORY_RETRY_MS = [2000, 8000];
+
+/**
+ * The server's rows, then what the visitor wrote here while they were loading. The server may already
+ * hold that question too (and its answer, known by its id): it is shown once, as it is on screen.
+ */
+const mergeHistory = (stored: TamboThreadMessage[], current: readonly TamboThreadMessage[]): TamboThreadMessage[] => {
+  const storedIds = new Set(stored.map((message) => message.id));
+  const local = current.filter((message) => !isSyntheticWelcome(message) && !storedIds.has(message.id));
+  const firstSent = extractText(local.find((message) => message.role === "user")).trim();
+  if (!firstSent) return [...stored, ...local];
+  let from = -1;
+  for (let i = stored.length - 1; i >= 0 && from < 0; i -= 1) {
+    if (stored[i].role === "user" && extractText(stored[i]).trim() === firstSent) from = i;
+  }
+  if (from < 0) return [...stored, ...local];
+  const metaOf = (message: TamboThreadMessage) => (message.metadata || {}) as Record<string, unknown>;
+  const answered = new Set(local.map((message) => metaOf(message).message_id).filter((id) => id != null).map(String));
+  const tail = stored.slice(from + 1);
+  // An answer that is not on screen: the same question, asked in an earlier turn.
+  const sameTurn = tail.every((message) =>
+    message.role !== "assistant" || metaOf(message).human === true || answered.has(String(metaOf(message).message_id)));
+  if (!sameTurn) return [...stored, ...local];
+  return [...stored.slice(0, from), ...local, ...tail.filter((message) => metaOf(message).human === true)];
 };
 
 const isAbortError = (error: unknown) => {
@@ -804,41 +837,59 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
 
   const loadConversationHistory = React.useCallback(
     async (threadId: string, conversationId: number) => {
-      try {
-        // A conversation restored at load is read before the session has arrived.
-        await withSession();
-        const read = () => fetch(
-          restEndpoint(configRef.current.restBase, `/chat-threads/${conversationId}/messages`),
-          { headers: authHeaders(configRef.current) }
-        );
-        let response = await read();
-        if (await isVisitorUnknown(response)) {
-          // The visitor was deleted, not the session lost: no renewal can help.
-          forgetVisitor();
-          return;
-        }
-        if (response.status === 403 && await withSession(true)) response = await read();
-        if (response.status === 404) {
-          forgetConversation(conversationId);
-          return;
-        }
-        if (!response.ok) return;
-        const data = (await response.json()) as MessageRowsResponse;
-        const rows = parseRows(data);
-        const status = !Array.isArray(data) ? data.status : undefined;
-        const mapped = rows.flatMap((row) => mapStoredRowToMessages(row, threadId));
+      // Cleared ("Ricomincia") or forgotten while it loaded: writing would bring the old thread back.
+      const gone = () => conversationByThreadRef.current[threadId] !== conversationId;
+      const read = () => fetch(
+        restEndpoint(configRef.current.restBase, `/chat-threads/${conversationId}/messages`),
+        { headers: authHeaders(configRef.current) }
+      );
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          // A conversation restored at load is read before the session has arrived.
+          const hasSession = await withSession();
+          if (gone()) return;
+          let response = await read();
+          if (await isVisitorUnknown(response)) {
+            // The visitor was deleted, not the session lost: no renewal can help.
+            forgetVisitor();
+            return;
+          }
+          if (response.status === 403 && await withSession(true)) response = await read();
+          if (response.status === 404) {
+            forgetConversation(conversationId);
+            return;
+          }
+          if (response.ok) {
+            const data = (await response.json()) as MessageRowsResponse;
+            if (gone()) return;
+            const rows = parseRows(data);
+            const status = !Array.isArray(data) ? data.status : undefined;
+            const mapped = rows.flatMap((row) => mapStoredRowToMessages(row, threadId));
 
-        updateThread(threadId, (thread) => ({
-          ...thread,
-          // Keep the synthetic greeting as bubble #1 when restoring history.
-          messages: [createWelcomeMessage(threadId), ...mapped],
-          generationStage: GenerationStage.IDLE,
-          statusMessage: "",
-          metadata: { ...thread.metadata, chat_status: status },
-        }));
-      } catch {
-        // ignore history fetch errors
+            updateThread(threadId, (thread) => {
+              // Nothing stops the visitor from writing while this loads: their message, and the
+              // state of the turn answering it, stay.
+              const written = thread.messages.some((message) => message.role === "user");
+              return {
+                ...thread,
+                // Keep the synthetic greeting as bubble #1 when restoring history.
+                messages: [createWelcomeMessage(threadId), ...mergeHistory(mapped, thread.messages)],
+                ...(written ? {} : { generationStage: GenerationStage.IDLE, statusMessage: "" }),
+                metadata: { ...thread.metadata, chat_status: status },
+              };
+            });
+            return;
+          }
+          // Any other refusal says the same the next time.
+          if (hasSession && response.status < 500 && response.status !== 429) break;
+        } catch {
+          // The connection, or a body that is not JSON: asked again below.
+        }
+        if (attempt >= HISTORY_RETRY_MS.length) break;
+        await new Promise((resolve) => setTimeout(resolve, HISTORY_RETRY_MS[attempt]));
+        if (gone()) return;
       }
+      loadedConversationIdsRef.current.delete(conversationId);
     },
     [authHeaders, forgetConversation, forgetVisitor, updateThread, withSession]
   );
@@ -1175,8 +1226,8 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
 
       const upsertToolMessage = (payloadValue: unknown) => {
         hasToolReply = true;
-        const inflight = inflightRef.current[targetThreadId];
-        if (!inflight) return;
+        // Only this turn's own message: a thread cleared, or answered by another turn meanwhile, keeps its cards.
+        if (inflightRef.current[targetThreadId] !== inflight) return;
         if (!inflight.toolMessageId) {
           inflight.toolMessageId = randomId("tool");
         }
@@ -1221,7 +1272,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       try {
         const streamDisabled =
           typeof window !== "undefined" && window.sessionStorage
-            ? window.sessionStorage.getItem(STREAM_DISABLED_KEY) === "1"
+            ? window.sessionStorage.getItem(streamDisabledKey()) === "1"
             : false;
 
         let streamHandled = false;
@@ -1540,7 +1591,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
                   typeof window !== "undefined" &&
                   window.sessionStorage
                 ) {
-                  window.sessionStorage.setItem(STREAM_DISABLED_KEY, "1");
+                  window.sessionStorage.setItem(streamDisabledKey(), "1");
                 }
               }
               break;
@@ -1576,7 +1627,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
             // stream. Use /chat, as for a 5xx, and skip the stream this session.
             streamHandled = false;
             if (typeof window !== "undefined" && window.sessionStorage) {
-              window.sessionStorage.setItem(STREAM_DISABLED_KEY, "1");
+              window.sessionStorage.setItem(streamDisabledKey(), "1");
             }
           } else if (
             streamHandled &&
@@ -1855,14 +1906,29 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
     return null;
   }, [currentThread.generationStage, currentThread.messages, currentThread.statusMessage]);
 
+  const [unsent, setUnsent] = React.useState<(FailedSend & { threadId: string }) | null>(null);
+  const failedSend = unsent && unsent.threadId === currentThread.id ? unsent : null;
+
   const sendMessage = React.useCallback(
     async (text: string, attachments?: ChatAttachment[]) => {
       const trimmed = text.trim();
       if (!trimmed) return false;
+      // One turn at a time per thread: a second one would take the first one's place in inflightRef,
+      // out of reach of Stop, and their cards would mix. A stopped turn no longer counts.
+      const answering = () => {
+        const turn = inflightRef.current[currentThreadIdRef.current];
+        return !!turn && !turn.controller.signal.aborted;
+      };
+      if (answering()) return false;
+      setUnsent(null);
       const permission = configRef.current.beforeSend
         ? await configRef.current.beforeSend(trimmed)
         : { allowed: true };
-      if (!permission.allowed) return false;
+      if (!permission.allowed && permission.error) {
+        setUnsent({ threadId: currentThreadIdRef.current, text: trimmed, attachments, error: permission.error });
+      }
+      // Asked again: two quick sends can wait for the same permission.
+      if (!permission.allowed || answering()) return false;
       // A message moves the server's retention clock: move the browser's with it.
       touchWidgetActivity();
       if (permission.visitorToken || permission.chatSig || permission.chatTs) {
@@ -1956,6 +2022,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       humanJoined: runtimeMessages.some((message) => message.metadata?.human === true),
       setConversationStatus,
       error: runtimeError,
+      failedSend,
       sendMessage,
       attachmentClient,
       conversationKey: currentThread.id,
@@ -1965,7 +2032,7 @@ export function ChatRuntimeProvider({ children, config }: { children: React.Reac
       forgetConversation,
       forgetVisitor,
     }),
-    [appendHumanMessage, attachmentClient, cancelCurrent, forgetConversation, forgetVisitor, clearConversation, currentThread.id, currentThread.statusMessage, (currentThread as { statusTool?: string }).statusTool, currentThread.metadata?.chat_status, currentThread.metadata?.handoff_contact, currentThread.messages, isRunning, runtimeError, runtimeMessages, sendMessage, setConversationStatus]
+    [appendHumanMessage, attachmentClient, cancelCurrent, forgetConversation, forgetVisitor, clearConversation, currentThread.id, currentThread.statusMessage, (currentThread as { statusTool?: string }).statusTool, currentThread.metadata?.chat_status, currentThread.metadata?.handoff_contact, currentThread.messages, failedSend, isRunning, runtimeError, runtimeMessages, sendMessage, setConversationStatus]
   );
 
   const threads = React.useMemo(() => {

@@ -11,7 +11,7 @@ import { interpolate } from "@/admin/lib/i18n";
 import { LabelWithHelp } from "@/admin/components/shared/help-tooltip";
 import { Chips, Segmented, Tag, Toggle, Row } from "@/admin/components/shared/kit";
 import { LiveWidgetPreview } from "@/admin/components/settings/live-widget-preview";
-import { brandColorPatch } from "@/admin/components/settings/widget-colors";
+import { brandColorPatch, normalizeHex } from "@/admin/components/settings/widget-colors";
 import { HEADER_TITLE_MAX, WELCOME_MESSAGE_MAX } from "@/lib/widget-limits";
 import { normalizeReplyStyle, REPLY_STYLES } from "@/admin/lib/reply-style";
 import "../settings/impostazioni.css";
@@ -19,8 +19,9 @@ import "../settings/impostazioni.css";
 /**
  * Sentinel for "let the assistant work it out from the site".
  *
- * Saved as an empty business_profile.tone, and chatbot_tone is left as it is,
- * so the generated persona's own tone is the only one in the system prompt.
+ * Saved as an empty business_profile.tone, and chatbot_tone is left as it is
+ * (emptied when a style chosen here before is taken back), so the generated
+ * persona's own tone is the only one in the system prompt.
  * Picking a style here saves it as chatbot_tone too (what Come parla shows), and
  * auto-configuration leaves it alone (see _is_untouched in app/autoconfig.py).
  */
@@ -48,6 +49,8 @@ const slideVariants = {
 };
 
 const sameColor = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** "2B59A8", as a colour code is often copied, is "#2B59A8". */
+const withHash = (color: string) => (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.trim()) ? `#${color.trim()}` : color.trim());
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
 // Popovers opened from inside the setup render in a portal outside it.
@@ -147,7 +150,6 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
   const [direction, setDirection] = useState(1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -167,17 +169,24 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
   // Automatic unless this install already recorded a deliberate choice; an
   // older choice ("casual", "formal") shows as the style that replaced it.
   const [bizTone, setBizTone] = useState(normalizeReplyStyle(bp.tone) || AUTO_TONE);
+  // What the two fields last showed as saved: emptying the name or going back to
+  // Automatico undoes that choice, while a field never filled leaves the settings alone.
+  const keptName = useRef(botName);
+  const keptTone = useRef(bizTone);
 
   // Chat config
   const cc = (settings.chat_config || {}) as Record<string, unknown>;
   const ccStr = (key: string, fallback = "") => (typeof cc[key] === "string" && cc[key] ? String(cc[key]) : fallback);
-  const [chatColor, setChatColor] = useState(ccStr("primary_color") || ccStr("primaryColor", "#10a37f"));
+  const savedColor = ccStr("primary_color") || ccStr("primaryColor", "#10a37f");
+  const [chatColor, setChatColor] = useState(savedColor);
   const [detectedColor, setDetectedColor] = useState<string | null>(null);
   // "Custom" stays the chosen radio while the picker is open, even before the
   // colour stops matching a preset.
   const [customActive, setCustomActive] = useState(false);
   const swatchRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const colorInputRef = useRef<HTMLInputElement>(null);
+  const hexInputRef = useRef<HTMLInputElement>(null);
+  const [hexInvalid, setHexInvalid] = useState(false);
   const [chatPosition, setChatPosition] = useState(ccStr("position", "right"));
   const [chatTheme, setChatTheme] = useState(ccStr("theme", "system"));
   // Left empty on purpose. An empty chat_config.welcomeMessage is what lets the
@@ -209,7 +218,16 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
     return () => { cancelled = true; };
   }, []);
 
+  // The whole widget takes the colour, as the editor swatches do: a Send or chat
+  // button colour left from the defaults or an earlier detection would not follow
+  // it (card akq1m7oqwc05). A restarted setup whose colour is still the saved one
+  // keeps the colours the owner gave the single parts in Personalizzazione.
+  const colorPatch = brandColorPatch(withHash(chatColor), cc, restarted && sameColor(chatColor, savedColor) ? "matching" : "whole");
+
   const open = !onboardingCompleted && step < 3;
+
+  // Another colour, typed or picked, takes the warning away.
+  useEffect(() => setHexInvalid(false), [chatColor]);
 
   // The stepper names each step as its own title does.
   const stepLabels: string[] = [t("setupFlow.profileTitle"), t("setupFlow.lookTitle"), t("setupFlow.contentTitle")];
@@ -220,14 +238,21 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
     setError(null);
   }, [step]);
 
-  // Keyboard and screen-reader users land on the new step's title.
-  useEffect(() => {
-    if (open) titleRef.current?.focus({ preventScroll: true });
-  }, [step, open]);
+  // Keyboard and screen-reader users land on the new step's title. When it mounts, not when `step` changes:
+  // the old step is still on screen then, sliding out (AnimatePresence mode="wait").
+  const focusTitle = useCallback((title: HTMLHeadingElement | null) => title?.focus({ preventScroll: true }), []);
 
   const siteUrl = (window as any).AlphaRecallAdmin?.siteUrl || "";
 
   const handleNext = async () => {
+    // The server puts its own blue in place of a value it cannot read: say so here instead. The saved or
+    // detected colour is not judged (a gradient kept from Personalizzazione).
+    const known = sameColor(chatColor, savedColor) || (detectedColor !== null && sameColor(chatColor, detectedColor));
+    if (step === 1 && !known && !normalizeHex(withHash(chatColor))) {
+      setHexInvalid(true);
+      hexInputRef.current?.focus();
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -246,24 +271,24 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
         });
         updateSettings({ business_profile: { ...settings.business_profile, ...profile } });
         let tenantSettings = settings.tenant_settings;
-        if (bizTone !== AUTO_TONE) {
+        if (bizTone !== AUTO_TONE || keptTone.current !== AUTO_TONE) {
           // The same style is the assistant's tone (Come parla): one choice, not two that can disagree.
-          await apiFetch("/tenant-settings", { method: "POST", body: JSON.stringify({ chatbot_tone: bizTone }) });
-          tenantSettings = { ...tenantSettings, chatbot_tone: bizTone };
+          const chatbotTone = bizTone === AUTO_TONE ? "" : bizTone;
+          await apiFetch("/tenant-settings", { method: "POST", body: JSON.stringify({ chatbot_tone: chatbotTone }) });
+          tenantSettings = { ...tenantSettings, chatbot_tone: chatbotTone };
           updateSettings({ tenant_settings: tenantSettings });
+          keptTone.current = bizTone;
         }
         const name = botName.trim().slice(0, 80);
-        if (name && name !== savedBotName) {
+        if (name ? name !== savedBotName : keptName.current) {
           // A name the owner chose is never replaced by the one drawn from the site.
           await apiFetch("/tenant-settings", { method: "POST", body: JSON.stringify({ chatbot_name: name }) });
           updateSettings({ tenant_settings: { ...tenantSettings, chatbot_name: name } });
         }
+        keptName.current = name;
       } else if (step === 1) {
         const patch = {
-          // The whole widget takes the colour, as the editor swatches do:
-          // a Send or chat button colour left from the defaults or an
-          // earlier detection would not follow it (card akq1m7oqwc05).
-          ...brandColorPatch(chatColor, cc, "whole"),
+          ...colorPatch,
           position: chatPosition,
           theme: chatTheme,
           welcomeMessage: welcomeMessage.trim(),
@@ -353,24 +378,26 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
 
   const tenant = (settings.tenant_settings || {}) as Record<string, unknown>;
   // The name being typed shows in the preview and the next steps' titles at once.
-  const assistantName = botName.trim() || String(tenant.chatbot_name || "").trim();
+  const assistantName = botName.trim() || (keptName.current ? "" : String(tenant.chatbot_name || "").trim());
 
   const previewProps = useMemo(() => {
     const num = (key: string, fallback: number) => (Number.isFinite(Number(cc[key])) && cc[key] !== "" && cc[key] != null ? Number(cc[key]) : fallback);
-    const starters = Array.isArray(tenant.starter_questions) ? (tenant.starter_questions as unknown[]).map(String).filter(Boolean) : [];
-    const wholeColor = brandColorPatch(chatColor, cc, "whole");
+    // As the page prints them (AlphaRecall_Chat::with_generated_texts): the owner's own, else the generated ones.
+    const listOf = (value: unknown) => (Array.isArray(value) ? value.map(String).filter((q) => q.trim()) : []);
+    const ownStarters = listOf(cc.starterQuestions);
+    const starters = ownStarters.length ? ownStarters : listOf(tenant.starter_questions);
     return {
       language: String(tenant.response_language || "it"),
-      primaryColor: wholeColor.primaryColor,
-      accentColor: wholeColor.accentColor,
-      buttonColor: wholeColor.buttonColor,
-      titleColor: wholeColor.titleColor,
-      activeTabBackgroundColor: wholeColor.activeTabBackgroundColor ?? ccStr("activeTabBackgroundColor"),
+      primaryColor: colorPatch.primaryColor,
+      accentColor: colorPatch.accentColor ?? ccStr("accentColor"),
+      buttonColor: colorPatch.buttonColor ?? ccStr("buttonColor"),
+      titleColor: colorPatch.titleColor ?? ccStr("titleColor"),
+      activeTabBackgroundColor: colorPatch.activeTabBackgroundColor ?? ccStr("activeTabBackgroundColor"),
       widgetTitle: ccStr("widgetTitle"),
       // As AlphaRecall_Settings applies branding: an empty or default "AlphaRecall" header
       // shows the business name, so the preview follows the name being typed.
       headerTitle: ccStr("headerTitle") && ccStr("headerTitle") !== "AlphaRecall" ? ccStr("headerTitle") : Array.from(bizName.trim()).slice(0, HEADER_TITLE_MAX).join(""),
-      welcomeMessage: welcomeMessage.trim() || t("onboarding.welcomeDefault"),
+      welcomeMessage: welcomeMessage.trim() || String(tenant.welcome_message || "").trim() || t("onboarding.welcomeDefault"),
       logoUrl: ccStr("logoUrl"),
       defaultAvatarUrl: ccStr("defaultAvatarUrl") || undefined,
       launcherLabel: ccStr("launcherLabel"),
@@ -404,7 +431,7 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
     { title: t("setupFlow.profileTitle"), lead: t("onboarding.businessHint") },
     {
       title: assistantName ? interpolate(t("setupFlow.lookTitleNamed"), { name: assistantName }) : t("setupFlow.lookTitle"),
-      lead: detectedColor ? t("setupFlow.lookLeadDetected") : t("setupFlow.lookLead"),
+      lead: t(detectedColor && sameColor(detectedColor, chatColor) ? "setupFlow.lookLeadDetected" : "setupFlow.lookLead"),
     },
     {
       title: assistantName ? interpolate(t("setupFlow.contentTitleNamed"), { name: assistantName }) : t("setupFlow.contentTitle"),
@@ -490,7 +517,7 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
               className="flex flex-col gap-6"
             >
               <div className="ars-setup-title">
-                <h2 id="ar-setup-title" ref={titleRef} tabIndex={-1} className="outline-none">{titles.title}</h2>
+                <h2 id="ar-setup-title" ref={focusTitle} tabIndex={-1} className="outline-none">{titles.title}</h2>
                 <p>{titles.lead}</p>
               </div>
 
@@ -596,16 +623,21 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
                         </span>
                       </div>
                       <Input
+                        ref={hexInputRef}
                         className="ars-hex"
                         value={chatColor}
                         onChange={(e) => { setCustomActive(false); setChatColor(e.target.value); }}
+                        onBlur={() => setChatColor(withHash)}
                         maxLength={7}
                         aria-label={t("setupFlow.hexLabel")}
+                        aria-invalid={hexInvalid || undefined}
+                        aria-describedby={hexInvalid ? "ar-setup-hex-error" : undefined}
                       />
                       {detectedColor && sameColor(detectedColor, chatColor) && (
                         <Tag tone="accent"><Wand2 className="size-3" aria-hidden="true" />{t("onboarding.autoDetected")}</Tag>
                       )}
                     </div>
+                    {hexInvalid && <p id="ar-setup-hex-error" className="ar-field-error" role="alert">{t("setupFlow.hexInvalid")}</p>}
                   </div>
                   <div className="ars-setup-field">
                     <LabelWithHelp help={t("onboarding.welcomeHint")} label={t("labels.welcomeMessage")}>
@@ -657,7 +689,7 @@ function OnboardingSetup({ restarted }: { restarted: boolean }) {
                       <Toggle id="ar-setup-posts" checked={syncPosts} onCheckedChange={setSyncPosts} />
                     </Row>
                   </div>
-                  <div className="ars-setup-note"><Sparkles aria-hidden="true" /><p>{t("onboarding.autoConfigNote")}</p></div>
+                  <div className="ars-setup-note"><Sparkles aria-hidden="true" /><p>{t(syncPages || syncPosts ? "onboarding.autoConfigNote" : "onboarding.syncNothingNote")}</p></div>
                   <p className="ars-faint">{t("onboarding.syncNote")}</p>
                 </div>
               )}

@@ -153,6 +153,11 @@ function useViewportWidth(active: boolean): number {
   return width;
 }
 
+/** boneyard writes its shimmer inline, past the reduced-motion rule of admin.css, and does not ask itself. */
+function reducedMotion(): boolean {
+  return typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+}
+
 interface BonesProps {
   /** Must match a name in src/admin/bones -- this is the registry key. */
   name: string;
@@ -216,7 +221,7 @@ export function Bones({ name, loading, children, fallback, className }: BonesPro
       // a different layout. Keying on the viewport matches how the CLI
       // captures. See boneyard-js#92.
       select="viewport"
-      animate="shimmer"
+      animate={reducedMotion() ? "solid" : "shimmer"}
       transition={200}
       // Both branches, same value: see PALETTE.
       color={palette.bone}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/admin/app-context";
 import { apiFetch } from "@/admin/lib/api";
 import { interpolate } from "@/admin/lib/i18n";
@@ -17,6 +17,7 @@ import {
   useGoogleCalendarReturn,
 } from "@/admin/components/integrations/use-google-calendar-connect";
 import { IntegrationLogo } from "./integration-logos";
+import { RowLoading } from "./integration-row-shared";
 import "./impostazioni.css";
 import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 
@@ -32,22 +33,32 @@ export function GoogleCalendarRow() {
   const en = lang === "en";
   const [connection, setConnection] = useState<GoogleCalendarConnection | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const alive = useRef(true);
   // Back from Google in this tab (popups blocked): the address carries the outcome, the dialog shows it.
   const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).has("google_calendar"));
   const rowRef = useRef<HTMLDivElement>(null);
   const { connect, connecting } = useGoogleCalendarConnect({ en, onConnected: setConnection });
   useGoogleCalendarReturn({ en, onConnected: setConnection });
 
-  useEffect(() => {
-    let alive = true;
-    apiFetch<GoogleCalendarConnection>("/integrations/google-calendar")
-      .then((current) => alive && setConnection(current && typeof current === "object" ? current : null))
-      .catch(() => alive && setConnection(null))
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
+  const load = useCallback((reload = false) => {
+    return apiFetch<GoogleCalendarConnection>("/integrations/google-calendar", reload ? { cache: "reload" } : {})
+      .then((current) => {
+        if (!alive.current) return;
+        setConnection(current && typeof current === "object" ? current : null);
+        setFailed(false);
+      })
+      // A calendar never connected is an answer of its own ("disconnected"): this is a state nobody could read.
+      .catch(() => alive.current && setFailed(true))
+      .finally(() => alive.current && setLoading(false));
   }, []);
+  useEffect(() => {
+    alive.current = true;
+    void load();
+    return () => {
+      alive.current = false;
+    };
+  }, [load]);
 
   // Oggi > "Collega Google Calendar", Agenda and Strumenti: show the row and open its dialog.
   useNavIntent("google-calendar", () => {
@@ -56,7 +67,23 @@ export function GoogleCalendarRow() {
     window.requestAnimationFrame(() => rowRef.current?.firstElementChild?.scrollIntoView?.({ block: "center" }));
   });
 
-  if (loading) return null;
+  if (loading) return <RowLoading name="google-calendar" label="Google Calendar" controlHeight={36} />;
+
+  // Not "not connected": saying so would send the owner of a working calendar through Google again.
+  if (failed && !connection) {
+    return (
+      <div ref={rowRef} className="ars-row-anchor" data-testid="gcal-row">
+        <Row
+          leading={<IntegrationLogo name="google-calendar" />}
+          label="Google Calendar"
+          help={t("advancedPage.calendarDesc")}
+          description={<span role="status">{t("gcalRow.loadFailed")}</span>}
+        >
+          <Button variant="secondary" onClick={() => void load(true)}>{t("common.retry")}</Button>
+        </Row>
+      </div>
+    );
+  }
 
   // AlphaRecall has no Google OAuth client yet: nothing the owner can do here.
   if (!connection?.connected && connection?.oauth_ready === false) {

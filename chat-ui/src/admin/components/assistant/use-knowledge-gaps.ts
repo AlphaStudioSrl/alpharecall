@@ -62,6 +62,8 @@ export function gapDate(value: string): string {
 
 export function useKnowledgeGaps(days = 30, enabled = true) {
   const [gaps, setGaps] = useState<KnowledgeGap[]>([]);
+  /** More questions are open than the API listed: the list's length is then a floor, not the count. */
+  const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(true);
   // Support users cannot read them (and only admins can change them): the
   // pages then simply leave the section out.
@@ -74,10 +76,13 @@ export function useKnowledgeGaps(days = 30, enabled = true) {
     }
     try {
       const res = await apiFetch<GapsResponse>(`/knowledge-gaps?days=${days}&status=open&limit=50`, { cache: "reload" });
-      setGaps(Array.isArray(res?.groups) ? res.groups : []);
+      const groups = Array.isArray(res?.groups) ? res.groups : [];
+      setGaps(groups);
+      setMore(Number(res?.questions) > groups.length);
       setAvailable(true);
     } catch {
       setGaps([]);
+      setMore(false);
       setAvailable(false);
     } finally {
       setLoading(false);
@@ -115,5 +120,5 @@ export function useKnowledgeGaps(days = 30, enabled = true) {
     []
   );
 
-  return { gaps, loading, available, reload: load, setStatus };
+  return { gaps, more, loading, available, reload: load, setStatus };
 }

@@ -105,7 +105,7 @@ export function LegacyAccessSection() {
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setTarget(null)} disabled={removing}>{t("common.cancel")}</Button>
-            <Button onClick={() => void remove()} disabled={removing} aria-busy={removing}>
+            <Button variant="destructive" onClick={() => void remove()} disabled={removing} aria-busy={removing}>
               {removing && <Loader2 className="size-4 animate-spin" />}
               {t("legacyAccess.removeConfirm")}
             </Button>

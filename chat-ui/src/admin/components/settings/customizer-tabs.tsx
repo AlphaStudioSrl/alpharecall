@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useApp } from "@/admin/app-context";
 import type { PreviewFocus } from "./preview-focus";
 
@@ -28,6 +29,16 @@ export function CustomizerTabs({ head, topics, active, onSelect }: {
 }) {
   const { t } = useApp();
   const current = topics.find((x) => x.key === active) ?? topics[0];
+  const row = useRef<HTMLDivElement>(null);
+  // Only the row scrolls: on a phone the tabs sit below the preview and scrollIntoView would move the page.
+  useEffect(() => {
+    const box = row.current?.getBoundingClientRect();
+    const tab = document.getElementById(`we-tab-${current.key}`)?.getBoundingClientRect();
+    if (!row.current || !box || !tab) return;
+    // 24px: the faded end of the row (widget-editor.css .we-tabs).
+    if (tab.right > box.right - 24) row.current.scrollLeft += tab.right - box.right + 24;
+    else if (tab.left < box.left) row.current.scrollLeft -= box.left - tab.left;
+  }, [current.key]);
   const select = (key: TopicKey) => {
     onSelect(key);
     requestAnimationFrame(() => document.getElementById(`we-tab-${key}`)?.focus());
@@ -35,7 +46,7 @@ export function CustomizerTabs({ head, topics, active, onSelect }: {
   return (
     <>
       {head}
-      <div className="we-tabs" role="tablist" aria-label={t("widget.editor.layout.topics")}
+      <div ref={row} className="we-tabs" role="tablist" aria-label={t("widget.editor.layout.topics")}
         onKeyDown={(event) => {
           // Arrow keys move between tabs, as a tab list should.
           const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;

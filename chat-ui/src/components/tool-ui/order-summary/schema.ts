@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { defineToolUiContract } from "../shared/contract";
 import { ToolUIIdSchema, ToolUIRoleSchema } from "../shared/schema";
 
 export const OrderItemSchema = z.object({
@@ -99,20 +98,6 @@ export const SerializableOrderSummarySchema = z
 export type SerializableOrderSummary = z.infer<
   typeof SerializableOrderSummarySchema
 >;
-
-const SerializableOrderSummarySchemaContract = defineToolUiContract(
-  "OrderSummary",
-  SerializableOrderSummarySchema,
-);
-
-export const parseSerializableOrderSummary: (
-  input: unknown,
-) => SerializableOrderSummary = SerializableOrderSummarySchemaContract.parse;
-
-export const safeParseSerializableOrderSummary: (
-  input: unknown,
-) => SerializableOrderSummary | null =
-  SerializableOrderSummarySchemaContract.safeParse;
 
 export interface OrderSummaryProps extends SerializableOrderSummary {
   className?: string;

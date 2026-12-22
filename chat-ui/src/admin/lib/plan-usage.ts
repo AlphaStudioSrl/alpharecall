@@ -16,6 +16,8 @@ export interface PlanUsage {
   lifetime: boolean;
   /** The plan the API counts against (`license_tier`), when the payload names it. */
   tier?: string;
+  /** The free trial has ended: the chat is off whatever is left of the allowance. */
+  trialOver?: boolean;
 }
 
 const CHANGED = "ar:plan-usage-changed";
@@ -49,7 +51,7 @@ export function planUsageOf(quota: unknown): PlanUsage | null {
   if (!Number.isFinite(allowance) || allowance <= 0 || !Number.isFinite(used)) return null;
   const period = (q.quota as { message_period?: unknown } | undefined)?.message_period;
   const tier = typeof q.license_tier === "string" && q.license_tier ? q.license_tier : undefined;
-  return { used: Math.max(0, used), allowance, lifetime: period === "lifetime" || tier === "free", tier };
+  return { used: Math.max(0, used), allowance, lifetime: period === "lifetime" || tier === "free", tier, trialOver: q.trial_expired === true || undefined };
 }
 
 /** Called by whoever loaded a quota payload (Oggi, Piano). */

@@ -53,3 +53,9 @@
 
 /* The list: the owner filter's plan note. */
 #alpharecall-admin-app .ar-inbox-list .ark-lock { margin: 4px 6px 8px; padding: 12px; border-radius: 12px; gap: 10px; }
+
+@media (max-width: 640px) {
+  /* A finger's worth of target around "Invia di nuovo". */
+  #alpharecall-admin-app .ar-case-mailstate button { position: relative; }
+  #alpharecall-admin-app .ar-case-mailstate button::after { content: ""; position: absolute; inset: -11px -8px; }
+}

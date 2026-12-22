@@ -1,12 +1,24 @@
 import { wpFetch } from "./api";
 
-// Widget images (avatar, launcher icon) are uploaded to the site's media
+// Widget images (avatar, launcher icon) and operator profile photos are uploaded to the site's media
 // library over the core REST API, so the URL stored is a normal attachment URL.
 
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
 export function isImageFile(file: File): boolean {
   return IMAGE_TYPES.has(file.type);
+}
+
+/** Whether the browser can show the address as an image. One that never answers counts as no. */
+export function imageLoads(url: string, timeoutMs = 10_000): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = new Image();
+    const timer = window.setTimeout(() => resolve(false), timeoutMs);
+    const settle = (loads: boolean) => { window.clearTimeout(timer); resolve(loads); };
+    probe.onload = () => settle(true);
+    probe.onerror = () => settle(false);
+    probe.src = url;
+  });
 }
 
 function safeFilename(name: string): string {

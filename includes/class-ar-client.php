@@ -551,15 +551,23 @@ class AlphaRecall_Client
         return $this->request("DELETE", "/tenants/{$tenant_id}/chat-threads/{$thread_id}", null, $headers);
     }
 
-    public function list_support_threads(int $tenant_id): array|WP_Error
+    /** The support chat's headers: the site's IP rules apply to the administrator's address, not this server's. */
+    public function support_headers(int $tenant_id): array
     {
         $headers = $this->tenant_headers($tenant_id);
+        $headers["X-AlphaRecall-Client-IP"] = AlphaRecall_Rest::forwarded_client_ip();
+        return $headers;
+    }
+
+    public function list_support_threads(int $tenant_id): array|WP_Error
+    {
+        $headers = $this->support_headers($tenant_id);
         return $this->request("GET", "/support/{$tenant_id}/threads", null, $headers);
     }
 
     public function list_support_thread_messages(int $tenant_id, int $thread_id, string $after = ""): array|WP_Error
     {
-        $headers = $this->tenant_headers($tenant_id);
+        $headers = $this->support_headers($tenant_id);
         $qs = $after ? "?after=" . urlencode($after) : "";
         return $this->request("GET", "/support/{$tenant_id}/threads/{$thread_id}/messages{$qs}", null, $headers);
     }
@@ -567,7 +575,7 @@ class AlphaRecall_Client
     /** @param array{widget_enabled: bool, widget_mode: string} $widget what only WordPress knows of the widget */
     public function support_state(int $tenant_id, array $widget): array|WP_Error
     {
-        $headers = $this->tenant_headers($tenant_id);
+        $headers = $this->support_headers($tenant_id);
         $qs = http_build_query([
             "widget_enabled" => !empty($widget["widget_enabled"]) ? "true" : "false",
             "widget_mode" => (string) ($widget["widget_mode"] ?? "production"),
@@ -577,7 +585,7 @@ class AlphaRecall_Client
 
     public function close_support_thread(int $tenant_id, int $thread_id): array|WP_Error
     {
-        $headers = $this->tenant_headers($tenant_id);
+        $headers = $this->support_headers($tenant_id);
         return $this->request("POST", "/support/{$tenant_id}/threads/{$thread_id}/close", [], $headers);
     }
 
@@ -585,24 +593,6 @@ class AlphaRecall_Client
     {
         $headers = $this->tenant_headers($tenant_id);
         return $this->request_with_timeout("POST", "/tenants/{$tenant_id}/chat-threads/{$thread_id}/generate-title", [], $headers, 30);
-    }
-
-    public function list_blacklisted_visitors(int $tenant_id): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("GET", "/tenants/{$tenant_id}/blacklisted-visitors", null, $headers);
-    }
-
-    public function create_blacklisted_visitor(int $tenant_id, array $payload): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("POST", "/tenants/{$tenant_id}/blacklisted-visitors", $payload, $headers);
-    }
-
-    public function delete_blacklisted_visitor(int $tenant_id, int $visitor_id): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("DELETE", "/tenants/{$tenant_id}/blacklisted-visitors/{$visitor_id}", null, $headers);
     }
 
     public function register_visitor(
@@ -715,28 +705,16 @@ class AlphaRecall_Client
         return $this->request("GET", "/tenants/{$tenant_id}/visitors" . ($query ? "?{$query}" : ""), null, $headers);
     }
 
-    public function get_visitor(int $tenant_id, int $id): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("GET", "/tenants/{$tenant_id}/visitors/{$id}", null, $headers);
-    }
-
-    public function update_visitor(int $tenant_id, int $id, array $data): array|WP_Error
-    {
-        $headers = $this->tenant_headers($tenant_id);
-        return $this->request("PATCH", "/tenants/{$tenant_id}/visitors/{$id}", $data, $headers);
-    }
-
     public function list_ingestions(int $tenant_id, int $limit = 20): array|WP_Error
     {
         $headers = $this->tenant_headers($tenant_id);
         return $this->request("GET", "/tenants/{$tenant_id}/ingestions/tenant?limit={$limit}", null, $headers);
     }
 
-    public function list_documents(int $tenant_id, int $limit = 100): array|WP_Error
+    public function list_documents(int $tenant_id, int $limit = 100, int $offset = 0): array|WP_Error
     {
         $headers = $this->tenant_headers($tenant_id);
-        return $this->request("GET", "/tenants/{$tenant_id}/documents/tenant?limit={$limit}", null, $headers);
+        return $this->request("GET", "/tenants/{$tenant_id}/documents/tenant?limit={$limit}&offset={$offset}", null, $headers);
     }
 
     public function delete_document(int $tenant_id, string $source_id): array|WP_Error
@@ -919,23 +897,6 @@ class AlphaRecall_Client
     public function sync_google_calendar_integration(int $tenant_id): array|WP_Error
     {
         return $this->request("POST", "/tenants/{$tenant_id}/integrations/google-calendar/sync", [], $this->tenant_headers($tenant_id));
-    }
-
-    public function check_google_calendar_availability(int $tenant_id, array $payload): array|WP_Error
-    {
-        return $this->request("POST", "/tenants/{$tenant_id}/integrations/google-calendar/availability", $payload, $this->tenant_headers($tenant_id));
-    }
-
-    public function list_google_calendar_deliveries(int $tenant_id, int $limit = 25, int $offset = 0): array|WP_Error
-    {
-        $limit = max(1, min(100, $limit));
-        $offset = max(0, $offset);
-        return $this->request("GET", "/tenants/{$tenant_id}/integrations/google-calendar/deliveries?limit={$limit}&offset={$offset}", null, $this->tenant_headers($tenant_id));
-    }
-
-    public function replay_google_calendar_delivery(int $tenant_id, int $delivery_id): array|WP_Error
-    {
-        return $this->request("POST", "/tenants/{$tenant_id}/integrations/google-calendar/deliveries/{$delivery_id}/replay", [], $this->tenant_headers($tenant_id));
     }
 
     public function update_woocommerce_integration(int $tenant_id, array $payload): array|WP_Error

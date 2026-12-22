@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { defineToolUiContract } from "../shared/contract";
 import {
   ToolUIIdSchema,
   ToolUIReceiptSchema,
@@ -113,15 +112,3 @@ export type ChartProps = z.infer<typeof ChartPropsSchema> & ChartClientProps;
 export const SerializableChartSchema = ChartPropsSchema;
 
 export type SerializableChart = z.infer<typeof SerializableChartSchema>;
-
-const SerializableChartSchemaContract = defineToolUiContract(
-  "Chart",
-  SerializableChartSchema,
-);
-
-export const parseSerializableChart: (input: unknown) => SerializableChart =
-  SerializableChartSchemaContract.parse;
-
-export const safeParseSerializableChart: (
-  input: unknown,
-) => SerializableChart | null = SerializableChartSchemaContract.safeParse;

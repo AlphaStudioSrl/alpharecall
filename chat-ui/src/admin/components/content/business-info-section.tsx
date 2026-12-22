@@ -1,4 +1,5 @@
-import { useState, useMemo, useRef } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
+import { toast } from "sonner";
 import { hhmm, nowIn, parseHours, type Range } from "@/lib/opening-hours";
 import { dayProblem, readDay, writeDay, type DayHours } from "@/admin/lib/week-hours";
 import { HoursEditor, hoursProblemKey } from "@/admin/components/content/hours-editor";
@@ -189,8 +190,19 @@ function BusinessInfoForm({ routed = false }: { routed?: boolean }) {
     [week]
   );
   const updateDay = (key: string, day: DayHours) => setWeek((prev) => ({ ...prev, [key]: day }));
-  const copyMonday = () => setWeek((prev) => WEEKDAY_KEYS.reduce(
-    (acc, d) => ({ ...acc, [d.key]: { ...prev.mon, slots: prev.mon.slots.map((slot) => ({ ...slot })) } }), {} as Record<string, DayHours>));
+  // It replaces the whole week and saves at once: the toast puts the week of before back (and saves it).
+  const copiedToast = useRef<string | number | null>(null);
+  const copyMonday = () => {
+    const before = week;
+    setWeek(WEEKDAY_KEYS.reduce(
+      (acc, d) => ({ ...acc, [d.key]: { ...before.mon, slots: before.mon.slots.map((slot) => ({ ...slot })) } }), {} as Record<string, DayHours>));
+    copiedToast.current = toast(t("assistant.dati.copiedMonday"), {
+      duration: 10_000,
+      action: { label: t("assistant.faq.undo"), onClick: () => setWeek(before) },
+    });
+  };
+  // Off this page the undo has nothing left to change: its toast goes too.
+  useEffect(() => () => { if (copiedToast.current !== null) toast.dismiss(copiedToast.current); }, []);
 
   const initSocial = ts.business_social_links || {};
   const [socialMap, setSocialMap] = useState<Record<string, string>>(
@@ -397,6 +409,7 @@ function BusinessInfoForm({ routed = false }: { routed?: boolean }) {
                 value={timezone}
                 onChange={setTimezone}
                 options={zoneOptions}
+                searchLabel={t("settings.timezoneSearch")}
               />
               {nowInTimezone && (
                 <p className="as-faint text-[length:var(--ar-fs-xs)]" data-testid="timezone-now">

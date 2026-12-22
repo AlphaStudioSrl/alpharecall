@@ -8,13 +8,15 @@
  * On another plan an administrator sees one note with what Business adds; nothing is asked.
  */
 import { DateField } from "@/admin/components/shared/date-field";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2, X } from "@/components/icons";
 import { useApp } from "@/admin/app-context";
 import { errorText, saveErrorText } from "@/admin/lib/api";
 import { interpolate } from "@/admin/lib/i18n";
+import { useSaveNote } from "@/admin/lib/save-note";
+import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
 import { PlanLock } from "@/admin/components/shared/plan-lock";
 import { getLocale } from "@/admin/lib/datetime";
 import { supportTeamAvailable } from "@/admin/lib/support-team";
@@ -25,11 +27,10 @@ import { Group, IconButton, Row, SelectPill, Status, Toggle } from "@/admin/comp
 import { useTeamState, type MemberPatch } from "@/admin/hooks/use-team";
 import { useAutosave } from "@/admin/hooks/use-autosave";
 import {
-  EMPTY_SETTINGS, WEEKDAYS, cleanHolidays, joinMinutes, languageName, languageOptions, settingsProblem, splitKeywords,
+  EMPTY_SETTINGS, WEEKDAYS, cleanHolidays, joinMinutes, languageName, languageOptions, settingsProblem, spanUnreadable, splitKeywords,
   splitMinutes, teamRows, type HoursMode, type SpanUnit, type TeamSettings, type TeamTopic, type TopicTargets, type Weekday,
 } from "./team-model";
 import "@/admin/components/assistant/assistant.css"; // .as-week (the hours editor)
-import "@/admin/components/settings/impostazioni.css"; // .ars-upsell
 import "./team.css";
 
 const DAY_KEYS: Record<Weekday, string> = {
@@ -49,12 +50,18 @@ export function TeamScalePlanNote() {
   );
 }
 
-/** A duration typed as a number and a unit. */
-function SpanField({ id, label, minutes, onChange }: {
+const SPAN_ERROR = "team-targets-error";
+
+/**
+ * A duration typed as a number and a unit. Text that is no number ("1h") changes nothing: the field
+ * is marked and `onUnreadable` tells the form, which saves nothing until it is fixed.
+ */
+function SpanField({ id, label, minutes, onChange, onUnreadable }: {
   id: string;
   label: string;
   minutes: number | null;
   onChange: (minutes: number | null) => void;
+  onUnreadable: (id: string, on: boolean) => void;
 }) {
   const { t } = useApp();
   const start = splitMinutes(minutes);
@@ -69,6 +76,13 @@ function SpanField({ id, label, minutes, onChange }: {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [minutes]);
+  const unreadable = spanUnreadable(value);
+  useEffect(() => {
+    if (!unreadable) return;
+    onUnreadable(id, true);
+    return () => onUnreadable(id, false);
+  }, [id, unreadable, onUnreadable]);
+  const send = (text: string, as: SpanUnit) => { if (!spanUnreadable(text)) onChange(joinMinutes(text, as)); };
   return (
     <span className="ar-team-span">
       <input
@@ -80,13 +94,15 @@ function SpanField({ id, label, minutes, onChange }: {
         maxLength={5}
         placeholder={t("teamScale.targets.none")}
         aria-label={label}
+        aria-invalid={unreadable || undefined}
+        aria-describedby={unreadable ? SPAN_ERROR : undefined}
         value={value}
-        onChange={(e) => { setValue(e.target.value); onChange(joinMinutes(e.target.value, unit)); }}
+        onChange={(e) => { setValue(e.target.value); send(e.target.value, unit); }}
       />
       <SelectPill
         aria-label={interpolate(t("teamScale.targets.unitOf"), { label })}
         value={unit}
-        onValueChange={(next) => { setUnit(next); onChange(joinMinutes(value, next)); }}
+        onValueChange={(next) => { setUnit(next); send(value, next); }}
         options={[{ value: "minutes", label: t("teamScale.targets.minutes") }, { value: "hours", label: t("teamScale.targets.hours") }]}
       />
     </span>
@@ -140,6 +156,18 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
   // New topics have no id and are keyed by position: after one is removed the rows are
   // drawn again, or the next new topic showed the removed one's words in its (uncontrolled) field.
   const [removals, setRemovals] = useState(0);
+  // Removing a saved topic takes its words, its targets and people's choices with it: asked first.
+  const [removeAsk, setRemoveAsk] = useState<ConfirmRequest | null>(null);
+  // The target fields whose text is not a duration.
+  const [unreadableSpans, setUnreadableSpans] = useState<ReadonlySet<string>>(() => new Set());
+  const markSpan = useCallback((id: string, on: boolean) => setUnreadableSpans((prev) => {
+    if (prev.has(id) === on) return prev;
+    const next = new Set(prev);
+    if (on) next.add(id);
+    else next.delete(id);
+    return next;
+  }), []);
+  const note = useSaveNote();
   const locale = getLocale();
 
   const settings = state?.settings;
@@ -159,17 +187,19 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
   const snapshot = JSON.stringify(body);
   // Nothing is "changed" before the settings were read into the draft: in the render that brings them
   // the draft is still empty, and saving it would wipe the server's topics and hours.
-  const dirty = !!settings && saved !== "" && snapshot !== saved;
-  const hoursProblem = draft.hours.mode === "custom"
-    ? WEEKDAYS.map((day) => dayProblem(week[day])).find(Boolean) ?? (WEEKDAYS.every((day) => !week[day].open) ? "empty" : null)
-    : null;
-  const problem = settingsProblem(draft) ?? (hoursProblem ? hoursProblemKey(hoursProblem) : null);
+  const spansUnreadable = unreadableSpans.size > 0;
+  const dirty = !!settings && saved !== "" && (snapshot !== saved || spansUnreadable);
+  // Each problem is said where it is: under the topics, the week or the targets.
+  const topicsProblem = settingsProblem(draft);
+  const oneDayProblem = draft.hours.mode === "custom" ? WEEKDAYS.map((day) => dayProblem(week[day])).find(Boolean) ?? null : null;
+  const hoursProblem = oneDayProblem
+    ?? (draft.hours.mode === "custom" && WEEKDAYS.every((day) => !week[day].open) ? "empty" : null);
 
   useAutosave({
     ref: root,
     snapshot,
     dirty,
-    blocked: !!problem,
+    blocked: !!topicsProblem || !!hoursProblem || spansUnreadable,
     save: async () => {
       const sent = body;
       ownSave.current = true;
@@ -218,7 +248,8 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
   const tick = async (wpUserId: number, next: MemberPatch) => {
     setBusyMember(wpUserId);
     try {
-      await saveMember(wpUserId, next);
+      const job = saveMember(wpUserId, next);
+      await (note ? note.track(job) : job);
     } catch (err) {
       toast.error(errorText(err, t("teamScale.errors.member")));
     } finally {
@@ -230,9 +261,27 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
     patch({ hours: { ...draft.hours, holidays: cleanHolidays([...draft.hours.holidays, day]) } });
   };
   const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  const modes: { value: HoursMode; label: string; disabled?: boolean }[] = [
+  const removeTopic = (topic: TeamTopic, index: number) => {
+    const drop = () => {
+      setDraft((prev) => ({ ...prev, topics: prev.topics.filter((item, i) => (topic.id ? item.id !== topic.id : i !== index)) }));
+      setRemovals((n) => n + 1);
+    };
+    if (!topic.id) {
+      drop();
+      return;
+    }
+    const name = settings.topics.find((own) => own.id === topic.id)?.name ?? topic.name;
+    setRemoveAsk({
+      title: interpolate(t("teamScale.topics.removeTitle"), { name }),
+      description: t("teamScale.topics.removeBody"),
+      confirmLabel: t("teamScale.topics.removeConfirm"),
+      run: drop,
+    });
+  };
+  // "Negli orari di apertura" can be picked with no opening hours set: the line under it then says what is missing.
+  const modes: { value: HoursMode; label: string }[] = [
     { value: "always", label: t("teamScale.hours.always") },
-    { value: "business", label: t("teamScale.hours.business"), disabled: !state.business_hours_set && draft.hours.mode !== "business" },
+    { value: "business", label: t("teamScale.hours.business") },
     { value: "custom", label: t("teamScale.hours.custom") },
   ];
 
@@ -261,11 +310,13 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
                     placeholder={t("teamScale.topics.wordsPlaceholder")}
                     onChange={(e) => setTopic(index, { keywords: splitKeywords(e.target.value) })} />
                   <IconButton icon={Trash2} size="sm" label={interpolate(t("teamScale.topics.remove"), { name: topic.name || index + 1 })}
-                    onClick={() => { patch({ topics: draft.topics.filter((_, i) => i !== index) }); setRemovals((n) => n + 1); }} />
+                    onClick={() => removeTopic(topic, index)} />
                 </li>
               ))}
             </ul>
           )}
+          {topicsProblem && <span className="ar-field-error" role="alert">{t(topicsProblem)}</span>}
+          <ConfirmDialog request={removeAsk} onClose={() => setRemoveAsk(null)} t={t} />
           <div>
             <Button variant="secondary" size="sm" disabled={draft.topics.length >= 12}
               onClick={() => patch({ topics: [...draft.topics, { name: "", keywords: [] }] })}>
@@ -347,6 +398,10 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
               onChange={(day, next) => setWeek((prev) => ({ ...prev, [day]: next }))}
               t={t}
             />
+            {/* A day's own problem is already written on its row: here it is only announced. */}
+            {hoursProblem && (
+              <p className={oneDayProblem ? "sr-only" : "ar-field-error"} role="alert">{t(hoursProblemKey(hoursProblem))}</p>
+            )}
           </div>
         )}
         {draft.hours.mode !== "always" && (
@@ -380,11 +435,11 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
       <Group label={t("teamScale.targets.title")}>
         <Row label={t("teamScale.targets.firstReply")} help={t("teamScale.targets.firstReplyDesc")} htmlFor="team-target-first">
           <SpanField id="team-target-first" label={t("teamScale.targets.firstReply")} minutes={draft.targets.first_reply_minutes}
-            onChange={(first_reply_minutes) => setTargets({ first_reply_minutes })} />
+            onUnreadable={markSpan} onChange={(first_reply_minutes) => setTargets({ first_reply_minutes })} />
         </Row>
         <Row label={t("teamScale.targets.resolution")} help={t("teamScale.targets.resolutionDesc")} htmlFor="team-target-resolution">
           <SpanField id="team-target-resolution" label={t("teamScale.targets.resolution")} minutes={draft.targets.resolution_minutes}
-            onChange={(resolution_minutes) => setTargets({ resolution_minutes })} />
+            onUnreadable={markSpan} onChange={(resolution_minutes) => setTargets({ resolution_minutes })} />
         </Row>
         <Row label={t("teamScale.targets.warning")} help={t("teamScale.targets.warningDesc")}>
           <SelectPill aria-label={t("teamScale.targets.warning")} value={String(draft.targets.warning_percent)}
@@ -411,23 +466,28 @@ function TeamScaleSettings({ t }: { t: (key: string) => string }) {
                   <span key={`${topic.id}-f`} className="ar-team-cell" data-label={t("teamScale.targets.firstReply")}>
                     <SpanField id={`team-target-first-${topic.id}`}
                       label={interpolate(t("teamScale.targets.firstReplyOf"), { name: topic.name })}
-                      minutes={own?.first_reply_minutes ?? null} onChange={(first_reply_minutes) => setTopicTarget(topic.id!, { first_reply_minutes })} />
+                      minutes={own?.first_reply_minutes ?? null} onUnreadable={markSpan} onChange={(first_reply_minutes) => setTopicTarget(topic.id!, { first_reply_minutes })} />
                   </span>,
                   <span key={`${topic.id}-r`} className="ar-team-cell" data-label={t("teamScale.targets.resolution")}>
                     <SpanField id={`team-target-resolution-${topic.id}`}
                       label={interpolate(t("teamScale.targets.resolutionOf"), { name: topic.name })}
-                      minutes={own?.resolution_minutes ?? null} onChange={(resolution_minutes) => setTopicTarget(topic.id!, { resolution_minutes })} />
+                      minutes={own?.resolution_minutes ?? null} onUnreadable={markSpan} onChange={(resolution_minutes) => setTopicTarget(topic.id!, { resolution_minutes })} />
                   </span>,
                 ];
               })}
             </div>
           </div>
         )}
+        {spansUnreadable && (
+          <div className="ar-team-block">
+            <span id={SPAN_ERROR} className="ar-field-error" role="alert">{t("teamScale.errors.target")}</span>
+          </div>
+        )}
       </Group>
 
-      {(problem || state.open_now === false) && (
+      {state.open_now === false && (
         <div className="ar-team-save">
-          {problem ? <span role="alert">{t(problem)}</span> : <span>{t("teamScale.hours.closedNow")}</span>}
+          <span>{t("teamScale.hours.closedNow")}</span>
         </div>
       )}
     </div>

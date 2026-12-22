@@ -353,13 +353,6 @@ class AlphaRecall_Settings
             $options["pending_bootstrap"] = true;
             self::persist($options);
         }
-        $env_secret = self::env_setting("ALPHARECALL_AUTO_CREATE_SECRET");
-        if (empty($env_secret) && empty($options["auto_create_secret_enc"])) {
-            $secret = wp_generate_password(48, true, true);
-            $options["auto_create_secret_enc"] = AlphaRecall_Storage::encrypt($secret);
-            $options["auto_create_secret"] = "";
-            self::persist($options);
-        }
     }
 
     /**
@@ -1063,7 +1056,8 @@ class AlphaRecall_Settings
             "launcherLabel" => self::cap_edited_text(sanitize_text_field((string) ($chat["launcherLabel"] ?? $stored_chat["launcherLabel"] ?? "Chiedici")), $stored_chat["launcherLabel"] ?? null, self::LAUNCHER_LABEL_MAX),
             "headerTitle" => self::cap_edited_text(sanitize_text_field((string) ($chat["headerTitle"] ?? $stored_chat["headerTitle"] ?? "AlphaRecall")), $stored_chat["headerTitle"] ?? null, self::HEADER_TITLE_MAX),
             "widgetTitle" => self::cap_edited_text(sanitize_text_field((string) ($chat["widgetTitle"] ?? $stored_chat["widgetTitle"] ?? "Come possiamo aiutarti?")), $stored_chat["widgetTitle"] ?? null, self::WIDGET_TITLE_MAX),
-            "welcomeIntro" => self::welcome_intro($chat["welcomeIntro"] ?? $stored_chat["welcomeIntro"] ?? null),
+            // A null is a choice here (the default line, "Annulla" on an edited one), not a missing value.
+            "welcomeIntro" => self::welcome_intro(array_key_exists("welcomeIntro", $chat) ? $chat["welcomeIntro"] : ($stored_chat["welcomeIntro"] ?? null)),
             "logoUrl" => esc_url_raw((string) ($chat["logoUrl"] ?? $stored_chat["logoUrl"] ?? "")),
             "logoUrlDark" => self::image_url($chat["logoUrlDark"] ?? $stored_chat["logoUrlDark"] ?? ""),
             "launcherIconUrl" => esc_url_raw((string) ($chat["launcherIconUrl"] ?? $stored_chat["launcherIconUrl"] ?? "")),
@@ -1106,7 +1100,7 @@ class AlphaRecall_Settings
         ];
         $tenant_settings = (array) ($input["tenant_settings"] ?? []);
         $tenant_base = (array) ($base["tenant_settings"] ?? []);
-        $role = sanitize_textarea_field(
+        $role = AlphaRecall_Sanitize::text(
             (string) (
                 $tenant_settings["chatbot_role"]
                 ?? $tenant_settings["bot_role"]
@@ -1142,7 +1136,7 @@ class AlphaRecall_Settings
             "appointment_alerts_enabled" => !array_key_exists("appointment_alerts_enabled", $tenant_settings)
                 ? !array_key_exists("appointment_alerts_enabled", $tenant_base) || !empty($tenant_base["appointment_alerts_enabled"])
                 : !empty($tenant_settings["appointment_alerts_enabled"]),
-            "custom_prompt" => sanitize_textarea_field((string) ($tenant_settings["custom_prompt"] ?? $tenant_base["custom_prompt"] ?? "")),
+            "custom_prompt" => AlphaRecall_Sanitize::text((string) ($tenant_settings["custom_prompt"] ?? $tenant_base["custom_prompt"] ?? "")),
             "helpdesk_enabled" => array_key_exists("helpdesk_enabled", $tenant_settings)
                 ? !empty($tenant_settings["helpdesk_enabled"])
                 : !empty($tenant_base["helpdesk_enabled"]),

@@ -1,4 +1,4 @@
-import { BookOpenIcon, MessageCircleIcon } from "@/components/icons";
+import { BookOpenIcon, MessageCircleIcon } from "lucide-react";
 import { activeTabStyle } from "@/lib/active-tab-color";
 
 /** Chat | Domande: a quiet segmented control, the FAQ is the chat's second tab. */

@@ -176,6 +176,11 @@ export function joinMinutes(value: string, unit: SpanUnit): number | null {
   return Math.max(1, Math.round(unit === "hours" ? n * 60 : n));
 }
 
+/** Text joinMinutes cannot read ("1h", "30 min", "0"): refused, or it would pass for an emptied target. */
+export function spanUnreadable(value: string): boolean {
+  return value.trim() !== "" && joinMinutes(value, "minutes") === null;
+}
+
 export function splitKeywords(text: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];

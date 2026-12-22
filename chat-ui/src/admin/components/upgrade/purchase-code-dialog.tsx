@@ -81,7 +81,18 @@ export function PurchaseCodeDialog({ open, plan, planName, interval, defaultEmai
   const [wait, setWait] = useState(0);
   // The approval of the code typed: a failed checkout is retried with it, without a new code.
   const approval = useRef<number | null>(null);
+  const emailField = useRef<HTMLInputElement>(null);
+  const codeField = useRef<HTMLInputElement>(null);
+  const shownStep = useRef<Step>(step);
   const tk = (key: string) => t(`upgradePage.purchaseCode.${key}`);
+
+  // The button pressed goes away or switches off with its step: the next step's field takes the focus.
+  // Not at the opening, which is the dialog's own.
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    (step === "code" ? codeField : emailField).current?.focus();
+  }, [step]);
 
   // A dialog opened again (another plan, another time) starts from the address.
   useEffect(() => {
@@ -195,6 +206,7 @@ export function PurchaseCodeDialog({ open, plan, planName, interval, defaultEmai
           >
             <Label htmlFor={`${ids}-email`}>{tk("emailLabel")}</Label>
             <Input
+              ref={emailField}
               id={`${ids}-email`}
               type="email"
               autoComplete="email"
@@ -217,6 +229,7 @@ export function PurchaseCodeDialog({ open, plan, planName, interval, defaultEmai
           >
             <Label htmlFor={`${ids}-code`}>{tk("codeLabel")}</Label>
             <Input
+              ref={codeField}
               id={`${ids}-code`}
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -231,23 +244,25 @@ export function PurchaseCodeDialog({ open, plan, planName, interval, defaultEmai
             />
             {codeError && <p id={`${ids}-code-error`} className="ar-field-error" role="alert">{codeError}</p>}
             {notice && !codeError && <p className="text-xs text-muted-foreground" role="status">{notice}</p>}
-            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
-              <button
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button
                 type="button"
-                className="ars-rule-link"
+                variant="secondary"
+                size="sm"
                 onClick={() => void send(true)}
                 disabled={wait > 0 || busy !== null}
               >
                 {wait > 0 ? interpolate(tk("resendIn"), { seconds: wait }) : tk("resend")}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="ars-rule-link"
+                variant="secondary"
+                size="sm"
                 onClick={() => { setStep("email"); setError(null); setNotice(""); approval.current = null; }}
                 disabled={busy !== null}
               >
                 {tk("changeEmail")}
-              </button>
+              </Button>
             </div>
           </form>
         )}

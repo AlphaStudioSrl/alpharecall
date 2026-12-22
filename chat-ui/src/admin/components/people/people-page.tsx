@@ -16,6 +16,7 @@ import { OpenSiteButton } from "@/admin/components/shared/open-site";
 import { supportTeamAvailable } from "@/admin/lib/support-team";
 import { useSupportProfiles } from "@/admin/hooks/use-support-profiles";
 import { searchTerm } from "@/admin/hooks/use-conversations";
+import { usePoll } from "@/admin/lib/poll";
 import { usePeople, type PeopleFilters } from "@/admin/hooks/use-people";
 import { InboxToolsManager } from "@/admin/components/conversations/inbox-tools";
 import { syncParam, tf, useBotName } from "@/admin/components/conversations/inbox-format";
@@ -78,6 +79,12 @@ export function PeoplePage() {
   // A link's person may sit under the spam shield: once they arrive, the list follows them there.
   const followLink = useRef(!!opened);
   const people = usePeople({ view, search, filters });
+  // The open chat is memoised on this: a new function each render would draw the transcript again.
+  const refreshPeople = people.refresh;
+  const refreshList = useCallback(() => void refreshPeople(), [refreshPeople]);
+  // A poll that changes nothing renders nothing: the minute moves "Aspetta da 12 min" and the days on.
+  const [, setMinute] = useState(0);
+  usePoll(() => setMinute((n) => n + 1), { intervalMs: 60_000, immediate: false });
 
   const setFilters = useCallback((next: PeopleFilters) => {
     setFiltersState(next);
@@ -92,19 +99,18 @@ export function PeoplePage() {
     if (view === "attention" && people.counts.attention === 0 && people.counts.all > 0) setView("all");
   }, [people.loading, people.counts, view]);
 
-  // Under a search or a filter the row's chat is the one that matched it (the list's open_thread_id is among the
-  // matching chats): that one opens, not the person's newest.
-  const narrowed = !!searchTerm(search) || Object.keys(filters).length > 0;
+  // The row names its chat: it is asked for at once, not after the person's own request answers. Under a search or a
+  // filter it is the one that matched (the list's open_thread_id is among the matching chats), not the person's newest.
   const rows = people.items;
   const select = useCallback((personId: string | null) => {
     followLink.current = false;
     setOpened(personId);
     setSelected(personId);
-    setExpand(narrowed ? rows.find((p) => p.person_id === personId)?.open_thread_id ?? null : null);
+    setExpand(rows.find((p) => p.person_id === personId)?.open_thread_id ?? null);
     syncParam("person", personId);
     syncParam("thread", null);
     syncParam("visitor", null);
-  }, [narrowed, rows]);
+  }, [rows]);
 
   const onResolved = useCallback((person: PersonSummary) => {
     setSelected(person.person_id);
@@ -138,9 +144,15 @@ export function PeoplePage() {
   }, [visit]);
 
   const gone = useCallback(() => {
-    select(null);
+    // Opened by a link's chat (or an older visitor id) that is gone: the person may still be there under their own id.
+    if (selected && opened !== selected) {
+      setOpened(selected);
+      setExpand(null);
+    } else {
+      select(null);
+    }
     void people.refresh();
-  }, [select, people.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [opened, selected, select, people.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Nobody ever wrote (no search or filter narrowing the list): the pane teaches instead of "Scegli una persona".
   const firstVisit = !people.loading && !people.error && !!people.counts && people.counts.all === 0
@@ -162,13 +174,14 @@ export function PeoplePage() {
           onFiltersChange={setFilters}
           selected={selected}
           onSelect={select}
-          onBulkDone={() => void people.refresh()}
+          onBulkDone={refreshList}
           operators={operators}
           caseOwnership={caseOwnership}
           hasMore={people.hasMore}
+          loadingMore={people.loadingMore}
           onLoadMore={people.loadMore}
           error={people.error}
-          onRetry={() => void people.refresh()}
+          onRetry={refreshList}
         />
       </Panel>
       <Panel
@@ -185,7 +198,7 @@ export function PeoplePage() {
             onResolved={onResolved}
             onBack={() => select(null)}
             onGone={gone}
-            onChanged={() => void people.refresh()}
+            onChanged={refreshList}
           />
         ) : (
           <div className="ar-thread-empty">

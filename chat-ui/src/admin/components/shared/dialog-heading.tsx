@@ -14,8 +14,9 @@ export function DialogHeadingWithHelp({ title, help, label }: {
 }) {
   return (
     <DialogHeader>
-      <span className="ark-help-line">
-        <DialogTitle>{title}</DialogTitle>
+      {/* The line, not the title, keeps clear of the close button: the "?" stays right after the words. */}
+      <span className="ark-help-line pr-6">
+        <DialogTitle className="px-0">{title}</DialogTitle>
         <HelpTooltip text={help} label={label ?? (typeof title === "string" ? title : undefined)} />
       </span>
       <DialogDescription className="sr-only">{help}</DialogDescription>

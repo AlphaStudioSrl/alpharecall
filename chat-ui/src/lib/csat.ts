@@ -2,13 +2,14 @@
 // poll brings it with the conversation's state (app/csat.py visitor_state); app.tsx owns the
 // visitor token and the signature, so it registers the sender; the card knows only the answer.
 import { useSyncExternalStore } from "react";
+import { folderKey } from "@/lib/storage-expiry";
 
 export type VisitorCsat = { id: number; question: string; score: number | null; comment: string };
 export type CsatAnswer = { score?: number; comment?: string };
 export type CsatResult = { ok: true; csat: VisitorCsat | null } | { ok: false; status: number };
 export type CsatSender = (answer: CsatAnswer) => Promise<CsatResult>;
 
-const DISMISSED_KEY = "alpharecall_csat_dismissed";
+const dismissedKey = () => folderKey("alpharecall_csat_dismissed");
 
 let held: { conversationId: number; csat: VisitorCsat } | null = null;
 let sender: CsatSender | null = null;
@@ -39,7 +40,7 @@ export function readCsat(value: unknown): VisitorCsat | null {
 
 function dismissedIds(): number[] {
   try {
-    const stored = JSON.parse(window.localStorage.getItem(DISMISSED_KEY) || "[]");
+    const stored = JSON.parse(window.localStorage.getItem(dismissedKey()) || "[]");
     return Array.isArray(stored) ? stored.filter((id) => Number.isSafeInteger(id)) : [];
   } catch {
     return [];
@@ -69,7 +70,7 @@ export function clearVisitorCsat(conversationId: number | null): void {
 /** "Non ora": this question is not shown again in this browser. */
 export function dismissCsat(id: number): void {
   try {
-    window.localStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissedIds().filter((item) => item !== id), id].slice(-20)));
+    window.localStorage.setItem(dismissedKey(), JSON.stringify([...dismissedIds().filter((item) => item !== id), id].slice(-20)));
   } catch {
     // Private mode: it goes for this visit only.
   }

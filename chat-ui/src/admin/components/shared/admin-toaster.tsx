@@ -29,8 +29,10 @@ function useDashboardTheme(): Theme {
   return theme;
 }
 
-/** The dashboard's card surface, text and border: a toast looks like the rest of the admin. */
-const TOAST_CLASS = "!bg-card !text-foreground !border-border";
+/** The dashboard's card surface and text, with no outline: a toast looks like the rest of the admin. */
+const TOAST_CLASS = "!bg-card !text-foreground !border-0";
+/** Its text size and the shadow of every floating surface (sonner's own is lost on a dark page). */
+const TOAST_STYLE = { fontSize: "var(--ar-fs-md)", boxShadow: "var(--ar-sh-float)" };
 
 export function AdminToaster({ className = TOAST_CLASS }: { className?: string }) {
   const theme = useDashboardTheme();
@@ -42,7 +44,9 @@ export function AdminToaster({ className = TOAST_CLASS }: { className?: string }
       // sonner appends the shortcut (" alt+T") itself.
       containerAriaLabel={getStoredLang() === "en" ? "Notifications, open with" : "Notifiche, apri con"}
       // Errors keep a red icon (richColors used to paint the whole toast); the rest stays the dashboard's own colours.
-      toastOptions={{ className, classNames: { error: "[&_[data-icon]]:!text-destructive" } }}
+      toastOptions={{ className, style: TOAST_STYLE, classNames: { error: "[&_[data-icon]]:!text-destructive" } }}
+      // sonner sets a system font on its list, which stopped the dashboard's from being inherited.
+      style={{ fontFamily: "var(--ar-font)" }}
       theme={theme}
     />
   );

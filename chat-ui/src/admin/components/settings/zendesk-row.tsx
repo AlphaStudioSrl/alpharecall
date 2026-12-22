@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Loader2 } from "@/components/icons";
 import { Row, Status, Toggle } from "@/admin/components/shared/kit";
-import { ConnectionActions, SELECT_CLASS, reason, usePoll } from "./integration-row-shared";
+import {
+  ConnectionActions, ConsentWaiting, RowLoadFailed, RowLoading, SELECT_CLASS, openConsentTab, reason, useConsentWatch,
+} from "./integration-row-shared";
 import "./impostazioni.css";
 import { IntegrationLogo } from "./integration-logos";
 import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
@@ -62,6 +64,7 @@ const host = (connection: ZendeskConnection) =>
 export function ZendeskRow() {
   const { t } = useApp();
   const [state, setState] = useState<ZendeskState | null>(null);
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [waiting, setWaiting] = useState(false);
   // Read by the loader, which must stay the same function for the poll.
@@ -78,12 +81,18 @@ export function ZendeskRow() {
     }),
     [],
   );
-  useEffect(() => {
-    load().catch(() => setState(null));
+  const read = useCallback(() => {
+    setFailed(false);
+    load().catch(() => setFailed(true));
   }, [load]);
-  usePoll(open && waiting, () => void load().catch(() => undefined));
+  useEffect(read, [read]);
+  useConsentWatch(waiting, open, () => void load().catch(() => undefined));
 
-  if (!state) return null;
+  if (!state) {
+    return failed
+      ? <RowLoadFailed name="zendesk" label="Zendesk" onRetry={read} />
+      : <RowLoading name="zendesk" label="Zendesk" />;
+  }
 
   if (!state.available || (!state.oauth_available && !state.connected)) {
     return (
@@ -109,10 +118,9 @@ export function ZendeskRow() {
         description={connection &&
           <>
             {description}
+            {/* The stored reason is the API's own English: the owner reads what it means. */}
             {connection?.last_error && (
-              <span className="ars-row-problem" role="status">
-                {interpolate(t("zendesk.lastError"), { error: connection.last_error })}
-              </span>
+              <span className="ars-row-problem" role="status">{t("zendesk.lastError")}</span>
             )}
           </>
         }
@@ -124,7 +132,7 @@ export function ZendeskRow() {
           </Button>
         </div>
       </Row>
-      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setWaiting(false); }}>
+      <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeadingWithHelp title="Zendesk" help={t("zendesk.dialogDesc")} />
           {connection ? (
@@ -151,6 +159,8 @@ function Connect({ waiting, onWaiting }: { waiting: boolean; onWaiting: () => vo
   const [subdomain, setSubdomain] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The consent page's address when the browser blocked its tab, as in Calendly's row. */
+  const [link, setLink] = useState("");
 
   async function startOauth() {
     const name = subdomain.trim();
@@ -158,6 +168,7 @@ function Connect({ waiting, onWaiting }: { waiting: boolean; onWaiting: () => vo
       setProblem(t("zendesk.subdomainMissing"));
       return;
     }
+    const tab = openConsentTab();
     setBusy(true);
     setProblem(null);
     try {
@@ -165,9 +176,11 @@ function Connect({ waiting, onWaiting }: { waiting: boolean; onWaiting: () => vo
         method: "POST", body: JSON.stringify({ subdomain: name }),
       });
       if (!CONSENT_PAGE.test(made.authorization_url)) throw new Error("unexpected address");
-      window.open(made.authorization_url, "_blank", "noopener,noreferrer");
+      if (tab) tab.location.href = made.authorization_url;
+      else setLink(made.authorization_url);
       onWaiting();
     } catch (error) {
+      tab?.close();
       // A name Zendesk does not know is a slip in this field, said next to it.
       setProblem(reason(error, t("zendesk.oauthFailed")));
     } finally {
@@ -194,23 +207,24 @@ function Connect({ waiting, onWaiting }: { waiting: boolean; onWaiting: () => vo
           value={subdomain}
           aria-invalid={problem ? true : undefined}
           aria-describedby={`${id}-subdomain-note`}
-          onChange={(event) => { setSubdomain(event.target.value); setProblem(null); }}
+          onChange={(event) => { setSubdomain(event.target.value); setProblem(null); setLink(""); }}
         />
         {problem
           ? <small id={`${id}-subdomain-note`} className="ar-field-error" role="alert">{problem}</small>
           : <small id={`${id}-subdomain-note`} className="text-xs text-muted-foreground">{t("zendesk.subdomainHelp")}</small>}
       </div>
-      {waiting && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-          <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
-          {t("zendesk.oauthWaiting")}
-        </p>
-      )}
+      {waiting && <ConsentWaiting text={t("zendesk.oauthWaiting")} />}
       <div className="flex justify-end">
-        <Button type="submit" disabled={busy}>
-          {busy && <Loader2 className="size-4 animate-spin" />}
-          {t(waiting ? "zendesk.oauthOpen" : "zendesk.oauthButton")}
-        </Button>
+        {link ? (
+          <Button asChild>
+            <a href={link} target="_blank" rel="noopener noreferrer">{t("zendesk.oauthLink")}</a>
+          </Button>
+        ) : (
+          <Button type="submit" disabled={busy}>
+            {busy && <Loader2 className="size-4 animate-spin" />}
+            {t(waiting ? "zendesk.oauthOpen" : "zendesk.oauthButton")}
+          </Button>
+        )}
       </div>
     </form>
   );

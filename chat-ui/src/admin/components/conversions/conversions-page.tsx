@@ -45,7 +45,7 @@ import { ArrowLeftRight, Building, Calendar, ChevronDown, Download, Mail, Messag
 import { ConfigureResultsTools, ResultsError, ResultsState } from "./results-state";
 import { ConfirmDialog, LoadMoreBar, applyStatus, columnLabel, exportAll, type ConfirmRequest } from "./parts";
 import { RequestBoard } from "./request-board";
-import { RequestList } from "./request-list";
+import { RequestList, RequestListSkeleton } from "./request-list";
 import { RequestSheet } from "./request-sheet";
 import { AgendaPage } from "./agenda-page";
 import { ALL_COLLECTIONS, urlParam, useVisibleCollections } from "./collections";
@@ -229,6 +229,14 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
   if (!loading && searched === "") {
     badge.current = columnSizes(visibleKinds).new;
   }
+  // Agenda's count too (the bookings it lists under "Da confermare"): it showed only once Agenda had been opened,
+  // and stayed at that visit's number. Only with every booking here: a part of them would lower Agenda's own count.
+  const toConfirm = useRef<number | null | undefined>(undefined);
+  if (!loading && searched === "" && appointments.length >= appointmentsTotal) {
+    const now = Date.now();
+    toConfirm.current = items.filter((i) => i.kind === "appointment" && i.status === "scheduled" && (!i.when || i.when.getTime() >= now)).length || null;
+  }
+  useNavBadge("richieste/agenda", toConfirm.current);
   useNavBadge("richieste/elenco", loading ? null : badge.current || null);
 
   // A later visit with a type (`tab=leads`) shows that type, as on arrival.
@@ -466,7 +474,7 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
   };
 
   const askDeleteAll = (collection: DeleteAllTarget, count: number) => {
-    const body = t(count === 1 ? "conversions.board.deleteAllBodyOne" : "conversions.board.deleteAllBody").replace("{count}", String(count));
+    const body = t(count === 1 ? "conversions.board.deleteAllBodyOne" : "conversions.board.deleteAllBody").replace("{count}", formatNumber(count));
     const run = {
       leads: data.deleteAllLeads,
       appointments: data.deleteAllAppointments,
@@ -654,7 +662,7 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
                     <DropdownMenuItem key={d.collection} className="a3-danger" onSelect={() => askDeleteAll(d.collection, d.count)}>
                       <Trash2 aria-hidden="true" />
                       {t(`conversions.board.deleteAll.${d.collection}`)}
-                      <span className="a3-menu-count">{d.count}</span>
+                      <span className="a3-menu-count">{formatNumber(d.count)}</span>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -667,8 +675,8 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
               value={mode}
               onValueChange={setMode}
               options={[
-                { value: "list", icon: List, label: <span className="sr-only">{t("conversions.board.listView")}</span> },
-                { value: "board", icon: SquareKanban, label: <span className="sr-only">{t("conversions.board.boardView")}</span> },
+                { value: "list", icon: List, title: t("conversions.board.listView"), label: <span className="sr-only">{t("conversions.board.listView")}</span> },
+                { value: "board", icon: SquareKanban, title: t("conversions.board.boardView"), label: <span className="sr-only">{t("conversions.board.boardView")}</span> },
               ]}
             />
           </>
@@ -682,13 +690,15 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
         <SearchField className="a3-search" value={query} onChange={setQuery} placeholder={t("conversions.board.searchPlaceholder")} />
       </div>
 
-      {failed.map((c) => (
-        <ResultsError key={c} title={t(`conversions.errors.${c}`)} description={t("conversions.errors.description")} retryLabel={t("conversions.errors.retry")} onRetry={() => void reload()} />
-      ))}
+      {/* One error whatever failed: "Riprova" reads every collection again. */}
+      {failed.length > 0 && (
+        <ResultsError title={t(`conversions.errors.${failed.length > 1 ? "several" : failed[0]}`)} description={t("conversions.errors.description")} retryLabel={t("conversions.errors.retry")} onRetry={() => void reload()} loading={loading} />
+      )}
 
       <div className="a3-content" aria-busy={loading || pending}>
         {loading && <span role="status" className="sr-only">{t("conversions.loading")}</span>}
-        <Bones name="conversions-list" loading={loading} className="a3-bones">
+        {/* "conversions-list" is a capture of the board; the list has none and draws its own rows. */}
+        <Bones name={board ? "conversions-list" : "conversions-table"} loading={loading} className="a3-bones" fallback={board ? undefined : <RequestListSkeleton />}>
           <>{content}</>
         </Bones>
       </div>
@@ -744,6 +754,7 @@ function RequestsPage({ initialTab }: { initialTab?: string }) {
 
       <RequestSheet
         item={openItem}
+        busy={!!openItem && busy.has(openItem.key)}
         t={t}
         botName={botName}
         onClose={() => setOpenKey(null)}

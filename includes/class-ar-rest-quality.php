@@ -177,7 +177,6 @@ class AlphaRecall_Rest_Quality
             "order" => "DESC",
             "fields" => "ids",
             "no_found_rows" => true,
-            "suppress_filters" => true,
         ]);
         $ids = array_map("intval", is_array($ids) ? $ids : []);
         $pages = [];

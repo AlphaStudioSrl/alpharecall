@@ -17,7 +17,7 @@
  * server keeps the chat. Values saved before this existed have no stamp: they are
  * stamped on the first load, not wiped.
  */
-import { deviceIdStorageKey, siteStorageScope } from "@/lib/site-scope";
+import { deviceIdStorageKey, sitePath, siteStorageScope } from "@/lib/site-scope";
 
 export const WIDGET_STORAGE_MAX_DAYS = 90;
 const DAY_MS = 86_400_000;
@@ -41,13 +41,15 @@ export const chatStateKey = (): string => {
 
 export const activityKey = () => `alpharecall_activity:${host()}`;
 
+/** A key that named no site: as it was on a root install, with the site added in a folder (S092). */
+export const folderKey = (key: string) => (sitePath() ? `${key}:${host()}` : key);
+
+export const visitorTokenKey = () => `alpharecall_visitor_token:${host()}`;
+export const visitorNameKey = () => `alpharecall_visitor_name:${host()}`;
+export const preChatGateKey = () => `alpharecall_prechat_gate:${host()}`;
+
 /** Every key that names or identifies the visitor on this site. */
-const identityKeys = () => [
-  deviceIdStorageKey(),
-  `alpharecall_visitor_token:${host()}`,
-  `alpharecall_visitor_name:${host()}`,
-  `alpharecall_prechat_gate:${host()}`,
-];
+const identityKeys = () => [deviceIdStorageKey(), visitorTokenKey(), visitorNameKey(), preChatGateKey()];
 
 const presenceKey = (conversationId: unknown) => `alpharecall_left:${host()}:${conversationId}`;
 

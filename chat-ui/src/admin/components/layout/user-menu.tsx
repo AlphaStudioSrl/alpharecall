@@ -13,11 +13,11 @@ import { OPEN_SUPPORT_EVENT } from "./frame-events";
 
 /**
  * The signed-in user's initials, opening the account menu: theme, interface
- * language and the AlphaRecall support chat (what the old header showed as
- * separate buttons).
+ * language and, for administrators only (S076), the AlphaRecall support chat
+ * (what the old header showed as separate buttons).
  */
 export function UserMenu() {
-  const { t, theme, toggleTheme, toggleLang, currentUser } = useApp();
+  const { t, theme, toggleTheme, toggleLang, currentUser, isAdmin } = useApp();
   const name = currentUser?.name || currentUser?.email || "";
 
   return (
@@ -47,11 +47,15 @@ export function UserMenu() {
               a value with no chevron, visual sweep 2026-12-17). Ctrl K uses the same words. */}
           {t("nav.palette.a.language")}
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event(OPEN_SUPPORT_EVENT))}>
-          <LifeBuoy aria-hidden="true" />
-          {t("nav.shell.support")}
-        </DropdownMenuItem>
+        {isAdmin && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event(OPEN_SUPPORT_EVENT))}>
+              <LifeBuoy aria-hidden="true" />
+              {t("nav.shell.support")}
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

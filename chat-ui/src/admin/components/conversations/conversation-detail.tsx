@@ -1,4 +1,4 @@
-import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, Fragment } from "react";
+import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, useId, Fragment } from "react";
 import { createPortal } from "react-dom";
 import { AttachmentDraftList, AttachmentPicker, useAttachmentDraft } from "@/components/chat/attachments";
 import { wpAttachmentClient, type ChatAttachment } from "@/lib/chat-attachments";
@@ -22,8 +22,7 @@ import { isSendShortcut, sendShortcutLabel } from "@/admin/lib/platform";
 import { CaseTeamRow } from "@/admin/components/team/case-targets";
 import { formatTime, toZonedDateKey, parseApiDate } from "@/admin/lib/datetime";
 import { localizedId } from "@/admin/lib/config";
-import { Empty, IconButton, Segmented, SelectPill, Tag } from "@/admin/components/shared/kit";
-import { OpenSiteButton } from "@/admin/components/shared/open-site";
+import { IconButton, Segmented, SelectPill, Tag } from "@/admin/components/shared/kit";
 import { useSupportProfiles } from "@/admin/hooks/use-support-profiles";
 import { useAgentProfile } from "@/admin/hooks/use-agent-profile";
 import { isAiOwned, isClosed as threadClosed, needsPerson, threadUpdateKey, type ChatThread, type ChatMessage, type ThreadUpdate } from "@/admin/hooks/use-conversations";
@@ -39,14 +38,12 @@ import {
   Unlock,
   Sparkles,
   Star,
-  ShieldBan,
   ShieldAlert,
   Megaphone,
-  ArrowLeft,
   ArrowUp,
   Bot,
   Download,
-  PanelRight,
+  FileText,
   Headset,
   AlertTriangle,
   Mail,
@@ -58,25 +55,19 @@ import { useCase } from "@/admin/hooks/use-case";
 import { SpamLine } from "./spam-line";
 import { CaseLine, CaseMailState, CaseNoteBlock, CaseNoteForm, CaseOwnershipUpsell, caseOwnerPeople } from "./case-panel";
 import { caseView, replyTarget, type CaseExtra, type ReplyVia } from "./case-model";
+import type { ComposerMemory } from "./composer-memory";
 import { useCopilot } from "@/admin/hooks/use-copilot";
 import { replyIsTranslated, shownMessage, type Suggestion } from "./copilot-model";
 import { useInboxTools, useThreadTools } from "@/admin/hooks/use-inbox-tools";
 import { CsatLine, ThreadTags, useSavedReplyPicker } from "./inbox-tools";
 import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
-import { CopilotBar, CopilotMessageNote, CopilotSummaryBlock, CopilotUpsell, SuggestionCard, TranslationPreview, type ReplyPreviewState } from "./copilot";
+import { CopilotBar, CopilotCapNote, CopilotMessageNote, CopilotSummaryBlock, CopilotUpsell, SuggestionCard, TranslationPreview, type ReplyPreviewState } from "./copilot";
 import { dayLabel, elapsed, isEscalation, tf, threadStatus, transcript, unansweredMessage, useBotName, visitorEmail, visitorName, waitingSince } from "./inbox-format";
 
 interface ConversationDetailProps {
-  thread: ChatThread | null;
-  /** The site never had a conversation: the empty pane says what arrives here and where to start. */
-  firstVisit?: boolean;
+  thread: ChatThread;
   messages: ChatMessage[];
   loading: boolean;
-  /**
-   * While `loading`, the thread `messages` belong to (the one open before):
-   * its transcript stays on screen, dimmed, until this thread's arrives.
-   */
-  previousThread?: ChatThread | null;
   sending: boolean;
   onSendReply: (
     content: string,
@@ -93,13 +84,10 @@ interface ConversationDetailProps {
   onToggleFavorite?: (threadId: number, favorite: boolean) => Promise<void>;
   /** "Segna come spam" / "Segna come proposta" / "Non è spam" (null). */
   onLabelSpam?: (threadId: number, label: "spam" | "pitch" | null) => Promise<void>;
-  onBlacklistVisitor?: (threadId: number, visitorId: string) => void;
-  /** Phones: back to the list. */
-  onBack?: () => void;
-  /** Narrow screens: open the visitor details pane. */
-  onShowDetails?: () => void;
   /** Error from the inbox hook, shown as an alert above the transcript. */
   error?: string | null;
+  /** Set when this thread's transcript would not load: the pane shows `error` with "Riprova" in its place. */
+  onRetryLoad?: () => void;
   /** The status/title change in flight for this thread (threadUpdateKey): its controls wait for it. */
   updating?: string | null;
   /**
@@ -113,6 +101,8 @@ interface ConversationDetailProps {
    * the chat's own state and actions; the height is bounded so the transcript scrolls inside.
    */
   embedded?: boolean;
+  /** Where unsent drafts and the "Rispondi come" pick are kept when this chat leaves the screen. */
+  memory?: ComposerMemory;
 }
 
 /** The composer writes a reply to the visitor or a note for the team. */
@@ -154,10 +144,8 @@ export const ConversationDetail = memo(ConversationDetailView);
 
 function ConversationDetailView({
   thread,
-  firstVisit,
   messages,
   loading,
-  previousThread = null,
   sending,
   onSendReply,
   onUpdateThread,
@@ -165,24 +153,25 @@ function ConversationDetailView({
   onGenerateTitle,
   onToggleFavorite,
   onLabelSpam,
-  onBlacklistVisitor,
-  onBack,
-  onShowDetails,
   error,
+  onRetryLoad,
   updating = null,
   detailsSlot,
   embedded = false,
+  memory,
 }: ConversationDetailProps) {
   const { t, isAdmin, lang, currentUser, linkedProfileId } = useApp();
   // "⌘+Invio" on a Mac, "Ctrl+Invio" elsewhere: the label names the key that sends.
   const sendKeys = sendShortcutLabel(t("inboxPage.composer.enterKey"));
   const bot = useBotName();
   const attachmentClient = useMemo(() => wpAttachmentClient("operator-chat-attachments"), []);
-  const attachments = useAttachmentDraft(attachmentClient, String(thread?.id || ""), lang);
-  const [reply, setReply] = useState("");
+  const attachments = useAttachmentDraft(attachmentClient, String(thread.id), lang);
+  const summaryCapId = useId();
+  const [kept] = useState(() => memory?.draft(thread.id));
+  const [reply, setReply] = useState(kept?.reply ?? "");
   // "Nota interna" is a mode of the composer: its own text, kept while the person looks at the other mode.
-  const [mode, setMode] = useState<ComposerMode>("reply");
-  const [note, setNote] = useState("");
+  const [mode, setMode] = useState<ComposerMode>(kept?.mode ?? "reply");
+  const [note, setNote] = useState(kept?.note ?? "");
   const [assignUpsell, setAssignUpsell] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -195,31 +184,53 @@ function ConversationDetailView({
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const titleInputRef = useRef<HTMLInputElement>(null);
+  /** "Modifica titolo" was just picked: the closing menu leaves the focus to the title field. */
+  const titleFromMenu = useRef(false);
+
+  // The spam label is being changed: its buttons wait for the answer.
+  const [labelling, setLabelling] = useState(false);
+  const relabel = async (threadId: number, label: "spam" | "pitch" | null) => {
+    if (!onLabelSpam || labelling) return;
+    setLabelling(true);
+    try {
+      await onLabelSpam(threadId, label);
+    } finally {
+      setLabelling(false);
+    }
+  };
 
   // "Rispondi come": an admin signs with their own linked profile, else as
   // themselves (the server then uses their WordPress name). The other
   // profiles stay an explicit choice. Their pick holds until they change it.
   const preferredProfile = replyAsDefault(profiles, linkedProfileId);
-  const [chosenProfileId, setChosenProfileId] = useState<string | null>(null);
-  const selectedProfileId = chosenProfileId ?? (preferredProfile ? String(preferredProfile.id) : REPLY_AS_SELF);
+  const [chosenProfileId, setChosenProfileId] = useState<string | null>(memory?.replyAs ?? null);
+  const chooseProfile = (id: string) => {
+    setChosenProfileId(id);
+    if (memory) memory.replyAs = id;
+  };
+  // A pick kept from before may name a profile that is no longer there.
+  const pickedProfileId = chosenProfileId === REPLY_AS_SELF || profiles.some((p) => String(p.id) === chosenProfileId) ? chosenProfileId : null;
+  const selectedProfileId = pickedProfileId ?? (preferredProfile ? String(preferredProfile.id) : REPLY_AS_SELF);
   // With a linked profile, "as myself" would still be signed with it (the
   // proxy falls back to the link), so that option is not offered.
   const ownProfile = preferredProfile !== undefined;
 
   // NEW-1 + NEW-2: Reset reply and title-edit state when thread changes
-  const prevThreadId = useRef(thread?.id);
+  const prevThreadId = useRef(thread.id);
   useEffect(() => {
-    if (thread?.id !== prevThreadId.current) {
-      prevThreadId.current = thread?.id;
-      setReply("");
-      setMode("reply");
-      setNote("");
+    if (thread.id !== prevThreadId.current) {
+      prevThreadId.current = thread.id;
+      const draft = memory?.draft(thread.id);
+      setReply(draft?.reply ?? "");
+      setMode(draft?.mode ?? "reply");
+      setNote(draft?.note ?? "");
+      setViaChoice(draft?.via ?? null);
       setAssignUpsell(false);
       setEditingTitle(false);
       setTitleDraft("");
       isScrolledRef.current = true; // scroll to bottom on thread switch
     }
-  }, [thread?.id]);
+  }, [thread.id, memory]);
 
   // NEW-4 fix: Capture anchored state before DOM updates via scroll listener
   useEffect(() => {
@@ -231,7 +242,7 @@ function ConversationDetailView({
     };
     el.addEventListener("scroll", handler, { passive: true });
     return () => el.removeEventListener("scroll", handler);
-  }, [thread?.id]);
+  }, [thread.id]);
 
   // Auto-scroll only when user was at bottom (or first load). Before paint:
   // an opened chat shows its last message at once, never its top then a jump.
@@ -244,7 +255,8 @@ function ConversationDetailView({
   }, [messages]);
 
   // Content that grows after that (an attachment preview, the "unanswered"
-  // note) keeps the bottom in view while the reader is there.
+  // note), or a box that shrinks because the composer grew (the case's modes,
+  // the translation note, a card), keeps the bottom in view while the reader is there.
   useEffect(() => {
     const el = scrollRef.current;
     const log = el?.firstElementChild;
@@ -252,9 +264,10 @@ function ConversationDetailView({
     const observer = new ResizeObserver(() => {
       if (isScrolledRef.current) el.scrollTop = el.scrollHeight;
     });
+    observer.observe(el);
     observer.observe(log);
     return () => observer.disconnect();
-  }, [thread?.id]);
+  }, [thread.id]);
 
   // The conversation's support case, when a handoff opened one: read again when
   // a message lands or the conversation changes hands (Risolvi / Riapri move it).
@@ -263,15 +276,20 @@ function ConversationDetailView({
     return 0;
   }, [messages]);
   const [caseSending, setCaseSending] = useState(false);
-  const supportCase = useCase(thread?.id ?? null, `${lastSettled}:${thread?.status ?? ""}`, caseSending);
+  const supportCase = useCase(thread.id, `${lastSettled}:${thread.status}`, caseSending);
   const view = useMemo(() => caseView(supportCase.data, messages), [supportCase.data, messages]);
   useEffect(() => { setCaseSending(view.sending); }, [view.sending]);
   // The operator's choice of channel for the next replies; null follows the API.
-  const [viaChoice, setViaChoice] = useState<ReplyVia | null>(null);
+  const [viaChoice, setViaChoice] = useState<ReplyVia | null>(kept?.via ?? null);
   const target = replyTarget(supportCase.data, viaChoice, supportCase.preview);
+  // What is not sent yet outlives this chat's time on screen.
+  useEffect(() => {
+    memory?.keep(thread.id, { reply, note, mode, via: viaChoice });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memory, thread.id, reply, note, mode, viaChoice]);
 
   // The staff copilot: summary, translations, a suggested reply, the preview of a translated one.
-  const copilot = useCopilot(thread?.id ?? null, `${lastSettled}`);
+  const copilot = useCopilot(thread.id, `${lastSettled}`);
   const [flipped, setFlipped] = useState<ReadonlySet<number>>(() => new Set());
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [replyPreview, setReplyPreview] = useState<ReplyPreviewState | null>(null);
@@ -282,7 +300,7 @@ function ConversationDetailView({
     setSuggestion(null);
     setReplyPreview(null);
     setCopilotUpsell(false);
-  }, [thread?.id]);
+  }, [thread.id]);
   const flip = useCallback((id: number) => setFlipped((current) => {
     const next = new Set(current);
     if (!next.delete(id)) next.add(id);
@@ -341,7 +359,7 @@ function ConversationDetailView({
     const draft = reply;
     const text = translated || reply.trim() || attachments.labels.defaultMessage;
     const files = attachments.ready;
-    const targetId = thread?.id;
+    const targetId = thread.id;
     // What the composer says is what happens: the channel on screen goes with the reply.
     const via = target?.via;
     setReply("");
@@ -356,28 +374,33 @@ function ConversationDetailView({
     } catch {
       // Whatever was typed meanwhile stays; an empty box gets the draft back.
       if (prevThreadId.current === targetId) setReply((current) => current.trim() ? current : draft);
+      memory?.putBack(targetId, draft);
     } finally {
       isSendingRef.current = false;
     }
-  }, [reply, sending, onSendReply, replyProfile, attachments, thread?.id, target?.via, copilot.keepOriginal]);
+  }, [reply, sending, onSendReply, replyProfile, attachments, thread.id, target?.via, copilot.keepOriginal, memory]);
 
   // For a customer who writes in another language the reply is translated first and shown:
   // it leaves on the second press, from the preview.
   const translateFirst = replyIsTranslated(copilot.state);
   const askPreview = copilot.translateReply;
+  const previewReply = useCallback(async (draft: string) => {
+    setReplyPreview({ draft });
+    const result = await askPreview(draft);
+    // A failed translation keeps the card: it is where the reply can still go as written.
+    setReplyPreview((current) => current?.draft !== draft ? current
+      : result ? { draft, text: result.text, language: result.language_name } : { draft, failed: true });
+  }, [askPreview]);
   const handleSend = useCallback(async () => {
     const draft = reply.trim();
     if (!translateFirst || !draft) return deliver();
-    if (replyPreview?.draft === draft) {
+    if (replyPreview?.draft === draft && !replyPreview.failed) {
       if (replyPreview.text) await deliver(replyPreview.text);
       return;
     }
     if (attachments.blocked || sending) return;
-    setReplyPreview({ draft });
-    const result = await askPreview(draft);
-    setReplyPreview((current) => current?.draft !== draft ? current
-      : result ? { draft, text: result.text, language: result.language_name } : null);
-  }, [reply, translateFirst, replyPreview, deliver, askPreview, attachments.blocked, sending]);
+    await previewReply(draft);
+  }, [reply, translateFirst, replyPreview, deliver, previewReply, attachments.blocked, sending]);
   // A preview belongs to the text it was made from: editing the reply drops it.
   useEffect(() => {
     if (replyPreview && replyPreview.draft !== reply.trim()) setReplyPreview(null);
@@ -389,19 +412,21 @@ function ConversationDetailView({
     if (result) setSuggestion(result);
   }, [askSuggestion]);
   const useSuggestion = useCallback(() => {
-    if (!suggestion?.text) return;
-    setReply(suggestion.text);
+    const text = suggestion?.text;
+    if (!text) return;
+    // What the person already typed stays, the draft after it.
+    setReply((current) => current.trim() ? `${current.trimEnd()}\n\n${text}` : text);
     setSuggestion(null);
     inputRef.current?.focus();
   }, [suggestion]);
 
   // Inbox tools (every paid plan): the conversation's tags and satisfaction answer, and the saved replies of the composer.
   const inboxTools = useInboxTools();
-  const threadTools = useThreadTools(thread?.id ?? null, `${lastSettled}:${thread?.status ?? ""}`, !!inboxTools.state?.available);
+  const threadTools = useThreadTools(thread.id, `${lastSettled}:${thread.status}`, !!inboxTools.state?.available);
   const savedReplies = useSavedReplyPicker({
     reply, setReply, input: inputRef, isAdmin, disabled: sending,
     values: {
-      nome: threadTools.data?.placeholders.nome || thread?.visitor?.display_name || thread?.visitor_name,
+      nome: threadTools.data?.placeholders.nome || thread.visitor?.display_name || thread.visitor_name,
       azienda: threadTools.data?.placeholders.azienda,
       riferimento: threadTools.data?.placeholders.riferimento || supportCase.data?.reference,
       operatore: replyProfile?.profile_name || inboxTools.state?.operator || selfName,
@@ -432,14 +457,15 @@ function ConversationDetailView({
   );
 
   const startEditingTitle = useCallback(() => {
-    if (!thread) return;
-    setTitleDraft(thread.title || visitorName(thread, t));
+    // In a person's page an untitled chat shows its day, not the person's name: the field starts empty over that.
+    setTitleDraft(thread.title || (embedded ? "" : visitorName(thread, t)));
+    titleFromMenu.current = true;
     setEditingTitle(true);
-  }, [thread, t]);
+  }, [thread, t, embedded]);
 
   const saveTitle = useCallback(async () => {
     // Enter while a status change is pending used to close the editor and drop the title.
-    if (!thread || !onUpdateThread || updating) return;
+    if (!onUpdateThread || updating) return;
     const trimmed = titleDraft.trim();
     if (trimmed) {
       const saved = await onUpdateThread(thread.id, { title: trimmed });
@@ -453,7 +479,6 @@ function ConversationDetailView({
   }, []);
 
   const downloadTranscript = useCallback(() => {
-    if (!thread) return;
     const blob = new Blob([transcript(thread, messages, t, bot)], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -463,28 +488,6 @@ function ConversationDetailView({
     URL.revokeObjectURL(url);
   }, [thread, messages, t, bot]);
 
-  /* ---------- Empty state ---------- */
-  if (!thread) {
-    return (
-      <div className="ar-thread-empty">
-        {error && <ErrorBanner message={error} />}
-        {firstVisit ? (
-          <Empty
-            icon={MessageSquare}
-            title={t("inboxPage.thread.firstTitle")}
-            description={tf(t, "inboxPage.thread.firstBody", { bot })}
-            action={<OpenSiteButton />}
-          />
-        ) : (
-          <Empty
-            icon={MessageSquare}
-            title={t("inboxPage.thread.selectTitle")}
-          />
-        )}
-      </div>
-    );
-  }
-
   const isClosed = threadClosed(thread);
   const aiOwned = isAiOwned(thread);
   const name = visitorName(thread, t);
@@ -492,6 +495,7 @@ function ConversationDetailView({
   const status = threadStatus(thread, t, bot);
   const waiting = waitingSince(thread);
   const waitingFor = waiting && (needsPerson(thread) || aiOwned) ? elapsed(waiting, t) : null;
+  const untitled = tf(t, "peoplePage.chatOn", { date: dayLabel(thread.created_at, t).toLocaleLowerCase() });
   const left = needsPerson(thread) ? thread.visitor_left : null;
   const firstName = thread.visitor?.display_name ? thread.visitor.display_name.split(/\s+/)[0] : name;
   const placeholder = replyProfile?.profile_name
@@ -499,8 +503,6 @@ function ConversationDetailView({
     : tf(t, "inboxPage.composer.placeholder", { name: firstName });
   const takeoverAction: "takeover" | "resume_ai" | null = isClosed ? null : thread.status === "handoff" ? "resume_ai" : "takeover";
   const unanswered = loading ? null : unansweredMessage(thread, messages);
-  // The transcript on screen while this thread's loads, when there is one.
-  const staleFrom = loading && previousThread && previousThread.id !== thread.id && messages.length > 0 ? previousThread : null;
   // The buttons show the server's settled state: while a change is in flight
   // they are disabled, and the one that sent it spins.
   const busy = !!updating;
@@ -509,7 +511,11 @@ function ConversationDetailView({
     updating === threadUpdateKey(updates) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null;
   // The address is in the details pane: the head's second line is the title, the case and who has the chat.
   const title = thread.title && thread.title !== name ? thread.title : null;
-  const caseData = staleFrom ? null : supportCase.data;
+  const caseData = supportCase.data;
+  // "Aspetta una risposta del team" already says it waits: the time joins it instead of a second "aspetta da".
+  // A case with an owner names the owner there, so the wait keeps its own part.
+  const waitInStatus = !!waitingFor && thread.status === "handoff" && !caseData?.assignee;
+  const statusLabel = waitInStatus ? tf(t, "inboxPage.status.waitingReplyFor", { time: waitingFor }) : status.label;
   const noteMode = mode === "note" && !!caseData;
   const me = Number(currentUser?.id) || 0;
   // "Rispondi come" is a choice only with more than one name to sign with.
@@ -532,15 +538,19 @@ function ConversationDetailView({
       translating={copilot.translating}
       canSuggest={hasVisitorMessage}
       showUpsellAction={isAdmin}
-      onSuggest={() => void handleSuggest()}
+      onSuggest={() => { savedReplies.close(); void handleSuggest(); }}
       onSummarise={() => void copilot.writeSummary()}
       onUpsell={() => setCopilotUpsell((open) => !open)}
     />
   );
-  const showTags = !!inboxTools.state?.available && !!threadTools.data && !staleFrom;
-  const csat = staleFrom ? null : threadTools.data?.csat;
-  const summary = copilot.state?.available && !staleFrom ? copilot.state.summary : null;
-  const threadDetails = showTags || csat || summary || caseData?.team ? (
+  const showTags = !!inboxTools.state?.available && !!threadTools.data;
+  const csat = threadTools.data?.csat;
+  const summary = copilot.state?.available ? copilot.state.summary : null;
+  // Asked for from the menu where the composer has no "Riassumi" (a closed chat, a note being written): its place says it is on the way.
+  const writingSummary = (isClosed || noteMode) && !summary && copilot.busy === "summary";
+  const canSummarise = !!copilot.state?.available && !copilot.state.summary;
+  const copilotCapped = !!copilot.state?.cap?.reached;
+  const threadDetails = showTags || csat || summary || writingSummary || caseData?.team ? (
     <>
       {showTags && threadTools.data && (
         <ThreadTags tags={threadTools.data.tags} busy={threadTools.busy} onAdd={threadTools.addTag} onRemove={threadTools.removeTag} />
@@ -553,10 +563,16 @@ function ConversationDetailView({
         <CopilotSummaryBlock
           summary={summary}
           busy={copilot.busy}
-          capReached={!!copilot.state?.cap?.reached}
+          capReached={copilotCapped}
           onWrite={copilot.writeSummary}
           onSave={copilot.saveSummary}
         />
+      )}
+      {writingSummary && (
+        <p className="ar-copilot-summary-by m-0 flex items-center gap-1.5" role="status">
+          <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+          {t("inboxPage.copilot.summary.writing")}
+        </p>
       )}
       {csat && <CsatLine csat={csat} />}
     </>
@@ -564,15 +580,13 @@ function ConversationDetailView({
   return (
     <div className={embedded ? "ar-thread ar-thread--embedded" : "ar-thread"}>
       <header className="ar-thread-head">
-        {onBack && (
-          <IconButton icon={ArrowLeft} label={t("inboxPage.thread.back")} onClick={onBack} className="ar-thread-back" />
-        )}
         <div className="ar-thread-who">
           {editingTitle ? (
             <div className="ar-thread-title-edit">
               <Input
                 ref={titleInputRef}
                 value={titleDraft}
+                placeholder={embedded ? untitled : undefined}
                 aria-label={t("conversations.editTitle")}
                 onChange={(e) => setTitleDraft(e.target.value)}
                 onKeyDown={(e) => {
@@ -588,7 +602,7 @@ function ConversationDetailView({
             <>
               <div className="ar-thread-name">
                 {embedded
-                  ? <h3>{thread.title || tf(t, "peoplePage.chatOn", { date: dayLabel(thread.created_at, t).toLocaleLowerCase() })}</h3>
+                  ? <h3>{thread.title || untitled}</h3>
                   : <h2>{name}</h2>}
                 {thread.is_favorite && <Star className="ar-thread-star" aria-label={t("filters.favorites")} />}
                 {!embedded && thread.visitor?.wp_user_id && <Tag tone="mute">WP</Tag>}
@@ -601,9 +615,9 @@ function ConversationDetailView({
                 {thread.spam_label
                   ? <SpamLine thread={thread} />
                   : caseData
-                    ? <CaseLine data={caseData} holder={isClosed ? "" : status.label} />
-                    : <span className="ar-thread-status"><i className="ar-dot" data-tone={status.tone} aria-hidden="true" />{status.label}</span>}
-                {waitingFor && !thread.spam_label && <span>{tf(t, "inboxPage.thread.waiting", { time: waitingFor })}</span>}
+                    ? <CaseLine data={caseData} holder={isClosed ? "" : statusLabel} />
+                    : <span className="ar-thread-status"><i className="ar-dot" data-tone={status.tone} aria-hidden="true" />{statusLabel}</span>}
+                {waitingFor && !waitInStatus && !thread.spam_label && <span>{tf(t, "inboxPage.thread.waiting", { time: waitingFor })}</span>}
               </p>
             </>
           )}
@@ -613,7 +627,10 @@ function ConversationDetailView({
           {/* One action leads for the state the chat is in; the other most likely one stays beside it, quiet. The rest is in the menu. */}
           {onLabelSpam && thread.spam_label && (
             <Button size="sm" variant="secondary" className="ar-thread-primary" data-testid="not-spam"
-              onClick={() => void onLabelSpam(thread.id, null)}>
+              disabled={labelling}
+              aria-busy={labelling || undefined}
+              onClick={() => void relabel(thread.id, null)}>
+              {labelling && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {t("inboxPage.spam.notSpam")}
             </Button>
           )}
@@ -655,42 +672,49 @@ function ConversationDetailView({
               {t("inboxPage.thread.takeover")}
             </Button>
           )}
-          {onShowDetails && (
-            <IconButton icon={PanelRight} label={t("inboxPage.thread.details")} onClick={onShowDetails} className="ar-thread-details" />
-          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <IconButton icon={MoreHorizontal} label={t("inboxPage.thread.more")} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuContent
+              align="end"
+              className="w-60"
+              onCloseAutoFocus={(event) => {
+                if (!titleFromMenu.current) return;
+                titleFromMenu.current = false;
+                event.preventDefault();
+                // Already there when the menu fades out: what was typed meanwhile keeps its caret.
+                if (document.activeElement !== titleInputRef.current) titleInputRef.current?.focus();
+              }}
+            >
               {onToggleFavorite && (
                 <DropdownMenuItem onClick={() => void onToggleFavorite(thread.id, !thread.is_favorite)}>
-                  <Star className="h-4 w-4 mr-2" />
+                  <Star className="h-4 w-4" />
                   {t(thread.is_favorite ? "conversations.removeFavorite" : "conversations.addFavorite")}
                 </DropdownMenuItem>
               )}
               {onUpdateThread && takeoverAction && (
                 <DropdownMenuItem disabled={busy} onClick={() => void onUpdateThread(thread.id, { action: takeoverAction })}>
-                  {takeoverAction === "takeover" ? <Headset className="h-4 w-4 mr-2" /> : <Bot className="h-4 w-4 mr-2" />}
+                  {takeoverAction === "takeover" ? <Headset className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
                   {takeoverAction === "takeover" ? t("inboxPage.thread.takeover") : tf(t, "inboxPage.thread.resumeAI", { bot })}
                 </DropdownMenuItem>
               )}
               {onUpdateThread && thread.status === "escalated" && (
                 <DropdownMenuItem disabled={busy} onClick={() => void onUpdateThread(thread.id, { action: "resume_ai" })}>
-                  <Bot className="h-4 w-4 mr-2" />
+                  <Bot className="h-4 w-4" />
                   {tf(t, "inboxPage.thread.resumeAI", { bot })}
                 </DropdownMenuItem>
               )}
               {onUpdateThread && (
                 <DropdownMenuItem disabled={busy} onClick={() => void onUpdateThread(thread.id, resolveUpdate)}>
-                  {isClosed ? <Unlock className="h-4 w-4 mr-2" /> : <Lock className="h-4 w-4 mr-2" />}
+                  {isClosed ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
                   {isClosed ? t("conversations.reopen") : t("conversations.close")}
                 </DropdownMenuItem>
               )}
               {caseData && (supportCase.ownership ? (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger disabled={supportCase.busy === "assign"} data-testid="case-assign">
-                    <Users className="h-4 w-4 mr-2" />
+                    <Users className="h-4 w-4" />
                     {t("inboxPage.case.assign")}
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="w-56">
@@ -713,50 +737,51 @@ function ConversationDetailView({
                 </DropdownMenuSub>
               ) : (
                 <DropdownMenuItem data-testid="case-assign" onClick={() => setAssignUpsell((open) => !open)}>
-                  <Users className="h-4 w-4 mr-2" />
+                  <Users className="h-4 w-4" />
                   {t("inboxPage.case.assign")}
                 </DropdownMenuItem>
               ))}
               {onLabelSpam && !thread.spam_label && (
                 <>
-                  <DropdownMenuItem onClick={() => void onLabelSpam(thread.id, "spam")}>
-                    <ShieldAlert className="h-4 w-4 mr-2" />
+                  <DropdownMenuItem disabled={labelling} onClick={() => void relabel(thread.id, "spam")}>
+                    <ShieldAlert className="h-4 w-4" />
                     {t("inboxPage.spam.markSpam")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => void onLabelSpam(thread.id, "pitch")}>
-                    <Megaphone className="h-4 w-4 mr-2" />
+                  <DropdownMenuItem disabled={labelling} onClick={() => void relabel(thread.id, "pitch")}>
+                    <Megaphone className="h-4 w-4" />
                     {t("inboxPage.spam.markPitch")}
                   </DropdownMenuItem>
                 </>
               )}
+              {canSummarise && (
+                <>
+                  <DropdownMenuItem
+                    disabled={copilot.busy !== null || copilotCapped || !messages.length}
+                    aria-describedby={copilotCapped ? summaryCapId : undefined}
+                    onClick={() => void copilot.writeSummary()}
+                  >
+                    <FileText className="h-4 w-4" />
+                    {t("inboxPage.copilot.summary.write")}
+                  </DropdownMenuItem>
+                  {copilotCapped && <CopilotCapNote id={summaryCapId} />}
+                </>
+              )}
               {onGenerateTitle && (
                 <DropdownMenuItem onClick={() => void onGenerateTitle(thread.id)}>
-                  <Sparkles className="h-4 w-4 mr-2" />
+                  <Sparkles className="h-4 w-4" />
                   {t("conversations.generateTitle") || "Generate title"}
                 </DropdownMenuItem>
               )}
               {onUpdateThread && (
                 <DropdownMenuItem disabled={busy} onClick={startEditingTitle}>
-                  <Pencil className="h-4 w-4 mr-2" />
+                  <Pencil className="h-4 w-4" />
                   {t("conversations.editTitle") || "Edit title"}
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onClick={downloadTranscript} disabled={!messages.length}>
-                <Download className="h-4 w-4 mr-2" />
+                <Download className="h-4 w-4" />
                 {t("inboxPage.thread.download")}
               </DropdownMenuItem>
-              {onBlacklistVisitor && (thread.visitor_id || thread.visitor?.id) && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onClick={() => onBlacklistVisitor(thread.id, String(thread.visitor_id ?? thread.visitor!.id))}
-                  >
-                    <ShieldBan className="h-4 w-4 mr-2" />
-                    {t("conversations.blacklist") || "Block visitor"}
-                  </DropdownMenuItem>
-                </>
-              )}
               {onDeleteThread && (
                 <>
                   <DropdownMenuSeparator />
@@ -769,7 +794,7 @@ function ConversationDetailView({
                       run: () => onDeleteThread(thread.id),
                     })}
                   >
-                    <Trash2 className="h-4 w-4 mr-2" />
+                    <Trash2 className="h-4 w-4" />
                     {t("conversations.delete") || "Delete"}
                   </DropdownMenuItem>
                 </>
@@ -779,7 +804,7 @@ function ConversationDetailView({
         </div>
       </header>
 
-      {error && <ErrorBanner message={error} />}
+      {error && !onRetryLoad && <ErrorBanner message={error} />}
 
       {assignUpsell && caseData && !supportCase.ownership && <div className="ar-thread-note"><CaseOwnershipUpsell /></div>}
       {/* The conversation's tags, summary, answer and targets belong with the person: the details pane draws them. */}
@@ -788,19 +813,12 @@ function ConversationDetailView({
       {/* Messages area */}
       <div ref={scrollRef} className="ar-thread-scroll">
         <div className="ar-thread-msgs" role="log" aria-label={name} aria-busy={loading || undefined}>
-          {loading && staleFrom ? (
-            <>
-              {/* The chat open before, dimmed and out of reach, until this one's arrives: no blank pane. */}
-              <span className="sr-only" role="status">{t("inboxPage.thread.loading")}</span>
-              <div className="ar-thread-stale" inert aria-hidden="true">
-                {messages.map((msg, i) => (
-                  <Fragment key={msg.id}>
-                    {(i === 0 || dayKeys[i] !== dayKeys[i - 1]) && <p className="ar-thread-day">{dayLabel(msg.created_at, t)}</p>}
-                    <MessageBubble message={msg} visitor={staleFrom.visitor} visitorLabel={visitorName(staleFrom, t)} botName={bot} />
-                  </Fragment>
-                ))}
-              </div>
-            </>
+          {onRetryLoad ? (
+            <div className="ar-thread-state">
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              <span role="alert">{error || t("inboxPage.errors.messages")}</span>
+              <Button variant="secondary" size="sm" onClick={onRetryLoad}>{t("inboxPage.list.retry")}</Button>
+            </div>
           ) : loading ? (
             <div className="ar-thread-state" role="status">
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -912,13 +930,15 @@ function ConversationDetailView({
             )}
             {copilotBar("note")}
             {copilotUpsell && copilot.state && !copilot.state.available && <CopilotUpsell />}
-            {suggestion && <SuggestionCard suggestion={suggestion} onUse={useSuggestion} onDiscard={() => setSuggestion(null)} />}
+            {/* One panel above the box at a time: the draft is back when the saved replies close. */}
+            {suggestion && !savedReplies.open && <SuggestionCard suggestion={suggestion} onUse={useSuggestion} onDiscard={() => setSuggestion(null)} />}
             {replyPreview && (
               <TranslationPreview
                 preview={replyPreview}
                 sending={sending}
                 onSend={() => { if (replyPreview.text) void deliver(replyPreview.text); }}
                 onSendAsIs={() => void deliver()}
+                onRetry={translateFirst ? () => void previewReply(replyPreview.draft) : undefined}
                 onEdit={() => { setReplyPreview(null); inputRef.current?.focus(); }}
               />
             )}
@@ -948,6 +968,7 @@ function ConversationDetailView({
                       <button
                         type="button"
                         className="ar-composer-where ar-composer-where-pick ark-focus"
+                        title={(target.via === "email" && target.address) || undefined}
                         aria-label={`${t("inboxPage.case.via")}: ${target.via === "email" ? tf(t, "inboxPage.case.replyEmail", { email: target.address ?? "" }) : t("inboxPage.case.replyChat")}`}
                         data-testid="case-reply-channel"
                         data-via={target.via}
@@ -973,13 +994,15 @@ function ConversationDetailView({
                 ) : (
                   <span className="ar-composer-where" role="status" data-testid="case-reply-channel" data-via={target.via}>
                     <MessageSquare aria-hidden="true" />
-                    <span>{t("inboxPage.case.replyChatNoMail")}</span>
+                    <span>{target.bouncedAddress
+                      ? tf(t, "inboxPage.case.replyChatBounced", { email: target.bouncedAddress })
+                      : t("inboxPage.case.replyChatNoMail")}</span>
                   </span>
                 ))}
                 {isAdmin && replyAsOptions.length > 1 && (
                   <SelectPill
                     value={selectedProfileId}
-                    onValueChange={setChosenProfileId}
+                    onValueChange={chooseProfile}
                     aria-label={t("inboxPage.composer.replyAs")}
                     className="ar-composer-as"
                     options={replyAsOptions}

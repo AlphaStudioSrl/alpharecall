@@ -39,12 +39,14 @@ export function bestYearlySavingPercent(plans: AdvantagePlan[]): number {
 }
 
 const locale = (lang?: string) => (lang === "en" ? "en-GB" : "it-IT");
-const number = (value: number, lang?: string, digits = 0) =>
-  new Intl.NumberFormat(locale(lang), { maximumFractionDigits: digits, useGrouping: "always" } as unknown as Intl.NumberFormatOptions).format(value);
+const number = (value: number, lang?: string, digits = 0, minDigits = 0) =>
+  new Intl.NumberFormat(locale(lang), { minimumFractionDigits: minDigits, maximumFractionDigits: digits, useGrouping: "always" } as unknown as Intl.NumberFormatOptions).format(value);
 
+/** A price as the site writes it ("€2.988", "€71,90"): thousands separator, cents only when there are any. */
 export function money(amountCents: number, currency: string, lang?: string): string {
   const symbol = currency === "eur" ? "€" : currency === "usd" ? "$" : currency.toUpperCase() + " ";
-  return symbol + number(amountCents / 100, lang, amountCents % 100 ? 2 : 0);
+  const digits = amountCents % 100 ? 2 : 0;
+  return symbol + number(amountCents / 100, lang, digits, digits);
 }
 
 const fill = (template: string, vars: Record<string, string>) =>

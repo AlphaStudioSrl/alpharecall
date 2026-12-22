@@ -22,15 +22,13 @@
  *   <Chips value onValueChange options />         filter chips with counts
  *   <Tag tone>Nuovo</Tag>  <Status tone>Lead</Status>
  *   <Avatar name src size />  <AvatarStack names />
- *   <Stat value label size />                     a number with its caption
  *   <ListItem leading title meta preview status active onClick />
  *   <SoftTable columns><SoftRow head>…</SoftRow></SoftTable>
- *   <Box>…</Box>                                  a soft card (x-box / x-card)
  *   <Panel>…</Panel>                              a white panel on the canvas (panels layout)
  *   <Empty icon title description action />
  *   <IconButton icon label onClick />
  *   <SearchField value onChange placeholder />
- *   <ProgressBar value tone label />  <KeyValue items />  <Feed items />  <Kbd>
+ *   <ProgressBar value tone label />  <KeyValue items />  <Feed items />
  */
 import React, { useId, useRef } from "react";
 import { cn } from "@/admin/lib/utils";
@@ -110,20 +108,6 @@ export function Panel({
     >
       {children}
     </As>
-  );
-}
-
-/** A soft card: content on --ar-fill (x-box), or white on a fill with `tone="panel"`. */
-export function Box({
-  children,
-  className,
-  tone = "fill",
-  ...props
-}: React.HTMLAttributes<HTMLDivElement> & { tone?: "fill" | "panel" }) {
-  return (
-    <div className={cn("ark-box", tone === "fill" ? "ark-on-fill" : "ark-box-panel", className)} {...props}>
-      {children}
-    </div>
   );
 }
 
@@ -236,6 +220,8 @@ export interface Option<V extends string = string> {
   count?: React.ReactNode;
   icon?: LucideIcon;
   disabled?: boolean;
+  /** Segmented: the tooltip of an option drawn as an icon only (its label is read, not seen). */
+  title?: string;
 }
 
 export interface SelectPillProps<V extends string> {
@@ -324,6 +310,7 @@ export function Segmented<V extends string>({
             type="button"
             role="radio"
             aria-checked={on}
+            title={o.title}
             disabled={o.disabled}
             tabIndex={on || (!enabled.some((e) => e.value === value) && i === 0) ? 0 : -1}
             data-on={on || undefined}
@@ -414,11 +401,6 @@ export function Status({ tone = "mute", children, className }: { tone?: Tone; ch
   return <span className={cn("ark-status", `ark-c-${tone}`, className)}>{children}</span>;
 }
 
-/** A keyboard key ("Esc", "Ctrl K"). */
-export function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <kbd className={cn("ark-kbd", className)}>{children}</kbd>;
-}
-
 /* ------------------------------------------------------------------ */
 /*  People                                                             */
 /* ------------------------------------------------------------------ */
@@ -453,10 +435,11 @@ export interface AvatarProps {
 
 /** A round avatar with initials on a soft tone, or a photo (x-av). Decorative unless `name` is the only label. */
 export function Avatar({ name, src, size = "m", tone, className }: AvatarProps) {
-  const [broken, setBroken] = React.useState(false);
+  // The address that failed, not "it failed": a new photo in the same place is tried again.
+  const [brokenSrc, setBrokenSrc] = React.useState<string | null>(null);
   const cls = cn("ark-av", `ark-av-${size}`, `ark-b-${tone ?? toneFor(name || "?")}`, className);
-  if (src && !broken) {
-    return <img className={cls} src={src} alt="" onError={() => setBroken(true)} />;
+  if (src && src !== brokenSrc) {
+    return <img className={cls} src={src} alt="" onError={() => setBrokenSrc(src)} />;
   }
   return (
     <span className={cls} aria-hidden="true">
@@ -481,17 +464,6 @@ export function AvatarStack({ people, max = 4, size = "s" }: { people: { name: s
 /* ------------------------------------------------------------------ */
 /*  Numbers                                                            */
 /* ------------------------------------------------------------------ */
-
-/** A number with its caption (x-big / x-mid). */
-export function Stat({ value, label, size = "big", hint, className }: { value: React.ReactNode; label: React.ReactNode; size?: "big" | "mid"; hint?: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn("ark-stat", className)}>
-      <span className={size === "big" ? "ark-big" : "ark-mid"}>{value}</span>
-      <span className="ark-stat-label">{label}</span>
-      {hint && <span className="ark-stat-hint">{hint}</span>}
-    </div>
-  );
-}
 
 /** A thin progress bar (x-bar). `value` 0..100. */
 export function ProgressBar({ value, tone = "ink", label, className }: { value: number; tone?: "ink" | "accent"; label: string; className?: string }) {

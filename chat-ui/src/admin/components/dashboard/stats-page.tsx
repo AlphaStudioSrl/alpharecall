@@ -25,15 +25,17 @@ import { saveNotificationPreferences, useNotificationPreferences } from "@/admin
 import { useDashboard, type DashboardData } from "@/admin/hooks/use-dashboard";
 import { useCsatStats } from "@/admin/hooks/use-inbox-tools";
 import { Bones } from "@/admin/components/shared/bones";
+import { HelpTooltip } from "@/admin/components/shared/help-tooltip";
 import { Empty, PageHead, Segmented, Toggle } from "@/admin/components/shared/kit";
 import { OpenSiteButton } from "@/admin/components/shared/open-site";
 import { cn } from "@/admin/lib/utils";
 import {
-  DAY_MS, MIN_PERCENT_BASE, NEEDS_PERSON, afterHoursBookings, contacts, hoursSummary, openingGrid,
-  percentChange, spamStopped, timeOf, visitorThreads, withoutYouShare,
+  DAY_MS, MIN_PERCENT_BASE, afterHoursBookings, contacts, hoursSummary, openingGrid,
+  partialThreadCount, percentChange, timeOf, visitorThreads, withoutYouShare,
   type HoursGrid, type HoursSummary, type OpeningGrid, type PeriodDays, type PeriodReport,
 } from "./metrics";
 import { usePeriodReport } from "./use-period-report";
+import { useWaitingThreads, waitingNow } from "./use-waiting-threads";
 import { useTeamParts } from "@/admin/components/team/team-report";
 import { gapFilteredOnly, useKnowledgeGaps, useTopQuestions, type GapList, type TopQuestions } from "./questions";
 import { duration, rich } from "./text";
@@ -129,6 +131,8 @@ const quoted = (text: string) => `\u201C${text}\u201D`;
 
 function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant: string, gaps: GapList | null | undefined): Insight[] {
   const prefs = useNotificationPreferences();
+  const { settings } = useApp();
+  const inboxWaiting = useWaitingThreads(Boolean(settings.tenant_id));
   return useMemo(() => {
     const list: Insight[] = [];
     const m = report.current;
@@ -136,14 +140,12 @@ function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant:
     const now = report.end.getTime();
 
     // People waiting right now: the most actionable thing on the page.
-    const waiting = visitorThreads(data)
-      .filter((th) => NEEDS_PERSON.has(String(th.status)))
-      .map((th) => timeOf(th.last_visitor_message?.created_at ?? th.last_message_at ?? th.created_at) ?? Date.now());
-    if (waiting.length) {
-      const oldest = Math.min(...waiting);
+    const waiting = waitingNow(data, inboxWaiting);
+    if (waiting) {
+      const { count, oldest } = waiting;
       list.push({
         key: "waiting",
-        title: waiting.length === 1 ? t("stats.waitingTitleOne") : interpolate(t("stats.waitingTitleMany"), { count: waiting.length }),
+        title: count === 1 ? t("stats.waitingTitleOne") : interpolate(t("stats.waitingTitleMany"), { count: formatNumber(count) }),
         // A chat waiting since before the period is not in its numbers: say
         // so, or "100% senza di te" next to "aspetta da 63 giorni" reads as a contradiction.
         text: interpolate(t(oldest < report.start.getTime() ? "stats.waitingTextOld" : "stats.waitingText"), { time: duration(t, Date.now() - oldest) }),
@@ -152,7 +154,7 @@ function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant:
     }
 
     // Handoffs happen but nobody gets told.
-    if (prefs.escalation === false && (waiting.length > 0 || m.handedOff > 0)) {
+    if (prefs.escalation === false && (waiting || m.handedOff > 0)) {
       list.push({
         key: "notify",
         title: t("stats.notifyOffTitle"),
@@ -196,8 +198,8 @@ function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant:
       });
     }
 
-    // What the spam shield stopped: replies the plan did not pay for, and where to check them.
-    const stopped = spamStopped(data);
+    // What the spam shield stopped in the period: replies the plan did not pay for, and where to check them.
+    const stopped = report.spam;
     if (stopped) {
       list.push({
         key: "spam",
@@ -250,7 +252,7 @@ function useInsights(t: T, data: DashboardData, report: PeriodReport, assistant:
       }
     }
     return list;
-  }, [t, data, report, assistant, gaps, prefs.escalation]);
+  }, [t, data, inboxWaiting, report, assistant, gaps, prefs.escalation]);
 }
 
 /* ────────── the article: lead, sections, "Da fare", the weekly e-mail ────────── */
@@ -522,6 +524,8 @@ const GAPS_SHOWN = 5;
 interface Questions {
   asked: { question: string; count: number }[];
   topics: Topic[];
+  /** The topics cover only this many conversations, the period's latest; null when all of them. */
+  topicsOver: number | null;
   unanswered: GapList["groups"];
   limited: boolean;
 }
@@ -532,6 +536,7 @@ function questionsOf(top: TopQuestions | null | undefined, gaps: GapList | null 
   return {
     asked,
     topics: top?.enabled ? [] : topicsOf(data, report),
+    topicsOver: partialThreadCount(data, report.start.getTime()),
     unanswered: gaps?.groups.slice(0, GAPS_SHOWN) ?? [],
     limited: Boolean(top?.enabled && asked.length && (top.days ?? days) < days),
   };
@@ -571,6 +576,7 @@ function QuestionsSection({ t, q, gaps, top, assistant }: { t: T; q: Questions; 
                 </li>
               ))}
             </ul>
+            {q.topicsOver !== null && <p className="ar-stats-fine">{interpolate(t("stats.latestThreadsNote"), { count: formatNumber(q.topicsOver) })}</p>}
           </div>
         )}
         {q.unanswered.length > 0 && (
@@ -593,7 +599,10 @@ function QuestionsSection({ t, q, gaps, top, assistant }: { t: T; q: Questions; 
                       )}
                       {(g.last_seen || thread !== undefined) && " · "}
                       {gapFilteredOnly(g) ? (
-                        <span title={t("assistant.gaps.filteredHint")}>{t("assistant.gaps.filtered")}</span>
+                        <>
+                          {t("assistant.gaps.filtered")}
+                          <HelpTooltip text={capital(t("assistant.gaps.filteredHint"))} label={t("assistant.gaps.filtered")} />
+                        </>
                       ) : (
                         <NavLink to="assistente/faq" intent="add-faq" params={{ q: g.question, gap: g.key }}>{t("stats.writeAnswer")}</NavLink>
                       )}

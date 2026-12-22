@@ -4,7 +4,7 @@
  * route, not with the page's settings: the switch at once, the text when it is left or on Enter.
  */
 import { useEffect, useId, useState } from "react";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useApp } from "@/admin/app-context";
 import { Group, Row, Toggle } from "@/admin/components/shared/kit";
 import { useInboxTools } from "@/admin/hooks/use-inbox-tools";
@@ -52,16 +52,18 @@ export function CsatSettings() {
       </Row>
       {enabled && (
         <Row label={t("inboxPage.csat.settingsQuestion")} help={t("inboxPage.csat.settingsQuestionHint")} htmlFor={questionId}>
-          <Input
+          <Textarea
             id={questionId}
-            className="ars-field"
+            rows={1}
+            // One line until the question needs more.
+            className="ars-field min-h-9 resize-none [field-sizing:content]"
             data-testid="csat-question"
             value={question}
             maxLength={state.limits?.csat_question ?? LIMITS.csatQuestion}
             placeholder={fallback}
-            onChange={(event) => setQuestion(event.target.value)}
+            onChange={(event) => setQuestion(event.target.value.replace(/\s*\n\s*/g, " "))}
             onBlur={saveQuestion}
-            onKeyDown={(event) => { if (event.key === "Enter") saveQuestion(); }}
+            onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); saveQuestion(); } }}
           />
         </Row>
       )}

@@ -5,6 +5,7 @@
  * A part with nothing in it is left out.
  */
 import { useCallback, useMemo, useState } from "react";
+import { ScrollRow } from "@/admin/components/shared/scroll-row";
 import { useApp } from "@/admin/app-context";
 import { formatNumber, toNumber } from "@/admin/lib/format";
 import { formatDateTime, getLocale } from "@/admin/lib/datetime";
@@ -14,8 +15,8 @@ import { toolLabel } from "@/admin/lib/tool-labels";
 import { Segmented } from "@/admin/components/shared/kit";
 import { cn } from "@/admin/lib/utils";
 import { ingestionFinished, ingestionPages, ingestionStarted, type DashboardData, type IngestionItem } from "@/admin/hooks/use-dashboard";
-import { analyticsRows, timeOf, visitorThreads, type OpeningGrid, type PeriodDays, type PeriodMetrics, type PeriodReport } from "./metrics";
-import { ColumnsChart, chartMetrics, type ChartMetric } from "./stats-chart";
+import { analyticsRows, partialThreadCount, timeOf, visitorThreads, type OpeningGrid, type PeriodDays, type PeriodMetrics, type PeriodReport } from "./metrics";
+import { ColumnsChart, chartMetrics, chartRows, type ChartMetric } from "./stats-chart";
 import { FigHead, Ledger, type LedgerRow } from "./stats-parts";
 import { RecentConversations } from "./recent-conversations";
 
@@ -144,6 +145,9 @@ export function StatsData({
   };
   const hasSeries = report.series.some((s) => s.conversations > 0 || s.conversions > 0 || (s.tools ?? 0) > 0);
 
+  // What the chart's two colours stand for; one colour is named by the switch.
+  const segments = useMemo(() => chartRows(t, report, metric, assistant).segments, [t, report, metric, assistant]);
+
   const threads = visitorThreads(data);
   const legacy = Array.isArray(data.conversations) ? data.conversations : [];
   const statusLabel = useCallback((key: string) => {
@@ -159,11 +163,15 @@ export function StatsData({
     const counts = new Map<string, number>();
     for (const th of threads) {
       if ((timeOf(th.last_message_at ?? th.created_at) ?? 0) < periodStart) continue;
-      const key = String(th.status || "open");
+      // Both mean the team has it, and both read "Passate al team": one row.
+      const status = String(th.status || "open");
+      const key = status === "escalated" ? "handoff" : status;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return [...counts].sort((a, b) => b[1] - a[1]).map(([key, value]): LedgerRow => ({ key, label: statusLabel(key), value }));
   }, [threads, periodStart, statusLabel]);
+
+  const statesOver = partialThreadCount(data, periodStart);
 
   // By the owner's name for the tool: reading and changing a booking are the booking tool.
   const analytics = analyticsRows(data);
@@ -200,26 +208,32 @@ export function StatsData({
           <div className="ar-stats-trend-head">
             <h2 id="ar-stats-trend">{t("stats.trendTitle")}</h2>
             {metrics.length > 1 && (
-              <Segmented<ChartMetric>
+              <ScrollRow className="ar-stats-metrics"><Segmented<ChartMetric>
                 size="sm"
-                className="ar-stats-metrics"
                 aria-label={t("stats.metricLabel")}
                 value={metric}
                 onValueChange={setPicked}
                 options={metrics.map((value) => ({ value, label: metricLabel[value] }))}
-              />
+              /></ScrollRow>
             )}
           </div>
           {hasSeries ? (
-            <ColumnsChart
-              t={t}
-              report={report}
-              assistant={assistant}
-              open={open}
-              metric={metric}
-              height={300}
-              label={`${metricLabel[metric]}, ${t(`stats.period${days}`)}`}
-            />
+            <>
+              <ColumnsChart
+                t={t}
+                report={report}
+                assistant={assistant}
+                open={open}
+                metric={metric}
+                height={300}
+                label={`${metricLabel[metric]}, ${t(`stats.period${days}`)}`}
+              />
+              {segments.length > 1 && (
+                <ul className="ar-stats-legend" style={{ marginTop: 12 }} data-testid="stats-trend-legend">
+                  {segments.map((s) => <li key={s.key} className={s.tone === "team" ? "is-team" : undefined}>{s.label}</li>)}
+                </ul>
+              )}
+            </>
           ) : (
             <p className="ar-stats-quiet">{t("stats.headNothing")}</p>
           )}
@@ -254,11 +268,12 @@ export function StatsData({
             <section aria-labelledby="ar-stats-states" data-testid="stats-states">
               <FigHead as="h2" id="ar-stats-states" title={t("stats.statusTitle")} link={{ label: t("nav.sections.inbox"), to: "inbox/persone" }} />
               <Ledger rows={states} />
+              {statesOver !== null && <p className="ar-stats-fine">{interpolate(t("stats.latestThreadsNote"), { count: formatNumber(statesOver) })}</p>}
             </section>
           )}
           {tools.length > 0 && (
             <section aria-labelledby="ar-stats-tools" data-testid="stats-tools">
-              <FigHead as="h2" id="ar-stats-tools" title={t("stats.toolsTitle")} help={t("stats.toolsHint")} />
+              <FigHead as="h2" id="ar-stats-tools" title={t("stats.toolsLatestTitle")} help={t("stats.toolsHint")} />
               <Ledger rows={tools} />
             </section>
           )}

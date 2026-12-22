@@ -213,7 +213,7 @@
   margin-right: 6px;
   background: var(--ar-accent);
 }
-#alpharecall-admin-app .ar-stats-legend .is-team::before { background: color-mix(in srgb, var(--ar-accent) 30%, var(--ar-stats-plot)); }
+#alpharecall-admin-app .ar-stats-legend .is-team::before { background: color-mix(in srgb, var(--ar-accent) 70%, var(--ar-stats-plot)); }
 #alpharecall-admin-app .ar-stats-legend .is-sand::before { background: var(--ar-sand); }
 #alpharecall-admin-app .ar-stats-legend .is-plus { color: var(--ar-stats-sand-ink); }
 #alpharecall-admin-app .ar-stats-legend :is(.is-plus, .is-plain li)::before,
@@ -326,7 +326,9 @@
 #alpharecall-admin-app .ar-stats-rows b { font-weight: 500; color: var(--ar-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 #alpharecall-admin-app .ar-stats-rows small { grid-column: 1 / -1; font-size: var(--ar-fs-xs); color: var(--ar-ink-3); }
 #alpharecall-admin-app .ar-stats-rows a { color: inherit; text-decoration: none; }
-#alpharecall-admin-app .ar-stats-rows small a { color: var(--ar-ink-2); }
+#alpharecall-admin-app .ar-stats-rows small a { color: var(--ar-ink); font-weight: 500; }
+/* The "?" beside "Filtrata" does not make its line taller than the others. */
+#alpharecall-admin-app .ar-stats-rows small button { margin-block: -6px; }
 #alpharecall-admin-app .ar-stats-rows a:hover { color: var(--ar-ink); text-decoration: underline; text-underline-offset: 3px; }
 #alpharecall-admin-app .ar-stats-rows + .ar-stats-act { margin-top: 12px; }
 #alpharecall-admin-app .ar-stats-fine { margin-top: 12px; font-size: var(--ar-fs-sm); line-height: 1.5; color: var(--ar-ink-3); }
@@ -401,7 +403,7 @@
   margin-bottom: 12px;
 }
 #alpharecall-admin-app .ar-stats-trend-head h2 { font-size: var(--ar-fs-lg); font-weight: 600; letter-spacing: -0.015em; color: var(--ar-ink); }
-/* The measure switch scrolls inside itself on a phone, never the page. */
+/* The measure switch scrolls inside itself on a phone, never the page; in a ScrollRow its edge fades. */
 #alpharecall-admin-app .ar-stats-metrics {
   margin-left: auto;
   flex-wrap: nowrap;
@@ -409,7 +411,8 @@
   scrollbar-width: none;
 }
 #alpharecall-admin-app .ar-stats-metrics::-webkit-scrollbar { display: none; }
-#alpharecall-admin-app .ar-stats-metrics > button { flex: none; }
+#alpharecall-admin-app .ar-stats-metrics > .ark-seg { flex-wrap: nowrap; max-width: none; }
+#alpharecall-admin-app .ar-stats-metrics button { flex: none; }
 #alpharecall-admin-app .ar-stats-trend > .ar-stats-quiet { padding: 40px 0; }
 
 #alpharecall-admin-app .ar-stats-nums {
@@ -510,6 +513,15 @@
   #alpharecall-admin-app .ar-stats-todo .ar-stats-act { grid-column: 2; justify-self: start; margin-top: 6px; }
   #alpharecall-admin-app .ar-stats-signoff .ar-stats-more { margin-left: 0; }
   #alpharecall-admin-app .ar-stats-metrics { margin-left: 0; }
+  #alpharecall-admin-app .ar-stats-metrics.ark-scroll-row { margin-left: -3px; }
+  /* Every hour fits a phone, up to all 24. An hour wider than its column keeps its middle over it. */
+  #alpharecall-admin-app .ar-stats-heat {
+    grid-template-columns: 34px repeat(var(--cols), minmax(6px, 1fr));
+    gap: 2px;
+    min-width: calc(34px + var(--cols) * 8px);
+    padding-right: 2px;
+  }
+  #alpharecall-admin-app .ar-stats-heat span.is-hour { justify-self: center; }
   /* The latest conversations as blocks: who and when, the first words, the state. */
   #alpharecall-admin-app .ar-stats-recent :is(tbody, tr, th, td) { display: block; }
   #alpharecall-admin-app .ar-stats-recent tbody tr {

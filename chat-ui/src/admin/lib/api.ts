@@ -44,6 +44,16 @@ const GET_TTL_MS = FRESH_MS;
 
 /** Identical GETs already in flight, so concurrent callers share one request. */
 const inflight = new Map<string, Promise<unknown>>();
+
+/**
+ * Searches in flight, with how many callers still wait for each. Any other
+ * shared GET carries on when its caller gives up (the page that comes back
+ * wants the answer); the answer to a query typed past is wanted by no one, and
+ * each is a WordPress boot that counts towards the rate limit. So a search is
+ * cancelled when the last caller waiting for it gives up.
+ */
+const SEARCH_GET = /[?&]search=[^&]/;
+const searches = new WeakMap<Promise<unknown>, { waiting: number; cancel: () => void }>();
 let cacheScope = "";
 
 function syncCacheScope() {
@@ -88,7 +98,7 @@ export function invalidateApiCache(prefix?: string): void {
  */
 const SCOPED_WRITES: Array<[RegExp, string[]]> = [
   [/^\/chat-threads(\/|$)/, ["/chat-threads", "/visitors", "/dashboard"]],
-  [/^\/(visitors|blacklisted-visitors|gdpr)(\/|$)/, ["/visitors", "/blacklisted-visitors", "/gdpr", "/chat-threads", "/dashboard"]],
+  [/^\/(visitors|gdpr)(\/|$)/, ["/visitors", "/gdpr", "/chat-threads", "/dashboard"]],
   [/^\/(tools\/(leads|appointments)|contact-submissions|feedback)(\/|$)/, ["/tools/", "/contact-submissions", "/feedback", "/dashboard"]],
   // Richieste and Registro bulk status / delete: every kind of request at once.
   [/^\/requests\/bulk-(status|delete)$/, ["/tools/", "/contact-submissions", "/feedback", "/requests", "/dashboard"]],
@@ -211,6 +221,20 @@ function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal | null): Prom
   });
 }
 
+/** Wait for a shared request until `signal` aborts; the last one to stop waiting for a search cancels it. */
+function waitForShared<T>(request: Promise<T>, signal?: AbortSignal | null): Promise<T> {
+  const search = searches.get(request);
+  if (search) {
+    search.waiting += 1;
+    // A caller without a signal never stops waiting.
+    signal?.addEventListener("abort", () => {
+      search.waiting -= 1;
+      if (search.waiting === 0) search.cancel();
+    }, { once: true });
+  }
+  return untilAborted(request, signal);
+}
+
 /** Hold a request back while its cool-down runs: reads wait (bounded), writes fail. */
 async function waitForCoolDown(path: string, isGet: boolean): Promise<void> {
   const started = Date.now();
@@ -287,12 +311,14 @@ export async function apiFetch<T = unknown>(
   if (shared) {
     if (signal?.aborted) throw abortError();
     const pending = inflight.get(path);
-    if (pending) return copy(await untilAborted(pending, signal)) as T;
+    if (pending) return copy(await waitForShared(pending, signal)) as T;
   }
 
   // A shared request outlives the caller that started it, so it goes out
-  // without that caller's signal; each caller stops waiting on its own.
-  const run = send<T>(path, shared && signal ? { ...options, signal: undefined } : options, retried);
+  // without that caller's signal; each caller stops waiting on its own. A
+  // search goes out with a signal of its own (see SEARCH_GET).
+  const search = shared && signal && SEARCH_GET.test(path) ? new AbortController() : undefined;
+  const run = send<T>(path, shared && signal ? { ...options, signal: search?.signal } : options, retried);
 
   if (shared) {
     inflight.set(path, run as Promise<unknown>);
@@ -304,6 +330,16 @@ export async function apiFetch<T = unknown>(
     const settle = () => {
       if (inflight.get(path) === (run as Promise<unknown>)) inflight.delete(path);
     };
+    if (search) {
+      searches.set(run, {
+        waiting: 0,
+        cancel: () => {
+          // Out of the map first: a caller that asks again must not join a cancelled request.
+          settle();
+          search.abort();
+        },
+      });
+    }
     void run.then(
       (data) => {
         // Store a copy, not the object handed to this caller: they are free to
@@ -319,7 +355,7 @@ export async function apiFetch<T = unknown>(
         settle();
       }
     );
-    return untilAborted(run, signal);
+    return waitForShared(run, signal);
   }
   if (method !== "GET") {
     void run.then(() => { if (scope === syncCacheScope()) invalidateAfterWrite(path); }, () => {});

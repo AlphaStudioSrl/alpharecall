@@ -41,6 +41,8 @@ export interface ContactSubmission {
   service_description?: string;
   service_type?: string;
   budget_range?: string;
+  /** When the visitor asked to be called back, in their words. */
+  preferred_time?: string | null;
   status: string;
   /** The chat thread the request came from (chat_threads.id). */
   conversation_id?: number | null;

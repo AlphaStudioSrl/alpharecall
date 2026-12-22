@@ -46,7 +46,7 @@ import {
   type NavSection,
   type SectionId,
 } from "./nav";
-import { installWpMenuNavigation, pushRoute, replaceRoute, syncWpMenu } from "./wp-nav";
+import { installWpMenuNavigation, isCurrentAddress, pushRoute, replaceRoute, syncWpMenu } from "./wp-nav";
 import { confirmLeave } from "./leave-guard";
 import { prefetchLeaf } from "./page-prefetch";
 
@@ -63,6 +63,8 @@ export interface NavigateOptions {
   intent?: string;
   /** Replace the current history entry instead of adding one. */
   replace?: boolean;
+  /** The user kept the page's unsaved changes: nothing opened (navigate still returns true, the click is handled). */
+  onStay?: () => void;
 }
 
 interface PendingIntent {
@@ -228,7 +230,10 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
       const params = { ...parsed.params, ...(options.params ?? {}) };
       const route = go(parsed.route, params);
       // Staying is handled too: a link must not fall back to a page load.
-      if (route === STAY) return true;
+      if (route === STAY) {
+        options.onStay?.();
+        return true;
+      }
       if (!route) return false;
       if (options.intent) {
         intentSeq.current += 1;
@@ -237,7 +242,7 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
       const href = hrefForRoute(route, params);
       try {
         if (options.replace) replaceRoute(route, href);
-        else pushRoute(route, href);
+        else if (!isCurrentAddress(route, href)) pushRoute(route, href);
       } catch {
         // Unpushable URL (sandboxed iframe): the screen still switches.
       }
@@ -255,7 +260,7 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
       installWpMenuNavigation(
         (route, params) => {
           const result = go(route, params);
-          return result === STAY ? "stay" : result !== null;
+          return result === STAY ? "stay" : result ?? false;
         },
         // Hovering a WordPress submenu entry fetches that page's chunk.
         (route, params) => {
@@ -435,13 +440,13 @@ export function useNavIntent(name: string, handler: () => void): void {
 
 /**
  * Show a count next to a leaf in the sub nav (e.g. 212 next to Contatti).
- * Pass null to clear it. The badge outlives the page, so a section that
+ * Pass null to clear it, undefined to leave it as it is. The badge outlives the page, so a section that
  * knows its counts can set them for its sibling leaves too.
  */
 export function useNavBadge(leafId: string, value: number | string | null | undefined): void {
   const { setBadge } = useNav();
   useEffect(() => {
-    setBadge(leafId, value);
+    if (value !== undefined) setBadge(leafId, value);
   }, [leafId, value, setBadge]);
 }
 

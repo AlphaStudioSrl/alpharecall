@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { defineToolUiContract } from "../shared/contract";
 import { ToolUIIdSchema, ToolUIRoleSchema } from "../shared/schema";
 
 const TextFormatSchema = z.object({
@@ -76,19 +75,6 @@ export type SerializableStatsDisplay = z.infer<
   typeof SerializableStatsDisplaySchema
 >;
 
-const SerializableStatsDisplaySchemaContract = defineToolUiContract(
-  "StatsDisplay",
-  SerializableStatsDisplaySchema,
-);
-
-export const parseSerializableStatsDisplay: (
-  input: unknown,
-) => SerializableStatsDisplay = SerializableStatsDisplaySchemaContract.parse;
-
-export const safeParseSerializableStatsDisplay: (
-  input: unknown,
-) => SerializableStatsDisplay | null =
-  SerializableStatsDisplaySchemaContract.safeParse;
 export interface StatsDisplayProps extends SerializableStatsDisplay {
   className?: string;
   locale?: string;

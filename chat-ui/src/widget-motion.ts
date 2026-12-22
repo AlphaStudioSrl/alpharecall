@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { onMediaChange } from "@/widget-timing";
 
 export { motionDuration, scheduleVisibleTimeout } from "@/widget-timing";
 
@@ -49,9 +50,9 @@ export function useLauncherMotion(animation: string, enabled: boolean, settings:
     };
     const visibility = () => document.visibilityState === "hidden" ? stop() : run();
     run();
-    media.addEventListener("change", run);
+    const unlisten = onMediaChange(media, run);
     document.addEventListener("visibilitychange", visibility);
-    return () => { clearTimeout(timer); media.removeEventListener("change", run); document.removeEventListener("visibilitychange", visibility); };
+    return () => { clearTimeout(timer); unlisten(); document.removeEventListener("visibilitychange", visibility); };
   }, [animation, enabled, motionStyle, launcherRepeat, launcherInterval, replay]);
   return { animation: active ? animation : "none", cycle };
 }

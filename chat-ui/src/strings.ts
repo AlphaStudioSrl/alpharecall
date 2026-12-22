@@ -34,12 +34,10 @@ interface ChatStrings {
   emailLabel: string;
   emailPlaceholder: string;
   notifyOptIn: string;
-  marketingOptIn: string;
   startChat: string;
   // GDPR Phase 1 consent strings
   privacyConsentText: string;
   privacyNoticeLinkLabel: string;
-  privacyNoticeFooter: string;
   chatConsentLabel: string;
   nameRequired: string;
   emailRequired: string;
@@ -67,8 +65,6 @@ interface ChatStrings {
   // Tool-UI labels
   from: string;
   to: string;
-  sortBy: string;
-  noDataAvailable: string;
   next: string;
   complete: string;
   step: string;
@@ -88,12 +84,7 @@ interface ChatStrings {
   faqNoResults: string;
   faqAskAbout: string;
   faqGeneralCategory: string;
-  faqHomeTitle: string;
-  faqTopQuestions: string;
-  faqBrowseTopics: string;
   faqBack: string;
-  faqAnswerCount: string;
-  faqAnswerCountOne: string;
   faqResultsCount: string;
   faqResultsCountOne: string;
   // Misc chrome
@@ -111,6 +102,7 @@ interface ChatStrings {
   personaStatus: string;
   // Header: the business's hours and contacts
   hoursOpenUntil: string;
+  hoursOpenAlways: string;
   hoursOpensToday: string;
   hoursOpensTomorrow: string;
   hoursOpensDay: string;
@@ -134,8 +126,6 @@ interface ChatStrings {
   /** The turn ended with no answer at all; {name} is the assistant's name. */
   noReplyError: string;
   rateLimitError: string;
-  sourcesLabel: string;
-  workingLabel: string;
   rateChat: string;
 }
 

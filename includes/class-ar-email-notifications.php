@@ -237,16 +237,22 @@ class AlphaRecall_Email_Notifications
             "appointment_title" => "Nuova richiesta di appuntamento",
             "submission_subject" => "[%s] Nuova richiesta (%s): %s",
             "submission_title" => "Nuova richiesta: %s",
-            "feedback_subject" => "[%s] Nuovo feedback: %s %s",
+            "feedback_subject" => "[%s] Nuovo feedback: %s",
             "feedback_title" => "Hai un nuovo feedback",
             "name" => "Nome",
             "email" => "E-mail",
             "phone" => "Telefono",
             "when" => "Quando",
+            "preferred_time" => "Orario preferito",
             "status" => "Stato",
             "type" => "Tipo",
             "subject" => "Oggetto",
             "message" => "Messaggio",
+            "service_description" => "Richiesta",
+            "service_type" => "Servizio",
+            "budget_range" => "Budget",
+            "timeline" => "Tempi",
+            "company" => "Azienda",
             "from" => "Da",
             "rating" => "Valutazione",
             "comment" => "Commento",
@@ -268,16 +274,22 @@ class AlphaRecall_Email_Notifications
             "appointment_title" => "New appointment request",
             "submission_subject" => "[%s] New request (%s): %s",
             "submission_title" => "New request: %s",
-            "feedback_subject" => "[%s] New feedback: %s %s",
+            "feedback_subject" => "[%s] New feedback: %s",
             "feedback_title" => "You have new feedback",
             "name" => "Name",
             "email" => "Email",
             "phone" => "Phone",
             "when" => "When",
+            "preferred_time" => "Preferred time",
             "status" => "Status",
             "type" => "Type",
             "subject" => "Subject",
             "message" => "Message",
+            "service_description" => "Request",
+            "service_type" => "Service",
+            "budget_range" => "Budget",
+            "timeline" => "Timeline",
+            "company" => "Company",
             "from" => "From",
             "rating" => "Rating",
             "comment" => "Comment",
@@ -311,6 +323,42 @@ class AlphaRecall_Email_Notifications
         return self::STRINGS[$lang][$kind . "_" . $value] ?? $value;
     }
 
+    /** The words of a date, for appointment_when(): the e-mail's language is the assistant's, not WordPress's. */
+    private const DAYS_IT = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
+    private const MONTHS_IT = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+
+    /**
+     * When the appointment is, as a person reads it ("mercoledì 23 dicembre
+     * 2026, 11:30"): starts_at, or a timeslot the assistant wrote as an ISO
+     * time, in the booking's timezone (the site's without one). A timeslot in
+     * words ("lunedì mattina") stays as it is.
+     */
+    private static function appointment_when(string $lang, array $item): string
+    {
+        $timeslot = (string) ($item["timeslot"] ?? "");
+        foreach ([(string) ($item["starts_at"] ?? ""), $timeslot] as $value) {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/', $value)) {
+                continue;
+            }
+            try {
+                $zone = new DateTimeZone((string) ($item["timezone"] ?? ""));
+            } catch (\Exception $e) {
+                $zone = wp_timezone();
+            }
+            try {
+                $time = (new DateTimeImmutable($value, $zone))->setTimezone($zone);
+            } catch (\Exception $e) {
+                continue;
+            }
+            if ($lang === "en") {
+                return $time->format("l j F Y, H:i");
+            }
+            return self::DAYS_IT[(int) $time->format("w")] . $time->format(" j ")
+                . self::MONTHS_IT[(int) $time->format("n") - 1] . $time->format(" Y, H:i");
+        }
+        return $timeslot;
+    }
+
     private function send_appointment_email(array $to, array $item, array $ts): bool
     {
         $lang = self::language($ts);
@@ -318,7 +366,6 @@ class AlphaRecall_Email_Notifications
         $name = (string) ($user_info["name"] ?? $user_info["full_name"] ?? self::t($lang, "visitor"));
         $email = (string) ($user_info["email"] ?? "");
         $phone = (string) ($user_info["phone"] ?? "");
-        $timeslot = (string) ($item["timeslot"] ?? "");
         $site = $this->site_name();
 
         $subject = $this->safe_subject(sprintf(self::t($lang, "appointment_subject"), $site, $name));
@@ -329,7 +376,7 @@ class AlphaRecall_Email_Notifications
                 self::t($lang, "name") => esc_html($name),
                 self::t($lang, "email") => esc_html($email),
                 self::t($lang, "phone") => esc_html($phone),
-                self::t($lang, "when") => esc_html($timeslot),
+                self::t($lang, "when") => esc_html(self::appointment_when($lang, $item)),
                 self::t($lang, "status") => esc_html(self::value($lang, "status", (string) ($item["status"] ?? "scheduled"))),
             ],
         );
@@ -354,10 +401,17 @@ class AlphaRecall_Email_Notifications
                 self::t($lang, "name") => esc_html($name),
                 self::t($lang, "email") => esc_html($email),
                 self::t($lang, "phone") => esc_html($item["phone"] ?? ""),
+                self::t($lang, "company") => esc_html((string) ($item["company"] ?? "")),
                 self::t($lang, "type") => esc_html(ucfirst($type)),
+                self::t($lang, "preferred_time") => esc_html((string) ($item["preferred_time"] ?? "")),
                 self::t($lang, "subject") => esc_html($item["subject"] ?? ""),
                 // A message on several lines (an address, a list of questions) keeps them.
                 self::t($lang, "message") => nl2br(esc_html($message)),
+                // A quote has no subject or message: what it asks for is here.
+                self::t($lang, "service_description") => nl2br(esc_html((string) ($item["service_description"] ?? ""))),
+                self::t($lang, "service_type") => esc_html((string) ($item["service_type"] ?? "")),
+                self::t($lang, "budget_range") => esc_html((string) ($item["budget_range"] ?? "")),
+                self::t($lang, "timeline") => esc_html((string) ($item["timeline"] ?? "")),
             ],
         );
 
@@ -372,14 +426,15 @@ class AlphaRecall_Email_Notifications
         $comment = $item["comment"] ?? "";
         $site = $this->site_name();
 
-        $stars = str_repeat("★", $rating) . str_repeat("☆", 5 - $rating);
-        $subject = $this->safe_subject(sprintf(self::t($lang, "feedback_subject"), $site, $stars, $name));
+        // The score is optional: a comment sent without one is not a 0 out of 5.
+        $stars = $rating > 0 ? str_repeat("★", $rating) . str_repeat("☆", 5 - $rating) : "";
+        $subject = $this->safe_subject(sprintf(self::t($lang, "feedback_subject"), $site, trim($stars . " " . $name)));
         $body = $this->build_html(
             $lang,
             self::t($lang, "feedback_title"),
             [
                 self::t($lang, "from") => esc_html($name),
-                self::t($lang, "rating") => $stars . " (" . $rating . "/5)",
+                self::t($lang, "rating") => $stars === "" ? "" : $stars . " (" . $rating . "/5)",
                 self::t($lang, "comment") => nl2br(esc_html($comment)),
                 self::t($lang, "category") => esc_html($item["category"] ?? ""),
             ],

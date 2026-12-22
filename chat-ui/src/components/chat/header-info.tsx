@@ -23,7 +23,7 @@ export const showsHours = (mode: HeaderInfoMode) => mode === "hours" || mode ===
 export const showsContacts = (mode: HeaderInfoMode) => mode === "contacts" || mode === "hours-contacts";
 
 export function openingLine(status: OpeningStatus, strings: ChatStrings, language: string): string {
-  if ("closesAt" in status) return strings.hoursOpenUntil.replace("{time}", status.closesAt);
+  if ("closesAt" in status) return status.closesAt === null ? strings.hoursOpenAlways : strings.hoursOpenUntil.replace("{time}", status.closesAt);
   if (!status.opensAt) return strings.hoursClosed;
   if (status.when === "today") return strings.hoursOpensToday.replace("{time}", status.opensAt);
   if (status.when === "tomorrow") return strings.hoursOpensTomorrow.replace("{time}", status.opensAt);

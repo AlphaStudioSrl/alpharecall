@@ -52,6 +52,7 @@
   background: transparent !important;
 }
 [data-ar-portal] .ar-palette-search input::placeholder { color: var(--ar-ink-3); }
+[data-ar-portal] .ar-palette-search input:placeholder-shown { text-overflow: ellipsis; }
 [data-ar-portal] button.ar-palette-esc {
   font: 500 11px var(--ar-font);
   color: var(--ar-ink-3);
@@ -61,9 +62,14 @@
   cursor: pointer;
   flex: none;
 }
+/* The last 20px fade over 20px of padding: a row is never cut at the panel's edge, nothing
+   is faded at the end of the list, and the arrows stop the active row above the fade. */
 [data-ar-portal] .ar-palette-list {
   overflow-y: auto;
-  padding: 4px 8px 10px;
+  padding: 4px 8px 20px;
+  scroll-padding-bottom: 20px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
   display: flex;
   flex-direction: column;
   gap: 2px;

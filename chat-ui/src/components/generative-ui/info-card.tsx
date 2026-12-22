@@ -109,7 +109,7 @@ export function InfoCard({ info }: { info: BusinessInfo }) {
           </div>
         </>
       ) : hoursText ? (
-        <p className="ar-info-line"><Clock aria-hidden="true" />{hoursText}</p>
+        <p className="ar-info-line"><Clock aria-hidden="true" /><span>{hoursText}</span></p>
       ) : null}
       {call || directions || mail ? (
         <div className="ar-btn-row">

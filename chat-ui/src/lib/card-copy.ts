@@ -6,19 +6,20 @@ const IT = {
   bookingTitle: "Prenota un appuntamento",
   bookingFreeSlots: (n: number) => (n === 1 ? "1 orario libero" : `${n} orari liberi`),
   bookingMinutes: (min: number) => `${min} min`,
-  bookingFrom: (day: string) => `dal ${day}`,
   bookingOpen: "Scegli giorno e ora",
   bookingDayFree: (day: string, n: number) => `${day} · ${n === 1 ? "1 orario libero" : `${n} orari liberi`}`,
   bookingPickTime: "Scegli un orario",
   bookingConfirm: (day: string, time: string) => `Conferma ${day} alle ${time}`,
   bookingRequested: (day: string, time: string) => `Hai scelto ${day} alle ${time}`,
   bookingRequestedSub: "Completiamo la prenotazione qui in chat",
-  bookingTimezone: (zone: string) => `Orari nel fuso ${zone}`,
+  // "Ora dell'Europa centrale" (timeZoneLabel) reads "nel fuso dell'Europa centrale".
+  bookingTimezone: (zone: string) => `Orari nel fuso ${zone.replace(/^ora:?\s+/i, "")}`,
   apptRequested: "Appuntamento richiesto",
   apptConfirmed: "Appuntamento confermato",
   apptAlready: "Appuntamento già richiesto",
   // The state on the right of a card's header (CardHead): short, the title says what the card is.
   statusFree: (n: number) => (n === 1 ? "1 libero" : `${n} liberi`),
+  statusPast: "Orari passati",
   statusConfirmed: "Confermato",
   statusRequested: "Richiesto",
   statusAlreadyRequested: "Già richiesto",
@@ -32,11 +33,9 @@ const IT = {
   apptAddToCalendarLabel: (when: string) => `Aggiungi al calendario l'appuntamento di ${when}`,
   apptAt: (day: string, time: string) => `${day} alle ${time}`,
   bookingDays: "Giorni",
-  bookingTimes: "Orari",
   bookingPrevDays: "Giorni precedenti",
   bookingNextDays: "Giorni successivi",
   bookingMessage: (day: string, time: string) => `Vorrei prenotare ${day} alle ${time}`,
-  bookingIntro: "Scegli un orario libero:",
   bookingReasons: {
     busy: "Quell'orario è già occupato. Ecco i primi orari liberi:",
     outside_hours: "Quell'orario è fuori dagli orari di apertura. Ecco i primi orari liberi:",
@@ -51,7 +50,6 @@ const IT = {
   draftPhone: "Telefono",
   draftSubject: "Oggetto",
   draftBody: "Richiesta",
-  draftEdit: (label: string) => `Modifica ${label.toLowerCase()}`,
   draftAdd: (label: string) => `Aggiungi ${label.toLowerCase()}`,
   draftDone: "Fatto",
   draftEditAll: "Modifica",
@@ -70,6 +68,7 @@ const IT = {
   draftAlreadySent: "Richiesta già inviata",
   draftSentAt: (time: string) => `Inviata alle ${time}`,
   draftCancelled: "Richiesta non inviata",
+  draftRestore: "Ripristina",
   draftReadAll: "Leggi tutto",
   draftShowLess: "Mostra meno",
   draftCorrection: (lines: string) => `Ho corretto i dati della richiesta, inviatela così:\n${lines}`,
@@ -83,38 +82,24 @@ const IT = {
   draftMissing: "Non trovo più questa richiesta: chiedi all'assistente di prepararla di nuovo.",
 
   // Guided questions (QuestionFlow)
-  flowTitle: "Capiamo cosa ti serve",
   flowQuestionOf: (step: number, total: number) => `Domanda ${step} di ${total}`,
   flowQuestion: (step: number) => `Domanda ${step}`,
-  flowOneQuestion: "Una domanda veloce",
-  flowQuestions: (n: number) => `${n} domande veloci`,
-  flowStart: "Rispondi",
   flowNext: "Avanti",
   flowDone: "Invia risposta",
   flowBack: "Domanda precedente",
-  flowSkip: (name: string) => `Salta e scrivi a ${name}`,
-  flowSkipGeneric: "Salta e scrivi in chat",
   flowOther: "Scrivilo qui",
   flowAnswered: "Hai risposto",
   flowMulti: "Puoi sceglierne più di una",
 
   // Price list and services
-  pricesLabel: "Listino",
   pricesShowAll: (n: number) => `Vedi tutto (${n})`,
   pricesShowLess: "Mostra meno",
   tableLabel: "Tabella",
-  pricesAsk: "Chiedi",
-  pricesAskAbout: (name: string) => `Mi interessa: ${name}`,
-  pricesAskLabel: (name: string) => `Chiedi informazioni su ${name}`,
   carouselPage: (n: number, total: number) => `Pagina ${n} di ${total}`,
   carouselLabel: "Elenco scorrevole",
   carouselPrev: "Precedenti",
   carouselNext: "Successivi",
   open: "Vedi",
-  perNight: "a notte",
-  stayTotal: (price: string, nights: number) => `${price} per ${nights} notti`,
-  stayNights: (n: number) => (n === 1 ? "1 notte" : `${n} notti`),
-  stayGuests: (n: number) => (n === 1 ? "1 ospite" : `${n} ospiti`),
   carouselCount: (n: number, total: number) => `${n} di ${total}`,
 
   // Hand-off to a person
@@ -175,7 +160,6 @@ const IT = {
   infoCall: "Chiama",
   infoDirections: "Indicazioni",
   infoEmail: "Scrivi",
-  infoHours: "Orari",
   infoDay: "Giorno",
   infoToday: "Oggi",
   infoPlace: "La nostra sede",
@@ -229,7 +213,7 @@ const IT = {
   orderTrack: "Segui la spedizione",
 
   // Generic
-  toolError: "Non sono riuscito a mostrare questo contenuto.",
+  toolError: "Questo contenuto non si può mostrare. Chiedimelo di nuovo in chat.",
   close: "Chiudi",
   yes: "Sì",
   no: "No",
@@ -241,7 +225,6 @@ const EN: CardCopy = {
   bookingTitle: "Book an appointment",
   bookingFreeSlots: (n) => (n === 1 ? "1 free slot" : `${n} free slots`),
   bookingMinutes: (min) => `${min} min`,
-  bookingFrom: (day) => `from ${day}`,
   bookingOpen: "Pick a day and time",
   bookingDayFree: (day, n) => `${day} · ${n === 1 ? "1 free slot" : `${n} free slots`}`,
   bookingPickTime: "Pick a time",
@@ -253,6 +236,7 @@ const EN: CardCopy = {
   apptConfirmed: "Appointment confirmed",
   apptAlready: "Appointment already requested",
   statusFree: (n) => `${n} free`,
+  statusPast: "Past times",
   statusConfirmed: "Confirmed",
   statusRequested: "Requested",
   statusAlreadyRequested: "Already requested",
@@ -266,11 +250,9 @@ const EN: CardCopy = {
   apptAddToCalendarLabel: (when) => `Add the appointment on ${when} to your calendar`,
   apptAt: (day, time) => `${day} at ${time}`,
   bookingDays: "Days",
-  bookingTimes: "Times",
   bookingPrevDays: "Earlier days",
   bookingNextDays: "Later days",
   bookingMessage: (day, time) => `I'd like to book ${day} at ${time}`,
-  bookingIntro: "Pick a free time:",
   bookingReasons: {
     busy: "That time is taken. Here are the first free times:",
     outside_hours: "That time is outside opening hours. Here are the first free times:",
@@ -284,7 +266,6 @@ const EN: CardCopy = {
   draftPhone: "Phone",
   draftSubject: "Subject",
   draftBody: "Request",
-  draftEdit: (label) => `Edit ${label.toLowerCase()}`,
   draftAdd: (label) => `Add ${label.toLowerCase()}`,
   draftDone: "Done",
   draftEditAll: "Edit",
@@ -303,6 +284,7 @@ const EN: CardCopy = {
   draftAlreadySent: "Request already sent",
   draftSentAt: (time) => `Sent at ${time}`,
   draftCancelled: "Request not sent",
+  draftRestore: "Restore",
   draftReadAll: "Read all",
   draftShowLess: "Show less",
   draftCorrection: (lines) => `I corrected the request details, please send it like this:\n${lines}`,
@@ -315,37 +297,23 @@ const EN: CardCopy = {
   draftReplaced: "This request is no longer valid: a newer one was prepared.",
   draftMissing: "I can't find this request anymore: ask the assistant to prepare it again.",
 
-  flowTitle: "Let's find what you need",
   flowQuestionOf: (step, total) => `Question ${step} of ${total}`,
   flowQuestion: (step) => `Question ${step}`,
-  flowOneQuestion: "One quick question",
-  flowQuestions: (n) => `${n} quick questions`,
-  flowStart: "Answer",
   flowNext: "Next",
   flowDone: "Send answer",
   flowBack: "Previous question",
-  flowSkip: (name) => `Skip and write to ${name}`,
-  flowSkipGeneric: "Skip and write in the chat",
   flowOther: "Write it here",
   flowAnswered: "You answered",
   flowMulti: "You can pick more than one",
 
-  pricesLabel: "Price list",
   pricesShowAll: (n) => `See all (${n})`,
   pricesShowLess: "Show less",
   tableLabel: "Table",
-  pricesAsk: "Ask",
-  pricesAskAbout: (name) => `I'm interested in: ${name}`,
-  pricesAskLabel: (name) => `Ask about ${name}`,
   carouselPage: (n, total) => `Page ${n} of ${total}`,
   carouselLabel: "Scrollable list",
   carouselPrev: "Previous",
   carouselNext: "Next",
   open: "View",
-  perNight: "a night",
-  stayTotal: (price, nights) => `${price} for ${nights} nights`,
-  stayNights: (n) => (n === 1 ? "1 night" : `${n} nights`),
-  stayGuests: (n) => (n === 1 ? "1 guest" : `${n} guests`),
   carouselCount: (n, total) => `${n} of ${total}`,
 
   handoffLine: (business) => (business ? `The chat passes to the ${business} team` : "The chat passes to the team"),
@@ -401,7 +369,6 @@ const EN: CardCopy = {
   infoCall: "Call",
   infoDirections: "Directions",
   infoEmail: "Email",
-  infoHours: "Opening hours",
   infoDay: "Day",
   infoToday: "Today",
   infoPlace: "Our location",
@@ -451,7 +418,7 @@ const EN: CardCopy = {
   orderShipped: (day) => `Shipped on ${day}`,
   orderTrack: "Track the shipment",
 
-  toolError: "I couldn't show this content.",
+  toolError: "This content cannot be shown. Ask me again in the chat.",
   close: "Close",
   yes: "Yes",
   no: "No",
@@ -474,6 +441,17 @@ export function cardCopy(locale?: string): CardCopy {
  */
 export function cardLocale(locale?: string): "it-IT" | "en-GB" {
   return isItalian(locale) ? "it-IT" : "en-GB";
+}
+
+/** A time zone's name in the cards' language ("Ora dell'Europa centrale"), or its id when the browser has none. */
+export function timeZoneLabel(timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat(cardLocale(), { timeZone, timeZoneName: "longGeneric" })
+      .formatToParts(new Date()).find((part) => part.type === "timeZoneName")?.value || timeZone;
+  } catch {
+    // An unknown zone, or a browser older than "longGeneric".
+    return timeZone;
+  }
 }
 
 /** The assistant's name and the business name, as the widget header shows them. */

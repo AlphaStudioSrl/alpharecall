@@ -4,7 +4,7 @@ import "./impostazioni.css";
 
 // AlphaRecall's own support address (not tenant-editable); the tenant's own
 // business contacts live in the business data form.
-const SUPPORT_EMAIL = "support@alpha-studio.io";
+const SUPPORT_EMAIL = "supporto@alpha-studio.io";
 
 function IconLink({
   href,

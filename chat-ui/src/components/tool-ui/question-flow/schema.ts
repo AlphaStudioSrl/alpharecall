@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { ReactNode } from "react";
-import { defineToolUiContract } from "../shared/contract";
 import { ToolUIIdSchema, ToolUIRoleSchema } from "../shared/schema";
 
 export const QuestionFlowOptionSchema = z.object({
@@ -84,19 +83,6 @@ export type SerializableQuestionFlow = z.infer<
   typeof SerializableQuestionFlowSchema
 >;
 
-const SerializableQuestionFlowSchemaContract = defineToolUiContract(
-  "QuestionFlow",
-  SerializableQuestionFlowSchema,
-);
-
-export const parseSerializableQuestionFlow: (
-  input: unknown,
-) => SerializableQuestionFlow = SerializableQuestionFlowSchemaContract.parse;
-
-export const safeParseSerializableQuestionFlow: (
-  input: unknown,
-) => SerializableQuestionFlow | null =
-  SerializableQuestionFlowSchemaContract.safeParse;
 interface BaseRuntimeProps {
   className?: string;
   /** A fresh result, not one reloaded from history (kept for callers; the card is always inline). */

@@ -62,8 +62,9 @@ export function formatPayment(minorUnits: number, currency: string): string {
  *
  * Keeps the original field set (no year) so existing screens look the same;
  * the parsing and the zone are what changed. See ./datetime for why.
+ * Not datetime.ts's formatDate, which has the year and no time.
  */
-export function formatDate(dateStr: string): string {
+export function formatDayTime(dateStr: string): string {
   const date = parseApiDate(dateStr);
   if (!date) return dateStr;
   try {
@@ -78,6 +79,7 @@ export function formatDate(dateStr: string): string {
     return dateStr;
   }
 }
+
 
 /** Echoes the raw string when it cannot be parsed, as this always has. */
 export function formatRelativeTime(dateStr: string): string {

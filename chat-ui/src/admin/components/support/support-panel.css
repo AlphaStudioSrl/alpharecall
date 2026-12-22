@@ -35,6 +35,8 @@
 @keyframes ar-support-out { to { opacity: 0; transform: translateX(24px); } }
 /* Opening: what is wrong, where the owner is, what to ask. */
 .ar-support-opening { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 768px; margin-inline: auto; }
+/* Kept above the conversation for the card the owner started: its questions belong to the empty panel only. */
+#alpharecall-admin-app .ar-support-opening:has(~ .ar-support-message) .ar-starter-chips { display: none; }
 .ar-support-shell .ar-support-action { margin-top: 8px; }
 .ar-support-shell .ar-support-action .ar-working { padding-inline: 0; flex-wrap: wrap; }
 .ar-support-progress { margin-left: auto; font-variant-numeric: tabular-nums; font-size: var(--ar-fs-sm); color: hsl(var(--muted-foreground)); }
@@ -42,10 +44,14 @@
 .ar-support-content { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
 .ar-support-shell [hidden] { display: none !important; }
 .ar-support-shell .ar-chat-header-btn { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+/* The history is on: the shared pressed fill is the panel's own white in light. */
+#alpharecall-admin-app .ar-support-shell .ar-chat-header-btn[aria-pressed="true"] { background: var(--ar-fill-2); color: var(--ar-ink); }
 /* The status line is a sentence ("In attesa di una persona, di solito entro ..."): it wraps, the buttons stay beside it. */
 .ar-support-shell .ar-chat-header { flex-wrap: nowrap; }
 .ar-support-shell .ar-chat-header-status { display: block; margin-top: 2px; overflow-wrap: anywhere; }
 .ar-support-shell .ar-starter-chip { text-align: left; cursor: pointer; line-height: 1.4; }
+/* One that wraps reads from the left, its lines full so the mark stays beside them. */
+.ar-support-shell .ar-starter-chip > span { text-wrap: wrap; }
 .ar-support-shell .ar-starter-chip:disabled { opacity: .55; cursor: default; }
 .ar-support-message { width: 100%; max-width: 768px; min-width: 0; margin-inline: auto; padding-block: 6px; flex-shrink: 0; }
 .ar-support-message-content { min-width: 0; overflow-wrap: anywhere; padding-top: 2px; font-weight: 500; }
@@ -53,7 +59,6 @@
 .ar-support-message-content pre { max-width: 100%; overflow-x: auto; }
 .ar-support-message-content img { max-width: 100%; }
 .ar-support-system { text-align: center; font-size: var(--ar-fs-2xs); color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
-.ar-support-notice { padding: 10px 18px; font-size: var(--ar-fs-xs); line-height: 1.5; color: hsl(var(--muted-foreground)); background: hsl(var(--muted)); }
 .ar-support-error { display: flex; align-items: center; gap: 10px; padding: 10px 18px; font-size: var(--ar-fs-xs); line-height: 1.5; background: hsl(var(--muted)); }
 .ar-support-error span { flex: 1; }
 .ar-support-error button { min-height: 44px; padding: 8px; border-radius: 10px; text-decoration: underline; text-underline-offset: 3px; }
@@ -77,9 +82,14 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu [role="menuitem"] svg { width: 16px; height: 16px; flex-shrink: 0; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu [role="menuitem"][data-highlighted] { background: hsl(var(--ar-control-hover)); color: hsl(var(--ar-control-text)); outline: none; }
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-support-menu [role="menuitem"][data-disabled] { color: hsl(var(--ar-placeholder)); cursor: not-allowed; }
-@media (max-width: 768px) {
+/* PHONE_QUERY (launcher/phone-query.ts), as useIsMobile: where the panel is a modal, it covers the screen. */
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
   .ar-support-popup { position: fixed; z-index: 9999; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; }
   body.admin-bar .ar-support-popup { top: 46px; height: calc(100dvh - 46px); }
+  /* WordPress's bar is 32px from 783px up: a phone held sideways. */
+  @media (min-width: 783px) {
+    body.admin-bar .ar-support-popup { top: 32px; height: calc(100dvh - 32px); }
+  }
   .ar-support-shell .ar-support-panel { border-radius: 0; box-shadow: none; }
   .ar-support-shell .ar-composer-area { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
 }

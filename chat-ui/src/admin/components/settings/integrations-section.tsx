@@ -27,7 +27,7 @@ export function IntegrationsSection() {
           <TeamChatAlerts />
           {/* The rest of a handoff (the tool, the address, the bell) is set in Impostazioni > Team (owner pick 9). */}
           <p className="ars-note ars-note-wrap" data-testid="integrations-handoff-line">
-            {interpolate(t("teamHandoff.line"), { state: handoffState(t, tenant) })}.{" "}
+            {interpolate(t("teamHandoff.line"), { state: handoffState(t, tenant, "inline") })}.{" "}
             <NavLink to="impostazioni/team" className="ars-rule-link">{t("teamHandoff.openTeam")}</NavLink>
           </p>
         </div>

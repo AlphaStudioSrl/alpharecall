@@ -30,7 +30,8 @@ interface AppContextValue {
   setFirstStepsHidden: (hidden: boolean) => void;
   // License
   licenseTier: LicenseTier;
-  refreshLicenseTier: () => Promise<LicenseTier>;
+  /** Reads the plan again. A failed read gives the plan already known, or throws with `throwOnError`. */
+  refreshLicenseTier: (options?: { throwOnError?: boolean }) => Promise<LicenseTier>;
   // Upgrade URL
   upgradeUrl: string;
   pluginVersion: string;
@@ -182,7 +183,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // /license/refresh is admin-only (require_admin): a support user's call
   // only ever came back 403. They keep the tier PHP localized.
-  const refreshLicenseTier = useCallback(async (): Promise<LicenseTier> => {
+  const refreshLicenseTier = useCallback(async (options?: { throwOnError?: boolean }): Promise<LicenseTier> => {
     if (!isAdmin) return licenseTier;
     try {
       const res = await apiFetch<{ tier: LicenseTier }>("/license/refresh", {
@@ -192,8 +193,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLicenseTier(res.tier);
         return res.tier;
       }
-    } catch {
-      // ignore
+    } catch (error) {
+      if (options?.throwOnError) throw error;
     }
     return licenseTier;
   }, [licenseTier, isAdmin]);

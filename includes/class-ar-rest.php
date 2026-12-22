@@ -29,6 +29,8 @@ class AlphaRecall_Rest
      * signature and device buckets keep the per-visitor limits.
      */
     public const SHARED_ADDRESS_FACTOR = 10;
+    /** The open chat asks for new messages every few seconds: its limit is counted with as few writes as possible. */
+    private const POLL_SCOPE = "chat_messages";
     /** Peers that are a proxy of the host's own network: nobody on the internet arrives from them. */
     private const INTERNAL_RANGES = ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7"];
     /** Cloudflare's edge (https://www.cloudflare.com/ips/): it writes CF-Connecting-IP itself. */
@@ -38,7 +40,8 @@ class AlphaRecall_Rest
         "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
         "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
     ];
-    private const PUBLIC_MAX_BODY_BYTES = 262144;
+    /** The largest body a public chat route reads, the stream (AlphaRecall_Chat) included. */
+    public const PUBLIC_MAX_BODY_BYTES = 262144;
     private const ANALYTICS_KINDS = ["conversation", "tool_use", "workflow_invocation"];
     private const ANALYTICS_MAX_DEPTH = 4;
     private const ANALYTICS_MAX_KEYS = 32;
@@ -62,6 +65,10 @@ class AlphaRecall_Rest
     private const USER_FACING_403_CODES = ["support_team_plan_required", "support_profile_limit", "copilot_plan_required", "copilot_cap_reached", "inbox_tools_plan_required", "team_scale_plan_required"];
     /** Codes of the e-mail code before a first plan (app/purchase_approval.py): their Italian detail and status reach the Piano page. */
     private const PURCHASE_CODE_CODES = ["purchase_code_required", "purchase_code_rate_limited", "purchase_code_wrong", "purchase_code_expired", "purchase_code_locked", "purchase_email_invalid"];
+    /** Where the Piano page's request form goes (the mailbox behind supporto@, the address Impostazioni shows). */
+    private const UPGRADE_REQUEST_EMAIL = "support@alpha-studio.io";
+    /** The 409 after which a billing request ID can never succeed. */
+    private const BILLING_REQUEST_SPENT = "billing_request_spent";
     /** Seconds until the local limiter that refused this request admits it again. */
     private int $local_retry_after = 0;
 
@@ -252,15 +259,6 @@ class AlphaRecall_Rest
         ]);
         register_rest_route("alpharecall/v1", "/integrations/google-calendar/sync", [
             "methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "sync_google_calendar_integration"],
-        ]);
-        register_rest_route("alpharecall/v1", "/integrations/google-calendar/availability", [
-            "methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "check_google_calendar_availability"],
-        ]);
-        register_rest_route("alpharecall/v1", "/integrations/google-calendar/deliveries", [
-            "methods" => "GET", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "list_google_calendar_deliveries"],
-        ]);
-        register_rest_route("alpharecall/v1", "/integrations/google-calendar/deliveries/(?P<id>\\d+)/replay", [
-            "methods" => "POST", "permission_callback" => [$this, "require_admin"], "callback" => [$this, "replay_google_calendar_delivery"],
         ]);
 
         register_rest_route("alpharecall/v1", "/integrations/woocommerce", [
@@ -698,24 +696,6 @@ class AlphaRecall_Rest
             "methods" => "POST", "permission_callback" => [$this, "verify_public_request"], "callback" => [$this, "visitor_case_link"],
         ]);
 
-        register_rest_route("alpharecall/v1", "/blacklisted-visitors", [
-            "methods" => "GET",
-            "permission_callback" => [$this, "require_support"],
-            "callback" => [$this, "list_blacklisted_visitors"],
-        ]);
-
-        register_rest_route("alpharecall/v1", "/blacklisted-visitors", [
-            "methods" => "POST",
-            "permission_callback" => [$this, "require_support"],
-            "callback" => [$this, "create_blacklisted_visitor"],
-        ]);
-
-        register_rest_route("alpharecall/v1", "/blacklisted-visitors/(?P<id>\\d+)", [
-            "methods" => "DELETE",
-            "permission_callback" => [$this, "require_support"],
-            "callback" => [$this, "delete_blacklisted_visitor"],
-        ]);
-
         // Richieste: support agents read the records and change their status
         // (status_only_for_support); deleting, bulk deletes and the other tool
         // routes stay with admins.
@@ -940,19 +920,6 @@ class AlphaRecall_Rest
             "methods" => "GET",
             "permission_callback" => [$this, "require_support"],
             "callback" => [$this, "list_visitors"],
-        ]);
-
-        register_rest_route("alpharecall/v1", "/visitors/(?P<id>\\d+)", [
-            [
-                "methods" => "GET",
-                "permission_callback" => [$this, "require_support"],
-                "callback" => [$this, "get_visitor"],
-            ],
-            [
-                "methods" => "PATCH",
-                "permission_callback" => [$this, "require_support"],
-                "callback" => [$this, "update_visitor"],
-            ],
         ]);
 
         // WP roles list (admin only; the widget's per-role visibility rules)
@@ -1353,7 +1320,7 @@ class AlphaRecall_Rest
                 "launcherLabel" => AlphaRecall_Settings::cap_edited_text(sanitize_text_field((string) ($chat["launcherLabel"] ?? $current_chat["launcherLabel"] ?? "Chiedici")), $current_chat["launcherLabel"] ?? null, AlphaRecall_Settings::LAUNCHER_LABEL_MAX),
                 "headerTitle" => AlphaRecall_Settings::cap_edited_text(sanitize_text_field((string) ($chat["headerTitle"] ?? $current_chat["headerTitle"] ?? "AlphaRecall")), $current_chat["headerTitle"] ?? null, AlphaRecall_Settings::HEADER_TITLE_MAX),
                 "widgetTitle" => AlphaRecall_Settings::cap_edited_text(sanitize_text_field((string) ($chat["widgetTitle"] ?? $current_chat["widgetTitle"] ?? "Come possiamo aiutarti?")), $current_chat["widgetTitle"] ?? null, AlphaRecall_Settings::WIDGET_TITLE_MAX),
-                "welcomeIntro" => AlphaRecall_Settings::welcome_intro($chat["welcomeIntro"] ?? $current_chat["welcomeIntro"] ?? null),
+                "welcomeIntro" => AlphaRecall_Settings::welcome_intro(array_key_exists("welcomeIntro", $chat) ? $chat["welcomeIntro"] : ($current_chat["welcomeIntro"] ?? null)),
                 "logoUrl" => esc_url_raw((string) ($chat["logoUrl"] ?? $current_chat["logoUrl"] ?? "")),
                 "logoUrlDark" => AlphaRecall_Settings::image_url($chat["logoUrlDark"] ?? $current_chat["logoUrlDark"] ?? ""),
                 "launcherIconUrl" => esc_url_raw((string) ($chat["launcherIconUrl"] ?? $current_chat["launcherIconUrl"] ?? "")),
@@ -1446,39 +1413,64 @@ class AlphaRecall_Rest
             return new WP_REST_Response($cached);
         }
         $client = AlphaRecall_Client::get_instance();
+        // Who is waiting and whether the site was read: an empty stand-in would say
+        // "nobody" and "never", so a failed read is the answer (the dashboard keeps
+        // what it had and offers the retry), before the other calls are made.
+        // 200 threads, as the inbox list: Oggi's "waiting for a person" rows read
+        // these instead of a /chat-threads request of their own.
+        // spam=none, as the inbox: what the spam shield set aside is no conversation of the site's.
+        $chat_threads = $client->list_chat_threads($tenant_id, 200, 0, false, false, ["spam" => "none"]);
+        $ingestions = is_wp_error($chat_threads) ? [] : $client->list_ingestions($tenant_id, 10);
+        foreach ([$chat_threads, $ingestions] as $essential) {
+            if (is_wp_error($essential)) {
+                return new WP_REST_Response(["error" => $essential->get_error_message()], $this->upstream_status($essential));
+            }
+        }
         $domain = (string) ($options["tenant_domain"] ?? "");
         $tenant_info = $domain ? $client->get_current_tenant($domain) : [];
         $quota = $client->quota_check($tenant_id);
-        $conversations = $client->list_conversations($tenant_id, 20);
-        // Chat threads are the conversations a visitor actually had; the
-        // legacy list above is a page of inference turns kept for older bundles.
-        // 200, as the inbox list: Oggi's "waiting for a person" rows read these
-        // instead of a /chat-threads request of their own.
-        $chat_threads = $client->list_chat_threads($tenant_id, 200);
-        $ingestions = $client->list_ingestions($tenant_id, 10);
+        // Chat threads are the conversations a visitor actually had; this legacy page of
+        // inference turns is only shown by a site that has no thread.
+        $conversations = empty($chat_threads["items"]) ? $client->list_conversations($tenant_id, 20) : [];
         $analytics = $client->tenant_analytics($tenant_id, 300);
+        $failed = array_keys(array_filter([
+            "tenant" => $tenant_info,
+            "quota" => $quota,
+            "conversations" => $conversations,
+            "analytics" => $analytics,
+        ], "is_wp_error"));
+        $payload = [
+            "tenant" => is_wp_error($tenant_info) ? [] : $tenant_info,
+            "quota" => is_wp_error($quota) ? [] : $quota,
+            "conversations" => is_wp_error($conversations) ? [] : $conversations,
+            "chat_threads" => $chat_threads,
+            "ingestions" => $ingestions,
+            "analytics" => is_wp_error($analytics) ? [] : $analytics,
+            "content_counts" => self::content_counts($options),
+            "commerce" => $this->build_commerce_summary(),
+        ];
+        if ($failed) {
+            // Named, and not kept: the next load asks again.
+            $payload["failed"] = $failed;
+        } else {
+            set_transient($cache_key, $payload, 15);
+        }
+        return new WP_REST_Response($payload);
+    }
+
+    /** Published pages and posts the content sync reads. */
+    private static function content_counts(array $options): array
+    {
         $page_counts = wp_count_posts("page");
         $post_counts = wp_count_posts("post");
         // The pages the sync leaves out on purpose (the owner's exclusions, the
         // WooCommerce cart/checkout/account/shop pages) are not "pages Sofia
         // does not know yet".
         $excluded_pages = count(AlphaRecall_Content_Sync::excluded_page_ids($options));
-        $content_counts = [
+        return [
             "pages" => max(0, (int) ($page_counts->publish ?? 0) - $excluded_pages),
             "posts" => (int) ($post_counts->publish ?? 0),
         ];
-        $payload = [
-            "tenant" => is_wp_error($tenant_info) ? [] : $tenant_info,
-            "quota" => is_wp_error($quota) ? [] : $quota,
-            "conversations" => is_wp_error($conversations) ? [] : $conversations,
-            "chat_threads" => is_wp_error($chat_threads) ? ["items" => [], "total" => 0] : $chat_threads,
-            "ingestions" => is_wp_error($ingestions) ? [] : $ingestions,
-            "analytics" => is_wp_error($analytics) ? [] : $analytics,
-            "content_counts" => $content_counts,
-            "commerce" => $this->build_commerce_summary(),
-        ];
-        set_transient($cache_key, $payload, 15);
-        return new WP_REST_Response($payload);
     }
 
     /** Measured totals of the last 7, 30 or 90 days against the period before, with the daily series. */
@@ -1591,9 +1583,6 @@ class AlphaRecall_Rest
         ["POST", "/integrations/google-calendar/test", "test_google_calendar_integration", "require_admin"],
         ["GET", "/integrations/google-calendar/metadata", "get_google_calendar_metadata", "require_admin"],
         ["POST", "/integrations/google-calendar/sync", "sync_google_calendar_integration", "require_admin"],
-        ["POST", "/integrations/google-calendar/availability", "check_google_calendar_availability", "require_admin"],
-        ["GET", "/integrations/google-calendar/deliveries", "list_google_calendar_deliveries", "require_admin"],
-        ["POST", "/integrations/google-calendar/deliveries/(?P<id>\\d+)/replay", "replay_google_calendar_delivery", "require_admin"],
         ["GET", "/integrations/woocommerce", "get_woocommerce_integration", "require_admin"],
         ["PUT", "/integrations/woocommerce", "update_woocommerce_integration", "require_admin"],
         ["DELETE", "/integrations/woocommerce", "delete_woocommerce_integration", "require_admin"],
@@ -1683,9 +1672,6 @@ class AlphaRecall_Rest
         ["POST", "/cases/(?P<id>\\d+)/claim", "claim_case", "require_support"],
         ["POST", "/cases/(?P<id>\\d+)/assign", "assign_case", "require_support"],
         ["POST", "/cases/(?P<id>\\d+)/emails/(?P<email>\\d+)/resend", "resend_case_email", "require_support"],
-        ["GET", "/blacklisted-visitors", "list_blacklisted_visitors", "require_support"],
-        ["POST", "/blacklisted-visitors", "create_blacklisted_visitor", "require_support"],
-        ["DELETE", "/blacklisted-visitors/(?P<id>\\d+)", "delete_blacklisted_visitor", "require_support"],
         ["GET", "/tools/appointments", "list_appointments", "require_support"],
         ["POST", "/tools/appointments/(?P<id>\\d+)", "update_appointment", "require_support"],
         ["DELETE", "/tools/appointments/(?P<id>\\d+)", "delete_appointment", "require_admin"],
@@ -1715,8 +1701,6 @@ class AlphaRecall_Rest
         ["GET", "/billing/orders", "billing_orders", "require_admin"],
         ["POST", "/license/refresh", "license_refresh", "require_admin"],
         ["GET", "/visitors", "list_visitors", "require_support"],
-        ["GET", "/visitors/(?P<id>\\d+)", "get_visitor", "require_support"],
-        ["PATCH", "/visitors/(?P<id>\\d+)", "update_visitor", "require_support"],
         ["GET", "/wp-roles", "list_wp_roles", "require_admin"],
         ["GET", "/support-team", "list_support_team", "require_admin"],
         ["POST", "/support-team", "add_support_team_member", "require_admin"],
@@ -1854,7 +1838,7 @@ class AlphaRecall_Rest
                 $error_data = $response->get_error_data();
                 $status = is_array($error_data) ? (int) ($error_data["status"] ?? 0) : 0;
                 $relayed = $this->ajax_relay(new WP_REST_Response(
-                    ["error" => $response->get_error_message()],
+                    ["error" => self::upstream_error_text($response)],
                     $status >= 400 && $status < 600 ? $status : 400
                 ));
                 wp_send_json_error($relayed->get_data(), $relayed->get_status());
@@ -1896,8 +1880,19 @@ class AlphaRecall_Rest
     {
         $options = AlphaRecall_Settings::get_options();
         $tenant_id = (int) ($options["tenant_id"] ?? 0);
+        // A sync asked without naming pages or posts reads what the owner last chose.
+        $payload = self::json_body($request) + AlphaRecall_Content_Sync::scope();
+        if (empty($payload["include_posts"]) && empty($payload["include_pages"])) {
+            // Pages and posts both off: nothing to read. The API would look for the site's
+            // sitemap instead and read all of it. The choice holds for the sync after an edit too.
+            AlphaRecall_Content_Sync::remember_scope($payload);
+            if (!empty($options["pending_ingestion"])) {
+                $options["pending_ingestion"] = null;
+                AlphaRecall_Settings::persist($options);
+            }
+            return new WP_REST_Response(["status" => "skipped"]);
+        }
         if (!$tenant_id) {
-            $payload = self::json_body($request);
             $exclude_patterns = AlphaRecall_Content_Sync::exclude_patterns($options);
             $options["pending_ingestion"] = AlphaRecall_Sanitize::pending_ingestion([
                 "include_posts" => !empty($payload["include_posts"]),
@@ -1915,7 +1910,6 @@ class AlphaRecall_Rest
                 202
             );
         }
-        $payload = self::json_body($request);
         $exclude_patterns = AlphaRecall_Content_Sync::exclude_patterns($options);
         $request_payload = AlphaRecall_Sanitize::pending_ingestion([
             "include_posts" => !empty($payload["include_posts"]),
@@ -1956,9 +1950,8 @@ class AlphaRecall_Rest
             if (!$text) {
                 continue;
             }
-            if (strlen($text) > 200000) {
-                $text = substr($text, 0, 200000);
-            }
+            // In characters, as the dashboard counts them (it refuses a longer file) and the API reads them.
+            $text = mb_substr($text, 0, 200000, "UTF-8");
             $source_url = sanitize_text_field((string) ($item["source_url"] ?? ""));
             $sanitized[] = [
                 "title" => $title,
@@ -1972,9 +1965,20 @@ class AlphaRecall_Rest
         $client = AlphaRecall_Client::get_instance();
         $result = $client->upload_knowledge($tenant_id, ["items" => $sanitized]);
         if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
+            return $this->upload_refusal($result);
         }
         return new WP_REST_Response($result);
+    }
+
+    /** The API's refusal of an upload with its code ("pdf_space_full"): the dashboard has the sentence for it. */
+    private function upload_refusal(WP_Error $error): WP_REST_Response
+    {
+        $body = ["error" => $error->get_error_message()];
+        $code = (string) ($error->get_error_data()["code"] ?? "");
+        if ($code !== "") {
+            $body["code"] = $code;
+        }
+        return new WP_REST_Response($body, $this->upstream_status($error));
     }
 
     /**
@@ -1993,10 +1997,21 @@ class AlphaRecall_Rest
         }
         $files = $request->get_file_params();
         $file = $files["file"] ?? null;
-        if (!$file || !isset($file["tmp_name"]) || empty($file["tmp_name"])) {
+        // Over upload_max_filesize PHP keeps no file; over post_max_size it drops the whole body, $_FILES included.
+        $over_host_limit = is_array($file)
+            ? in_array($file["error"] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+            : absint(wp_unslash($_SERVER["CONTENT_LENGTH"] ?? 0)) > (int) wp_max_upload_size();
+        if ($over_host_limit) {
+            $limit = size_format(min((int) wp_max_upload_size(), 50 * MB_IN_BYTES));
+            return new WP_REST_Response([
+                "error" => "Il PDF è troppo grande: su questo sito il limite è {$limit}.",
+                "code" => self::PDF_REFUSED,
+            ], 413);
+        }
+        if (!is_array($file) || ($file["error"] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             return new WP_REST_Response(["error" => "Non hai selezionato nessun PDF.", "code" => self::PDF_REFUSED], 400);
         }
-        if ($file["error"] !== UPLOAD_ERR_OK) {
+        if ($file["error"] !== UPLOAD_ERR_OK || empty($file["tmp_name"])) {
             return new WP_REST_Response(["error" => "Il caricamento del file non è riuscito. Riprova.", "code" => self::PDF_REFUSED], 400);
         }
         $filename = sanitize_file_name($file["name"] ?? "documento.pdf");
@@ -2018,7 +2033,7 @@ class AlphaRecall_Rest
         $client = AlphaRecall_Client::get_instance();
         $result = $client->upload_knowledge_pdf($tenant_id, $tmp_path, $filename);
         if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
+            return $this->upload_refusal($result);
         }
         return new WP_REST_Response($result);
     }
@@ -2035,7 +2050,12 @@ class AlphaRecall_Rest
         if (is_wp_error($result)) {
             return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
         }
-        return new WP_REST_Response($result);
+        // What the site publishes, beside what the assistant read of it (the coverage in Contenuti),
+        // and the pages and posts choice its switches show.
+        return new WP_REST_Response([
+            "content_counts" => self::content_counts($options),
+            "sync_scope" => AlphaRecall_Content_Sync::scope(),
+        ] + $result);
     }
 
     public function save_business_profile(WP_REST_Request $request): WP_REST_Response
@@ -2085,15 +2105,13 @@ class AlphaRecall_Rest
             return new WP_REST_Response(["error" => "Rate limit exceeded."], 429);
         }
         $this->maybe_refresh_auto_config($options);
-        $config = (array) ($options["chat_config"] ?? []);
+        $config = AlphaRecall_Chat::without_editor_settings((array) ($options["chat_config"] ?? []));
         $tenant_settings = (array) ($options["tenant_settings"] ?? []);
         $helpdesk_entries = [];
-        if (!empty($tenant_settings["helpdesk_enabled"])) {
-            $tenant_id = (int) ($options["tenant_id"] ?? 0);
-            if ($tenant_id) {
-                // The same cache, stored copy and short wait as the page render.
-                $helpdesk_entries = AlphaRecall_Chat::helpdesk_entries($tenant_id);
-            }
+        $tenant_id = (int) ($options["tenant_id"] ?? 0);
+        if ($tenant_id && AlphaRecall_Chat::helpdesk_enabled($tenant_settings)) {
+            // The same cache, stored copy, short wait and fields as the page render.
+            $helpdesk_entries = AlphaRecall_Chat::faq_entries_for_page(AlphaRecall_Chat::helpdesk_entries($tenant_id));
         }
         $overrides = [
             "helpdeskEntries" => $helpdesk_entries,
@@ -2101,25 +2119,9 @@ class AlphaRecall_Rest
             "chatbotTone" => (string) ($tenant_settings["chatbot_tone"] ?? ""),
         ];
 
-        // Greeting and starter questions generated from the site's own content
-        // after the first sync. They only apply while this install has not set
-        // its own -- anything the client typed in Settings lives in chat_config
-        // and wins, which is why these are merged conditionally rather than
-        // being listed above.
-        if (empty($config["welcomeMessage"]) && !empty($tenant_settings["welcome_message"])) {
-            $overrides["welcomeMessage"] = (string) $tenant_settings["welcome_message"];
-        }
-        $local_starters = [];
-        foreach ((array) ($config["starterQuestions"] ?? []) as $question) {
-            if (is_string($question) && trim($question) !== "") {
-                $local_starters[] = $question;
-            }
-        }
-        if (!$local_starters && !empty($tenant_settings["starter_questions"])) {
-            $overrides["starterQuestions"] = array_values((array) $tenant_settings["starter_questions"]);
-        }
-
-        return new WP_REST_Response(["config" => array_merge($config, $overrides)]);
+        return new WP_REST_Response([
+            "config" => array_merge(AlphaRecall_Chat::with_generated_texts($config, $tenant_settings), $overrides),
+        ]);
     }
 
     /**
@@ -2132,11 +2134,14 @@ class AlphaRecall_Rest
      * after the wizard would otherwise keep serving the default greeting
      * indefinitely.
      *
+     * Called by the widget's background refresh (AlphaRecall_Chat::refresh_widget_data)
+     * and by GET /chat-config, which widgets cached from older versions still ask.
+     *
      * Self-limiting by design: once auto_config is present the first condition
      * is false forever, so the steady-state cost on this public endpoint is a
      * single array lookup. Until then it is one API call per 10 minutes.
      */
-    private function maybe_refresh_auto_config(array &$options): void
+    public function maybe_refresh_auto_config(array &$options): void
     {
         $tenant_id = (int) ($options["tenant_id"] ?? 0);
         if (!$tenant_id || !empty($options["tenant_settings"]["auto_config"])) {
@@ -2256,17 +2261,18 @@ class AlphaRecall_Rest
      */
     private function queue_tenant_settings(array $options, array $input): WP_REST_Response
     {
-        $choices = AlphaRecall_Sanitize::pending_tenant_settings(
-            array_intersect_key($input, ["chatbot_name" => true, "chatbot_tone" => true])
-        );
-        if (!$choices || count($choices) !== count($input)) {
+        $sent = array_intersect_key($input, ["chatbot_name" => true, "chatbot_tone" => true]);
+        $choices = AlphaRecall_Sanitize::pending_tenant_settings($sent);
+        // Emptied again in the setup: the choice waiting for the account is taken back, never sent as an empty one.
+        $cleared = array_filter($sent, static fn($value): bool => is_string($value) && trim($value) === "");
+        if (!$sent || count($choices) + count($cleared) !== count($input)) {
             // The dashboard's apiFetch asks /bootstrap and retries on exactly this message.
             return new WP_REST_Response(["error" => "Website not configured."], 400);
         }
         $options["pending_tenant_settings"] = AlphaRecall_Sanitize::pending_tenant_settings(
-            array_merge((array) ($options["pending_tenant_settings"] ?? []), $choices)
+            array_merge((array) ($options["pending_tenant_settings"] ?? []), $choices, $cleared)
         );
-        $options["tenant_settings"] = array_merge((array) ($options["tenant_settings"] ?? []), $choices);
+        $options["tenant_settings"] = array_merge((array) ($options["tenant_settings"] ?? []), $choices, array_fill_keys(array_keys($cleared), ""));
         AlphaRecall_Settings::persist($options);
         return new WP_REST_Response(
             ["status" => "pending", "tenant_settings" => $options["tenant_settings"]],
@@ -2290,9 +2296,26 @@ class AlphaRecall_Rest
             $status = $fallback_status;
         }
         return new WP_REST_Response(
-            ["error" => $error->get_error_message()],
+            ["error" => self::upstream_error_text($error)],
             $status
         );
+    }
+
+    /**
+     * The API's own sentence; when the API did not answer at all, WordPress's
+     * transport error ("cURL error 28: ...", in English, with the host) goes to
+     * the debug log and the admin reads a sentence.
+     */
+    public static function upstream_error_text(WP_Error $error): string
+    {
+        if (!in_array($error->get_error_code(), ["http_request_failed", "http_request_not_executed", "http_failure"], true)) {
+            return $error->get_error_message();
+        }
+        AlphaRecall_Log::error("AlphaRecall upstream unreachable: " . $error->get_error_message());
+        $lang = (string) ((AlphaRecall_Settings::get_options()["tenant_settings"] ?? [])["response_language"] ?? "it");
+        return $lang !== "en-US"
+            ? "Il servizio AlphaRecall non risponde. Riprova tra poco."
+            : "The AlphaRecall service is not answering. Please try again shortly.";
     }
 
     private function integration_response(array|WP_Error $result): WP_REST_Response
@@ -2354,30 +2377,6 @@ class AlphaRecall_Rest
         $tenant_id = $this->integration_tenant_id();
         if (!$tenant_id) return new WP_REST_Response(["error" => "Website not configured."], 400);
         return $this->integration_response(AlphaRecall_Client::get_instance()->sync_google_calendar_integration($tenant_id));
-    }
-
-    public function check_google_calendar_availability(WP_REST_Request $request): WP_REST_Response
-    {
-        $tenant_id = $this->integration_tenant_id();
-        if (!$tenant_id) return new WP_REST_Response(["error" => "Website not configured."], 400);
-        return $this->integration_response(AlphaRecall_Client::get_instance()->check_google_calendar_availability($tenant_id, self::json_body($request)));
-    }
-
-    public function list_google_calendar_deliveries(WP_REST_Request $request): WP_REST_Response
-    {
-        $tenant_id = $this->integration_tenant_id();
-        if (!$tenant_id) return new WP_REST_Response(["error" => "Website not configured."], 400);
-        $limit = max(1, min(100, (int) ($request->get_param("limit") ?: 25)));
-        $offset = max(0, (int) ($request->get_param("offset") ?: 0));
-        return $this->integration_response(AlphaRecall_Client::get_instance()->list_google_calendar_deliveries($tenant_id, $limit, $offset));
-    }
-
-    public function replay_google_calendar_delivery(WP_REST_Request $request): WP_REST_Response
-    {
-        $tenant_id = $this->integration_tenant_id();
-        $delivery_id = (int) $request->get_param("id");
-        if (!$tenant_id || !$delivery_id) return new WP_REST_Response(["error" => "Invalid integration request."], 400);
-        return $this->integration_response(AlphaRecall_Client::get_instance()->replay_google_calendar_delivery($tenant_id, $delivery_id));
     }
 
     public function get_woocommerce_integration(): WP_REST_Response
@@ -3950,12 +3949,16 @@ class AlphaRecall_Rest
         if (preg_match('/^[A-Za-z0-9_-]{32,128}$/', $holder) !== 1) {
             $holder = "";
         }
-        $result = AlphaRecall_Client::get_instance()->visitor_case_link($tenant_id, $token, $this->shield_headers($request, false), $holder);
+        $headers = array_merge($this->shield_headers($request, false), ["X-AlphaRecall-Client-IP" => self::client_ip()]);
+        $result = AlphaRecall_Client::get_instance()->visitor_case_link($tenant_id, $token, $headers, $holder);
         if (is_wp_error($result)) {
             $status = $this->upstream_status($result);
+            // A link another browser already used is not an expired one (both 410): the API's code tells them apart.
+            $data = $result->get_error_data();
+            $used = is_array($data) && ($data["code"] ?? "") === "case_link_used";
             return new WP_REST_Response([
                 "error" => $result->get_error_message(),
-                "code" => $status === 410 ? "case_link_expired" : "case_link_invalid",
+                "code" => $status === 410 ? ($used ? "case_link_used" : "case_link_expired") : "case_link_invalid",
             ], $status);
         }
         $allowed = array_intersect_key((array) $result, ["thread_id" => true, "visitor_token" => true, "reference" => true, "state" => true]);
@@ -3980,53 +3983,6 @@ class AlphaRecall_Rest
         return new WP_REST_Response($result);
     }
 
-    public function list_blacklisted_visitors(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->list_blacklisted_visitors($tenant_id);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
-    public function create_blacklisted_visitor(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $payload = self::json_body($request);
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->create_blacklisted_visitor($tenant_id, $payload);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
-    public function delete_blacklisted_visitor(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        $visitor_id = (int) ($request["id"] ?? 0);
-        if (!$tenant_id || !$visitor_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->delete_blacklisted_visitor($tenant_id, $visitor_id);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($result);
-    }
-
     public function list_documents(WP_REST_Request $request): WP_REST_Response
     {
         $options = AlphaRecall_Settings::get_options();
@@ -4036,8 +3992,9 @@ class AlphaRecall_Rest
         }
         $limit = (int) ($request->get_param("limit") ?? 100);
         $limit = max(1, min(500, $limit));
+        $offset = max(0, min(100000, (int) ($request->get_param("offset") ?? 0)));
         $client = AlphaRecall_Client::get_instance();
-        $result = $client->list_documents($tenant_id, $limit);
+        $result = $client->list_documents($tenant_id, $limit, $offset);
         if (is_wp_error($result)) {
             return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
         }
@@ -4617,7 +4574,7 @@ class AlphaRecall_Rest
             return new WP_REST_Response(["valid" => false, "message" => "Coupon validation is disabled."], 404);
         }
         if (!class_exists("WooCommerce")) {
-            return new WP_REST_Response(["valid" => false, "message" => "WooCommerce is not active."], 200);
+            return new WP_REST_Response(["valid" => false, "reason" => "unavailable", "message" => "WooCommerce is not active."], 200);
         }
         $code = sanitize_text_field($request->get_param("code") ?? "");
         if (empty($code)) {
@@ -4669,13 +4626,12 @@ class AlphaRecall_Rest
                 "discount_type" => $discount_type,
                 "discount_value" => (float) $amount,
                 "discount_text" => $discount_text,
-                "description" => wp_strip_all_tags((string) $coupon->get_description()),
+                // No description or usage count: the store's own notes, which shoppers never see.
                 "free_shipping" => $coupon->get_free_shipping(),
                 "expiry_date" => $coupon->get_date_expires() ? $coupon->get_date_expires()->format("Y-m-d") : null,
                 "minimum_amount" => $coupon->get_minimum_amount() ? (float) $coupon->get_minimum_amount() : null,
                 "maximum_amount" => $coupon->get_maximum_amount() ? (float) $coupon->get_maximum_amount() : null,
                 "usage_limit" => $coupon->get_usage_limit() ?: null,
-                "usage_count" => $coupon->get_usage_count(),
                 "currency" => get_woocommerce_currency(),
                 // Cart rules the code still has to meet at checkout.
                 "product_restricted" => !empty($coupon->get_product_ids()) || !empty($coupon->get_product_categories()),
@@ -4723,7 +4679,7 @@ class AlphaRecall_Rest
         }
         $headers = [
             "X-Tenant-Key" => $tenant_key,
-            "X-AlphaRecall-Client-IP" => $this->client_ip(),
+            "X-AlphaRecall-Client-IP" => self::client_ip(),
         ];
         $visitor_token = sanitize_text_field((string) ($request->get_header("X-Visitor-Token") ?? ""));
         if ($visitor_token === "" && isset($request_body["visitor_token"])) {
@@ -4807,7 +4763,7 @@ class AlphaRecall_Rest
         }
         $headers = [
             "X-Tenant-Key" => $tenant_key,
-            "X-AlphaRecall-Client-IP" => $this->client_ip(),
+            "X-AlphaRecall-Client-IP" => self::client_ip(),
         ];
         $visitor_token = sanitize_text_field((string) ($request->get_header("X-Visitor-Token") ?? ""));
         if ($visitor_token !== "") {
@@ -4822,8 +4778,6 @@ class AlphaRecall_Rest
 
     private function normalize_chat_payload(array $payload): array
     {
-        $workflow = AlphaRecall_Chat::normalize_public_workflow($payload["workflow"] ?? "chat");
-
         $input = [];
         if (isset($payload["input"]) && is_array($payload["input"])) {
             $input = (array) $payload["input"];
@@ -4843,7 +4797,8 @@ class AlphaRecall_Rest
         }
 
         $normalized = [
-            "workflow" => $workflow,
+            // A visitor's turn is always the chat workflow, whatever the browser asks for.
+            "workflow" => "chat",
             "input" => $input,
         ];
 
@@ -4865,6 +4820,11 @@ class AlphaRecall_Rest
         if ($turn_id !== "") {
             // The id /chat/cancel names when the visitor stops this question.
             $normalized["turn_id"] = $turn_id;
+        }
+        // How the message was typed, for the spam shield, as on the streaming proxy.
+        $signals = AlphaRecall_Chat::client_signals($payload["client_signals"] ?? null);
+        if ($signals !== null) {
+            $normalized["client_signals"] = $signals;
         }
 
         return $normalized;
@@ -4909,11 +4869,6 @@ class AlphaRecall_Rest
         ];
     }
 
-    private function client_ip(): string
-    {
-        return $this->resolve_client_ip();
-    }
-
     public function quota(WP_REST_Request $request): WP_REST_Response
     {
         $options = AlphaRecall_Settings::get_options();
@@ -4954,7 +4909,7 @@ class AlphaRecall_Rest
         $client = AlphaRecall_Client::get_instance();
         $result = $client->billing_checkout($tenant_id, $payload);
         if (is_wp_error($result)) {
-            return $this->purchase_code_error($result) ?? $this->api_error_response($result);
+            return $this->purchase_code_error($result) ?? $this->billing_request_error($result);
         }
         // Clear license tier + plan-feature caches so UI/widget reflect the upgrade after checkout
         delete_transient("alpharecall_license_tier");
@@ -5067,6 +5022,24 @@ class AlphaRecall_Rest
         return $response;
     }
 
+    /**
+     * api_error_response() for a request that carries a request_id. A 409 that used the ID up is
+     * marked with its code (app/billing_routes.py REQUEST_SPENT_CODE): the Piano page then drops
+     * the ID, else every later try would get the same 409. An API that sends no code yet is read
+     * by its text.
+     */
+    private function billing_request_error(WP_Error $error): WP_REST_Response
+    {
+        $response = $this->api_error_response($error);
+        $data = $error->get_error_data();
+        $data = is_array($data) ? $data : [];
+        if ((int) ($data["status"] ?? 0) === 409 && (($data["code"] ?? "") === self::BILLING_REQUEST_SPENT
+            || preg_match('/no longer open|start a new request|refresh billing status|different operation/i', $error->get_error_message()) === 1)) {
+            $response->data["code"] = self::BILLING_REQUEST_SPENT;
+        }
+        return $response;
+    }
+
     public function billing_checkout_status(WP_REST_Request $request): WP_REST_Response
     {
         $options = AlphaRecall_Settings::get_options();
@@ -5107,7 +5080,10 @@ class AlphaRecall_Rest
         if (is_wp_error($result)) {
             return $this->api_error_response($result);
         }
-        set_transient($cache_key, $result, 5 * MINUTE_IN_SECONDS);
+        // "incomplete": Polar could not be asked about every plan just now, so the next visit asks again.
+        if (empty($result["incomplete"])) {
+            set_transient($cache_key, $result, 5 * MINUTE_IN_SECONDS);
+        }
         return new WP_REST_Response($result);
     }
 
@@ -5179,7 +5155,7 @@ class AlphaRecall_Rest
         $client = AlphaRecall_Client::get_instance();
         $result = $client->billing_change_plan($tenant_id, $payload);
         if (is_wp_error($result)) {
-            return $this->api_error_response($result);
+            return $this->billing_request_error($result);
         }
         // Clear license tier + plan-feature caches so UI/widget reflect the change immediately
         delete_transient("alpharecall_license_tier");
@@ -5252,7 +5228,7 @@ class AlphaRecall_Rest
 
     /** The consent purposes the API records (keep equal to app/consent.py CONSENT_PURPOSES). */
     private const CONSENT_PURPOSES = [
-        "chat_processing", "contact_data", "recruiting", "property_inquiry", "marketing", "notifications", "advertising",
+        "chat_processing", "contact_data", "recruiting", "marketing", "notifications", "advertising",
     ];
 
     public function visitor_register(WP_REST_Request $request): WP_REST_Response
@@ -5300,9 +5276,9 @@ class AlphaRecall_Rest
         }
         // Forward the caller's own visitor token when it sends one: the backend
         // needs it to tell a returning visitor from someone who merely typed
-        // the same email address. The bundled chat widget only registers when
-        // it has no stored token, so this is normally empty and the backend
-        // starts a new session.
+        // the same email address. The chat widget sends it when it asks for the
+        // details of a visitor it already has; empty, the backend starts a new
+        // session.
         $visitor_token = sanitize_text_field((string) ($request->get_header("X-Visitor-Token") ?? ""));
         $extra_headers = [];
         $device_id = $this->device_id_header($request);
@@ -5313,6 +5289,9 @@ class AlphaRecall_Rest
         if ($pow !== "") {
             $extra_headers["X-AlphaRecall-PoW"] = $pow;
         }
+        // Without it every visitor of the site is the web server's one address to the API's
+        // IP rules, register limits and consent proof.
+        $extra_headers["X-AlphaRecall-Client-IP"] = self::client_ip();
         // The actor headers come from AlphaRecall_Client::tenant_headers(): a verified
         // admin (cookie + REST nonce + manage_options) is exempt from the bot
         // shield's challenge, anyone else is a "viewer".
@@ -5361,7 +5340,7 @@ class AlphaRecall_Rest
             $visitor_token,
             $action_id,
             $decision,
-            $this->client_ip()
+            self::client_ip()
         );
         if (is_wp_error($result)) {
             return new WP_REST_Response(
@@ -5392,52 +5371,6 @@ class AlphaRecall_Rest
         }
         $client = AlphaRecall_Client::get_instance();
         $result = $client->list_visitors($tenant_id, $params);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($this->redact_visitor_tokens($result));
-    }
-
-    public function get_visitor(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $id = absint($request["id"]);
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->get_visitor($tenant_id, $id);
-        if (is_wp_error($result)) {
-            return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
-        }
-        return new WP_REST_Response($this->redact_visitor_tokens($result));
-    }
-
-    public function update_visitor(WP_REST_Request $request): WP_REST_Response
-    {
-        $options = AlphaRecall_Settings::get_options();
-        $tenant_id = (int) ($options["tenant_id"] ?? 0);
-        if (!$tenant_id) {
-            return new WP_REST_Response(["error" => "Website not configured."], 400);
-        }
-        $id = absint($request["id"]);
-        $body = self::json_body($request);
-        $data = [];
-        if (isset($body["is_banned"])) {
-            $data["is_banned"] = (bool) $body["is_banned"];
-        }
-        if (isset($body["ban_reason"])) {
-            $data["ban_reason"] = sanitize_text_field($body["ban_reason"]);
-        }
-        if (isset($body["notes"])) {
-            $data["notes"] = sanitize_textarea_field($body["notes"]);
-        }
-        if (isset($body["display_name"])) {
-            $data["display_name"] = sanitize_text_field($body["display_name"]);
-        }
-        $client = AlphaRecall_Client::get_instance();
-        $result = $client->update_visitor($tenant_id, $id, $data);
         if (is_wp_error($result)) {
             return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
         }
@@ -5650,7 +5583,7 @@ class AlphaRecall_Rest
             $visitor_token,
             $message_id,
             $rating,
-            $this->client_ip()
+            self::client_ip()
         );
         if (is_wp_error($result)) {
             return new WP_REST_Response(
@@ -5701,7 +5634,7 @@ class AlphaRecall_Rest
             $tenant_id,
             $visitor_token,
             $payload,
-            $this->client_ip()
+            self::client_ip()
         );
         if (is_wp_error($result)) {
             $status = $this->upstream_status($result);
@@ -5749,13 +5682,13 @@ class AlphaRecall_Rest
             if (mb_strlen($body["comment"]) > 2000) {
                 return new WP_REST_Response(["error" => "Comment too long."], 422);
             }
-            $payload["comment"] = sanitize_textarea_field($body["comment"]);
+            $payload["comment"] = $body["comment"]; // sanitized by json_body(), as below
         }
         if (!$payload) {
             return new WP_REST_Response(["error" => "Nothing to send."], 400);
         }
         $result = AlphaRecall_Client::get_instance()->visitor_thread_post(
-            $tenant_id, $visitor_token, $thread_id, "csat", $payload, $this->client_ip()
+            $tenant_id, $visitor_token, $thread_id, "csat", $payload, self::client_ip()
         );
         if (is_wp_error($result)) {
             return new WP_REST_Response(["error" => $result->get_error_message()], $this->upstream_status($result));
@@ -5788,12 +5721,12 @@ class AlphaRecall_Rest
             if (mb_strlen($body["email"]) > 254) {
                 return new WP_REST_Response(["error" => "Invalid email."], 422);
             }
-            $payload["email"] = sanitize_text_field($body["email"]);
+            $payload["email"] = self::single_line($body["email"]);
         } elseif (is_string($body["details"] ?? null)) {
             if (mb_strlen($body["details"]) > 2000) {
                 return new WP_REST_Response(["error" => "Details too long."], 422);
             }
-            $payload["details"] = sanitize_textarea_field($body["details"]);
+            $payload["details"] = $body["details"];
         }
         if (!empty($body["finish"])) {
             $payload["finish"] = true;
@@ -5807,7 +5740,7 @@ class AlphaRecall_Rest
             $thread_id,
             "handoff-contact",
             $payload,
-            $this->client_ip()
+            self::client_ip()
         );
         if (is_wp_error($result)) {
             return new WP_REST_Response(
@@ -5844,7 +5777,7 @@ class AlphaRecall_Rest
             $thread_id,
             "presence",
             ["state" => $state],
-            $this->client_ip()
+            self::client_ip()
         );
         if (is_wp_error($result)) {
             return new WP_REST_Response(
@@ -5889,7 +5822,7 @@ class AlphaRecall_Rest
                 if (!is_string($value) || mb_strlen($value) > 5000) {
                     return new WP_REST_Response(["error" => "Invalid field."], 400);
                 }
-                $fields[$key] = $key === "body" ? sanitize_textarea_field($value) : sanitize_text_field($value);
+                $fields[$key] = $key === "body" ? $value : self::single_line($value);
             }
             if ($fields) {
                 $payload["fields"] = $fields;
@@ -5900,7 +5833,7 @@ class AlphaRecall_Rest
             $visitor_token,
             $draft_id,
             $payload,
-            $this->client_ip()
+            self::client_ip()
         );
         if (is_wp_error($result)) {
             return new WP_REST_Response(
@@ -5931,12 +5864,18 @@ class AlphaRecall_Rest
         // This signature is exposed to anonymous widget clients. It is a
         // short-lived anti-abuse capability, not visitor authentication.
         if (!$this->verify_chat_signature($request, (string) ($options["chat_public_token"] ?? ""))) {
-            return false;
+            return self::session_refused();
         }
         $fetch_site = strtolower(sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_SEC_FETCH_SITE"] ?? ""))));
-        return $this->is_same_origin($origin)
-            || $this->is_same_origin($referer)
-            || $fetch_site === "same-origin";
+        return self::is_same_origin($origin) || self::is_same_origin($referer) || $fetch_site === "same-origin"
+            ? true
+            : self::session_refused();
+    }
+
+    /** 403, as the chat stream answers: a plain false is a 401 for a guest, and the widget asks for a new session only after a 403. */
+    private static function session_refused(): WP_Error
+    {
+        return new WP_Error("alpharecall_session", __("Your chat session has expired. Please reload the page.", "alpharecall"), ["status" => 403]);
     }
 
     public function chat_attachment_headers(WP_REST_Request $request, bool $public): array
@@ -5945,7 +5884,7 @@ class AlphaRecall_Rest
         $tenant_id = (int) (AlphaRecall_Settings::get_options()["tenant_id"] ?? 0);
         $headers = $public ? ["X-Tenant-Key" => $client->get_tenant_key()] : $client->tenant_headers($tenant_id);
         $headers["Accept"] = "application/json";
-        $headers["X-AlphaRecall-Client-IP"] = $this->client_ip();
+        $headers["X-AlphaRecall-Client-IP"] = self::client_ip();
         if ($public) {
             $headers["X-Visitor-Token"] = (string) $request->get_header("X-Visitor-Token");
             $device = $this->device_id_header($request);
@@ -6054,20 +5993,21 @@ class AlphaRecall_Rest
         }
         $origin = trim(wp_unslash((string) ($_SERVER["HTTP_ORIGIN"] ?? "")));
         if ($origin !== "") {
-            return $this->is_same_origin(esc_url_raw($origin));
+            return self::is_same_origin(esc_url_raw($origin));
         }
         $referer = esc_url_raw(wp_unslash((string) ($_SERVER["HTTP_REFERER"] ?? "")));
-        return $this->is_same_origin($referer) || $fetch_site === "same-origin";
+        return self::is_same_origin($referer) || $fetch_site === "same-origin";
     }
 
     /** Same-origin by the Origin header itself: the bar for handing out a nonce. */
     private function session_request_strictly_same_origin(): bool
     {
         $origin = trim(wp_unslash((string) ($_SERVER["HTTP_ORIGIN"] ?? "")));
-        return $origin !== "" && $this->session_request_same_origin() && $this->is_same_origin(esc_url_raw($origin));
+        return $origin !== "" && $this->session_request_same_origin() && self::is_same_origin(esc_url_raw($origin));
     }
 
-    private function is_same_origin(?string $value): bool
+    /** Whether an Origin or Referer value names this site. The chat stream (AlphaRecall_Chat) asks here too. */
+    public static function is_same_origin(?string $value): bool
     {
         if (!$value) {
             return false;
@@ -6101,38 +6041,42 @@ class AlphaRecall_Rest
         );
     }
 
-    /**
-     * @param string|null $session a session this site issued, renewed: counted on its
-     *                             own bucket, never on the address or the device.
-     */
     /** The public routes' limit (address, signature, device) for a route registered elsewhere: the attachment bridge. */
     public function public_rate_limit_allows(WP_REST_Request $request, string $scope, ?int $per_ip = null): bool
     {
         return $this->enforce_public_rate_limit($request, $scope, $per_ip);
     }
 
+    /**
+     * @param string|null $session a session this site issued, renewed: counted on its
+     *                             own bucket, never on the address or the device.
+     */
     private function enforce_public_rate_limit(WP_REST_Request $request, string $scope, ?int $per_ip = null, ?string $session = null): bool
     {
         $per_ip = $per_ip ?? self::CHAT_RATE_LIMIT_PER_IP;
         $signature = (string) ($request->get_header("x-alpharecall-signature") ?? "");
         $salt = wp_salt("nonce");
+        $poll = $scope === self::POLL_SCOPE;
+        $address_only = false;
         if ($session !== null) {
             $buckets = [
                 ["alpharecall_rl_sess_" . hash_hmac("sha256", $scope . "|" . $session, $salt), self::SESSION_RENEWALS_PER_SESSION],
             ];
         } else {
-            $address = $this->get_client_ip();
+            $address = self::client_ip();
             $buckets = [
                 ["alpharecall_rl_ip_" . hash_hmac("sha256", $scope . "|" . self::rate_limit_address($address), $salt), self::address_limit($address, $per_ip)],
             ];
+            // The visitor's own address is limit enough for a read; one shared behind a proxy is not.
+            $address_only = $poll && !self::is_proxy_address($address);
         }
         // A request without a signature (the session routes) has no signature
         // bucket: one key shared by every such visitor would be a site-wide
         // cap that a single client could use up for everyone.
-        if ($signature !== "") {
+        if ($signature !== "" && !$address_only) {
             $buckets[] = ["alpharecall_rl_sig_" . hash_hmac("sha256", $scope . "|" . $signature, $salt), self::CHAT_RATE_LIMIT_PER_SIG];
         }
-        $device_id = $session === null ? $this->device_id_header($request) : "";
+        $device_id = $session === null && !$address_only ? $this->device_id_header($request) : "";
         if ($device_id !== "") {
             $buckets[] = [
                 "alpharecall_rl_dev_" . hash_hmac("sha256", $scope . "|" . $device_id, $salt),
@@ -6147,7 +6091,7 @@ class AlphaRecall_Rest
             }
         }
         foreach ($buckets as [$key, $limit]) {
-            if (!$this->rate_limit_check($key, $limit, self::CHAT_RATE_LIMIT_WINDOW)) {
+            if (!$this->rate_limit_check($key, $limit, self::CHAT_RATE_LIMIT_WINDOW, true, !$poll)) {
                 return false;
             }
         }
@@ -6229,14 +6173,21 @@ class AlphaRecall_Rest
         return preg_match('/^[A-Za-z0-9_-]{16,64}\.[0-9]{1,20}$/', $value) === 1 ? $value : "";
     }
 
-    /**
-     * Fixed-window limiter. A refused attempt is not counted, so retrying
-     * through the lockout does not extend it; the wait is kept for the
-     * Retry-After header (relay_rate_limit). $count = false only looks.
-     */
-    private function rate_limit_check(string $key, int $limit, int $window, bool $count = true): bool
+    /** The REST routes' limiter: the wait is kept for the Retry-After header (relay_rate_limit). */
+    private function rate_limit_check(string $key, int $limit, int $window, bool $count = true, bool $lock = true): bool
     {
-        $read = function () use ($key, $limit, $window): ?array {
+        return self::fixed_window_allows($key, $limit, $window, $count, $this->local_retry_after, $lock);
+    }
+
+    /**
+     * Fixed-window limiter, for the REST routes and the chat stream (AlphaRecall_Chat).
+     * A refused attempt is not counted, so retrying through the lockout does not
+     * extend it; $retry_after grows to the wait. $count = false only looks.
+     * $lock = false saves the lock row's writes: parallel requests may then count as one.
+     */
+    public static function fixed_window_allows(string $key, int $limit, int $window, bool $count, int &$retry_after, bool $lock = true): bool
+    {
+        $read = static function () use ($key, $limit, $window, &$retry_after): ?array {
             $now = time();
             $data = get_transient($key);
             if (!is_array($data) || ($now - (int) ($data["start"] ?? 0)) > $window) {
@@ -6244,17 +6195,25 @@ class AlphaRecall_Rest
             }
             if ((int) $data["count"] >= $limit) {
                 // The window resets once more than $window seconds have passed.
-                $this->local_retry_after = max(
-                    $this->local_retry_after,
-                    (int) $data["start"] + $window + 1 - $now,
-                    1
-                );
+                $retry_after = max($retry_after, (int) $data["start"] + $window + 1 - $now, 1);
                 return null;
             }
             return $data;
         };
         if (!$count) {
             return $read() !== null;
+        }
+        $add = static function () use ($read, $key, $window): bool {
+            $data = $read();
+            if ($data === null) {
+                return false;
+            }
+            $data["count"]++;
+            set_transient($key, $data, $window + 5);
+            return true;
+        };
+        if (!$lock) {
+            return $add();
         }
         $lock_key = "_alpharecall_rl_lock_" . md5($key);
         // The lock is held for one read and one write: a parallel request of the
@@ -6266,17 +6225,11 @@ class AlphaRecall_Rest
             $locked = self::acquire_lock($lock_key, 5);
         }
         if (!$locked) {
-            $this->local_retry_after = max($this->local_retry_after, 1);
+            $retry_after = max($retry_after, 1);
             return false;
         }
         try {
-            $data = $read();
-            if ($data === null) {
-                return false;
-            }
-            $data["count"]++;
-            set_transient($key, $data, $window + 5);
-            return true;
+            return $add();
         } finally {
             self::release_lock($lock_key);
         }
@@ -6435,12 +6388,8 @@ class AlphaRecall_Rest
         return $days === 1 ? "1 giorno" : "{$days} giorni";
     }
 
-    private function get_client_ip(): string
-    {
-        return $this->resolve_client_ip();
-    }
-
-    private function resolve_client_ip(): string
+    /** forwarded_client_ip(), never empty: what the limiters count and the API is told, by the chat stream too. */
+    public static function client_ip(): string
     {
         $ip = self::forwarded_client_ip();
         if ($ip !== "") {
@@ -6727,9 +6676,9 @@ class AlphaRecall_Rest
             "followups_enabled" => true,
             "enabled_tools" => null,
             // Written by the API's auto-configuration after the first content
-            // sync (app/autoconfig.py). Read-only here: they are deliberately
-            // absent from sanitize_tenant_settings_patch() so WordPress never
-            // pushes a stale copy back.
+            // sync (app/autoconfig.py). Read-only here: sanitize_tenant_settings_patch()
+            // leaves them out so WordPress never pushes a stale copy back. Only the
+            // starter questions go through, when the owner removes them in the editor.
             "welcome_message" => "",
             "starter_questions" => null,
             "auto_config" => null,
@@ -6752,7 +6701,8 @@ class AlphaRecall_Rest
         if (!in_array($language, ["it", "en-US"], true)) {
             $language = "it";
         }
-        $role = sanitize_textarea_field(
+        // text(), not sanitize_textarea_field(): the links in the owner's instructions keep their "%20".
+        $role = AlphaRecall_Sanitize::text(
             (string) ($tenant_settings["chatbot_role"] ?? $tenant_settings["bot_role"] ?? $base["chatbot_role"] ?? $base["bot_role"] ?? "")
         );
         $base_bot_shield_mode = (string) ($current["bot_shield_mode"] ?? "standard");
@@ -6783,7 +6733,7 @@ class AlphaRecall_Rest
             "appointment_alerts_enabled" => array_key_exists("appointment_alerts_enabled", $tenant_settings)
                 ? !empty($tenant_settings["appointment_alerts_enabled"])
                 : !empty($base["appointment_alerts_enabled"]),
-            "custom_prompt" => sanitize_textarea_field((string) ($tenant_settings["custom_prompt"] ?? $base["custom_prompt"])),
+            "custom_prompt" => AlphaRecall_Sanitize::text((string) ($tenant_settings["custom_prompt"] ?? $base["custom_prompt"])),
             "helpdesk_enabled" => array_key_exists("helpdesk_enabled", $tenant_settings)
                 ? !empty($tenant_settings["helpdesk_enabled"])
                 : !empty($base["helpdesk_enabled"]),
@@ -7187,10 +7137,6 @@ class AlphaRecall_Rest
     }
 
     /**
-     * Opening hours or social links as stored: string keys and values, trimmed,
-     * empty entries dropped; null when nothing is left, which clears them.
-     */
-    /**
      * The JSON body of a REST request, with every key and string sanitized
      * (AlphaRecall_Sanitize::json()). Callbacks read bodies only through this, then
      * narrow each field to its own type.
@@ -7198,6 +7144,16 @@ class AlphaRecall_Rest
     private static function json_body(WP_REST_Request $request): array
     {
         return AlphaRecall_Sanitize::json_array($request->get_json_params());
+    }
+
+    /**
+     * A string of json_body() for a one-line field. Never sanitize_text_field() on
+     * these: a second pass deletes percent-encoded characters ("Listino%20prezzi.pdf")
+     * and the address of "Mario <mario@example.com>", which json_body() kept.
+     */
+    private static function single_line(string $value): string
+    {
+        return trim((string) preg_replace('/[\r\n\t ]+/', " ", $value));
     }
 
     /**
@@ -7223,18 +7179,18 @@ class AlphaRecall_Rest
     }
 
     /**
-     * Which assistant tools are on: a map of tool name to true/false, or null
-     * when the owner never chose (every tool of the plan is on).
-     *
-     * @param mixed $value
-     */
-    /**
      * Tools no site can use yet (audit #162): the events tools wait for a
      * dashboard that creates events and lists registrations. The API never
      * offers them; their switches are neither shown nor sent.
      */
     private const HIDDEN_TOOLS = ["event_list", "event_register"];
 
+    /**
+     * Which assistant tools are on: a map of tool name to true/false, or null
+     * when the owner never chose (every tool of the plan is on).
+     *
+     * @param mixed $value
+     */
     private static function sanitize_enabled_tools($value): ?array
     {
         if (!is_array($value)) {
@@ -7341,6 +7297,10 @@ class AlphaRecall_Rest
         if (array_key_exists("chatbot_role", $tenant_settings) || array_key_exists("bot_role", $tenant_settings)) {
             $patch["chatbot_role"] = $sanitized["chatbot_role"];
             $patch["bot_role"] = $sanitized["bot_role"];
+        }
+        // The generated starter questions the owner removed ([]) or, with Annulla, put back.
+        if (is_array($tenant_settings["starter_questions"] ?? null)) {
+            $patch["starter_questions"] = $sanitized["starter_questions"] ?? [];
         }
 
         return $patch;
@@ -7468,8 +7428,9 @@ class AlphaRecall_Rest
         ];
         $subject = "AlphaRecall upgrade request";
         $message = implode("\n", $lines);
-        $recipient = apply_filters("alpharecall_upgrade_recipient", get_option("admin_email"));
-        $sent = wp_mail($recipient, $subject, $message);
+        // To AlphaRecall, not to the site's own administrator: the page answers "Ti contattiamo".
+        $recipient = apply_filters("alpharecall_upgrade_recipient", self::UPGRADE_REQUEST_EMAIL);
+        $sent = wp_mail($recipient, $subject, $message, $email !== "" ? ["Reply-To: " . $email] : []);
         if (!$sent) {
             return new WP_REST_Response(["error" => "Unable to send request."], 500);
         }
@@ -7634,7 +7595,7 @@ class AlphaRecall_Rest
         header("Connection: keep-alive");
 
         $url = rtrim($api_base, "/") . "/support/{$tenant_id}/invoke/stream";
-        $relayed = AlphaRecall_SSE_Relay::post($url, self::support_stream_headers($client->tenant_headers($tenant_id)), $payload, 300);
+        $relayed = AlphaRecall_SSE_Relay::post($url, self::support_stream_headers($client->support_headers($tenant_id)), $payload, 300);
         if (!$relayed["ok"] || $relayed["status"] >= 400) {
             // JSON error bodies are intentionally filtered from the SSE relay.
             // Report failure explicitly so a denied/failed turn is not silent.

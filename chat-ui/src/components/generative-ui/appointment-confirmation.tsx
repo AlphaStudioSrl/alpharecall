@@ -1,7 +1,7 @@
 import * as React from "react";
 import { CalendarCheck, CalendarPlus } from "lucide-react";
 import { CardHead } from "./card-head";
-import { cardCopy, cardLocale, widgetNames } from "@/lib/card-copy";
+import { cardCopy, cardLocale, timeZoneLabel, widgetNames } from "@/lib/card-copy";
 import { buildIcs, downloadIcs, eventWindow } from "@/lib/appointment-ics";
 
 /** What the server sends with a booked appointment (app/agent.py `_appointment_card_data`). */
@@ -126,7 +126,7 @@ export function AppointmentConfirmation({ component }: AppointmentConfirmationPr
         </dl>
       ) : null}
       {description ? <p className="ar-appt-note">{description}</p> : null}
-      {when && zoneDiffers(appointment.timezone) ? <p className="ar-appt-note">{copy.bookingTimezone(String(appointment.timezone))}</p> : null}
+      {when && zoneDiffers(appointment.timezone) ? <p className="ar-appt-note">{copy.bookingTimezone(timeZoneLabel(String(appointment.timezone)))}</p> : null}
       {when ? (
         <button type="button" className="ar-btn ar-btn--secondary ar-appt-add" onClick={addToCalendar}
           aria-label={copy.apptAddToCalendarLabel(copy.apptAt(when.day, when.start))}>

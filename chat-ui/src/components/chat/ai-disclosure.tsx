@@ -35,6 +35,9 @@ const TEXT_PINS: Pinned = {
   color: "var(--ar-ink-3, #6b6b6b)",
 };
 
+/** The notice's colour when the themed one would not show. */
+const FALLBACK_INK = "#6b6b6b";
+
 /** On the notice itself. */
 const NOTICE_PINS: Pinned = {
   ...TEXT_PINS,
@@ -141,18 +144,29 @@ export function AiDisclosure({
   humanHandling?: boolean;
 }) {
   const ref = React.useRef<HTMLSpanElement>(null);
+  const fallbackInk = React.useRef(false);
   usePinnedStyle(ref, NOTICE_PINS);
+  // The pins just put the themed colour back: while it is unreadable, the fallback goes over it again.
+  React.useLayoutEffect(() => {
+    if (fallbackInk.current) ref.current?.style.setProperty("color", FALLBACK_INK, "important");
+  });
   React.useLayoutEffect(() => {
     // The pinned colour reads --ar-ink-3, which the site's CSS could make transparent,
-    // also later from a script: checked on render and every few seconds after.
+    // also later from a script: checked on mount and every few seconds while the notice is
+    // on show (a hidden tab or the closed, inert panel costs the page no style read).
     const check = () => {
       const el = ref.current;
-      if (el && colorAlpha(getComputedStyle(el).color) < 0.5) el.style.setProperty("color", "#6b6b6b", "important");
+      if (!el) return;
+      if (fallbackInk.current) el.style.setProperty("color", NOTICE_PINS.color, "important");
+      fallbackInk.current = colorAlpha(getComputedStyle(el).color) < 0.5;
+      if (fallbackInk.current) el.style.setProperty("color", FALLBACK_INK, "important");
     };
     check();
-    const timer = window.setInterval(check, 3000);
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !ref.current?.closest("[inert]")) check();
+    }, 3000);
     return () => window.clearInterval(timer);
-  });
+  }, []);
   return (
     <span ref={ref} className="ar-ai-disclosure" data-ai-disclosure="">
       {aiDisclosureText(strings, humanHandling)}

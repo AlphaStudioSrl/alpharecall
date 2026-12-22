@@ -9,12 +9,6 @@ export type CarouselCard = {
   title: string;
   sub?: string;
   price?: string;
-  /** What the price is for, after the amount ("a notte"). */
-  priceUnit?: string;
-  /** A second, quieter price line ("258 € per 3 notti" under "86 € a notte"). */
-  priceNote?: string;
-  /** The badge says the last one is left ("1 camera disponibile"). */
-  low?: boolean;
   image?: string;
   badge?: string;
   /** The small tinted button at the bottom right ("Chiedi", "Vedi"). */
@@ -37,18 +31,8 @@ const safeHref = (value?: string) => {
   }
 };
 
-/** The price at the foot of a card ("<b>86 €</b> a notte"), with its note under it when there is one. */
-function CardPrice({ price, unit, note }: { price?: string; unit?: string; note?: string }) {
-  if (!price && !note) return <span />;
-  const main = price ? <span className="ar-carousel-price"><b>{price}</b>{unit ? ` ${unit}` : null}</span> : null;
-  if (!note) return main;
-  return (
-    <span className="ar-carousel-prices">
-      {main}
-      <small className="ar-carousel-total">{note}</small>
-    </span>
-  );
-}
+/** The price at the foot of a card; an empty span keeps the button on the right. */
+const CardPrice = ({ price }: { price?: string }) => (price ? <span className="ar-carousel-price"><b>{price}</b></span> : <span />);
 
 /** How far a mouse must move before a press becomes a drag (and stops being a click). */
 export const DRAG_THRESHOLD = 6;
@@ -309,11 +293,11 @@ export function CardCarousel({ items, label, meta }: { items: CarouselCard[]; la
                   <img className="ar-carousel-img" src={item.image} alt="" loading="lazy" decoding="async" draggable={false} />
                 ) : null}
                 <span className="ar-carousel-body">
-                  {item.badge ? <span className="ar-carousel-badge" data-low={item.low ? "true" : undefined}>{item.badge}</span> : null}
+                  {item.badge ? <span className="ar-carousel-badge">{item.badge}</span> : null}
                   <b className="ar-carousel-title">{item.title}</b>
                   {item.sub ? <small className="ar-carousel-sub">{item.sub}</small> : null}
                   <span className="ar-carousel-foot">
-                    <CardPrice price={item.price} unit={item.priceUnit} note={item.priceNote} />
+                    <CardPrice price={item.price} />
                     {item.action?.label ? <span className="ar-carousel-cta" aria-hidden="true">{item.action.label}</span> : null}
                   </span>
                 </span>
@@ -327,12 +311,12 @@ export function CardCarousel({ items, label, meta }: { items: CarouselCard[]; la
               <img className="ar-carousel-img" src={item.image} alt="" loading="lazy" decoding="async" draggable={false} />
             ) : null}
             <div className="ar-carousel-body">
-              {item.badge ? <span className="ar-carousel-badge" data-low={item.low ? "true" : undefined}>{item.badge}</span> : null}
+              {item.badge ? <span className="ar-carousel-badge">{item.badge}</span> : null}
               <b className="ar-carousel-title">{item.title}</b>
               {item.sub ? <small className="ar-carousel-sub">{item.sub}</small> : null}
-              {item.price || item.priceNote || item.action ? (
+              {item.price || item.action ? (
                 <span className="ar-carousel-foot">
-                  <CardPrice price={item.price} unit={item.priceUnit} note={item.priceNote} />
+                  <CardPrice price={item.price} />
                   {item.action && href ? (
                     <a className="ar-carousel-cta" href={href} target="_blank" rel="noopener noreferrer" aria-label={item.action.ariaLabel}>
                       {item.action.label}

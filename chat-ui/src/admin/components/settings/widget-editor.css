@@ -67,11 +67,20 @@
 #alpharecall-admin-app .we-group-link svg { width: 13px; height: 13px; }
 
 /* ─── Rows ─── */
-#alpharecall-admin-app .we-row-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+/* The "?" follows the label's last word when the label wraps (in a flex line it floated to the right, between the two
+   lines). It takes no width in the line (its margins cancel it), so it never wraps alone, and "top" centres its 22px
+   box on the 22px line. */
+#alpharecall-admin-app .we-row-label,
+#alpharecall-admin-app .we-image-row > .ark-row-text > .ark-help-line {
+  display: block;
   min-width: 0;
+  padding-inline-end: 8px;
+  font-size: var(--ar-fs-md);
+}
+#alpharecall-admin-app .we-row-label > button,
+#alpharecall-admin-app .we-image-row > .ark-row-text > .ark-help-line > button {
+  vertical-align: top;
+  margin: -1px -27px -1px 3px;
 }
 #alpharecall-admin-app .we-row-control {
   display: flex;
@@ -96,9 +105,6 @@
 #alpharecall-admin-app .ark-row.we-row-stack > .ark-seg { align-self: flex-start; }
 #alpharecall-admin-app .we-row-disabled .ark-row-text { opacity: .55; }
 #alpharecall-admin-app .ark-row .ark-row-desc { margin-top: 1px; }
-#alpharecall-admin-app .ark-row :is(input:not([type="range"]):not([type="checkbox"]), textarea) {
-  background: var(--ar-panel);
-}
 #alpharecall-admin-app .we-row-actions { flex-wrap: wrap; gap: 8px; }
 
 /* ─── Image fields ─── */
@@ -252,19 +258,21 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  /* As wide as its words, up to the stage (or a phone's screen); a longer sentence wraps, it is never cut. */
+  width: max-content;
   max-width: calc(100% - 24px);
   padding: 6px 6px 6px 16px;
-  border-radius: 999px;
+  border-radius: 24px;
   background: var(--ar-ink);
   color: var(--ar-panel);
   box-shadow: var(--ar-sh-float);
   font-size: var(--ar-fs-sm);
-  white-space: nowrap;
   animation: we-savebar-in .2s ease;
 }
-#alpharecall-admin-app .we-savebar > span { overflow: hidden; text-overflow: ellipsis; margin-right: 8px; }
+#alpharecall-admin-app .we-savebar > span { min-width: 0; margin-right: 8px; line-height: 1.35; }
 #alpharecall-admin-app .we-savebar button {
   flex: none;
+  white-space: nowrap;
   padding: 7px 14px;
   border-radius: 999px;
   font-size: var(--ar-fs-sm);
@@ -327,7 +335,7 @@
 #alpharecall-admin-app .we-topic[hidden] { display: none; }
 
 /* tabs: words on the canvas, the current one on a soft fill (no stroke, no ring). */
-#alpharecall-admin-app .we-tabs { display: flex; flex: none; gap: 0; margin: -6px 0 -4px; overflow-x: auto; scrollbar-width: none; }
+#alpharecall-admin-app .we-tabs { display: flex; flex: none; gap: 0; margin-block: -6px -4px; overflow-x: auto; scrollbar-width: none; }
 #alpharecall-admin-app button.we-tab {
   flex: none; padding: 7px 11px; border: 0; border-radius: 999px; background: transparent;
   color: var(--ar-ink-2); font: inherit; font-size: var(--ar-fs-sm); font-weight: 500; cursor: pointer;
@@ -335,6 +343,19 @@
 }
 #alpharecall-admin-app button.we-tab:hover { background: color-mix(in srgb, var(--ar-fill-2) 60%, transparent); color: var(--ar-ink); }
 #alpharecall-admin-app button.we-tab[data-active] { background: var(--ar-fill-2); color: var(--ar-ink); }
+/* The row scrolls, so it would clip a ring drawn outside the tab (as admin.css does for its scrolling rows). */
+#alpharecall-admin-app button.we-tab:focus-visible { outline-offset: -2px !important; }
+/* A phone: the five tabs fit a 390px screen; on a narrower one the end fades, over padding of the same width. */
+@container ar-page (max-width: 412px) {
+  #alpharecall-admin-app button.we-tab { padding-inline: 7px; }
+}
+@container ar-page (max-width: 371px) {
+  #alpharecall-admin-app .we-tabs {
+    padding-inline-end: 24px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+}
 
 /* ─── Assistente: the persona (name, role, how it talks) ─── */
 #alpharecall-admin-app .we-count {

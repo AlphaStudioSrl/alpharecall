@@ -20,8 +20,11 @@ export interface SupportActionRunner {
   /** The content sync as the dashboard follows it. */
   sync: { status: "idle" | "pending" | "running" | "completed" | "failed"; done: number | null; total: number | null };
   startSync: () => void;
-  /** Open the action's settings page beside the panel. False: it could not be opened. */
-  open: (action: Exclude<SupportActionId, "resync">) => boolean;
+  /**
+   * Open the action's settings page beside the panel. False: it could not be opened;
+   * "stay": the owner kept the unsaved changes of the page they are on.
+   */
+  open: (action: Exclude<SupportActionId, "resync">) => boolean | "stay";
 }
 
 const ICONS: Record<SupportActionId, LucideIcon> = {
@@ -81,14 +84,16 @@ export function SupportActionCard({ action, runner, onAskTeam, onConfirm }: {
       setPhase("working");
       runner.startSync();
     } else {
-      setPhase(runner.open(action) ? "done" : "failed");
+      const went = runner.open(action);
+      // Nothing opened and nothing failed: the card stays offered.
+      setPhase(went === "stay" ? "idle" : went ? "done" : "failed");
     }
   };
 
   if (phase === "working") {
     return (
       <div className="ar-card ar-support-action" data-phase="working">
-        <CardHead icon={ICONS[action]} title={t(`support.action.${action}.title`)} />
+        <CardHead icon={ICONS[action]} title={copy("resync.working")} />
         <ChatWorking>
           <span>{status === "running" ? copy("running") : copy("starting")}</span>
           {status === "running" && total ? <span className="ar-support-progress">{interpolate(copy("progress"), { done: done ?? 0, total })}</span> : null}
@@ -97,12 +102,15 @@ export function SupportActionCard({ action, runner, onAskTeam, onConfirm }: {
     );
   }
   if (phase === "failed") {
+    const link = action !== "resync";
+    const askMessage = link
+      ? interpolate(copy("askTeamOpenMessage"), { button: copy(`${action}.confirm`) }) : copy("askTeamMessage");
     return (
       <div className="ar-card ar-support-action" data-phase="failed" role="alert">
-        <CardHead icon={ICONS[action]} title={copy("failed")} sub={copy("failedSub")} />
+        <CardHead icon={ICONS[action]} title={copy(link ? "openFailed" : "failed")} sub={copy("failedSub")} />
         <div className="ar-btn-row">
           <button type="button" className="ar-btn ar-btn--primary" onClick={confirm} disabled={busy}>{copy("retry")}</button>
-          {onAskTeam && <button type="button" className="ar-btn ar-btn--secondary" onClick={() => onAskTeam(copy("askTeamMessage"))}>{copy("askTeam")}</button>}
+          {onAskTeam && <button type="button" className="ar-btn ar-btn--secondary" onClick={() => onAskTeam(askMessage)}>{copy("askTeam")}</button>}
         </div>
       </div>
     );

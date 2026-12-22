@@ -103,7 +103,7 @@ function Frame({ children }: { children: React.ReactNode }) {
     // 32px on desktop but 46px under 783px, so a hardcoded calc cuts off the
     // bottom of the app on narrow viewports.
     <div className="ar-frame ar-shell-height">
-      <TopBar inboxCount={inboxCount} />
+      <TopBar inboxCount={inboxCount} supportOpen={support === "open"} onCloseSupport={closeSupport} />
       {/* The page and the support panel share the space under the top bar: the bar never narrows. */}
       <div className="ar-stage" data-support={support === "open" ? "open" : undefined}>
       {/* One tree for every layout: a page that switches to `panels` from

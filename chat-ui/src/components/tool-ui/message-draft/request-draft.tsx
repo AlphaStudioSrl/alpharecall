@@ -18,7 +18,8 @@ export type DraftField = {
   required?: boolean;
 };
 
-type DraftState = "review" | "sending" | "submitting" | "sent" | "cancelled";
+/** "cancelling": the undo window of Annulla, before the draft is cancelled for good. */
+type DraftState = "review" | "sending" | "submitting" | "sent" | "cancelling" | "cancelled";
 
 /**
  * What a send produced. Nothing (or a sent time) is a success; an error keeps
@@ -48,6 +49,7 @@ export interface RequestDraftProps {
   /** Called after the undo window with the fields the visitor changed (empty when none). */
   onSend?: (changes: Record<string, string>, values: Record<string, string>) => DraftSendOutcome | Promise<DraftSendOutcome>;
   onUndo?: () => void;
+  /** Called after the undo window of Annulla. Without it the request was already stored: Annulla only closes the card. */
   onCancel?: () => void;
   className?: string;
 }
@@ -128,11 +130,13 @@ export function RequestDraft({
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const ticker = React.useRef<ReturnType<typeof setInterval> | null>(null);
   const undoRef = React.useRef<HTMLButtonElement>(null);
+  const cancelledRef = React.useRef<HTMLSpanElement>(null);
   const previousOutcome = React.useRef(outcome);
   const titleId = `${id}-title`;
 
-  // The send waiting out the undo window: closing the chat (which unmounts the
-  // card) must not silently drop a request the visitor already tapped.
+  // The send (or the cancel) waiting out the undo window: closing the chat (which
+  // unmounts the card) or leaving the page (which does not) must not silently drop
+  // what the visitor already tapped.
   const pendingSend = React.useRef<(() => void) | null>(null);
   const clearTimers = React.useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -141,10 +145,17 @@ export function RequestDraft({
     ticker.current = null;
     pendingSend.current = null;
   }, []);
-  React.useEffect(() => () => {
-    const send = pendingSend.current;
-    clearTimers();
-    send?.();
+  React.useEffect(() => {
+    const flush = () => {
+      const send = pendingSend.current;
+      clearTimers();
+      send?.();
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
   }, [clearTimers]);
 
   React.useEffect(() => {
@@ -205,7 +216,8 @@ export function RequestDraft({
       clearTimers();
       void submit();
     }, undoGracePeriod);
-    pendingSend.current = () => void onSend?.(changes, values);
+    // submit, not onSend: a page restored by the back button shows the outcome, not a stopped countdown.
+    pendingSend.current = () => void submit();
   };
 
   const undo = () => {
@@ -216,11 +228,46 @@ export function RequestDraft({
 
   const cancel = () => {
     clearTimers();
-    setState("cancelled");
-    onCancel?.();
+    if (!onCancel) {
+      setState("cancelled");
+      return;
+    }
+    setState("cancelling");
+    window.requestAnimationFrame(() => undoRef.current?.focus({ preventScroll: true }));
+    const finish = () => {
+      // The undo button goes away: a focus still on it stays in the card.
+      if (undoRef.current && document.activeElement === undoRef.current) cancelledRef.current?.focus({ preventScroll: true });
+      setState("cancelled");
+      onCancel?.();
+    };
+    timer.current = setTimeout(() => {
+      clearTimers();
+      finish();
+    }, undoGracePeriod);
+    pendingSend.current = finish;
   };
 
-  if (state === "cancelled") return null;
+  const restore = () => {
+    clearTimers();
+    setState("review");
+  };
+
+  if (state === "cancelled" && !onCancel) return null;
+  if (state === "cancelling" || state === "cancelled") {
+    return (
+      <article ref={outer} className={`ar-card ar-draft-card ar-m-card${className ? ` ${className}` : ""}`} data-slot="message-draft"
+        data-tool-ui-id={id} data-state={state} aria-labelledby={titleId}>
+        <div ref={inner} className="ar-draft-inner">
+          <div className="ar-draft-sending ar-m-fade" role="status">
+            <span ref={cancelledRef} id={titleId} tabIndex={-1}>{copy.draftCancelled}</span>
+            {state === "cancelling" ? (
+              <button ref={undoRef} type="button" className="ar-btn ar-btn--secondary ar-btn--sm" onClick={restore}>{copy.draftRestore}</button>
+            ) : null}
+          </div>
+        </div>
+      </article>
+    );
+  }
 
   const done = state === "sent";
   const closed = !!error?.final;
@@ -244,15 +291,17 @@ export function RequestDraft({
       onChange={set(field.id)}
       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setEditing(null); } closeKeys(e); }} />
   );
-  // An empty field the visitor may fill offers "Aggiungi ..." in its place while the card is editable.
-  const add = (field: DraftField) => (
+  // An empty field the visitor may fill offers "Aggiungi ..." in its place while the card is editable. It names the
+  // field, except on a line whose label already does (Tel.): name and e-mail share the "Da" line.
+  const add = (field: DraftField, labelled = false) => (
     <button type="button" className="ar-text-btn ar-draft-add" aria-label={copy.draftAdd(field.label)} onClick={() => setEditing(field.id)}>
-      <Plus aria-hidden="true" />{copy.draftAddShort}
+      <Plus aria-hidden="true" />{labelled ? copy.draftAddShort : copy.draftAdd(field.label)}
     </button>
   );
-  // A line holding "+ Aggiungi" centres its label: a button reports no text baseline to align on.
-  const line = (k: string, label: string, content: React.ReactNode) => (
-    <div className="ar-draft-line" data-k={k} data-add={React.isValidElement(content) && content.type === "button" ? "true" : undefined}>
+  const missing = (field?: DraftField) => !!field && editable && !value(field.id).trim();
+  // A line starting with "+ Aggiungi" centres its label: a button reports no text baseline to align on.
+  const line = (k: string, label: string, content: React.ReactNode, startsWithAdd = React.isValidElement(content) && content.type === "button") => (
+    <div className="ar-draft-line" data-k={k} data-add={startsWithAdd ? "true" : undefined}>
       <span className="ar-draft-key">{label}</span>{content}
     </div>
   );
@@ -307,20 +356,20 @@ export function RequestDraft({
               {[name, email].filter((f) => f && !f.readOnly).map((f) => input(f!))}
             </div>
           ) : (
-            <span className="ar-draft-from ar-m-fade" key="v">
+            <span className="ar-draft-from ar-m-fade" key="v" data-add={missing(name) || missing(email) ? "true" : undefined}>
               {name && value(name.id).trim() ? <b>{value(name.id)}</b> : name && editable ? add(name) : null}
               {email && value(email.id).trim() ? <em>{value(email.id)}</em> : email && editable ? add(email) : null}
             </span>
-          )) : null}
+          ), !open && missing(name || email)) : null}
           {phone && (value(phone.id).trim() || editable) ? line("tel", copy.draftTel, open && !phone.readOnly ? (
             <div className="ar-draft-ins ar-m-fade">{input(phone)}</div>
-          ) : value(phone.id).trim() ? <b>{value(phone.id)}</b> : add(phone)) : null}
+          ) : value(phone.id).trim() ? <b>{value(phone.id)}</b> : add(phone, true)) : null}
           {others.filter((f) => value(f.id).trim() || (editable && !f.readOnly)).map((f) => (
             <React.Fragment key={f.id}>{line(f.id, f.label, open && !f.readOnly ? (
               <div className="ar-draft-ins ar-m-fade">{f.multiline
                 ? <textarea className="ar-draft-in" rows={3} aria-label={f.label} value={value(f.id)} onChange={set(f.id)} onKeyDown={closeKeys} autoFocus={editing === f.id} />
                 : input(f)}</div>
-            ) : value(f.id).trim() ? <b><FieldValue field={f} value={value(f.id)} /></b> : add(f))}</React.Fragment>
+            ) : value(f.id).trim() ? <b><FieldValue field={f} value={value(f.id)} /></b> : add(f, true))}</React.Fragment>
           ))}
         </div>
         {subject || body ? (

@@ -41,12 +41,6 @@ export interface PeopleCounts { attention: number; ai: number; all: number }
 
 export interface PeopleListResponse { total: number; counts: PeopleCounts; items: PersonSummary[] }
 
-export type TimelineEntry =
-  | { kind: "case"; at: string; thread_id: number; data: { id?: number; reference?: string; state?: string; assignee_name?: string | null } }
-  | { kind: "csat"; at: string; thread_id: number; data: { score?: number; comment?: string | null; answered_at?: string } }
-  | { kind: "request"; at: string; thread_id: number; data: { id?: number; type?: string; subject?: string | null; status?: string } }
-  | { kind: "order"; at: string; thread_id: number; data: { order_ref?: string; request_kind?: string | null } };
-
 export interface PersonDetail {
   person: PersonSummary;
   phone: string | null;
@@ -54,7 +48,6 @@ export interface PersonDetail {
   wp_user_id: number | null;
   /** Every conversation, newest first, as list rows (no transcript). */
   threads: ChatThread[];
-  timeline: TimelineEntry[];
 }
 
 const GROUP_ORDER: PersonGroup[] = ["waiting", "known", "anonymous"];
@@ -76,6 +69,13 @@ function elapsedSince(value: string | null, now: Date, t: TFunction): string | n
   return tf(t, "peoplePage.elapsed.days", { n: Math.floor(hours / 24) });
 }
 
+/** "il 11 dic" -> "l'11 dic", "dal 8 dic" -> "dall'8 dic", "il 1 dic" -> "il 1º dic". Other languages have no "il" / "dal". */
+function italianDate(line: string): string {
+  return line
+    .replace(/\b(il|dal) (?=(?:8|11) )/, (_, article: string) => (article === "il" ? "l'" : "dall'"))
+    .replace(/\b(il|dal) 1 /, "$1 1º ");
+}
+
 /** "…oggi alle 10:05", "…ieri alle 18:30", "…il 2 nov": the key prefix picks the sentence. */
 function whenLine(value: string | null, now: Date, t: TFunction, prefix: string): string {
   const date = parseApiDate(value);
@@ -83,7 +83,7 @@ function whenLine(value: string | null, now: Date, t: TFunction, prefix: string)
   const key = toZonedDateKey(date);
   if (key === toZonedDateKey(now)) return tf(t, `${prefix}.lastToday`, { time: formatTime(date) });
   if (key === toZonedDateKey(new Date(now.getTime() - 86_400_000))) return tf(t, `${prefix}.lastYesterday`, { time: formatTime(date) });
-  return tf(t, `${prefix}.lastOn`, { date: formatShortDate(date) });
+  return italianDate(tf(t, `${prefix}.lastOn`, { date: formatShortDate(date) }));
 }
 
 /** The one line under a person's name in the list. */
@@ -107,7 +107,7 @@ export function personFacts(detail: PersonDetail, now: Date, t: TFunction): stri
   const first = parseApiDate(person.first_seen);
   const once = person.thread_count <= 1;
   let wrote = once ? t("peoplePage.facts.wroteOnce") : tf(t, "peoplePage.facts.wroteMany", { n: person.thread_count });
-  if (first) wrote += `, ${tf(t, once ? "peoplePage.facts.on" : "peoplePage.facts.since", { date: formatShortDate(first) })}`;
+  if (first) wrote += `, ${italianDate(tf(t, once ? "peoplePage.facts.on" : "peoplePage.facts.since", { date: formatShortDate(first) }))}`;
   const parts = [wrote, whenLine(person.last_activity, now, t, "peoplePage.facts")];
   if (detail.notification_consent !== null) parts.push(t(detail.notification_consent ? "peoplePage.facts.consentYes" : "peoplePage.facts.consentNo"));
   if (detail.wp_user_id) parts.push(t("peoplePage.facts.account"));

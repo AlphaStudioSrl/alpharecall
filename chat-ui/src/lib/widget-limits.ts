@@ -80,6 +80,29 @@ export function welcomeIntroLine(custom: unknown, name: string, strings: { welco
   return name ? strings.welcomeIntro.replace("{name}", name) : strings.greeting;
 }
 
+/** The title a new site is saved with (class-ar-settings.php): not a choice of the owner's. */
+const SAVED_DEFAULT_TITLE = "Come possiamo aiutarti?";
+const OPENING_GREETING = /^(?:ciao|salve|buongiorno|benvenut[oaie]|hello|hi|welcome)\s*[!,.]\s*/i;
+
+/**
+ * The welcome's bubbles. A greeting generated from the site's content (`welcomeGenerated`, set by class-ar-chat.php)
+ * already says hello and offers help: it takes the place of the stock title, and after the
+ * introduction it does not say hello again. What the owner wrote shows as written.
+ */
+export function welcomeLines(
+  config: { welcomeIntro?: unknown; widgetTitle?: string; welcomeMessage?: string; welcomeGenerated?: boolean },
+  name: string,
+  strings: { welcomeIntro: string; greeting: string; welcomeHelp: string },
+): { intro?: string; title?: string; subtitle?: string } {
+  const intro = welcomeIntroLine(config.welcomeIntro, name, strings) || undefined;
+  const message = config.welcomeMessage || undefined;
+  const title = config.widgetTitle || strings.welcomeHelp;
+  const ownTitle = title !== strings.welcomeHelp && title !== SAVED_DEFAULT_TITLE;
+  if (!config.welcomeGenerated || !message || ownTitle) return { intro, title, subtitle: message };
+  const rest = intro ? message.replace(OPENING_GREETING, "") : message;
+  return { intro, subtitle: rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : message };
+}
+
 /**
  * Assistente > Ruolo and a Personalizzato tone (owner, 2026-12-11): the fields stop here and show n/max. Keep in step
  * with PERSONA_ROLE_MAX / PERSONA_TONE_MAX in app/main.py, which cut anything longer (it was 160 and 40, silently).

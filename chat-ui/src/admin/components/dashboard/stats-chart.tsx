@@ -43,7 +43,8 @@ export interface ChartRow {
 
 const TONE: Record<Tone, string> = {
   accent: "var(--ar-accent)",
-  team: "color-mix(in srgb, var(--ar-accent) 30%, var(--ar-stats-plot, var(--ar-panel)))",
+  // 70%: the least that keeps 3:1 against both light surfaces. The legend's dot (stats.css, .is-team) is the same mix.
+  team: "color-mix(in srgb, var(--ar-accent) 70%, var(--ar-stats-plot, var(--ar-panel)))",
   sand: "var(--ar-sand)",
   ink: "var(--ar-ink-3)",
 };

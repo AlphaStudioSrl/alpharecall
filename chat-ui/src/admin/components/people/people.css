@@ -51,10 +51,16 @@
 /* ─── The person (person-view.tsx) ───
    One reading column: who they are, then their chats. The name is the page's focal point; the
    facts line and the contact line step down by size and ink, not by boxes. */
-#alpharecall-admin-app .ar-person { flex: 1; min-height: 0; overflow-y: auto; padding: 28px 32px 48px; }
-#alpharecall-admin-app .ar-person > * { max-width: 880px; margin-inline: auto; }
-#alpharecall-admin-app .ar-person-empty { display: grid; place-items: center; }
+#alpharecall-admin-app .ar-person { flex: 1; min-height: 0; overflow-y: auto; padding: 28px 32px 48px; display: flex; flex-direction: column; }
+#alpharecall-admin-app .ar-person > * { flex: none; width: 100%; max-width: 880px; margin-inline: auto; }
+#alpharecall-admin-app .ar-person > .ar-person-empty { flex: 1 0 auto; display: grid; place-items: center; }
 #alpharecall-admin-app .ar-person-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 26px; }
+/* While the person loads: the head's lines and the chat's card, in the list skeleton's fill. */
+#alpharecall-admin-app .ar-person-loading { display: flex; flex-direction: column; gap: 12px; }
+#alpharecall-admin-app .ar-person-loading > .ar-skel:first-child { height: 28px; margin-bottom: 4px; }
+#alpharecall-admin-app .ar-person-loading > .ar-person-loading-chat { height: 440px; margin-top: 18px; border-radius: 14px; }
+/* The head that holds only the phone's back arrow takes no room where the arrow is hidden. */
+@media (min-width: 783px) { #alpharecall-admin-app .ar-person-head:has(> .ar-person-back:only-child) { margin-bottom: 0; } }
 #alpharecall-admin-app .ar-person-back { display: none; margin-left: -6px; }
 #alpharecall-admin-app .ar-person-who { flex: 1; min-width: 0; }
 #alpharecall-admin-app .ar-person-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -75,9 +81,13 @@
 
 /* The open chat whole, then the person's other chats as lines (no timeline: the chat shows its own case,
    request, order and rating). */
-#alpharecall-admin-app .ar-person-chats { display: flex; flex-direction: column; gap: 28px; }
-#alpharecall-admin-app .ar-person-after:not(:empty) { margin-top: 18px; }
-#alpharecall-admin-app .ar-person-open .ar-thread--embedded { background: var(--ar-panel); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--ar-line), var(--ar-sh-card, 0 1px 2px rgba(0, 0, 0, 0.06)); overflow: hidden; }
+#alpharecall-admin-app .ar-person > .ar-person-chats { flex: 1 0 auto; display: flex; flex-direction: column; gap: 28px; }
+/* The open chat grows into what the pane has left (inbox.css, .ar-thread--embedded). */
+#alpharecall-admin-app .ar-person-open { flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; }
+#alpharecall-admin-app .ar-person-after:not(:empty) { flex: none; margin-top: 18px; display: flex; flex-direction: column; gap: 18px; }
+/* No outline: a soft shadow lifts it off the pane; in the dark, where a shadow does not show, a step darker than the pane. */
+#alpharecall-admin-app .ar-person-open .ar-thread--embedded { background: var(--ar-panel); border-radius: 14px; box-shadow: 0 1px 3px rgba(17, 19, 18, 0.08), 0 8px 24px -8px rgba(17, 19, 18, 0.14); overflow: hidden; }
+#alpharecall-admin-app:not([data-theme="light"]) .ar-person-open .ar-thread--embedded { background: color-mix(in srgb, var(--ar-canvas) 55%, var(--ar-panel)); box-shadow: none; }
 #alpharecall-admin-app .ar-person-others h3 { margin: 0 0 6px; padding-inline: 12px; font-size: var(--ar-fs-md); font-weight: 600; color: var(--ar-ink); }
 #alpharecall-admin-app .ar-person-others ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 

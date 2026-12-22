@@ -49,10 +49,11 @@ export function useAutosave({ ref, snapshot, dirty, blocked = false, save }: Aut
   const [settled, setSettled] = useState(0);
   const [saving, setSaving] = useState(false);
   const usedEnter = useRef(0);
-  const inFlight = useRef(false);
+  /** The save that is out: what it sent, and when it is over (it never rejects). */
+  const inFlight = useRef<{ snapshot: string; done: Promise<void> } | null>(null);
   const failed = useRef<string | null>(null);
-  const latest = useRef({ save, dirty, blocked });
-  latest.current = { save, dirty, blocked };
+  const latest = useRef({ save, snapshot, dirty, blocked });
+  latest.current = { save, snapshot, dirty, blocked };
 
   // Heard on the document: the form may appear after the hook (a page that loads first).
   useEffect(() => {
@@ -85,18 +86,18 @@ export function useAutosave({ ref, snapshot, dirty, blocked = false, save }: Aut
     if (!dirty || blocked || inFlight.current) return;
     if (typing && !entered) return;
     if (failed.current === snapshot) return;
-    inFlight.current = true;
     setSaving(true);
     const job = Promise.resolve().then(() => latest.current.save());
-    (note ? note.track(job) : job).then(
+    const done = (note ? note.track(job) : job).then(
       () => { failed.current = null; },
       () => { failed.current = snapshot; },
     ).finally(() => {
-      inFlight.current = false;
+      inFlight.current = null;
       setSaving(false);
       // Values changed while the request was out: their turn now.
       setSettled((n) => n + 1);
     });
+    inFlight.current = { snapshot, done };
   }, [dirty, blocked, typing, enter, snapshot, settled, note, noteKey]);
 
   // Fixed, or back to what the server holds: the refusal is no longer true.
@@ -105,10 +106,13 @@ export function useAutosave({ ref, snapshot, dirty, blocked = false, save }: Aut
   }, [dirty, blocked, note, noteKey]);
   useEffect(() => () => note?.clear(noteKey), [note, noteKey]);
 
-  // Leaving the page while a text field still holds an edit: it goes out now.
+  // Leaving the page while a text field still holds an edit: it goes out now, or right after a save
+  // that is still out when the values changed since (`dirty` compares with what was saved before it).
   useEffect(() => () => {
-    const { dirty: unsaved, blocked: refused, save: send } = latest.current;
-    if (unsaved && !refused && !inFlight.current) void Promise.resolve().then(send).catch(() => undefined);
+    const { dirty: unsaved, blocked: refused, snapshot: values, save: send } = latest.current;
+    const out = inFlight.current;
+    if (refused || (out ? out.snapshot === values : !unsaved)) return;
+    void (out?.done ?? Promise.resolve()).then(send).catch(() => undefined);
   }, []);
 
   const hasFailed = dirty && failed.current === snapshot;

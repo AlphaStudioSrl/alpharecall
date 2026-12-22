@@ -107,7 +107,8 @@
   box-shadow: none !important;
 }
 
-/* ─── Switch ─── accent when on, a quiet gray track when off */
+/* ─── Switch ─── accent when on, a gray track when off: at least 3:1 on the panel and on
+   both fills, light and dark, or a switch that is off is hard to see */
 :is(#alpharecall-admin-app, [data-ar-portal]) button[role="switch"]:not(.ar-chat-shell *) {
   box-shadow: none !important;
 }
@@ -115,7 +116,7 @@
   background: var(--ar-accent);
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) button[role="switch"][data-state="unchecked"]:not(.ar-chat-shell *) {
-  background: color-mix(in srgb, var(--ar-ink) 22%, var(--ar-fill));
+  background: color-mix(in srgb, var(--ar-ink) 50%, var(--ar-fill));
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) button[role="switch"] > span:not(.ar-chat-shell *) {
   background: var(--ar-panel);
@@ -123,6 +124,12 @@
 }
 :is(#alpharecall-admin-app, [data-ar-portal]) button[role="switch"][data-state="checked"] > span:not(.ar-chat-shell *) {
   background: #fff;
+}
+
+/* ui-surfaces.css pins disabled controls to opacity 1 !important, and the two track colours above
+   outrank its disabled fill: without this a locked switch looks like one that works. */
+:is(#alpharecall-admin-app, [data-ar-portal]) button[role="switch"]:disabled:not(.ar-chat-shell *) {
+  opacity: 0.45 !important;
 }
 
 /* ─── Checkbox ─── ink when checked (x-chk) */
@@ -147,6 +154,26 @@
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-menu [role="menuitem"]:not(.ar-chat-shell *),
 :is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-menu [role="option"]:not(.ar-chat-shell *) {
   border-radius: 8px;
+}
+
+/* A long select list fades at the edge that still has rows behind it, instead of cutting one in half.
+   Radix mounts each scroll button only while the list can move that way. The scroll padding keeps the
+   row reached with the arrow keys out of the fade. */
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-menu:not(.ar-chat-shell *) > [data-radix-select-viewport] {
+  --ar-select-fade: 16px;
+  scroll-padding-block: var(--ar-select-fade);
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-menu:has(> .ar-ui-scroll-down):not(.ar-chat-shell *) > [data-radix-select-viewport] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--ar-select-fade)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--ar-select-fade)), transparent);
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-menu:has(> .ar-ui-scroll-up):not(.ar-chat-shell *) > [data-radix-select-viewport] {
+  -webkit-mask-image: linear-gradient(to top, #000 calc(100% - var(--ar-select-fade)), transparent);
+  mask-image: linear-gradient(to top, #000 calc(100% - var(--ar-select-fade)), transparent);
+}
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-ui-menu:has(> .ar-ui-scroll-up):has(> .ar-ui-scroll-down):not(.ar-chat-shell *) > [data-radix-select-viewport] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--ar-select-fade), #000 calc(100% - var(--ar-select-fade)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--ar-select-fade), #000 calc(100% - var(--ar-select-fade)), transparent);
 }
 
 /* ─── Dialog ─── */
@@ -187,4 +214,10 @@
 /* ─── Skeleton ─── */
 #alpharecall-admin-app .animate-pulse.bg-muted:not(.ar-chat-shell *) {
   border-radius: var(--ar-r-control);
+}
+
+:is(#alpharecall-admin-app, [data-ar-portal]) .ar-dialog-fade {
+  /* A dialog longer than the screen fades its last line over its own bottom padding (p-6), and hides nothing at the end. */
+  position: sticky; bottom: -24px; z-index: 1; height: 24px; margin: -16px -24px -24px; flex: none;
+  background: linear-gradient(to bottom, transparent, var(--ar-panel)); pointer-events: none;
 }

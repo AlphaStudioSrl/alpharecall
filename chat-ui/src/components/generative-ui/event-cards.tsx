@@ -24,6 +24,8 @@ interface EventCardsProps {
     events?: EventItem[];
   };
   onSendMessage?: (text: string) => void;
+  /** A newer answer follows this card: it is a record, no longer a way to register. */
+  stale?: boolean;
 }
 
 /** How many people one registration from the chat can bring. */
@@ -33,16 +35,25 @@ const NOTCHES = 10;
 
 const safeImage = (value?: string) => (value && /^https?:\/\//i.test(value) ? value : null);
 
+/** A local date and time, with or without its offset; not a UTC instant ("...Z"). */
+const WALL_CLOCK = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})[^Zz]*)?$/;
+
+/**
+ * The event's own day and hour, never the visitor's: the server writes them in the business's time zone
+ * ("2026-12-19T10:30:00+01:00"), so the clock is read as written and formatted as UTC.
+ */
 function when(raw?: string) {
   if (!raw) return null;
-  const date = new Date(raw);
+  const wall = WALL_CLOCK.exec(raw.trim());
+  const date = new Date(wall ? `${wall[1]}T${wall[2] || "00:00"}:00Z` : raw);
+  const timeZone = wall ? "UTC" : undefined;
   if (Number.isNaN(date.getTime())) return null;
   const locale = cardLocale();
-  const weekday = date.toLocaleString(locale, { weekday: "long" });
+  const weekday = date.toLocaleString(locale, { weekday: "long", timeZone });
   return {
-    month: date.toLocaleString(locale, { month: "short" }).replace(/\.$/, ""),
-    day: date.getDate(),
-    time: `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} · ${date.toLocaleString(locale, { hour: "2-digit", minute: "2-digit" })}`,
+    month: date.toLocaleString(locale, { month: "short", timeZone }).replace(/\.$/, ""),
+    day: wall ? date.getUTCDate() : date.getDate(),
+    time: `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} · ${date.toLocaleString(locale, { hour: "2-digit", minute: "2-digit", timeZone })}`,
   };
 }
 
@@ -51,9 +62,12 @@ function DateStub({ date }: { date: NonNullable<ReturnType<typeof when>> }) {
   return <span className="ar-ticket-when" aria-hidden="true"><b>{date.day}</b><small>{date.month}</small></span>;
 }
 
-function EventTicket({ event, onSendMessage }: { event: EventItem; onSendMessage?: (text: string) => void }) {
+function EventTicket({ event, onSendMessage, stale = false }: { event: EventItem } & Pick<EventCardsProps, "onSendMessage" | "stale">) {
   const copy = cardCopy();
   const [people, setPeople] = React.useState(1);
+  // One tap is one registration: the ticket does not ask again.
+  const [sent, setSent] = React.useState(false);
+  const closed = stale || sent;
   const date = when(event.start_at || event.date);
   const image = safeImage(event.image_url || event.image);
   const max = Number(event.max_capacity) || 0;
@@ -88,22 +102,24 @@ function EventTicket({ event, onSendMessage }: { event: EventItem; onSendMessage
             <small aria-hidden="true">{full ? copy.eventFull : copy.eventSeatsLeft(left)}</small>
           </span>
         ) : null}
-        {full ? (
-          <button type="button" className="ar-btn ar-btn--secondary ar-btn--sm ar-ticket-full" disabled>{copy.eventFull}</button>
-        ) : (
+        {full ? null : (
           <div className="ar-ticket-foot">
             <span className="ar-ticket-step">
-              <button type="button" aria-label={copy.eventLess} disabled={people <= 1} onClick={() => setPeople((n) => Math.max(1, n - 1))}>
+              <button type="button" aria-label={copy.eventLess} disabled={closed || people <= 1} onClick={() => setPeople((n) => Math.max(1, n - 1))}>
                 <Minus aria-hidden="true" />
               </button>
               <b className="ar-ticket-qty" aria-live="polite" aria-label={copy.eventPeople(people)}><NumberTicker value={String(people)} /></b>
-              <button type="button" aria-label={copy.eventMore} disabled={people >= most} onClick={() => setPeople((n) => Math.min(most, n + 1))}>
+              <button type="button" aria-label={copy.eventMore} disabled={closed || people >= most} onClick={() => setPeople((n) => Math.min(most, n + 1))}>
                 <Plus aria-hidden="true" />
               </button>
             </span>
-            <button type="button" className="ar-btn ar-btn--primary ar-btn--sm"
+            <button type="button" className="ar-btn ar-btn--primary ar-btn--sm" disabled={closed}
               aria-label={label === event.title ? undefined : `${label}: ${event.title}`}
-              onClick={() => onSendMessage?.(copy.eventRegisterFor(event.title, people))}>
+              onClick={() => {
+                if (!onSendMessage) return;
+                setSent(true);
+                onSendMessage(copy.eventRegisterFor(event.title, people));
+              }}>
               {label}
             </button>
           </div>
@@ -118,7 +134,7 @@ function EventTicket({ event, onSendMessage }: { event: EventItem; onSendMessage
  * a date stub, the seats left on ten notches, how many people come, and a
  * registration sent from the chat.
  */
-export function EventCards({ component, onSendMessage }: EventCardsProps) {
+export function EventCards({ component, onSendMessage, stale = false }: EventCardsProps) {
   const copy = cardCopy();
   const events = (component.items || component.events || []).slice(0, 8);
   if (!events.length) return null;
@@ -128,7 +144,7 @@ export function EventCards({ component, onSendMessage }: EventCardsProps) {
       <CarouselFrame label={component.title} meta={copy.eventsOn(events.length)} count={events.length}
         className="ar-carousel--tickets" trackClassName="ar-events-track">
         {events.map((event, idx) => (
-          <EventTicket key={`${event.title}-${idx}`} event={event} onSendMessage={onSendMessage} />
+          <EventTicket key={`${event.title}-${idx}`} event={event} onSendMessage={onSendMessage} stale={stale} />
         ))}
       </CarouselFrame>
     </section>

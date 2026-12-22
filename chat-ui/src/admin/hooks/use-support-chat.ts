@@ -84,6 +84,9 @@ export function useSupportChat({ section }: { section?: string } = {}) {
   const mounted = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
   const messageRequest = useRef(0);
+  // The transcript as the server last gave it (no optimistic bubble), and how many times a conversation was opened.
+  const savedRef = useRef<SupportMessage[]>([]);
+  const visit = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -127,7 +130,8 @@ export function useSupportChat({ section }: { section?: string } = {}) {
         `/support-chat/threads/${threadId}/messages`, { cache: "reload" }
       );
       if (current()) {
-        setMessages(res.messages || []);
+        savedRef.current = res.messages || [];
+        setMessages(savedRef.current);
         setThreadStatus(res.status || "open");
         setStreamingText("");
         setProposedAction(null);
@@ -140,6 +144,7 @@ export function useSupportChat({ section }: { section?: string } = {}) {
         // The thread is gone (retention, an old e-mail link): the normal opening, not an error bar.
         epoch.current++;
         activeRef.current = null;
+        savedRef.current = [];
         setActiveThreadId(null);
         setMessages([]);
         setThreadStatus("open");
@@ -185,6 +190,8 @@ export function useSupportChat({ section }: { section?: string } = {}) {
   const selectThread = useCallback((id: number | null) => {
     const reselecting = id !== null && activeRef.current === id;
     cancelWork();
+    visit.current++;
+    savedRef.current = [];
     activeRef.current = id;
     setActiveThreadId(id);
     setMessages([]);
@@ -195,18 +202,25 @@ export function useSupportChat({ section }: { section?: string } = {}) {
 
   const startNewThread = useCallback(() => selectThread(null), [selectThread]);
 
-  const sendMessage = useCallback(async (content: string, attachments: ChatAttachment[] = []) => {
+  /** False: the message never reached the conversation (refused, or the network dropped), so the composer takes it back. */
+  const sendMessage = useCallback(async (content: string, attachments: ChatAttachment[] = []): Promise<boolean> => {
     const cfg = (window as any).AlphaRecallAdmin || {};
-    if (!content.trim() || abortRef.current) return;
-    if (!cfg.supportStreamUrl) { setError("Unavailable"); return; }
+    if (!content.trim() || abortRef.current) return false;
+    if (!cfg.supportStreamUrl) { setError("Unavailable"); return false; }
     setError(null);
+    const startedVisit = visit.current;
+    const known = new Set(savedRef.current.map(message => message.id));
+    const optimisticId = -Date.now();
+    // The API saves the question before its first event: from then on it is in the conversation.
+    let accepted = false;
+    let failed = false;
     const generation = ++epoch.current;
     const controller = new AbortController();
     abortRef.current = controller;
     const current = () => mounted.current && epoch.current === generation && !controller.signal.aborted;
     let threadId = activeRef.current;
     setMessages(prev => [...prev, {
-      id: -Date.now(), role: "user", content: content.trim(), format: "text", created_at: null,
+      id: optimisticId, role: "user", content: content.trim(), format: "text", created_at: null,
       attachments,
     }]);
     setSending(true);
@@ -220,7 +234,7 @@ export function useSupportChat({ section }: { section?: string } = {}) {
           ...(sectionRef.current ? { section: sectionRef.current } : {}) }),
         signal: controller.signal,
       });
-      if (!current()) return;
+      if (!current()) return true;
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -241,6 +255,7 @@ export function useSupportChat({ section }: { section?: string } = {}) {
             if (data === "[DONE]") { finished = true; break; }
             let parsed;
             try { parsed = JSON.parse(data); } catch { continue; }
+            if (!parsed.error) accepted = true;
             if (parsed.event === "conversation_id" && Number.isSafeInteger(parsed.conversation_id) && parsed.conversation_id > 0) {
               threadId = parsed.conversation_id;
               activeRef.current = threadId;
@@ -269,6 +284,7 @@ export function useSupportChat({ section }: { section?: string } = {}) {
       }
     } catch (err: any) {
       if (current() && err.name !== "AbortError") {
+        failed = !accepted;
         if (err instanceof SupportStreamError && PLAN_CODES.has(err.code)) {
           // Same as lib/api: a member refused for the plan gets the plan notice.
           if (err.code === SUPPORT_TEAM_PLAN_REQUIRED) reportSupportTeamPlanRequired();
@@ -292,9 +308,16 @@ export function useSupportChat({ section }: { section?: string } = {}) {
         // The API commits before DONE. Polling also reconciles interrupted
         // requests, without delayed callbacks that can resurrect old threads.
         if (threadId) await fetchMessages(threadId);
-        await fetchThreads();
+        // A refused message goes back to the composer without waiting for the list.
+        if (failed) void fetchThreads();
+        else await fetchThreads();
       }
     }
+    if (!failed || !mounted.current || visit.current !== startedVisit) return true;
+    // The connection can drop after the question was saved: the transcript just read says so.
+    if (savedRef.current.some(message => message.role === "user" && !known.has(message.id) && message.content === content.trim())) return true;
+    setMessages(prev => prev.filter(message => message.id !== optimisticId));
+    return false;
   }, [fetchMessages, fetchThreads]);
 
   const closeThread = useCallback(async (id: number) => {

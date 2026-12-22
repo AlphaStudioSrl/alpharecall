@@ -46,8 +46,9 @@
   display: grid;
   /* The right side never shrinks under its buttons: when room runs out the tabs scroll. It takes less of the spare
      room than the left (0.6): its buttons left ~60px unused at 1440px while the site name was cut to "Stud..."
-     (visual sweep 2026-12-17); the tabs sit a little right of centre. */
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, 0.6fr);
+     (visual sweep 2026-12-17); the tabs sit a little right of centre. With two or three tabs (the Team di
+     supporto) nothing is short of room: equal sides, tabs in the centre. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, var(--ar-top-side, 0.6fr));
   grid-template-areas: "ws tabs rt";
   align-items: center;
   column-gap: 16px;
@@ -56,6 +57,7 @@
   padding: 4px 8px 0;
   flex: none;
 }
+#alpharecall-admin-app .ar-top[data-few] { --ar-top-side: 1fr; }
 #alpharecall-admin-app .ar-top-ws { grid-area: ws; display: flex; min-width: 0; }
 #alpharecall-admin-app .ar-ws {
   display: inline-flex;
@@ -151,7 +153,11 @@
 #alpharecall-admin-app .ar-plan-num { color: var(--ar-ink-3); font-variant-numeric: tabular-nums; }
 #alpharecall-admin-app .ar-plan[data-tone="warn"] .ar-plan-meter > i { background: var(--ar-warn); }
 #alpharecall-admin-app .ar-plan[data-tone="red"] .ar-plan-meter > i { background: var(--ar-red); }
+#alpharecall-admin-app .ar-plan[data-tone="warn"] .ar-plan-num { color: var(--ar-warn); }
 #alpharecall-admin-app .ar-plan[data-tone="red"] .ar-plan-num { color: var(--ar-red); }
+/* No numbers on show (a narrow column, the trial over): the name carries the tone. */
+#alpharecall-admin-app .ar-plan[data-tone="warn"] b { color: var(--ar-warn); }
+#alpharecall-admin-app .ar-plan[data-tone="red"] b { color: var(--ar-red); }
 @container ar-ws (min-width: 128px) {
   #alpharecall-admin-app a.ar-plan { display: inline-flex; }
 }
@@ -162,6 +168,8 @@
 @container ar-ws (min-width: 168px) {
   #alpharecall-admin-app .ar-plan-word { display: inline; }
   #alpharecall-admin-app .ar-plan-use { display: flex; }
+  /* The numbers follow the name and carry the tone. */
+  #alpharecall-admin-app .ar-plan[data-tone] .ar-plan-name:not(:last-child) b { color: var(--ar-ink); }
   #alpharecall-admin-app .ar-plan-meter { display: none; }
 }
 @container ar-ws (min-width: 172px) {
@@ -222,7 +230,6 @@
   font-size: var(--ar-fs-xs);
   font-weight: 600;
   color: var(--ar-accent);
-  font-variant-numeric: tabular-nums;
 }
 
 #alpharecall-admin-app .ar-top-rt {
@@ -250,6 +257,7 @@
   min-width: 0;
 }
 #alpharecall-admin-app button.ar-find:hover { color: var(--ar-ink-2); }
+#alpharecall-admin-app button.ar-support-btn[aria-expanded="true"] { background: var(--ar-fill-2); color: var(--ar-ink); }
 #alpharecall-admin-app .ar-find svg,
 #alpharecall-admin-app .ar-find .ar-aicon { width: 14px; height: 14px; flex: none; }
 #alpharecall-admin-app .ar-find kbd {
@@ -368,7 +376,6 @@
   font-size: var(--ar-fs-xs);
   color: var(--ar-ink-3);
   font-weight: 400;
-  font-variant-numeric: tabular-nums;
 }
 
 #alpharecall-admin-app .ar-main {
@@ -404,7 +411,22 @@
 #alpharecall-admin-app .ar-loading-rows { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
 /* Fill: one block the size of the page. */
 #alpharecall-admin-app .ar-loading-fill { display: flex; }
-#alpharecall-admin-app .ar-main-flush > .ar-loading-fill { padding: 30px 40px 40px; }
+/* A notice in place of the page (app.tsx FrameNotice; its text has 24px above and below): 30px 40px 40px in all. */
+#alpharecall-admin-app .ar-frame-notice { padding: 6px 40px 16px; }
+/* Flush: the default title stands where the editor's own will (widget-editor.css), the rest under it. */
+#alpharecall-admin-app .ar-main-flush > .ar-default-head { padding: 28px 30px 0; }
+#alpharecall-admin-app .ar-main-flush > .ar-loading-fill { padding: 22px 30px 40px; }
+#alpharecall-admin-app .ar-main-flush > .ar-frame-notice { padding: 0 30px 16px; }
+@container ar-page (max-width: 860px) {
+  #alpharecall-admin-app .ar-main-flush > .ar-default-head { padding: 22px 18px 0; }
+  #alpharecall-admin-app .ar-main-flush > .ar-loading-fill { padding: 14px 18px 28px; }
+  #alpharecall-admin-app .ar-frame-notice,
+  #alpharecall-admin-app .ar-main-flush > .ar-frame-notice { padding: 0 18px 4px; }
+}
+@container ar-page (max-width: 520px) {
+  #alpharecall-admin-app .ar-main-flush > .ar-default-head { padding: 18px 12px 0; }
+  #alpharecall-admin-app .ar-main-flush > .ar-loading-fill { padding: 14px 12px 28px; }
+}
 @container ar-frame (max-width: 1199px) {
   #alpharecall-admin-app .ar-loading-list { width: 290px !important; }
 }
@@ -455,5 +477,4 @@
   /* One pane at a time, as the inbox: the list. */
   #alpharecall-admin-app .ar-loading-list { width: auto !important; flex: 1 0 auto; }
   #alpharecall-admin-app .ar-loading-pane { display: none; }
-  #alpharecall-admin-app .ar-main-flush > .ar-loading-fill { padding: 16px 14px 28px; }
 }

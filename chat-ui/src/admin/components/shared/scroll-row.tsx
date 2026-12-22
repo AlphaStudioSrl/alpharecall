@@ -92,6 +92,34 @@ export function useCenterCurrent(row: HTMLElement | null, key: unknown): void {
   }, [row, key]);
 }
 
+/** Pixels per line of a wheel that reports lines (Firefox with a mouse). */
+const WHEEL_LINE = 16;
+
+/**
+ * An ordinary mouse wheel over a row that overflows moves it sideways: with
+ * the scrollbar hidden, a mouse had no way to the last chips. At the row's
+ * end the wheel is the page's again; a sideways gesture, Shift + wheel and
+ * Ctrl + wheel (zoom) stay the browser's.
+ */
+function useWheelSideways(el: HTMLElement | null): void {
+  useEffect(() => {
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 1) return;
+      const unit = e.deltaMode === 1 ? WHEEL_LINE : e.deltaMode === 2 ? el.clientWidth : 1;
+      const next = Math.min(max, Math.max(0, el.scrollLeft + e.deltaY * unit));
+      if (Math.abs(next - el.scrollLeft) < 1) return;
+      e.preventDefault();
+      el.scrollLeft = next;
+    };
+    // Not passive: the page must not scroll along with the row.
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [el]);
+}
+
 /**
  * Horizontal scroller that shows which edge still has content.
  *
@@ -101,16 +129,17 @@ export function useCenterCurrent(row: HTMLElement | null, key: unknown): void {
  * back sharp once reached. The fade is a mask (`.ark-scroll-row` in kit.css),
  * so it works on any surface without matching its colour. Whether the row
  * scrolls or wraps is the caller's CSS: a wrapping row never overflows, so it
- * never fades.
+ * never fades. A mouse wheel scrolls it too (useWheelSideways).
  */
 export function ScrollRow({ children, className, ref: outerRef, ...props }: ScrollRowProps) {
-  const { ref, edges } = useScrollEdges<HTMLDivElement>();
+  const { ref, el, edges } = useScrollEdges<HTMLDivElement>();
+  useWheelSideways(el);
 
   const setRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      ref(el);
-      if (typeof outerRef === "function") outerRef(el);
-      else if (outerRef) (outerRef as { current: HTMLDivElement | null }).current = el;
+    (node: HTMLDivElement | null) => {
+      ref(node);
+      if (typeof outerRef === "function") outerRef(node);
+      else if (outerRef) (outerRef as { current: HTMLDivElement | null }).current = node;
     },
     [ref, outerRef]
   );

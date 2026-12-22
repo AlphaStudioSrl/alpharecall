@@ -20,6 +20,9 @@ export function SatisfactionFigure({ stats, wide }: { stats: CsatStats | null; w
   const { t, lang } = useApp();
   if (!hasSatisfaction(stats)) return null;
   const max = Math.max(1, ...Object.values(stats.scores));
+  const countKey = stats.answered === 1
+    ? (stats.asked === 1 ? "stats.csatCountOneAnswerOne" : "stats.csatCountAnswerOne")
+    : (stats.asked === 1 ? "stats.csatCountOne" : "stats.csatCount");
   return (
     <section className={cn("ar-stats-fig ar-stats-csat", wide && "is-wide")} data-testid="stats-csat" aria-labelledby="ar-stats-csat">
       <FigHead id="ar-stats-csat" title={t("stats.chSatisfaction")} help={t("stats.csatHelp")} />
@@ -33,7 +36,7 @@ export function SatisfactionFigure({ stats, wide }: { stats: CsatStats | null; w
           <span>{t("stats.csatNoAnswers")} </span>
         )}
         <span>
-          {interpolate(t(stats.asked === 1 ? "stats.csatCountOne" : "stats.csatCount"), {
+          {interpolate(t(countKey), {
             answered: formatNumber(stats.answered), asked: formatNumber(stats.asked), share: answeredShare(stats),
           })}
         </span>
@@ -44,9 +47,15 @@ export function SatisfactionFigure({ stats, wide }: { stats: CsatStats | null; w
             const count = stats.scores[String(score)] ?? 0;
             return (
               <li key={score} className={score < 3 ? "is-low" : undefined}>
-                <span aria-label={interpolate(t("stats.csatScore"), { score })}>{score}</span>
+                <span>
+                  <span className="sr-only">{interpolate(t("stats.csatScore"), { score })}</span>
+                  <span aria-hidden="true">{score}</span>
+                </span>
                 <i aria-hidden="true"><i style={{ width: `${(count / max) * 100}%` }} /></i>
-                <b>{formatNumber(count)}</b>
+                <b>
+                  {formatNumber(count)}
+                  <span className="sr-only"> {t(count === 1 ? "stats.csatVote" : "stats.csatVotes")}</span>
+                </b>
               </li>
             );
           })}

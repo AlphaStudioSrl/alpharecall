@@ -75,10 +75,17 @@ final class AlphaRecall_WooCommerce_Orders
         return $shipments;
     }
 
-    /** The order as its buyer may see it: state, items, totals, shipments. No address, no e-mail. */
+    /**
+     * The order as its buyer may see it: state, items, totals, shipments. No address, no e-mail.
+     *
+     * Amounts follow the store's own setting for carts and orders, like its receipts: with
+     * tax (then there is no tax row, only how much of the total is tax) or without.
+     */
     public static function view(WC_Order $order): array
     {
+        $with_tax = get_option("woocommerce_tax_display_cart", "excl") === "incl";
         $items = [];
+        $subtotal_tax = 0.0;
         foreach ($order->get_items("line_item") as $item_id => $item) {
             $product = $item->get_product();
             $image_url = "";
@@ -89,12 +96,20 @@ final class AlphaRecall_WooCommerce_Orders
                 "id" => (string) $item_id,
                 "name" => sanitize_text_field((string) $item->get_name()),
                 "quantity" => max(1, (int) $item->get_quantity()),
-                "unitPrice" => (float) $order->get_item_subtotal($item, false, false),
+                "unitPrice" => (float) $order->get_item_subtotal($item, $with_tax, false),
             ];
+            $subtotal_tax += $with_tax ? (float) $item->get_subtotal_tax() : 0.0;
             if ($image_url) {
                 $item_data["imageUrl"] = $image_url;
             }
             $items[] = $item_data;
+        }
+        $fees = [];
+        foreach ($order->get_fees() as $fee) {
+            $fees[] = [
+                "name" => sanitize_text_field((string) $fee->get_name()) ?: __("Fee", "alpharecall"),
+                "amount" => (float) $fee->get_total() + ($with_tax ? (float) $fee->get_total_tax() : 0.0),
+            ];
         }
         $created = $order->get_date_created();
         $completed = $order->get_date_completed();
@@ -110,10 +125,11 @@ final class AlphaRecall_WooCommerce_Orders
             "completed_at" => $completed ? $completed->date("c") : null,
             "items" => $items,
             "pricing" => [
-                "subtotal" => (float) $order->get_subtotal(),
-                "discount" => (float) $order->get_discount_total(),
-                "shipping" => (float) $order->get_shipping_total(),
-                "tax" => (float) $order->get_total_tax(),
+                "subtotal" => (float) $order->get_subtotal() + $subtotal_tax,
+                "discount" => (float) $order->get_discount_total() + ($with_tax ? (float) $order->get_discount_tax() : 0.0),
+                "shipping" => (float) $order->get_shipping_total() + ($with_tax ? (float) $order->get_shipping_tax() : 0.0),
+                "fees" => $fees,
+                ($with_tax ? "tax_included" : "tax") => (float) $order->get_total_tax(),
                 "total" => (float) $order->get_total(),
                 "currency" => (string) $order->get_currency(),
             ],

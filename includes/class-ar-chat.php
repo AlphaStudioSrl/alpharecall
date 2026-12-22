@@ -19,7 +19,6 @@ class AlphaRecall_Chat
     public const PUBLIC_SESSION_COOKIE = "alpharecall_chat_session";
     /** The same cookie before 0.1.86 (two-letter prefix): still accepted until it expires. */
     private const LEGACY_PUBLIC_SESSION_COOKIE = "ar_chat_session";
-    private const PUBLIC_MAX_BODY_BYTES = 262144;
     /** Seconds until the stream limiter that refused this request admits it again. */
     private int $retry_after = 0;
     // Mirrors the backend history clamp (app/agent.py::_sanitize_history).
@@ -34,6 +33,8 @@ class AlphaRecall_Chat
     public const PLAN_RETRY_SECONDS = 60;
     /** How long an empty helpdesk list stands in after a failed fetch. */
     private const HELPDESK_RETRY_SECONDS = 60;
+    /** The FAQ text a page may carry inline; a longer list is read when the chat opens. */
+    private const FAQ_PAGE_BYTES = 12000;
     private const HELPDESK_TTL = 300;
     /**
      * The last FAQ list fetched, kept a day after its five-minute cache: served
@@ -137,6 +138,39 @@ class AlphaRecall_Chat
         return array_values(array_unique($bases));
     }
 
+    /**
+     * The greeting and starter questions generated from the site's own content
+     * (app/autoconfig.py, app/starters.py), each only while this install has not
+     * set its own: what the owner typed in Personalizzazione lives in chat_config
+     * and wins. The page render and GET /chat-config both go through here.
+     */
+    public static function with_generated_texts(array $config, array $tenant_settings): array
+    {
+        if (trim((string) ($config["welcomeMessage"] ?? "")) === "" && !empty($tenant_settings["welcome_message"])) {
+            $config["welcomeMessage"] = (string) $tenant_settings["welcome_message"];
+            // The widget shows it in place of the stock second line (welcomeLines in widget-limits.ts).
+            $config["welcomeGenerated"] = true;
+        }
+        $written = static fn($questions): array => array_values(array_filter(
+            (array) $questions,
+            static fn($question): bool => is_string($question) && trim($question) !== ""
+        ));
+        if (!$written($config["starterQuestions"] ?? [])) {
+            $generated = $written($tenant_settings["starter_questions"] ?? []);
+            if ($generated) {
+                $config["starterQuestions"] = $generated;
+            }
+        }
+        return $config;
+    }
+
+    /** The widget config without what only the dashboard reads: the colour history, the test mode's roles, the nudge settings. */
+    public static function without_editor_settings(array $config): array
+    {
+        unset($config["recentColors"], $config["demoRoles"], $config["displayMode"]);
+        return AlphaRecall_Shop_Nudge::strip($config);
+    }
+
     public function enqueue_assets(): void
     {
         $options = AlphaRecall_Settings::get_options();
@@ -147,7 +181,6 @@ class AlphaRecall_Chat
                 $config[$key] = AlphaRecall_Settings::widget_number($key, $config);
             }
         }
-        unset($config["recentColors"]);  // the editor's colour history is for admins, not visitors
         // Saved before the setting existed: phones keep the full screen they always had.
         $config["phoneFullscreen"] = filter_var($config["phoneFullscreen"] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true;
         $tenant_settings = (array) ($options["tenant_settings"] ?? []);
@@ -160,6 +193,7 @@ class AlphaRecall_Chat
         if (!empty($tenant_settings["chatbot_tone"])) {
             $config["chatbotTone"] = (string) $tenant_settings["chatbot_tone"];
         }
+        $config = self::with_generated_texts($config, $tenant_settings);
         // The business's public contacts and hours (Assistente > Dati attività),
         // for the header's "open now" line and call / e-mail buttons. Only what
         // the business already publishes; empty fields are left out.
@@ -255,7 +289,7 @@ class AlphaRecall_Chat
         // Shop nudges (0.5.0): the editor's settings stay out of the page; it gets what this page can show
         // (a product page, a store with the cart nudge on), the same for every visitor.
         $shop_nudge = AlphaRecall_Shop_Nudge::for_page($config);
-        $config = AlphaRecall_Shop_Nudge::strip($config);
+        $config = self::without_editor_settings($config);
         if ($shop_nudge) {
             $config["shopNudge"] = $shop_nudge;
         }
@@ -263,7 +297,14 @@ class AlphaRecall_Chat
         $tenant_id = (int) ($options["tenant_id"] ?? 0);
         // The FAQ switched off (Addestramento) means no list and no API call, as in /chat-config.
         if ($tenant_id && self::helpdesk_enabled($tenant_settings)) {
-            $config["helpdeskEntries"] = self::faq_entries_for_page(self::helpdesk_entries($tenant_id));
+            $faq = self::faq_entries_for_page(self::helpdesk_entries($tenant_id));
+            if (self::faq_fits_page($faq)) {
+                $config["helpdeskEntries"] = $faq;
+            } else {
+                // The starter questions; the app reads the rest from /chat-config once the chat is open.
+                $config["helpdeskEntries"] = array_slice($faq, 0, 2);
+                $config["helpdeskMore"] = true;
+            }
         }
         // The page loads only the launcher (assets/js/chat.js, a few KB, deferred). It
         // loads the stylesheet without blocking the page and the chat itself
@@ -418,15 +459,6 @@ class AlphaRecall_Chat
         return substr(hash_hmac("sha256", "alpharecall-session|" . $id, wp_salt("auth")), 0, 32);
     }
 
-    public static function ensure_public_session_cookie(): string
-    {
-        $existing = self::public_session_cookie();
-        if ($existing !== "") {
-            return $existing;
-        }
-        return self::issue_public_session_cookie();
-    }
-
     /**
      * Mint the session cookie, or renew the one the browser has (same value,
      * new expiry), so signatures other tabs hold stay valid. Only the session
@@ -516,6 +548,16 @@ class AlphaRecall_Chat
         return $out;
     }
 
+    /** Whether the FAQ is short enough to be printed in every page of the site (FAQ_PAGE_BYTES of text). */
+    private static function faq_fits_page(array $entries): bool
+    {
+        $bytes = 0;
+        foreach ($entries as $entry) {
+            $bytes += strlen($entry["question"]) + strlen($entry["answer"]);
+        }
+        return $bytes <= self::FAQ_PAGE_BYTES;
+    }
+
     private function get_chat_strings(array $tenant_settings): array
     {
         $lang = $tenant_settings["response_language"] ?? "it";
@@ -530,7 +572,7 @@ class AlphaRecall_Chat
             "onlineStatus" => "Online now, we reply right away",
             "sendMessage" => "Send message",
             "stopGenerating" => "Stop",
-            "clearConversation" => "Clear conversation",
+            "clearConversation" => "New conversation",
             "closeChat" => "Close chat",
             "muteSounds" => "Mute sounds",
             "unmuteSounds" => "Unmute sounds",
@@ -551,8 +593,6 @@ class AlphaRecall_Chat
             "thoughtForHoursOne" => "Analysis took 1 hour",
             "toolStatuses" => [
                 "appointment_availability" => "Checking free times...",
-                "restaurant_availability" => "Checking free tables...",
-                "lodging_availability" => "Checking free rooms...",
                 "appointment" => "Booking...",
                 "appointment_get" => "Looking up the appointment...",
                 "appointment_update" => "Updating the appointment...",
@@ -565,8 +605,6 @@ class AlphaRecall_Chat
                 "callback_request" => "Preparing the call-back request...",
                 "quote_request" => "Preparing your quote request...",
                 "newsletter_subscribe" => "Signing you up for the newsletter...",
-                "job_application" => "Sending your application...",
-                "property_inquiry" => "Sending your request to the agency...",
                 "product_search" => "Finding the best products for you...",
                 "order_lookup" => "Looking up your order...",
                 "order_request" => "Passing your request to the team...",
@@ -592,11 +630,9 @@ class AlphaRecall_Chat
             "emailLabel" => "Email",
             "emailPlaceholder" => "name@company.com",
             "notifyOptIn" => "Email me when there's a reply",
-            "marketingOptIn" => "Send me the occasional news and offers by email",
             "startChat" => "Send message",
             "privacyConsentText" => "I've read and accept the ",
             "privacyNoticeLinkLabel" => "privacy notice",
-            "privacyNoticeFooter" => "By using this chat, you accept the ",
             "chatConsentLabel" => "I agree to the data processing needed to use this chat.",
             "nameRequired" => "Enter your name.",
             "emailRequired" => "Enter your email.",
@@ -623,8 +659,6 @@ class AlphaRecall_Chat
             "consentFieldPhone" => "Phone",
             "from" => "From",
             "to" => "To",
-            "sortBy" => "Sort by",
-            "noDataAvailable" => "No data yet",
             "next" => "Next",
             "complete" => "Finish",
             "step" => "Step",
@@ -642,12 +676,7 @@ class AlphaRecall_Chat
             "faqNoResults" => "No questions match your search.",
             "faqAskAbout" => "Ask in chat",
             "faqGeneralCategory" => "General",
-            "faqHomeTitle" => "How can we help?",
-            "faqTopQuestions" => "Top questions",
-            "faqBrowseTopics" => "Browse by topic",
             "faqBack" => "Back",
-            "faqAnswerCount" => "{n} answers",
-            "faqAnswerCountOne" => "1 answer",
             "faqResultsCount" => "{n} results",
             "faqResultsCountOne" => "1 result",
             "humanReplyLabel" => "Reply from the team",
@@ -668,13 +697,12 @@ class AlphaRecall_Chat
             "faqViewLabel" => "Frequently asked questions",
             "connectionError" => "Connection lost, the message was not sent.",
             "replyError" => "I could not answer this time. Please try again shortly.",
-            "noReplyError" => "{name} did not reply. Please try again.",
+            "noReplyError" => "{name} did not reply.",
             "rateLimitError" => "You're sending messages a bit too fast. Wait a few seconds and try again.",
-            "sourcesLabel" => "Sources",
-            "workingLabel" => "{name} is replying",
             "rateChat" => "Rate the conversation",
             "personaStatus" => "{business} · replies right away",
-            "hoursOpenUntil" => "Open · closes at {time}",
+            "hoursOpenUntil" => "Open until {time}",
+            "hoursOpenAlways" => "Open 24 hours",
             "hoursOpensToday" => "Closed · opens at {time}",
             "hoursOpensTomorrow" => "Closed · opens tomorrow at {time}",
             "hoursOpensDay" => "Closed · opens {day} at {time}",
@@ -774,7 +802,7 @@ class AlphaRecall_Chat
     }
 
     /** Whether the FAQ is on (Addestramento); a site saved before the setting existed has it on. */
-    private static function helpdesk_enabled(array $tenant_settings): bool
+    public static function helpdesk_enabled(array $tenant_settings): bool
     {
         return !array_key_exists("helpdesk_enabled", $tenant_settings) || !empty($tenant_settings["helpdesk_enabled"]);
     }
@@ -846,7 +874,10 @@ class AlphaRecall_Chat
      * REFRESH_HOOK: fetch what a page served stale. Nobody waits on this
      * request, so the client's own timeouts apply. A failed plan fetch sets
      * PLAN_RETRY_TRANSIENT (plan_features()), a failed FAQ fetch its own
-     * one-minute stand-in, so an API outage costs one try a minute.
+     * one-minute stand-in, so an API outage costs one try a minute. Until the
+     * persona generated after the first sync has arrived, it is asked for here
+     * too (at most every 10 minutes): an owner who closed the dashboard after
+     * the setup would otherwise keep serving the default greeting.
      */
     public static function refresh_widget_data(): void
     {
@@ -858,6 +889,9 @@ class AlphaRecall_Chat
         if ($tenant_id && self::helpdesk_enabled((array) ($options["tenant_settings"] ?? []))
             && !is_array(get_transient("alpharecall_helpdesk_chat_" . $tenant_id))) {
             self::fetch_helpdesk_entries($tenant_id);
+        }
+        if ($tenant_id && class_exists("AlphaRecall_Rest")) {
+            AlphaRecall_Rest::get_instance()->maybe_refresh_auto_config($options);
         }
     }
 
@@ -1013,7 +1047,7 @@ class AlphaRecall_Chat
         }
         // Every key and string of the visitor's body is sanitized here, then each
         // field is narrowed below before anything is forwarded.
-        $payload = AlphaRecall_Sanitize::request_json(self::PUBLIC_MAX_BODY_BYTES);
+        $payload = AlphaRecall_Sanitize::request_json(AlphaRecall_Rest::PUBLIC_MAX_BODY_BYTES);
         if ($payload === null) {
             status_header(413);
             echo "data: " . wp_json_encode(["error" => __("Your message is too long.", "alpharecall")]) . "\n\n";
@@ -1044,7 +1078,8 @@ class AlphaRecall_Chat
         $forwarded = [];
         $forwarded["attachment_ids"] = $attachment_ids;
         if (isset($payload["workflow"]) && is_scalar($payload["workflow"])) {
-            $forwarded["workflow"] = self::normalize_public_workflow($payload["workflow"]);
+            // A visitor's turn is always the chat workflow, whatever the browser asks for.
+            $forwarded["workflow"] = "chat";
         }
         if (isset($payload["input"]) && is_array($payload["input"])) {
             $forwarded["input"] = $payload["input"];
@@ -1106,7 +1141,7 @@ class AlphaRecall_Chat
         $url = rtrim($api_base, "/") . "/inference/{$tenant_id}/invoke/stream";
         $headers = [
             "X-Tenant-Key" => $tenant_key,
-            "X-AlphaRecall-Client-IP" => $this->client_ip(),
+            "X-AlphaRecall-Client-IP" => AlphaRecall_Rest::client_ip(),
         ];
         if ($visitor_token !== "") {
             $headers["X-Visitor-Token"] = $visitor_token;
@@ -1213,7 +1248,6 @@ class AlphaRecall_Chat
         return $cleaned;
     }
 
-    /** The client's id for one question (16-64 of [A-Za-z0-9_-]), or "" when it sent none or a bad one. */
     /** The widget's typing signals as the API takes them: four bounded fields, nothing else. */
     public static function client_signals($value): ?array
     {
@@ -1228,6 +1262,7 @@ class AlphaRecall_Chat
         ];
     }
 
+    /** The client's id for one question (16-64 of [A-Za-z0-9_-]), or "" when it sent none or a bad one. */
     public static function normalize_turn_id($turn_id): string
     {
         if (!is_string($turn_id) || preg_match('/^[A-Za-z0-9_-]{16,64}$/', $turn_id) !== 1) {
@@ -1369,12 +1404,6 @@ class AlphaRecall_Chat
         return $flag === "1" && self::admin_test_allowed();
     }
 
-    public static function normalize_public_workflow($workflow): string
-    {
-        $workflow = sanitize_key(is_scalar($workflow) ? (string) $workflow : "");
-        return $workflow === "chat" ? $workflow : "chat";
-    }
-
     public static function normalize_requested_tools($tools): array
     {
         if (!is_array($tools)) {
@@ -1414,16 +1443,6 @@ class AlphaRecall_Chat
         return array_keys($normalized);
     }
 
-    private function client_ip(): string
-    {
-        $ip = AlphaRecall_Rest::forwarded_client_ip();
-        if ($ip !== "") {
-            return $ip;
-        }
-        $remote = trim(sanitize_text_field(wp_unslash((string) ($_SERVER["REMOTE_ADDR"] ?? ""))));
-        return $remote ?: "unknown";
-    }
-
     private function verify_stream_request(): bool
     {
         $options = AlphaRecall_Settings::get_options();
@@ -1451,40 +1470,17 @@ class AlphaRecall_Chat
         // that the request came from this site. Require a browser origin
         // instead of accepting that nonce as an origin substitute.
         $fetch_site = strtolower(sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_SEC_FETCH_SITE"] ?? ""))));
-        if (!$this->is_same_origin($origin) && !$this->is_same_origin($referer) && $fetch_site !== "same-origin") {
+        if (!AlphaRecall_Rest::is_same_origin($origin) && !AlphaRecall_Rest::is_same_origin($referer) && $fetch_site !== "same-origin") {
             return false;
         }
         return true;
-    }
-
-    private function is_same_origin(?string $value): bool
-    {
-        if (!$value) {
-            return false;
-        }
-        $home = wp_parse_url(home_url());
-        $incoming = wp_parse_url($value);
-        if (!is_array($home) || !is_array($incoming)) {
-            return false;
-        }
-        $home_scheme = strtolower((string) ($home["scheme"] ?? ""));
-        $incoming_scheme = strtolower((string) ($incoming["scheme"] ?? ""));
-        $home_host = strtolower(rtrim((string) ($home["host"] ?? ""), "."));
-        $incoming_host = strtolower(rtrim((string) ($incoming["host"] ?? ""), "."));
-        $default_port = static fn(string $scheme): int => $scheme === "https" ? 443 : 80;
-        $home_port = (int) ($home["port"] ?? $default_port($home_scheme));
-        $incoming_port = (int) ($incoming["port"] ?? $default_port($incoming_scheme));
-        return $home_scheme !== ""
-            && hash_equals($home_scheme, $incoming_scheme)
-            && hash_equals($home_host, $incoming_host)
-            && $home_port === $incoming_port;
     }
 
     private function rate_limit_check(): bool
     {
         // The address the REST routes count: the visitor's own behind a trusted proxy
         // (else every visitor of the site shares the proxy's allowance), an IPv6 by its /64.
-        $address = $this->client_ip();
+        $address = AlphaRecall_Rest::client_ip();
         $ip = AlphaRecall_Rest::rate_limit_address($address);
         $signature = sanitize_text_field(wp_unslash((string) ($_SERVER["HTTP_X_ALPHARECALL_SIGNATURE"] ?? "missing")));
         $salt = wp_salt("nonce");
@@ -1512,79 +1508,9 @@ class AlphaRecall_Chat
         return true;
     }
 
-    /**
-     * Fixed-window limiter (same rules as AlphaRecall_Rest::rate_limit_check). A refused
-     * attempt is not counted, so retrying through the lockout does not extend
-     * it; the wait is kept in $retry_after. $count = false only looks.
-     */
+    /** One bucket of the limiter the REST routes use; the wait is kept in $retry_after. */
     private function rate_limit_increment(string $key, int $limit, int $window, bool $count = true): bool
     {
-        $read = function () use ($key, $limit, $window): ?array {
-            $now = time();
-            $data = get_transient($key);
-            if (!is_array($data) || ($now - (int) ($data["start"] ?? 0)) > $window) {
-                $data = ["count" => 0, "start" => $now];
-            }
-            if ((int) $data["count"] >= $limit) {
-                // The window resets once more than $window seconds have passed.
-                $this->retry_after = max($this->retry_after, (int) $data["start"] + $window + 1 - $now, 1);
-                return null;
-            }
-            return $data;
-        };
-        if (!$count) {
-            return $read() !== null;
-        }
-        $lock_key = "_alpharecall_rl_lock_" . md5($key);
-        // Held for one read and one write: a parallel request of the same
-        // bucket (two tabs, a shared office IP) waits for it instead of being
-        // refused with a spurious 429, as in the REST limiter.
-        $locked = $this->acquire_rate_limit_lock($lock_key);
-        for ($attempt = 1; !$locked && $attempt < 5; $attempt++) {
-            usleep(20000);
-            $locked = $this->acquire_rate_limit_lock($lock_key);
-        }
-        if (!$locked) {
-            $this->retry_after = max($this->retry_after, 1);
-            return false;
-        }
-        try {
-            $data = $read();
-            if ($data === null) {
-                return false;
-            }
-            $data["count"]++;
-            set_transient($key, $data, $window + 5);
-            return true;
-        } finally {
-            $this->release_rate_limit_lock($lock_key);
-        }
-    }
-
-    /**
-     * The same lock row as AlphaRecall_Rest::acquire_lock: an atomic INSERT
-     * IGNORE. add_option() was not atomic (it reads the option first, through
-     * the object cache, which also kept a lock the DELETE below had removed).
-     */
-    private function acquire_rate_limit_lock(string $key): bool
-    {
-        global $wpdb;
-        $wpdb->query($wpdb->prepare(
-            "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value < %s",
-            $key,
-            (string) time()
-        ));
-        $result = $wpdb->query($wpdb->prepare(
-            "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
-            $key,
-            (string) (time() + 5)
-        ));
-        return $result !== false && $result > 0;
-    }
-
-    private function release_rate_limit_lock(string $key): void
-    {
-        global $wpdb;
-        $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", $key));
+        return AlphaRecall_Rest::fixed_window_allows($key, $limit, $window, $count, $this->retry_after);
     }
 }

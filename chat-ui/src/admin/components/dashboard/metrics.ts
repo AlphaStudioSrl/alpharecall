@@ -73,6 +73,14 @@ export interface PeriodReport {
    * period, a thread list that does not cover the period).
    */
   hours?: HoursGrid | null;
+  /** What the spam shield stopped in the period; only the server report has it. */
+  spam?: SpamStopped | null;
+}
+
+/** Conversations set aside, and the visitor messages in them that got no reply. */
+export interface SpamStopped {
+  conversations: number;
+  messages: number;
 }
 
 /** 7 weekdays (Monday first) of 24 hourly counts. */
@@ -96,6 +104,19 @@ function within(value: unknown, start: number, end: number): boolean {
 export function visitorThreads(data: DashboardData | null): DashboardThread[] {
   const items = data?.chat_threads?.items ?? [];
   return items.filter((t) => t && t.thread_type !== "support");
+}
+
+/**
+ * How many conversations a list counted from the /dashboard threads covers when
+ * the period has more than the payload carries (the latest active ones); null
+ * when they are all there.
+ */
+export function partialThreadCount(data: DashboardData | null, start: number): number | null {
+  const items = data?.chat_threads?.items ?? [];
+  if (toNumber(data?.chat_threads?.total) <= items.length) return null;
+  const inPeriod = (t: DashboardThread) => (timeOf(t.last_message_at ?? t.created_at) ?? 0) >= start;
+  // One loaded conversation from before the period: the ones left out are older still.
+  return items.length > 0 && items.every(inPeriod) ? visitorThreads(data).length : null;
 }
 
 export function rows(data: DashboardData | null, kind: "leads" | "appointments" | "submissions" | "feedback" | "escalations"): ConversionRow[] {
@@ -161,14 +182,11 @@ export function knowledgeGapCount(data: DashboardData | null): { open: number; q
   return { open: toNumber(g.open), questions: toNumber(g.questions) };
 }
 
-/** What the spam shield set aside, from the /dashboard summary; null on proxies without it or with nothing stopped. */
-export function spamStopped(data: DashboardData | null): { conversations: number; messages: number } | null {
-  const raw = data?.analytics;
-  if (!raw || Array.isArray(raw)) return null;
-  const s = (raw as AnalyticsPayload).summary?.spam_stopped;
-  const conversations = toNumber(s?.conversations);
-  if (!s || conversations <= 0) return null;
-  return { conversations, messages: toNumber(s.messages) };
+/** What the spam shield set aside in the period, from /performance-report; null without it or with nothing stopped. */
+export function spamStopped(raw: PerformanceReportPayload["spam_stopped"]): SpamStopped | null {
+  const conversations = toNumber(raw?.conversations);
+  if (!raw || conversations <= 0) return null;
+  return { conversations, messages: toNumber(raw.messages) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -259,6 +277,8 @@ export interface PerformanceReportPayload {
   series?: { date?: string; conversations?: number; handed_off?: number; conversions?: number; tools?: number }[];
   /** Conversations by weekday (Monday first) and hour; absent on an older API, null for an empty period. */
   hours?: unknown;
+  /** The period's conversations set aside by the spam shield; absent on an older API. */
+  spam_stopped?: { conversations?: number; messages?: number };
 }
 
 function metricsFromApi(raw: Record<string, unknown> | undefined): PeriodMetrics {
@@ -307,6 +327,7 @@ export function reportFromApi(payload: unknown, days: PeriodDays, now = Date.now
     truncated: false,
     source: "api",
     hours: hoursGrid(p.hours),
+    spam: spamStopped(p.spam_stopped),
   };
 }
 

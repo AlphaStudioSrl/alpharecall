@@ -112,6 +112,8 @@ export interface ReplyTarget {
   canEmail: boolean;
   /** The operator changed it from what the API proposed. */
   chosen: boolean;
+  /** The case's address, when mail to it came back: the composer says that, not that there is none. */
+  bouncedAddress?: string;
 }
 
 /** A conversation with no case: where the API would send a reply, and the address e-mail could use. */
@@ -131,7 +133,10 @@ export function replyTarget(
     return { via: choice ?? auto, address: preview.reply_address, canEmail: true, chosen: choice !== null && choice !== auto };
   }
   const canEmail = data.email_status === "ok" && !!data.visitor_email;
-  if (!canEmail) return { via: "chat", address: null, canEmail, chosen: false };
+  if (!canEmail) {
+    const bounced = data.email_status === "bounced" && data.visitor_email ? { bouncedAddress: data.visitor_email } : {};
+    return { via: "chat", address: null, canEmail, chosen: false, ...bounced };
+  }
   const auto: ReplyVia = data.reply_channel === "email" ? "email" : "chat";
   const via = choice ?? auto;
   return { via, address: data.visitor_email, canEmail, chosen: choice !== null && choice !== auto };

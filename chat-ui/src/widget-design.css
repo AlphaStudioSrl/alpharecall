@@ -210,7 +210,6 @@
   object-fit: cover;
 }
 :is(.ar-chat-shell, .lp-root) img.ar-chat-avatar { background: var(--ar-fill); }
-:is(.ar-chat-shell, .lp-root) .ar-chat-avatar--mark,
 :is(.ar-chat-shell, .lp-root) .ar-chat-avatar--initial {
   display: grid;
   place-items: center;
@@ -240,6 +239,10 @@
   color: var(--ar-ink-3);
 }
 :is(.ar-chat-shell, .lp-root) .ar-chat-header-status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Opening hours (the header has its note then) and "the team is replying": on a narrow panel they take a
+   second line, never an ellipsis over what they are there to say. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel[data-human] .ar-chat-header-status-text,
+:is(.ar-chat-shell, .lp-root) .ar-chat-header:has(> .ar-header-note) .ar-chat-header-status-text { overflow: visible; white-space: normal; text-wrap: balance; }
 :is(.ar-chat-shell, .lp-root) .ar-status-dot {
   flex: none;
   width: 7px;
@@ -356,6 +359,7 @@
 :is(.ar-chat-shell, .lp-root) .ar-menu-item:hover:not(:disabled),
 :is(.ar-chat-shell, .lp-root) .ar-menu-item:focus-visible { background: var(--ar-fill); }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-menu-item:hover:not(:disabled) { background: var(--ar-fill-2); }
+:is(.ar-chat-shell, .lp-root) .ar-menu-title { margin: 0; padding: 8px 10px 6px; color: var(--ar-ink-2); font-size: calc(13px * var(--ar-font-scale, 1)); line-height: 1.35; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-menu-item:disabled { background: transparent; color: var(--ar-ink-3); opacity: 0.6; }
 
 /* Chat | Domande: a quiet segmented control */
@@ -440,7 +444,7 @@
 :is(.ar-chat-shell, .lp-root) .ar-turn[data-group="next"] { margin-top: -18px; }
 :is(.ar-chat-shell, .lp-root) .ar-turn--user { align-items: flex-end; }
 :is(.ar-chat-shell, .lp-root) .ar-turn-user-body { display: flex; flex-direction: column; align-items: flex-end; max-width: 80%; min-width: 0; }
-:is(.ar-chat-shell, .lp-root) :is(.ar-bubble-user, .ar-msg-user-bubble) {
+:is(.ar-chat-shell, .lp-root) .ar-bubble-user {
   display: block;
   max-width: 100%;
   padding: 11px 16px;
@@ -553,9 +557,6 @@
 :is(.ar-chat-shell, .lp-root) .ar-receipt b { color: var(--ar-ink); font-weight: 500; }
 :is(.ar-chat-shell, .lp-root) .ar-receipt-check { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--ar-brand); color: var(--ar-brand-ink, #fff); }
 :is(.ar-chat-shell, .lp-root) .ar-receipt-check svg { width: 10px; height: 10px; stroke-width: 3.2; }
-:is(.ar-chat-shell, .lp-root) .ar-ai-mark { width: 26px; min-width: 26px; height: 26px; color: var(--ar-brand); }
-:is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-ai-mark { color: color-mix(in srgb, var(--ar-brand) 55%, #fff); }
-:is(.ar-chat-shell, .lp-root) .ar-ai-mark svg { width: 14px; height: 14px; }
 :is(.ar-chat-shell, .lp-root) .ar-working-text { --color-muted-foreground: var(--ar-ink-2); --color-background: var(--ar-panel); }
 
 /* Sources, actions and follow-ups under an answer */
@@ -595,9 +596,9 @@
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] a.ar-source-row:hover { background: var(--ar-fill-2); }
 :is(.ar-chat-shell, .lp-root) .ar-source-row svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--ar-ink-3); }
 :is(.ar-chat-shell, .lp-root) .ar-source-row > span { display: flex; flex-direction: column; min-width: 0; }
-:is(.ar-chat-shell, .lp-root) .ar-source-row b { font-weight: 500; font-size: calc(14px * var(--ar-font-scale, 1)); line-height: 1.35; }
+:is(.ar-chat-shell, .lp-root) .ar-source-row b { font-weight: 500; font-size: calc(14px * var(--ar-font-scale, 1)); line-height: 1.35; overflow-wrap: anywhere; }
 :is(.ar-chat-shell, .lp-root) .ar-source-row small { color: var(--ar-ink-3); font-size: calc(12.5px * var(--ar-font-scale, 1)); line-height: 1.4; overflow-wrap: anywhere; }
-:is(.ar-chat-shell, .lp-root) .ar-msg-actions { display: flex; align-items: center; gap: 2px; margin: 2px 0 0 6px; color: var(--ar-ink-3); }
+:is(.ar-chat-shell, .lp-root) .ar-msg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; margin: 2px 0 0 6px; color: var(--ar-ink-3); }
 :is(.ar-chat-shell, .lp-root) .ar-chat-action-icon {
   display: grid;
   place-items: center;
@@ -734,6 +735,15 @@
   :is(.ar-chat-shell, .lp-root) .ar-welcome-profile { display: none; }
   :is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-identity { opacity: 1; }
 }
+/* A sheet over a new conversation (name and e-mail before the first message) hides the contact card, so the
+   header says who is asking. It keeps the panel's surface, hence the ink colours in the brand style too. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-sheet-layer):has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-identity { display: flex; opacity: 1; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-sheet-layer):has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-header-note { display: none; }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-sheet-layer):has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-header-name { color: var(--ar-ink); }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-sheet-layer):has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-header-status { color: var(--ar-ink-2); }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-sheet-layer):has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-avatar--initial { background: var(--ar-brand); color: var(--ar-brand-ink); }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-sheet-layer):has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-identity .ar-status-dot { border-color: var(--ar-panel); }
+:is(.ar-chat-shell, .lp-root) .ar-chat-panel:has(.ar-sheet-layer):has(.ar-view--chat:not([hidden]) .ar-thread-viewport[data-empty] .ar-welcome-profile) .ar-chat-header[data-view="chat"] .ar-chat-identity .ar-status-dot[data-closed] { background: var(--ar-ink-3); }
 /* The greeting is the assistant's first group of bubbles, under its avatar. */
 :is(.ar-chat-shell, .lp-root) .ar-welcome { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0; }
 :is(.ar-chat-shell, .lp-root) .ar-welcome:has(> .ar-avatar) {
@@ -833,6 +843,9 @@
      (scripts/verify-input-align.mjs: 1.0px on a site, 1.1-1.7px in the editor's preview; 0 / -0.4 with this). */
   padding: 7px 0 9px;
   overflow-y: auto;
+  /* A long draft scrolls: its lines fade over the padding at both ends, never cut in half by the pill. */
+  -webkit-mask-image: linear-gradient(transparent, #000 9px, #000 calc(100% - 9px), transparent);
+  mask-image: linear-gradient(transparent, #000 9px, #000 calc(100% - 9px), transparent);
   resize: none;
   font-family: inherit;
   font-size: calc(14.5px * var(--ar-font-scale, 1));
@@ -1011,6 +1024,17 @@
 :is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face"] .ar-launcher-face { width: 60px; height: 60px; }
 :is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face"] > svg { width: 60px; height: 60px; padding: 18px; border-radius: 50%; background: var(--ar-launcher-brand, var(--ar-brand)); }
 :is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face"] .ar-launcher-dot { right: 1px; bottom: 1px; }
+/* The photo covers the button, so the shared focus tint behind it cannot be seen: a neutral veil over
+   the photo and a slightly larger button instead, readable on a light and on a dark picture. */
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face"]:focus-visible { transform: scale(1.08); }
+:is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face"]:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(128 132 130 / 45%);
+  pointer-events: none;
+}
 
 /* Volto e frase: photo, who answers and how fast. */
 :is(.ar-chat-shell, .lp-root) .ar-chat-launcher[data-style="face-line"] { height: 60px; padding: 6px 22px 6px 6px; gap: 11px; }
@@ -1105,6 +1129,7 @@
 }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-teaser-reply { background: var(--ar-fill-2); }
 :is(.ar-chat-shell, .lp-root) .ar-teaser-reply:hover { background: var(--ar-fill-2); }
+:is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-teaser-reply:hover { background: color-mix(in srgb, var(--ar-ink) 10%, var(--ar-fill-2)); }
 
 /* ── Cards in the thread (tool results) ───────────────────────────────────
    The card language for every tool: a soft fill, panel-colored controls
@@ -1134,6 +1159,9 @@
 :is(.ar-chat-shell, .lp-root) .ar-card-heading { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.3; }
 :is(.ar-chat-shell, .lp-root) .ar-card-title { margin: 0; font-size: calc(14.5px * var(--ar-font-scale, 1)); font-weight: 600; color: var(--ar-ink); }
 :is(.ar-chat-shell, .lp-root) .ar-card-sub { margin: 2px 0 0; font-size: calc(12.5px * var(--ar-font-scale, 1)); color: var(--ar-ink-2); line-height: 1.4; }
+/* With a line under the title the leading icon (20px) sits on the title's line, not between the two. */
+:is(.ar-chat-shell, .lp-root) .ar-card-head:has(> .ar-card-heading > .ar-card-title + .ar-card-sub) .ar-card-title { line-height: calc(20px * var(--ar-font-scale, 1)); }
+:is(.ar-chat-shell, .lp-root) .ar-card-head:has(> .ar-card-heading > .ar-card-title + .ar-card-sub) > :first-child:not(.ar-card-heading) { align-self: flex-start; margin-top: calc(10px * var(--ar-font-scale, 1) - 10px); }
 /* The card's state, on the right of every header ("3 liberi", "Confermato"): a quiet pill on the panel
    colour; a finished state takes the brand colour and a check that draws itself. */
 :is(.ar-chat-shell, .lp-root) .ar-card-status { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; max-width: 46%; margin-left: auto; padding: 2px 10px; border-radius: 999px; background: var(--ar-panel); color: var(--ar-ink-2); font-size: calc(12.5px * var(--ar-font-scale, 1)); line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
@@ -1170,7 +1198,8 @@
 :is(.ar-chat-shell, .lp-root) .ar-btn--secondary:hover:not(:disabled) { background: var(--ar-fill-2); }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-btn--secondary { background: var(--ar-fill-2); }
 :is(.ar-chat-shell, .lp-root) .ar-btn--lg { min-height: 48px; }
-:is(#alpharecall-chat-root, .lp-root) button.ar-btn--primary:disabled { background: var(--ar-me); color: var(--ar-me-ink); opacity: 0.6; cursor: wait; }
+/* !important: ui-surfaces.css pins every disabled button to opacity 1. */
+:is(#alpharecall-chat-root, .lp-root) button.ar-btn--primary:disabled { background: var(--ar-me); color: var(--ar-me-ink); opacity: 0.6 !important; cursor: wait; }
 :is(#alpharecall-chat-root, .lp-root) button.ar-btn--secondary:disabled { background: var(--ar-panel); color: var(--ar-ink-3); }
 
 /* Fields: the label sits inside the soft box, the value below it. */
@@ -1228,6 +1257,7 @@
 }
 :is(.ar-chat-shell, .lp-root) .ar-check input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--ar-brand) !important; }
 :is(.ar-chat-shell, .lp-root) .ar-check a { color: var(--ar-ink); text-decoration: underline; text-underline-offset: 2px; }
+:is(.ar-chat-shell, .lp-root) .ar-prechat .ar-field:has([aria-invalid="true"]) .ar-field-label { color: var(--ar-red); }
 :is(.ar-chat-shell, .lp-root) .ar-form-error { margin: 0; color: var(--ar-red); font-size: calc(13px * var(--ar-font-scale, 1)); line-height: 1.4; }
 
 /* Consent card */
@@ -1254,7 +1284,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  --ar-sheet-gap: 14px;
+  gap: var(--ar-sheet-gap);
   width: 100%;
   max-height: 100%;
   overflow-y: auto;
@@ -1275,14 +1306,22 @@
   visibility: hidden;
 }
 :is(.ar-chat-shell, .lp-root) .ar-sheet-handle { width: 36px; height: 4px; flex: none; align-self: center; border-radius: 4px; background: var(--ar-fill-2); }
+/* Sticky, so it stays in its corner while a long sheet scrolls. It is the sheet's second child, after the handle
+   (4px, under 10px of padding): the margins put it --ar-close-inset from the corner and take its own height back,
+   so what follows starts where it would without it. */
 :is(.ar-chat-shell, .lp-root) .ar-sheet-close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
+  --ar-close-size: 34px;
+  --ar-close-inset: 12px;
+  position: sticky;
+  top: var(--ar-close-inset);
+  z-index: 2;
   display: grid;
+  flex: none;
+  align-self: flex-end;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: var(--ar-close-size);
+  height: var(--ar-close-size);
+  margin: calc(var(--ar-close-inset) - 14px - var(--ar-sheet-gap)) calc(var(--ar-close-inset) - 20px) calc(14px - var(--ar-close-inset) - var(--ar-close-size)) 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -1370,7 +1409,14 @@
 :is(.ar-chat-shell, .lp-root) .ar-faq-question svg { width: 16px; height: 16px; flex: none; color: var(--ar-ink-3); transition: transform 180ms ease; }
 :is(.ar-chat-shell, .lp-root) .ar-faq-question[aria-expanded="true"] svg { transform: rotate(180deg); }
 :is(.ar-chat-shell, .lp-root) .ar-faq-answer { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 12px 12px; animation: ar-message-enter var(--ar-duration) var(--ar-ease) both; }
-:is(.ar-chat-shell, .lp-root) .ar-faq-answer p { margin: 0; color: var(--ar-ink-2); font-size: calc(13.5px * var(--ar-font-scale, 1)); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Markdown, like the FAQ card in the thread (.ar-faqc-a); pre-wrap keeps the line breaks the owner typed. */
+:is(#alpharecall-chat-root, .lp-root) .ar-faq-answer-text { min-width: 0; max-width: 100%; color: var(--ar-ink-2); font-size: calc(13.5px * var(--ar-font-scale, 1)); line-height: 1.6; overflow-wrap: anywhere; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faq-answer-text :is(p, ul, ol) { margin: 0; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faq-answer-text p { white-space: pre-wrap; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faq-answer-text :is(p, ul, ol) + :is(p, ul, ol) { margin-top: 6px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faq-answer-text :is(ul, ol) { padding-left: 18px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faq-answer-text a { color: var(--ar-ink); text-decoration: underline; text-underline-offset: 3px; }
+:is(#alpharecall-chat-root, .lp-root) .ar-faq-answer-text :is(strong, [data-streamdown="strong"]) { color: var(--ar-ink); font-weight: 600; }
 :is(.ar-chat-shell, .lp-root) .ar-faq-ask {
   display: inline-flex;
   align-items: center;
@@ -1385,6 +1431,7 @@
   cursor: pointer;
 }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-faq-ask { background: var(--ar-fill); }
+:is(.ar-chat-shell, .lp-root) .ar-faq-ask:disabled { opacity: 0.5; cursor: default; }
 :is(.ar-chat-shell, .lp-root) .ar-faq-ask svg { width: 14px; height: 14px; color: var(--ar-ink-3); }
 :is(.ar-chat-shell, .lp-root) .ar-faq-footer { padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); flex-shrink: 0; }
 :is(.ar-chat-shell, .lp-root) .ar-faq-cta {
@@ -1442,18 +1489,11 @@
   background: var(--ar-fill-2);
 }
 :is(.ar-chat-shell, .lp-root) .ar-map-empty p { margin: 0; }
-:is(.ar-chat-shell, .lp-root) .ar-map-address,
 :is(.ar-chat-shell, .lp-root) .ar-map-status { margin: 0; padding: 0 6px; font-size: calc(13.5px * var(--ar-font-scale, 1)); line-height: 1.4; }
-:is(.ar-chat-shell, .lp-root) .ar-map-address { color: var(--ar-ink-2); }
 :is(.ar-chat-shell, .lp-root) .ar-map-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 :is(.ar-chat-shell, .lp-root) .ar-map-status b { font-weight: 500; }
 :is(.ar-chat-shell, .lp-root) .ar-map-status span:last-child { color: var(--ar-ink-3); font-size: calc(13px * var(--ar-font-scale, 1)); }
 :is(.ar-chat-shell, .lp-root) .ar-map-status[data-open="false"] .ar-status-dot { background: var(--ar-ink-3); }
-:is(.ar-chat-shell, .lp-root) .ar-map-hours { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; padding: 0 6px; font-size: calc(13px * var(--ar-font-scale, 1)); }
-:is(.ar-chat-shell, .lp-root) .ar-map-hours > div { display: contents; }
-:is(.ar-chat-shell, .lp-root) .ar-map-hours dt { color: var(--ar-ink-3); }
-:is(.ar-chat-shell, .lp-root) .ar-map-hours dd { margin: 0; font-variant-numeric: tabular-nums; }
-:is(.ar-chat-shell, .lp-root) .ar-map-hours .is-today dd { color: var(--ar-ok); font-weight: 500; }
 :is(.ar-chat-shell, .lp-root) .ar-map-card .ar-btn--secondary { background: var(--ar-panel); }
 :is(.ar-chat-shell, .lp-root)[data-theme="dark"] .ar-map-card .ar-btn--secondary { background: var(--ar-fill-2); }
 /* Leaflet writes marker colors as SVG attributes, which cannot read CSS
@@ -1515,6 +1555,10 @@
   .ar-chat-shell .ar-sources-button { height: 40px; padding: 0 10px; }
   .ar-chat-shell :is(.ar-followup, .ar-starter-chip) { min-height: 44px; }
   .ar-chat-shell .ar-send { width: 40px; height: 40px; }
+  /* The invite's cross keeps its place: the 16px it grows by hang over the bubble's padding and the gap. */
+  .ar-chat-shell .ar-teaser-close { width: 40px; height: 40px; margin: -11px -11px -8px -8px; }
+  .ar-chat-shell .ar-teaser-reply { min-height: 40px; padding-inline: 14px; }
+  .ar-chat-shell .ar-sheet-close { --ar-close-size: 40px; --ar-close-inset: 9px; }
   .ar-chat-shell .ar-composer-field { padding-left: 16px; border-radius: 24px; }
   body.admin-bar #alpharecall-chat-root .ar-chat-shell .ar-chat-panel:not([data-docked]) { top: max(46px, var(--ar-vv-top, 0px)) !important; height: auto !important; }
   /* "Schermo intero sul telefono" off (lib/phone-frame.ts, card 9khuv3tqzh3f): a sheet with the widget's
@@ -1601,7 +1645,7 @@
   to { opacity: 1; transform: translateY(0); }
 }
 :is(.ar-chat-shell, .lp-root) .ar-message-enter,
-:is(.ar-chat-shell, .lp-root) :is(.ar-faq-slide-in, .ar-faq-slide-back, .ar-faq-fade-in) {
+:is(.ar-chat-shell, .lp-root) .ar-faq-fade-in {
   animation: ar-message-enter var(--ar-duration) var(--ar-ease) both;
 }
 :is(.ar-chat-shell, .lp-root)[data-animate-messages="false"] .ar-message-enter { animation: none; }

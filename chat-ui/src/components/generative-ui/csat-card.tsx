@@ -19,14 +19,31 @@ export function CsatCard({ csat }: { csat: VisitorCsat }) {
   const [commentSent, setCommentSent] = React.useState(csat.comment.trim() !== "");
   const voted = csat.score !== null && !changing;
 
+  // A vote and "Cambia" take away the button that was pressed: the focus goes to what replaced it
+  // (the thank-you, or the score given). Never for a change the visitor did not make here.
+  const thanksRef = React.useRef<HTMLHeadingElement>(null);
+  const givenRef = React.useRef<HTMLButtonElement>(null);
+  const moveFocus = React.useRef(false);
+  React.useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    // preventScroll: in a page slot the panel is part of the page, which must not move.
+    (voted ? thanksRef : givenRef).current?.focus({ preventScroll: true });
+  }, [voted]);
+
   const vote = async (score: number) => {
     if (busy !== null) return;
     setBusy(score);
     setError(false);
+    moveFocus.current = true; // before the answer: the thank-you shows as soon as the vote is stored
     const result = await sendCsat({ score });
     setBusy(null);
-    if (result.ok) setChanging(false);
-    else setError(true);
+    if (result.ok) {
+      setChanging(false);
+    } else {
+      moveFocus.current = false;
+      setError(true);
+    }
   };
 
   const sendComment = async (event: React.FormEvent) => {
@@ -48,10 +65,10 @@ export function CsatCard({ csat }: { csat: VisitorCsat }) {
           <div className="ar-csat-done" role="status">
             <span className="ar-csat-check" aria-hidden="true"><DrawnCheck /></span>
             <div className="ar-card-heading">
-              <h3 id={titleId} className="ar-card-title">{copy.csatThanks}</h3>
+              <h3 id={titleId} ref={thanksRef} tabIndex={-1} className="ar-card-title">{copy.csatThanks}</h3>
               <p className="ar-card-sub">
                 {copy.csatVoted(csat.score ?? 0)}{" "}
-                <button type="button" className="ar-text-btn" onClick={() => setChanging(true)}>{copy.csatChange}</button>
+                <button type="button" className="ar-text-btn" onClick={() => { moveFocus.current = true; setChanging(true); }}>{copy.csatChange}</button>
               </p>
             </div>
           </div>
@@ -73,7 +90,7 @@ export function CsatCard({ csat }: { csat: VisitorCsat }) {
           <h3 id={titleId} className="ar-card-title ar-csat-question">{csat.question}</h3>
           <div className="ar-csat-scale" role="group" aria-labelledby={titleId}>
             {[1, 2, 3, 4, 5].map((score) => (
-              <button key={score} type="button" className="ar-csat-vote" aria-label={copy.csatVoteLabel(score)}
+              <button key={score} ref={csat.score === score ? givenRef : undefined} type="button" className="ar-csat-vote" aria-label={copy.csatVoteLabel(score)}
                 aria-pressed={csat.score === score} disabled={busy !== null} aria-busy={busy === score || undefined}
                 onClick={() => void vote(score)}>
                 {score}

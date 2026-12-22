@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Play, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/admin/app-context";
-import { named } from "@/admin/lib/i18n";
+import { interpolate, named } from "@/admin/lib/i18n";
 import { assistantName } from "@/admin/components/assistant/shared";
 import { Group, IconButton, Segmented, SelectPill, Toggle } from "@/admin/components/shared/kit";
 import { Button } from "@/components/ui/button";
@@ -70,7 +70,7 @@ export function WidgetExperienceControls({ chat, update, onDemo }: {
         <SettingRow label={t("widget.experience.launcherIntervalLabel")} help={t("widget.experience.launcherIntervalHelp")} disabled={launcherStill}>
           <SelectPill aria-label={t("widget.experience.launcherIntervalLabel")} value={String(chat.launcherInterval ?? 15)} disabled={launcherStill}
             onValueChange={(v) => update({ launcherInterval: Number(v) })}
-            options={[8, 15, 30, 60].map((v) => ({ value: String(v), label: `${v}s` }))} />
+            options={[8, 15, 30, 60].map((v) => ({ value: String(v), label: interpolate(t("widget.delaySeconds"), { n: v }) }))} />
         </SettingRow>
       )}
       <div className="ark-row we-row-actions">

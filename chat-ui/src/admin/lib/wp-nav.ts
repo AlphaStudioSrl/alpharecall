@@ -18,21 +18,23 @@
  * Anything we are not certain about -- a modified click, an unknown page, a
  * role that may not open the target -- falls through to the browser untouched.
  */
-import { getSection, routeFromUrl, pageParamsFromUrl, type NavRoute, type SectionId } from "./nav";
+import { getSection, routeFromUrl, pageParamsFromUrl, sameRoute, type NavRoute, type SectionId } from "./nav";
 
 /**
  * Switch the app to a route. `params` are the page parameters the URL carried
  * (thread=42, tab=leads ...). Return false to decline (the support-only role
  * may open just the inbox) and let the browser navigate instead, or "stay"
  * when the user kept a page with unsaved changes: nothing happens then (a
- * refused Back/Forward is walked back here). Must not touch history: the
- * caller does (a click) or did (`source` "history", back/forward).
+ * refused Back/Forward is walked back here). Returning the route opened (a
+ * section link has no view: the router picks it) lets a click on the page
+ * already open leave the history alone. Must not touch history: the caller
+ * does (a click) or did (`source` "history", back/forward).
  */
 export type NavigateFn = (
   route: NavRoute,
   params: Record<string, string>,
   source: "click" | "history"
-) => boolean | "stay";
+) => NavRoute | boolean | "stay";
 
 /*
  * Every entry the app pushes carries its position (`arIdx` in history.state),
@@ -62,6 +64,28 @@ function adoptCurrentEntry(): void {
   } catch {
     // Sandboxed frame: refused Back then falls back to pushing the URL.
   }
+}
+
+/**
+ * True when `href`, opening `route`, is the address already shown: same page and
+ * same parameters, in any order. Another entry for it would make Back do nothing.
+ */
+export function isCurrentAddress(route: NavRoute, href: string): boolean {
+  let target: URL;
+  try {
+    target = new URL(href, window.location.href);
+  } catch {
+    return false;
+  }
+  const { origin, pathname, hash, href: shown } = window.location;
+  if (target.origin !== origin || target.pathname !== pathname) return false;
+  if (target.hash && target.hash !== hash) return false;
+  const here = routeFromUrl(shown);
+  if (!here || !sameRoute(here, route)) return false;
+  const params = pageParamsFromUrl(target.href);
+  const current = pageParamsFromUrl(shown);
+  const keys = Object.keys(params);
+  return keys.length === Object.keys(current).length && keys.every((key) => params[key] === current[key]);
 }
 
 /** Add a history entry for a route. Throws like pushState on a foreign URL. */
@@ -173,8 +197,10 @@ export function installWpMenuNavigation(
     }
     if (!result) return;
 
+    // A section link names no view: the address may carry the one it opened, or none either.
+    const opened = result === true ? route : result;
     try {
-      pushRoute(route, link.href);
+      if (!isCurrentAddress(opened, link.href) && !isCurrentAddress(route, link.href)) pushRoute(route, link.href);
     } catch {
       // A cross-origin href (a network install pointing elsewhere) cannot be
       // pushed; let the browser navigate rather than stranding the user on a
@@ -199,7 +225,7 @@ export function installWpMenuNavigation(
       returnToShown();
       return;
     }
-    if (result !== true) return;
+    if (!result) return;
     shownIdx = entryIdx() ?? shownIdx;
     shownHref = window.location.href;
     syncWpMenu(route.section);

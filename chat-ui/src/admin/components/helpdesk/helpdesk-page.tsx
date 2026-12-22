@@ -77,21 +77,30 @@ import {
 } from "@/admin/components/shared/bulk-select";
 import { ConfirmDialog, type ConfirmRequest } from "@/admin/components/conversions/parts";
 
+/** How long a toast keeps its "Annulla": the 4 seconds of a plain one are too few to read it and reach it. */
+const UNDO_MS = 10_000;
+
 /* ─── Inline modal (renders INSIDE #alpharecall-admin-app, NOT via Radix portal) ─── */
 
 function InlineModal({
   open,
-  onClose,
+  onDismiss,
   ariaLabel,
   children,
 }: {
   open: boolean;
-  onClose: () => void;
+  /** Escape or a click on the backdrop: with something typed the page asks before closing. */
+  onDismiss: () => void;
   ariaLabel: string;
   children: React.ReactNode;
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  // A text selection dragged out of a field ends in a click on the backdrop: only a press that started there closes.
+  const pressedOutside = useRef(false);
+  // Read when a key is pressed: a new handler at every keystroke must not run the focus effect again.
+  const dismissRef = useRef(onDismiss);
+  useEffect(() => { dismissRef.current = onDismiss; }, [onDismiss]);
 
   useEffect(() => {
     if (!open) return;
@@ -100,12 +109,15 @@ function InlineModal({
       'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
     );
     const focusFrame = window.requestAnimationFrame(() => {
-      getFocusable()?.[0]?.focus();
+      // The first field, not the "?" beside the title: focused, it opened its tooltip over the form.
+      (dialogRef.current?.querySelector<HTMLElement>("input:not([disabled]), textarea:not([disabled])") ?? getFocusable()?.[0])?.focus();
     });
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // An open menu or a confirmation over this dialog took it already.
+        if (e.defaultPrevented) return;
         e.preventDefault();
-        onClose();
+        dismissRef.current();
         return;
       }
       if (e.key !== "Tab") return;
@@ -127,7 +139,7 @@ function InlineModal({
       document.removeEventListener("keydown", handler);
       previouslyFocused?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -136,8 +148,13 @@ function InlineModal({
       ref={overlayRef}
       className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
       style={{ background: "var(--ar-scrim)" }}
+      onMouseDown={(e) => {
+        pressedOutside.current = e.target === overlayRef.current;
+        // The field being written keeps the focus.
+        if (pressedOutside.current) e.preventDefault();
+      }}
       onClick={(e) => {
-        if (e.target === overlayRef.current) onClose();
+        if (e.target === overlayRef.current && pressedOutside.current) onDismiss();
       }}
     >
       <div
@@ -150,6 +167,16 @@ function InlineModal({
         {children}
       </div>
     </div>
+  );
+}
+
+/** Why the save failed, in the dialog: the page's banner is behind the scrim. */
+function FormError({ text }: { text: string | null }) {
+  if (!text) return null;
+  return (
+    <p role="alert" className="rounded-group bg-tone-red-soft px-3 py-2.5 text-[length:var(--ar-fs-sm)] text-tone-red">
+      {text}
+    </p>
   );
 }
 
@@ -212,6 +239,8 @@ function FaqRow({
     opacity: isDragging ? 0.5 : 1,
   };
   const isEnabled = item.enabled !== false;
+  const isDraft = item.source === "generated";
+  const draftId = `as-fq-draft-${item.id}`;
 
   return (
     <div
@@ -221,10 +250,17 @@ function FaqRow({
       data-dragging={isDragging || undefined}
     >
       <span className="as-fq-lead">
-        {item.source === "generated" && <i className="as-fq-dot" aria-hidden="true" />}
+        {isDraft && <i className="as-fq-dot" aria-hidden="true" />}
+        {isDraft && <span id={draftId} className="sr-only">{t("assistant.faq.tabReview")}</span>}
         <RowCheck checked={selected} onToggle={onSelect} label={interpolate(t("bulk.selectRow"), { name: item.question })} />
       </span>
-      <button type="button" className="as-fq-pick" aria-current={current ? "true" : undefined} onClick={onPick}>
+      <button
+        type="button"
+        className="as-fq-pick"
+        aria-current={current ? "true" : undefined}
+        aria-describedby={isDraft ? draftId : undefined}
+        onClick={onPick}
+      >
         {item.question}
       </button>
       {!isEnabled && <Tag tone="mute">{t("assistant.faq.off")}</Tag>}
@@ -327,6 +363,8 @@ export function HelpdeskPage() {
   const [formQ, setFormQ] = useState("");
   const [formA, setFormA] = useState("");
   const [formCategoryId, setFormCategoryId] = useState<string>("");
+  // What the form opened with: anything else is text the owner would lose.
+  const [formStart, setFormStart] = useState({ q: "", a: "", categoryId: "" });
   const [saving, setSaving] = useState(false);
   const duplicateRef = useRef<HTMLDivElement>(null);
   // The FAQ about to be deleted, waiting for a confirmation.
@@ -337,7 +375,10 @@ export function HelpdeskPage() {
   const [catEditId, setCatEditId] = useState<number | null>(null);
   const [catFormName, setCatFormName] = useState("");
   const [catFormDesc, setCatFormDesc] = useState("");
+  const [catFormStart, setCatFormStart] = useState({ name: "", desc: "" });
   const [catSaving, setCatSaving] = useState(false);
+  // The open form's last save failed: the hook's error is said in the dialog instead of the page's banner.
+  const [saveFailed, setSaveFailed] = useState(false);
 
   // Other state
   const [generating, setGenerating] = useState(false);
@@ -484,6 +525,8 @@ export function HelpdeskPage() {
   const [faqBulkBusy, setFaqBulkBusy] = useState(false);
   const [bulkConfirm, setBulkConfirm] = useState<ConfirmRequest | null>(null);
   const [catConfirm, setCatConfirm] = useState<ConfirmRequest | null>(null);
+  // Escape or the backdrop on a form with something written in it: asked before it is lost.
+  const [discardConfirm, setDiscardConfirm] = useState<ConfirmRequest | null>(null);
   const pickedFaqs = () => (faqSel.allMatching ? filteredItems : filteredItems.filter((i) => faqSel.isSelected(String(i.id))));
   const anyOn = faqSel.allMatching || pickedFaqs().some((i) => i.enabled !== false);
   const anyOff = faqSel.allMatching || pickedFaqs().some((i) => i.enabled === false);
@@ -544,6 +587,7 @@ export function HelpdeskPage() {
       await setGapStatus(gap, "dismissed");
       pick(next, false);
       toast(t("assistant.gaps.dismissed"), {
+        duration: UNDO_MS,
         action: { label: t("assistant.faq.undo"), onClick: () => void setGapStatus(gap, "open").catch(() => toast.error(t("assistant.gaps.failed"))) },
       });
     } catch {
@@ -564,33 +608,59 @@ export function HelpdeskPage() {
         : null
     );
     setGapNamed(!!gapKey);
-    setFormQ(question || "");
-    setFormA("");
-    setFormCategoryId(typeof activeFilter === "number" ? String(activeFilter) : "");
+    const start = { q: question || "", a: "", categoryId: typeof activeFilter === "number" ? String(activeFilter) : "" };
+    setFormStart(start);
+    setFormQ(start.q);
+    setFormA(start.a);
+    setFormCategoryId(start.categoryId);
     setEditId(null);
     setEditingDraft(false);
+    setSaveFailed(false);
     setModalMode("add");
     setTimeout(() => questionInputRef.current?.focus(), 100);
   }, [activeFilter, gaps]);
 
   const openEditModal = useCallback((item: HelpdeskItem) => {
-    setFormQ(item.question);
-    setFormA(item.answer);
-    setFormCategoryId(item.category_id != null ? String(item.category_id) : "");
+    const start = { q: item.question, a: item.answer, categoryId: item.category_id != null ? String(item.category_id) : "" };
+    setFormStart(start);
+    setFormQ(start.q);
+    setFormA(start.a);
+    setFormCategoryId(start.categoryId);
     setEditId(item.id);
     setEditingDraft(item.source === "generated");
+    setSaveFailed(false);
     setModalMode("edit");
     setTimeout(() => questionInputRef.current?.focus(), 100);
   }, []);
 
   const closeModal = useCallback(() => {
+    setDiscardConfirm(null);
     setModalMode(null);
     setEditId(null);
     setPendingGap(null);
     setGapNamed(false);
+    // Said in the form already: not again in the page's banner.
+    if (saveFailed) setError(null);
     // Saved or dismissed, the link has done its job: a reload shows the list.
     clearParams([...FAQ_LINK_PARAMS]);
-  }, [clearParams]);
+  }, [clearParams, saveFailed, setError]);
+
+  /** Escape or the backdrop: closes at once only when nothing was written. */
+  const dismissForm = (changed: boolean, close: () => void) => {
+    if (!changed) {
+      close();
+      return;
+    }
+    setDiscardConfirm({
+      title: t("helpdesk.discardTitle"),
+      description: t("helpdesk.discardBody"),
+      confirmLabel: t("helpdesk.discardConfirm"),
+      dismissLabel: t("helpdesk.discardKeep"),
+      run: close,
+    });
+  };
+  const formChanged = formQ !== formStart.q || formA !== formStart.a || formCategoryId !== formStart.categoryId;
+  const catFormChanged = catFormName !== catFormStart.name || catFormDesc !== catFormStart.desc;
 
   // A link opened before the questions loaded links a stand-in: once they are
   // here, link the real one.
@@ -619,6 +689,7 @@ export function HelpdeskPage() {
       return;
     }
     setSaving(true);
+    setSaveFailed(false);
     const categoryId = formCategoryId ? Number(formCategoryId) : null;
     const categoryName = categoryId ? categoryMap.get(categoryId)?.name : undefined;
     try {
@@ -648,7 +719,8 @@ export function HelpdeskPage() {
       }
       closeModal();
     } catch {
-      // error is set in the hook
+      // The hook has the error; the dialog shows it.
+      setSaveFailed(true);
     } finally {
       setSaving(false);
     }
@@ -657,34 +729,42 @@ export function HelpdeskPage() {
   // ── Category Modal helpers ──
 
   const openAddCatModal = useCallback(() => {
+    setCatFormStart({ name: "", desc: "" });
     setCatFormName("");
     setCatFormDesc("");
     setCatEditId(null);
+    setSaveFailed(false);
     setCatModalMode("add");
     setTimeout(() => catNameInputRef.current?.focus(), 100);
   }, []);
 
   const openEditCatModal = useCallback((cat: HelpdeskCategory) => {
+    setCatFormStart({ name: cat.name, desc: cat.description || "" });
     setCatFormName(cat.name);
     setCatFormDesc(cat.description || "");
     setCatEditId(cat.id);
+    setSaveFailed(false);
     setCatModalMode("edit");
     setTimeout(() => catNameInputRef.current?.focus(), 100);
   }, []);
 
   const closeCatModal = useCallback(() => {
+    setDiscardConfirm(null);
     setCatModalMode(null);
     setCatEditId(null);
-  }, []);
+    if (saveFailed) setCatsError(null);
+  }, [saveFailed, setCatsError]);
 
   const handleSaveCat = async () => {
     if (!catFormName.trim()) return;
     setCatSaving(true);
+    setSaveFailed(false);
     try {
       if (catModalMode === "edit" && catEditId != null) {
         await updateCategory(catEditId, {
           name: catFormName.trim(),
-          description: catFormDesc.trim() || undefined,
+          // Emptied is a value too: left out, the API keeps the old description.
+          description: catFormDesc.trim(),
         });
         flash(t("helpdesk.categoryUpdated"));
       } else {
@@ -693,7 +773,8 @@ export function HelpdeskPage() {
       }
       closeCatModal();
     } catch {
-      // error is set in the hook
+      // The hook has the error; the dialog shows it.
+      setSaveFailed(true);
     } finally {
       setCatSaving(false);
     }
@@ -706,10 +787,11 @@ export function HelpdeskPage() {
     try {
       // Run through the app-level jobs context so the "generating FAQ" status
       // shows in the header and survives navigating between sections.
-      await runFaqJob(() => generate());
+      const created = await runFaqJob(() => generate());
       // Reload categories: the LLM may have created new ones
       await reloadCategories();
-      flash(t("helpdesk.faqsGenerated"));
+      if (created === 0) toast.info(t("helpdesk.faqsNoneNew"));
+      else flash(t("helpdesk.faqsGenerated"));
     } catch (err) {
       // The hook records the error but nothing rendered it, so a failed run
       // used to look like a hang until the next page load.
@@ -726,8 +808,8 @@ export function HelpdeskPage() {
     if (!file) return;
     setImporting(true);
     try {
-      await importFromFile(file);
-      flash(t("helpdesk.importedFrom").replace("{file}", file.name));
+      const added = await importFromFile(file);
+      flash(t(added ? "helpdesk.importedFrom" : "helpdesk.importedNone").replace("{file}", file.name));
     } catch {
       // error is set in the hook
     } finally {
@@ -773,14 +855,15 @@ export function HelpdeskPage() {
   const handleDiscard = async (item: HelpdeskItem) => {
     const next = neighbor(faqKey(item.id));
     try {
-      await remove(item.id);
+      await remove(item.id, { quiet: true });
       pick(next, false);
       toast(t("assistant.faq.discarded"), {
+        duration: UNDO_MS,
         action: {
           label: t("assistant.faq.undo"),
           onClick: () => {
             const categoryName = item.category_id != null ? categoryMap.get(item.category_id)?.name : item.category;
-            void add(item.question, item.answer, categoryName || undefined, item.category_id ?? null).catch(() => {});
+            void add(item.question, item.answer, categoryName || undefined, item.category_id ?? null, item).catch(() => {});
           },
         },
       });
@@ -841,13 +924,10 @@ export function HelpdeskPage() {
       }
       reorderedFiltered = reorderedFiltered.map((i) => (i.id === draggedItem.id ? withFaqCategory(i, patch) : i));
       toast.success(t("toast.movedToCategory").replace("{category}", patch.category ?? t("filters.uncategorized")));
-    } else {
-      toast.success(t("toast.orderUpdated"));
     }
 
-    if (activeFilter === "all" && !searching) {
-      void reorder(reorderedFiltered);
-    } else {
+    let order = reorderedFiltered;
+    if (activeFilter !== "all" || searching) {
       const filteredIds = new Set(reorderedFiltered.map((i) => i.id));
       const result: HelpdeskItem[] = [];
       let filteredIdx = 0;
@@ -858,12 +938,17 @@ export function HelpdeskPage() {
           result.push(item);
         }
       }
-      void reorder(result);
+      order = result;
     }
+    // Said once it is saved: on a failure the hook puts the old order back and shows the error.
+    const saved = (await reorder(order)) as boolean | void;
+    if (saved !== false && !categoryChanged) toast.success(t("toast.orderUpdated"));
   };
 
   const activeDragItem = activeDragId ? filteredItems.find((i) => i.id === activeDragId) : null;
-  const combinedError = error || catsError;
+  const formError = saveFailed && modalMode !== null ? error : null;
+  const catFormError = saveFailed && catModalMode !== null ? catsError : null;
+  const combinedError = (formError ? null : error) || (catFormError ? null : catsError);
 
   // ── Plan-locked state ──
   if (!hasHelpdeskAccess) {
@@ -974,6 +1059,14 @@ export function HelpdeskPage() {
               <dt>{t("assistant.faq.source")}</dt>
               <dd>
                 <span className="as-src"><Globe aria-hidden="true" /><span>{t("assistant.faq.fromSite")}</span></span>
+              </dd>
+              {/* A prepared answer is live before anyone reviews it. */}
+              <dt>{t("assistant.faq.draftState")}</dt>
+              <dd>
+                <span className="as-src">
+                  {isEnabled ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+                  <span>{t(isEnabled ? "assistant.faq.draftLive" : "assistant.faq.off")}</span>
+                </span>
               </dd>
             </>
           )}
@@ -1233,6 +1326,7 @@ export function HelpdeskPage() {
       />
       <ConfirmDialog request={bulkConfirm} onClose={() => setBulkConfirm(null)} t={t} />
       <ConfirmDialog request={catConfirm} onClose={() => setCatConfirm(null)} t={t} />
+      <ConfirmDialog request={discardConfirm} onClose={() => setDiscardConfirm(null)} t={t} />
 
       <Dialog open={confirmGenerate} onOpenChange={setConfirmGenerate}>
         <DialogContent className="sm:max-w-md">
@@ -1282,7 +1376,7 @@ export function HelpdeskPage() {
       {/* ── Add / Edit FAQ Modal ── */}
       <InlineModal
         open={modalMode !== null}
-        onClose={closeModal}
+        onDismiss={() => dismissForm(formChanged, closeModal)}
         ariaLabel={modalMode === "edit" ? t("helpdesk.editFaq") : t("helpdesk.addFaq")}
       >
         <form className="flex flex-col gap-5 p-6" onSubmit={(e) => { e.preventDefault(); void handleSave(); }}>
@@ -1328,9 +1422,18 @@ export function HelpdeskPage() {
                 >
                   <p>
                     <b className="text-ink">{t("assistant.faq.duplicateTitle")}</b>{" "}
-                    {interpolate(t("assistant.faq.duplicateBody"), { question: duplicate.question })}
+                    {interpolate(t(modalMode === "edit" ? "assistant.faq.duplicateBodyEdit" : "assistant.faq.duplicateBody"), { question: duplicate.question })}
                   </p>
-                  <Button type="button" variant="secondary" size="sm" className="self-start" onClick={() => openEditModal(duplicate)}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="self-start"
+                    onClick={() => {
+                      if (saveFailed) setError(null);
+                      openEditModal(duplicate);
+                    }}
+                  >
                     <Pencil className="size-3.5" />
                     {t("assistant.faq.openExisting")}
                   </Button>
@@ -1376,6 +1479,8 @@ export function HelpdeskPage() {
             </div>
           </div>
 
+          <FormError text={formError} />
+
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={closeModal} className="min-h-11">
               {t("common.cancel")}
@@ -1415,7 +1520,7 @@ export function HelpdeskPage() {
       {/* ── Add / Edit Category Modal ── */}
       <InlineModal
         open={catModalMode !== null}
-        onClose={closeCatModal}
+        onDismiss={() => dismissForm(catFormChanged, closeCatModal)}
         ariaLabel={catModalMode === "edit" ? t("helpdesk.editCategory") : t("helpdesk.addCategory")}
       >
         <form className="flex flex-col gap-5 p-6" onSubmit={(e) => { e.preventDefault(); void handleSaveCat(); }}>
@@ -1459,6 +1564,8 @@ export function HelpdeskPage() {
               />
             </div>
           </div>
+
+          <FormError text={catFormError} />
 
           <div className="flex justify-end gap-2">
             {catModalMode === "edit" && catEditId != null && (

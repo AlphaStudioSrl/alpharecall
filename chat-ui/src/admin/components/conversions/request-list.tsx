@@ -10,9 +10,10 @@
 import { memo } from "react";
 import { Avatar, IconButton, SoftCell, SoftRow, SoftTable, Status } from "@/admin/components/shared/kit";
 import { BULK_COL, CheckCell, CheckHeadCell, type BulkSelection } from "@/admin/components/shared/bulk-select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { interpolate } from "@/admin/lib/i18n";
 import { ChevronDown, Trash2 } from "@/components/icons";
-import { KindTag, StatusMenu, stageLabel, stageTone } from "./parts";
+import { KindTag, StatusMenu, stageLabel, stageTone, useSetStatus } from "./parts";
 import { ageLabel, type RequestItem } from "./request-model";
 
 type T = (key: string) => string;
@@ -27,6 +28,7 @@ export function RequestList({ items, t, busy, onOpen, onSetStatus, onDelete, can
   canDelete: (item: RequestItem) => boolean;
   selection?: BulkSelection;
 }) {
+  const { setStatus, cancelDialog } = useSetStatus(onSetStatus, t);
   return (
     <div className="a3-list">
       <SoftTable
@@ -51,12 +53,43 @@ export function RequestList({ items, t, busy, onOpen, onSetStatus, onDelete, can
             busy={busy.has(item.key)}
             deletable={canDelete(item)}
             onOpen={onOpen}
-            onSetStatus={onSetStatus}
+            onSetStatus={setStatus}
             onDelete={onDelete}
             checkable={!!selection}
             selected={selection ? selection.isSelected(item.key) : false}
             onToggle={selection?.toggle}
           />
+        ))}
+      </SoftTable>
+      {cancelDialog}
+    </div>
+  );
+}
+
+/** The list while it loads, on the table's own columns (narrow pages included). */
+export function RequestListSkeleton() {
+  return (
+    <div className="a3-list" aria-hidden="true">
+      <SoftTable label="" className="ar-bulk-table" columns={`${BULK_COL} var(--a3-list-cols)`}>
+        <SoftRow head>
+          <SoftCell head className="ar-bulk-col"><Skeleton className="size-4" /></SoftCell>
+        </SoftRow>
+        {Array.from({ length: 8 }, (_, i) => (
+          <SoftRow key={i}>
+            <SoftCell className="ar-bulk-col"><Skeleton className="size-4" /></SoftCell>
+            <SoftCell className="a3-list-kind"><Skeleton className="h-5 w-20" /></SoftCell>
+            <div role="cell" className="ark-td ark-who">
+              <Skeleton className="size-[26px] shrink-0 rounded-full" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <Skeleton className="h-4 w-3/5" />
+                <Skeleton className="h-3 w-4/5" />
+              </div>
+            </div>
+            <SoftCell className="a3-list-detail"><Skeleton className="h-4 w-4/5" /></SoftCell>
+            <SoftCell><Skeleton className="h-4 w-20" /></SoftCell>
+            <SoftCell className="a3-list-when"><Skeleton className="h-4 w-8" /></SoftCell>
+            <SoftCell className="a3-list-actions" />
+          </SoftRow>
         ))}
       </SoftTable>
     </div>
@@ -82,7 +115,8 @@ const RequestRow = memo(function RequestRow({
   // booking says what Agenda says (Da confermare, Confermato ...).
   const status = stageLabel(item.kind, item.status, t, item.when);
   const label = item.kind === "lead" ? item.email || `#${item.id}` : item.name || item.email || `#${Math.abs(item.id)}`;
-  const rowClass = [busy && "a3-row-busy", selected && "ar-bulk-on"].filter(Boolean).join(" ") || undefined;
+  // A handoff names nobody: on a narrow page its subject moves under the person (conversions.css).
+  const rowClass = [busy && "a3-row-busy", item.kind === "escalation" && "a3-row-handoff", selected && "ar-bulk-on"].filter(Boolean).join(" ") || undefined;
   return (
     <SoftRow dataKey={item.key} onClick={() => onOpen(item)} className={rowClass}>
       {checkable && (
@@ -106,6 +140,7 @@ const RequestRow = memo(function RequestRow({
           <StatusMenu
             item={item}
             t={t}
+            busy={busy}
             align="start"
             onSet={onSetStatus}
             trigger={

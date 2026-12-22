@@ -32,7 +32,8 @@ import {
 } from "@/components/chat/presentation";
 import { MessageAttachments, useAttachmentDraft } from "@/components/chat/attachments";
 import { avatarImageUrl, WidgetThemeContext } from "@/lib/widget-images";
-import type { AttachmentClient, ChatAttachment } from "@/lib/chat-attachments";
+import { attachmentExpiry, type AttachmentClient, type ChatAttachment } from "@/lib/chat-attachments";
+import { spokenText } from "@/lib/spoken-text";
 import * as React from "react";
 import { getChatStrings } from "@/strings";
 import { widgetCopy } from "@/lib/widget-copy";
@@ -40,7 +41,7 @@ import { caseLinkNotice, clearCaseLinkNotice, subscribeCaseLinkNotice } from "@/
 import { cardCopy } from "@/lib/card-copy";
 import { MAX_STARTER_QUESTIONS } from "@/lib/starter-questions";
 import { headerIdentity } from "@/lib/header-identity";
-import { CHAT_MESSAGE_MAX, welcomeIntroLine } from "@/lib/widget-limits";
+import { CHAT_MESSAGE_MAX, welcomeLines } from "@/lib/widget-limits";
 import { ToolSlotBoundary } from "@/components/chat/tool-slot";
 import { MessageRating, ratedMessageId, type MessageRatingValue } from "@/components/generative-ui/message-rating";
 import { CsatCard } from "@/components/generative-ui/csat-card";
@@ -72,10 +73,15 @@ const findPreviousUserMessage = (messages: RuntimeMessage[], assistantIndex: num
   for (let i = assistantIndex - 1; i >= 0; i -= 1) {
     const message = messages[i];
     if (message.role !== "user") continue;
-    const text = message.text?.trim();
-    if (text) return text;
+    if (message.text?.trim()) return message;
   }
   return null;
+};
+
+/** The files a message sent again takes along; one past its date is gone and would refuse the whole send. */
+const resendableFiles = (message: RuntimeMessage): ChatAttachment[] => {
+  const files = message.metadata?.attachments;
+  return Array.isArray(files) ? (files as ChatAttachment[]).filter((file) => !attachmentExpiry(file.expires_at)?.expired) : [];
 };
 
 const widgetConfig = () => (typeof window !== "undefined" && (window as any).AlphaRecallChat?.config) || {};
@@ -144,9 +150,7 @@ const ThreadWelcome = () => {
       </div>
       <ChatWelcome
         avatar={<AssistantAvatar name={displayName} imageUrl={image} size="sm" />}
-        intro={welcomeIntroLine(config.welcomeIntro, name, strings) || undefined}
-        title={config.widgetTitle || strings.welcomeHelp}
-        subtitle={config.welcomeMessage || undefined}
+        {...welcomeLines(config, name, strings)}
       />
     </>
   );
@@ -182,6 +186,17 @@ const dayLabel = (iso: string | undefined, locale: string, today: string) => {
 /** Messages by the assistant (not a person from the team) that group under one avatar. */
 const isAiMessage = (message: RuntimeMessage | undefined) =>
   !!message && message.role === "assistant" && !message.metadata?.human && !message.metadata?.syntheticWelcome;
+
+/** The name over a team reply. */
+const operatorLabel = (message: RuntimeMessage) =>
+  (typeof message.metadata?.operatorName === "string" && message.metadata.operatorName) || getChatStrings().humanReplyLabel;
+
+/** An answer with nothing to draw (its turn failed before any text): only the avatar would show, alone on its row. */
+const isEmptyAnswer = (message: RuntimeMessage) => {
+  const files = message.metadata?.attachments;
+  return isAiMessage(message) && !message.text?.trim() && !message.toolResult && !message.renderedComponent
+    && !message.cancelled && !(Array.isArray(files) && files.length);
+};
 
 type SourceItem = { title: string; url: string | null };
 
@@ -350,7 +365,7 @@ const ThreadTurn = React.memo(function ThreadTurn({
         message={tamboMessage}
         className={cn("ar-turn ar-turn--human", entering && "ar-message-enter")}
       >
-        <ChatIdentity human name={(typeof message.metadata?.operatorName === "string" && message.metadata.operatorName) || strings.humanReplyLabel} />
+        <ChatIdentity human name={operatorLabel(message)} />
         <div className="ar-bubble-human">
           <MessageAttachments files={message.metadata?.attachments as ChatAttachment[]} client={attachmentClient} />
           {message.text?.trim() ? <MessageContent className="ar-answer-text" markdown /> : null}
@@ -433,6 +448,31 @@ const ThreadTurn = React.memo(function ThreadTurn({
   );
 });
 
+/**
+ * What a screen reader hears of the replies that arrived since the visitor's last message: each once, when it
+ * is finished (never token by token), and nothing of a conversation loaded from the history.
+ */
+function ReplyAnnouncer({ messages, running, since }: { messages: RuntimeMessage[]; running: boolean; since: number }) {
+  const lines = React.useMemo(() => {
+    let start = messages.length;
+    while (start > 0 && messages[start - 1].role !== "user") start -= 1;
+    return messages.slice(start).flatMap((message) => {
+      const human = !!message.metadata?.human;
+      if (message.metadata?.syntheticWelcome || message.cancelled || (running && !human)) return [];
+      if (!message.createdAt || !(Date.parse(message.createdAt) >= since)) return [];
+      const text = spokenText(message.text?.trim()
+        || (message.toolResult ? extractToolNarrative(message.toolResult, message.toolName || "tool") : ""));
+      return text ? [human ? `${operatorLabel(message)}: ${text}` : text] : [];
+    });
+  }, [messages, running, since]);
+  return (
+    <div className="ar-sr-only" aria-live="polite" data-testid="reply-announcer">
+      {/* By position: the same reply read again from the server under another id is not said twice. */}
+      {lines.map((line, index) => <p key={index}>{line}</p>)}
+    </div>
+  );
+}
+
 type SendMessage = ReturnType<typeof useChatRuntime>["sendMessage"];
 
 type ComposerAreaProps = {
@@ -440,10 +480,13 @@ type ComposerAreaProps = {
   /** Whether the draft has text, told only when that changes (the follow-ups in the thread fade out). */
   onTypingChange: (typing: boolean) => void;
   errorText: string;
-  retryText: string | null;
+  /** A message that never left (no session): it is what Riprova sends, not the last one in the thread. */
+  failedSend: ReturnType<typeof useChatRuntime>["failedSend"];
+  /** The visitor's message Riprova sends again, with its files. */
+  retryMessage: RuntimeMessage | null;
   away: boolean;
   onJump: () => void;
-  onSend: (text: string) => void;
+  onResend: (message: RuntimeMessage) => void;
   send: SendMessage;
   onCancel: () => void;
   attachmentClient?: AttachmentClient;
@@ -456,7 +499,7 @@ type ComposerAreaProps = {
  * keystroke draws this area only; the thread hears only when the draft goes from empty to not.
  */
 const ComposerArea = React.memo(function ComposerArea({
-  running, onTypingChange, errorText, retryText, away, onJump, onSend, send, onCancel,
+  running, onTypingChange, errorText, failedSend, retryMessage, away, onJump, onResend, send, onCancel,
   attachmentClient, conversationKey, placeholder,
 }: ComposerAreaProps) {
   const strings = getChatStrings();
@@ -468,14 +511,22 @@ const ComposerArea = React.memo(function ComposerArea({
   const [preparing, setPreparing] = React.useState(false);
   const submitting = React.useRef(false);
 
+  const outgoing = draft.trim() || (attachments.ready.length ? attachments.labels.defaultMessage : "");
   const submit = async () => {
-    const text = draft.trim() || (attachments.ready.length ? attachments.labels.defaultMessage : "");
+    const text = outgoing;
     if (!text || running || attachments.blocked || submitting.current) return;
     submitting.current = true; setPreparing(true);
     try {
       const sent = attachments.ready.length ? await send(text, attachments.ready) : await send(text);
       if (sent) { setDraft(""); attachments.clearSent(); }
     } finally { submitting.current = false; setPreparing(false); }
+  };
+
+  const retryLast = () => {
+    if (!failedSend) { if (retryMessage) onResend(retryMessage); return; }
+    // Still in the box: sent from there, so it leaves the box. A starter or a FAQ question was never in it.
+    if (outgoing === failedSend.text) void submit();
+    else void (failedSend.attachments ? send(failedSend.text, failedSend.attachments) : send(failedSend.text));
   };
 
   const typing = !!draft.trim();
@@ -495,8 +546,8 @@ const ComposerArea = React.memo(function ComposerArea({
         <div className="ar-alert" role="alert">
           <RefreshCw aria-hidden="true" />
           <span className="ar-alert-text">{errorText}</span>
-          {retryText && !running ? (
-            <button type="button" className="ar-alert-action" onClick={() => onSend(retryText)}>
+          {(failedSend || retryMessage) && !running ? (
+            <button type="button" className="ar-alert-action" onClick={retryLast}>
               {strings.retryMessage}
             </button>
           ) : null}
@@ -504,7 +555,7 @@ const ComposerArea = React.memo(function ComposerArea({
       ) : null}
       <ChatComposer value={draft} onChange={setDraft} onSubmit={() => { void submit(); }}
         attachments={attachmentClient ? attachments : undefined}
-        disabled={preparing}
+        sending={preparing}
         busy={running} onCancel={onCancel} placeholder={placeholder}
         inputLabel={strings.messageInput} sendLabel={strings.sendMessage} stopLabel={strings.stopGenerating}
         limit={{ max: CHAT_MESSAGE_MAX, truncated: copy.messageTruncated(CHAT_MESSAGE_MAX) }}
@@ -519,7 +570,7 @@ const AUTO_SCROLL_MS = { smooth: 700, auto: 150 } as const;
 export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadFullProps>(
   ({ className, ...props }, ref) => {
     const runtime = useChatRuntime();
-    const { isRunning, statusMessage, statusTool, humanHandling, error, sendMessage, cancel, attachmentClient, conversationKey } = runtime;
+    const { isRunning, statusMessage, statusTool, humanHandling, error, failedSend, sendMessage, cancel, attachmentClient, conversationKey } = runtime;
     const messages = useStableMessages(runtime.messages);
     const strings = getChatStrings();
     const config = widgetConfig();
@@ -562,13 +613,17 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
     );
     const sendText = React.useCallback((text: string) => { clearCaseLinkNotice(); void sendRef.current(text); }, []);
     const onCancel = React.useCallback(() => cancelRef.current(), []);
+    const resend = React.useCallback((message: RuntimeMessage) => {
+      const files = resendableFiles(message);
+      void send(message.text.trim(), files.length ? files : undefined);
+    }, [send]);
     const retry = React.useCallback((messageId: string) => {
       const list = messagesRef.current;
       const index = list.findIndex((m) => m.id === messageId);
       const previousUserMessage = index > 0 ? findPreviousUserMessage(list, index) : null;
       if (!previousUserMessage || runningRef.current) return;
-      void sendRef.current(previousUserMessage);
-    }, []);
+      resend(previousUserMessage);
+    }, [resend]);
 
     const lastAssistantId = React.useMemo(() => {
       for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -580,7 +635,7 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
       return null;
     }, [messages]);
 
-    const lastUserText = React.useMemo(() => findPreviousUserMessage(messages, messages.length), [messages]);
+    const lastUserMessage = React.useMemo(() => findPreviousUserMessage(messages, messages.length), [messages]);
 
     const setAway = React.useCallback((away: boolean) => {
       if (awayRef.current === away) return;
@@ -669,10 +724,17 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
     const keepFollowups = followupsReady && (!typing || followupsShownRef.current);
     React.useLayoutEffect(() => { followupsShownRef.current = keepFollowups; });
 
-    const errorText = !error ? ""
+    // An empty answer still being written stays: its line says what the assistant is doing.
+    const shownMessages = messages.filter((message) =>
+      !isEmptyAnswer(message) || (isRunning && message.id === lastAssistantId));
+
+    const errorText = failedSend ? (failedSend.error === "pow_expired" ? strings.securityCheckFailed : strings.connectionError)
+      : !error ? ""
       : error === NO_REPLY_ERROR ? strings.noReplyError.replace("{name}", name)
       : REPLY_ERROR.test(error) ? strings.replyError
       : NETWORK_ERROR.test(error) ? strings.connectionError
+      // The bot shield's proof ran out of time on a slow device (lib/proof-of-work.ts).
+      : error === "pow_expired" ? strings.securityCheckFailed
       : error;
 
     return (
@@ -699,10 +761,10 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
             {onlyWelcome ? <ThreadWelcome /> : null}
             {!onlyWelcome && startedAt ? <div className="ar-thread-day">{startedAt}</div> : null}
 
-            {messages.map((message, index) => {
+            {shownMessages.map((message, index) => {
               if (message.metadata?.syntheticWelcome) return null;
               const isAssistant = message.role === "assistant";
-              const previous = messages[index - 1];
+              const previous = shownMessages[index - 1];
               // Bubbles from the same sender sit close together; the avatar marks where a group starts.
               const sameSender = !!previous && !previous.metadata?.syntheticWelcome && (isAssistant
                 ? isAiMessage(previous) && isAiMessage(message)
@@ -714,7 +776,7 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
                   message={message}
                   sameSender={sameSender}
                   entering={!!message.createdAt && Date.parse(message.createdAt) >= mountedAt.current}
-                  streaming={running && index === messages.length - 1}
+                  streaming={running && index === shownMessages.length - 1}
                   running={running}
                   statusMessage={running && !message.text?.trim() ? statusMessage : ""}
                   statusTool={running && !message.text?.trim() ? statusTool : ""}
@@ -738,15 +800,17 @@ export const MessageThreadFull = React.forwardRef<HTMLDivElement, MessageThreadF
             {csat && !isRunning ? <CsatCard key={csat.id} csat={csat} /> : null}
           </div>
         </div>
+        <ReplyAnnouncer messages={messages} running={isRunning} since={mountedAt.current} />
 
         <ComposerArea
           running={isRunning}
           onTypingChange={setTyping}
           errorText={errorText}
-          retryText={lastUserText}
+          failedSend={failedSend}
+          retryMessage={lastUserMessage}
           away={awayFromBottom}
           onJump={jumpToLatest}
-          onSend={sendText}
+          onResend={resend}
           send={send}
           onCancel={onCancel}
           attachmentClient={attachmentClient}

@@ -24,6 +24,7 @@ import { QuestionFlow } from "@/components/tool-ui/question-flow";
 import { Chart } from "@/components/tool-ui/chart";
 import { chartFromModel } from "@/components/tool-ui/chart/from-model";
 import { StatsDisplay } from "@/components/tool-ui/stats-display";
+import { drawableStats } from "@/components/tool-ui/stats-display/stats-display";
 import { ConsentCard, type ConsentRequiredComponent } from "@/components/consent-card";
 import { widgetCopy } from "@/lib/widget-copy";
 import { cardCopy, widgetNames } from "@/lib/card-copy";
@@ -60,9 +61,6 @@ type Product = {
   url: string;
   badge: string;
   ctaLabel: string;
-  /** A room for a stay: the nights and the price of one (price is then the stay total). */
-  nights: number;
-  pricePerNight: string;
 };
 
 type FormField = {
@@ -227,8 +225,6 @@ const normalizeProduct = (item: unknown): Product => {
     url: toText(source.url) || toText(source.link) || toText(source.permalink),
     badge: toText(source.badge),
     ctaLabel: toText(source.cta_label) || toText(source.cta),
-    nights: Number.isInteger(Number(source.nights)) && Number(source.nights) > 0 ? Number(source.nights) : 0,
-    pricePerNight: toText(source.price_per_night),
   };
 };
 
@@ -337,7 +333,7 @@ function CardForm({ title, description, fields, submitText, icon, onSubmit }: {
   fields: FormField[];
   submitText: string;
   icon?: LucideIcon;
-  /** False when nothing was sent (every field empty): the form stays usable. */
+  /** False when nothing was sent (every field empty): the form stays usable and its first field takes the focus. */
   onSubmit: (values: Record<string, string>) => boolean;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
@@ -349,6 +345,7 @@ function CardForm({ title, description, fields, submitText, icon, onSubmit }: {
       onSubmit={(event) => {
         event.preventDefault();
         if (onSubmit(values)) setSent(true);
+        else event.currentTarget.querySelector<HTMLElement>("input, textarea, select")?.focus();
       }}
     >
       {title || description ? (
@@ -388,49 +385,16 @@ function CardForm({ title, description, fields, submitText, icon, onSubmit }: {
   );
 }
 
-/** The products a search or a booking engine returned, as swipeable cards. */
-/** "19-21 dic · 2 notti · 2 ospiti" (or "30 dic - 2 gen") from the stay a rooms card carries; "" when unreadable. */
-function stayLine(stay: unknown): string {
-  if (!isRecord(stay)) return "";
-  const day = (value: unknown) => {
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(toText(value));
-    return match ? new Date(Date.UTC(+match[1], +match[2] - 1, +match[3])) : null;
-  };
-  const from = day(stay.check_in);
-  const to = day(stay.check_out);
-  if (!from || !to || to <= from) return "";
-  const copy = cardCopy();
-  const locale = widgetLocale();
-  const write = (date: Date, parts: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { ...parts, timeZone: "UTC" }).format(date).replace(/\.$/, "");
-  const sameMonth = from.getUTCMonth() === to.getUTCMonth() && from.getUTCFullYear() === to.getUTCFullYear();
-  const dates = sameMonth
-    ? `${from.getUTCDate()}-${write(to, { day: "numeric", month: "short" })}`
-    : `${write(from, { day: "numeric", month: "short" })} - ${write(to, { day: "numeric", month: "short" })}`;
-  const nights = Math.round((to.getTime() - from.getTime()) / 86_400_000);
-  const guests = typeof stay.guests === "number" && stay.guests > 0 ? copy.stayGuests(stay.guests) : "";
-  return [dates, copy.stayNights(nights), guests].filter(Boolean).join(" · ");
-}
-
+/** The products a search returned, as swipeable cards. */
 function productCards(items: Product[]): CarouselCard[] {
   const copy = cardCopy();
   const locale = widgetLocale();
   // One way of writing money across the carousel: if one price has cents,
-  // every price, per night and total shows them ("89,90 €" next to "20,00 €").
-  const amounts = items.flatMap((p) => [priceAmount(p.price), p.nights ? priceAmount(p.pricePerNight) : null])
-    .filter((v): v is number => v != null);
+  // every price shows them ("89,90 €" next to "20,00 €").
+  const amounts = items.map((p) => priceAmount(p.price)).filter((v): v is number => v != null);
   const decimals = moneyDecimals(amounts);
   return items.map((p, i) => {
-    let price = formatProductPrice(p.price, p.currency, locale, decimals);
-    let priceNote = "";
-    let priceUnit = "";
-    // A room: "86 € a notte", and under it "258 € per 3 notti" for more than one night.
-    const night = p.nights && priceAmount(p.pricePerNight) != null ? formatProductPrice(p.pricePerNight, p.currency, locale, decimals) : "";
-    if (night) {
-      if (p.nights > 1 && price) priceNote = copy.stayTotal(price, p.nights);
-      price = night;
-      priceUnit = copy.perNight;
-    }
+    const price = formatProductPrice(p.price, p.currency, locale, decimals);
     const link = productLink(p.url);
     const label = p.ctaLabel && p.ctaLabel.length <= 18 ? p.ctaLabel : copy.open;
     return {
@@ -438,10 +402,6 @@ function productCards(items: Product[]): CarouselCard[] {
       title: p.title,
       sub: p.description || undefined,
       price: price || undefined,
-      priceUnit: priceUnit || undefined,
-      priceNote: priceNote || undefined,
-      // "1 camera disponibile": the last one left reads as such.
-      low: /^1\s/.test(p.badge) || undefined,
       image: /^https?:\/\//i.test(p.image) ? p.image : undefined,
       badge: p.badge || undefined,
       // The whole card opens the product page; the chip says so. The link's
@@ -449,7 +409,7 @@ function productCards(items: Product[]): CarouselCard[] {
       // command that reads the chip still finds the link (WCAG 2.5.3).
       action: link ? { label } : undefined,
       link: link
-        ? { href: link.href, sameSite: link.sameSite, ariaLabel: [`${label} ${p.title}`, [price, priceUnit].filter(Boolean).join(" "), priceNote].filter(Boolean).join(", ") }
+        ? { href: link.href, sameSite: link.sameSite, ariaLabel: [`${label} ${p.title}`, price].filter(Boolean).join(", ") }
         : undefined,
     };
   });
@@ -601,7 +561,7 @@ function businessInfoCard(info: Record<string, any>) {
 /** Actions that end in a line, not a card: the result is one fact ("Email registrata · mario@rossi.it"). */
 const RECEIPT_TOOLS = new Set([
   "email_lead", "email_lead_update", "email_lead_delete", "newsletter_subscribe", "event_register",
-  "appointment_update", "appointment_delete", "job_application", "property_inquiry",
+  "appointment_update", "appointment_delete",
 ]);
 
 function ReceiptLine({ component }: { component: Record<string, any> }) {
@@ -684,7 +644,7 @@ export function buildGenerativeToolComponent({
       return <AppointmentSlots component={component as any} onSendMessage={onSendMessage} autoOpen={isLatest} stale={stale} />;
     }
     if (type === "event_list") {
-      return <EventCards component={component as any} onSendMessage={onSendMessage} />;
+      return <EventCards component={component as any} onSendMessage={onSendMessage} stale={stale} />;
     }
     if (type === "faq_list") {
       // faq_search's entries: nothing to show when none has a question and an answer.
@@ -724,11 +684,11 @@ export function buildGenerativeToolComponent({
       return <Chart {...(component as any)} {...plot} type={chartType} animate={animate} />;
     }
     if (type === "stats" || type === "stats_display") {
+      if (!drawableStats((component as any).stats).length) continue;
       const language = String((typeof window !== "undefined" && (window as any).AlphaRecallChat?.language) || "it");
       return <StatsDisplay locale={language.startsWith("it") ? "it-IT" : language} {...(component as any)} />;
     }
     if (PRODUCT_COMPONENT_TYPES.has(type) && !isEcommerceTool(tool)) {
-      // Booking engines (restaurant tables, rooms) send their options as a product list.
       // A turn that searched and then made a cart link shows the cart card: the
       // search results are the step before what the visitor asked for.
       const cartCard = components.find((c) => toText(c.id).startsWith("cart-link-"));
@@ -736,7 +696,7 @@ export function buildGenerativeToolComponent({
       const items = asArray(component.items).slice(0, DEFAULT_MAX_PRODUCTS).map(normalizeProduct);
       if (items.length) {
         const label = toText(component.title) || undefined;
-        return <CardCarousel items={productCards(items)} label={label} meta={stayLine((component as any).stay) || label} />;
+        return <CardCarousel items={productCards(items)} label={label} meta={label} />;
       }
     }
     if (type === "tool_status" && toText(component.tool).toLowerCase() === "coupon_check") {
@@ -816,8 +776,9 @@ export function buildGenerativeToolComponent({
         return <AppointmentConfirmation component={cData} />;
       }
       // An action with no card of its own: one line that says what was done (owner pick 2026-12-11,
-      // "Riga con spunta"). A lookup, a miss or a failure is no receipt.
-      if (RECEIPT_TOOLS.has(ctool) && !["not_found", "failed"].includes(toText(cData.status).toLowerCase())) {
+      // "Riga con spunta"). A lookup, a miss, a failure, an address refused as another lead's or an event that is
+      // full or already started is no receipt.
+      if (RECEIPT_TOOLS.has(ctool) && !["not_found", "failed", "duplicate", "full", "past"].includes(toText(cData.status).toLowerCase())) {
         return <ReceiptLine component={cData} />;
       }
       return null;
@@ -829,7 +790,7 @@ export function buildGenerativeToolComponent({
   if (tool === "event_list" || tool === "event-list") {
     const events = asArray(out?.events).filter(isRecord);
     if (events.length > 0) {
-      return <EventCards component={{ events: events as any }} onSendMessage={onSendMessage} />;
+      return <EventCards component={{ events: events as any }} onSendMessage={onSendMessage} stale={stale} />;
     }
     return null;
   }

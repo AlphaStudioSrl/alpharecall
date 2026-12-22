@@ -1,8 +1,10 @@
 import * as React from "react";
 import { ArrowUp, Users } from "lucide-react";
-import { cardCopy, widgetNames } from "@/lib/card-copy";
+import { cardCopy, cardLocale, widgetNames } from "@/lib/card-copy";
 import { DrawnCheck, useSharedLayout } from "@/lib/card-motion";
 import { canLeaveHandoffContact, sendHandoffContact, startNewChatFromHandoff, type HandoffContactStage } from "@/lib/handoff-contact";
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 interface HandoffCardProps {
   component: {
@@ -72,6 +74,9 @@ function usePanelContactStage(ref: React.RefObject<HTMLElement | null>, enabled:
   return stage;
 }
 
+/** Said over the optional details: the address is already with the team. */
+const emailSavedLine = () => (cardLocale() === "it-IT" ? "Email salvata. Vuoi aggiungere qualcosa?" : "Email saved. Anything to add?");
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -119,6 +124,7 @@ function HandoffContactForm({ step, takeFocus, morphId, onStage }: { step: "emai
 
   return (
     <>
+      {isEmail ? null : <p className="ar-handoff-note ar-m-fade">{emailSavedLine()}</p>}
       <form ref={formRef} className="ar-handoff-mail" onSubmit={submit} noValidate data-shake={shake ? shake % 2 : undefined}>
         <input ref={fieldRef} id={id} type={isEmail ? "email" : "text"} autoComplete={isEmail ? "email" : "off"} inputMode={isEmail ? "email" : undefined}
           maxLength={isEmail ? 254 : 2000} value={value} placeholder={label} aria-label={label}
@@ -175,7 +181,7 @@ export function HandoffCard({ component, onSendMessage, live = false }: HandoffC
           <div className="ar-handoff-text">
             <b className="ar-m-fade" key={sent ? "s" : "w"}>{sent ? copy.handoffByEmail : copy.handoffArriving}</b>
             {sent ? (
-              <span className="ar-m-in">{email ? `${email} · ${copy.handoffCanClose}` : copy.handoffCanClose}</span>
+              <span className="ar-m-in">{email ? `${email} · ${copy.handoffCanClose}` : capital(copy.handoffCanClose)}</span>
             ) : byEmail ? <span>{copy.handoffEmail}</span> : null}
             {sent ? null : <span className="ar-typing" aria-hidden="true"><i /><i /><i /></span>}
           </div>

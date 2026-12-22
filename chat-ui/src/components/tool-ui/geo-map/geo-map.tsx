@@ -178,7 +178,10 @@ export const GeoMap = memo(function GeoMap({
   const status = weekHours && now ? openState(weekHours, now) : null;
   const single = markers.length === 1 ? markers[0] : null;
   // A lone place has its name in the floating card: no label pinned on the map too.
-  const shownMarkers = markers;
+  const shownMarkers = useMemo(
+    () => (markers.length === 1 && markers[0].label ? [{ ...markers[0], tooltip: "none" as const }] : markers),
+    [markers],
+  );
   // Model-written markers arrive unvalidated: no route to "undefined,undefined".
   const directions = safeHref(mapUrl || map_url) || (single && Number.isFinite(single.lat) && Number.isFinite(single.lng)
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${single.lat},${single.lng}`)}`

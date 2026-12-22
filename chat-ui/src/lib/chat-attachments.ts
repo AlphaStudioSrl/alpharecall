@@ -129,10 +129,6 @@ export function checkAttachmentFile(file: File): AttachmentProblem | null {
   return null;
 }
 
-export function validAttachmentFile(file: File): boolean {
-  return checkAttachmentFile(file) === null;
-}
-
 /**
  * The refusal in a response body. Only known codes and well-formed params are
  * kept; a server without codes (an older API) is read from the HTTP status.

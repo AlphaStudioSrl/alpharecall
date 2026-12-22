@@ -13,7 +13,7 @@ export interface ConsentRequiredComponent {
   type: "consent_required";
   tool: string;
   action_id: string;
-  purpose: "contact_data" | "recruiting" | "property_inquiry" | "marketing";
+  purpose: "contact_data" | "marketing";
   purpose_label: string;
   summary?: {
     name?: string;
@@ -47,6 +47,18 @@ interface ConsentCardProps {
 /** "Ricontattarti" reads "ricontattarti" inside a sentence; acronyms stay as written. */
 const midSentence = (label: string) => (/^\p{Lu}\p{Ll}/u.test(label) ? label[0].toLocaleLowerCase() + label.slice(1) : label);
 
+/** What the visitor consents to, in English: the server words the card's title and purpose in Italian only. */
+const PURPOSE_EN: Record<ConsentRequiredComponent["purpose"], string> = {
+  contact_data: "save your contact details to handle this request and get back to you",
+  marketing: "save your email to send you the newsletter and promotional messages",
+};
+
+/** The site's widget speaks English: every language but Italian does (AlphaRecall_Chat::get_chat_strings). */
+const isEnglishWidget = () => {
+  const language = (window as unknown as { AlphaRecallChat?: { language?: string } }).AlphaRecallChat?.language;
+  return !!language && !language.startsWith("it");
+};
+
 type DecidedState = Extract<ConsentState, "accepted" | "declined" | "expired">;
 const decidedActions = new Map<string, DecidedState>();
 // A retried tool call within one turn can render two cards for the same action
@@ -78,6 +90,9 @@ export function ConsentCard({ component, onSendMessage }: ConsentCardProps) {
   const statusRef = React.useRef<HTMLParagraphElement>(null);
   const titleId = React.useId();
   const privacyUrl = safePrivacyUrl(component.privacy_notice_url);
+  const english = isEnglishWidget();
+  const title = (!english && component.title) || strings.consentCardTitle;
+  const purpose = (english && PURPOSE_EN[component.purpose]) || component.purpose_label;
   const summaryRows = [
     [strings.consentFieldName, component.summary?.name],
     [strings.consentFieldEmail, component.summary?.email],
@@ -88,7 +103,8 @@ export function ConsentCard({ component, onSendMessage }: ConsentCardProps) {
   const mountedState = React.useRef(state);
   React.useEffect(() => {
     if (state === mountedState.current) return;
-    if (state === "accepted" || state === "declined" || state === "expired") {
+    // The status replaces the pressed button in all four, the failure with Riprova included.
+    if (state === "accepted" || state === "declined" || state === "expired" || state === "error") {
       // preventScroll: in a page slot the panel is part of the page, which must not move.
       statusRef.current?.focus({ preventScroll: true });
     }
@@ -164,8 +180,8 @@ export function ConsentCard({ component, onSendMessage }: ConsentCardProps) {
       aria-busy={state === "submitting"}
       className="ar-card ar-consent-card"
     >
-      <CardHead icon={ShieldCheck} titleId={titleId} title={component.title || strings.consentCardTitle}
-        sub={strings.consentCardBody.replace("{purpose}", midSentence(component.purpose_label))} />
+      <CardHead icon={ShieldCheck} titleId={titleId} title={title}
+        sub={strings.consentCardBody.replace("{purpose}", midSentence(purpose))} />
 
       {summaryRows.length > 0 ? (
         <div className="ar-consent-summary">

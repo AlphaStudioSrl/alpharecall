@@ -25,11 +25,21 @@ function formatCurrency(amount: number, currency: string, decimals: number): str
   return formatMoney(amount, currency, { decimals });
 }
 
+/**
+ * What the store charges beside the products and the shipping (cash on
+ * delivery), each with the name the store gives it.
+ */
+type OrderFee = { name: string; amount: number };
+
+function orderFees(pricing: Pricing & { fees?: OrderFee[] }): OrderFee[] {
+  return (Array.isArray(pricing.fees) ? pricing.fees : []).filter((fee) => fee && fee.name && Number.isFinite(fee.amount) && fee.amount !== 0);
+}
+
 /** Every amount the card shows, to write them all with the same decimals. */
 function orderDecimals(items: OrderItem[], pricing: Pricing): number {
   const lines = items.map((item) => item.unitPrice * (item.quantity ?? 1));
   const extra = [pricing.discount, pricing.shipping, pricing.tax].filter((v): v is number => typeof v === "number" && v > 0);
-  return moneyDecimals([...lines, pricing.subtotal, pricing.total, ...extra]);
+  return moneyDecimals([...lines, pricing.subtotal, pricing.total, ...extra, ...orderFees(pricing).map((fee) => fee.amount)]);
 }
 
 /** A product photo, or a neutral package tile when there is none or it fails to load. */
@@ -104,6 +114,13 @@ function PricingBreakdown({
           </dd>
         </div>
       )}
+
+      {orderFees(pricing).map((fee, index) => (
+        <div key={`${fee.name}-${index}`}>
+          <dt>{fee.name}</dt>
+          <dd>{formatCurrency(fee.amount, currency, decimals)}</dd>
+        </div>
+      ))}
 
       {/* A shop without taxes reports 0: a "0,00 €" tax row only adds noise. */}
       {pricing.tax !== undefined && pricing.tax > 0 && (

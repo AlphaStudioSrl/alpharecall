@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ExternalLink, Loader2 } from "@/components/icons";
 import { Row, Status, Tag, type Tone } from "@/admin/components/shared/kit";
-import { reason } from "./integration-row-shared";
+import { DisconnectConfirm, RowLoadFailed, RowLoading, reason } from "./integration-row-shared";
 import { copyText } from "./privacy-policy-text";
 import {
   appLink, canResend, deliveryKind, deliveryProblem, previousTokenUntil, rowKind, triggerKey, zapsByTrigger,
@@ -45,6 +45,7 @@ function triggerName(t: T, eventType: string): string {
 export function ZapierRow() {
   const { t } = useApp();
   const [state, setState] = useState<ZapierState | null>(null);
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   // The token as it was answered once; gone when the dialog closes.
   const [freshToken, setFreshToken] = useState<string | null>(null);
@@ -53,12 +54,18 @@ export function ZapierRow() {
     () => apiFetch<ZapierState>("/integrations/zapier", { cache: "reload" }).then(setState),
     [],
   );
-  useEffect(() => {
-    load().catch(() => setState(null));
+  const read = useCallback(() => {
+    setFailed(false);
+    load().catch(() => setFailed(true));
   }, [load]);
+  useEffect(read, [read]);
 
   const kind = rowKind(state);
-  if (kind === "loading" || !state) return null;
+  if (kind === "loading" || !state) {
+    return failed
+      ? <RowLoadFailed name="zapier" label="Zapier" onRetry={read} />
+      : <RowLoading name="zapier" label="Zapier" />;
+  }
 
   if (kind === "soon") {
     return (
@@ -325,7 +332,7 @@ function Connected({
           </>
         ) : asking === "rotate" ? (
           <div className="grid gap-3">
-            <p id={`${id}-token`} className="text-sm">{t("zapier.rotateConfirm")}</p>
+            <p id={`${id}-token`} className="text-sm" role="alert">{t("zapier.rotateConfirm")}</p>
             <div className="flex items-start gap-2">
               <Checkbox
                 id={`${id}-revoke-now`}
@@ -336,7 +343,7 @@ function Connected({
               <Label htmlFor={`${id}-revoke-now`} className="font-normal leading-snug">{t("zapier.rotateRevokeNow")}</Label>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="ghost" disabled={busy !== null} onClick={() => { setAsking(null); setRevokeNow(false); }}>{t("common.cancel")}</Button>
+              <Button variant="ghost" autoFocus disabled={busy !== null} onClick={() => { setAsking(null); setRevokeNow(false); }}>{t("common.cancel")}</Button>
               <Button disabled={busy !== null} onClick={() => void rotate()}>
                 {busy === "rotate" && <Loader2 className="size-4 animate-spin" />}
                 {t("zapier.rotateDo")}
@@ -437,16 +444,15 @@ function Connected({
       </section>
 
       {asking === "disconnect" ? (
-        <div className="grid gap-3">
-          <p className="text-sm">{t("zapier.disconnectConfirm")}</p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="ghost" disabled={busy !== null} onClick={() => setAsking(null)}>{t("common.cancel")}</Button>
-            <Button variant="destructive" disabled={busy !== null} onClick={() => void disconnect()}>
-              {busy === "disconnect" && <Loader2 className="size-4 animate-spin" />}
-              {t("zapier.disconnect")}
-            </Button>
-          </div>
-        </div>
+        <DisconnectConfirm
+          text={t("zapier.disconnectConfirm")}
+          cancel={t("common.cancel")}
+          disconnect={t("zapier.disconnect")}
+          disabled={busy !== null}
+          busy={busy === "disconnect"}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => void disconnect()}
+        />
       ) : (
         <div className="flex flex-wrap justify-between gap-2">
           <Button variant="ghost" disabled={busy !== null || asking !== null} onClick={() => setAsking("disconnect")}>{t("zapier.disconnect")}</Button>

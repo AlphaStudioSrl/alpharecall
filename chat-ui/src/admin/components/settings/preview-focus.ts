@@ -48,6 +48,7 @@ const NUDGE_KEYS = new Set([
 
 const WELCOME_KEYS = new Set([
   "widgetTitle",
+  "welcomeIntro",
   "welcomeMessage",
   "starterQuestions",
   "starterLayout",

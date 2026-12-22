@@ -30,6 +30,8 @@ export function useQuality() {
   useEffect(() => () => { alive.current = false; }, []);
 
   const load = useCallback(async (fresh = false) => {
+    // Again on "Riprova": with no data and no failure the panel would draw nothing while it reads.
+    setLoading(true);
     setFailed(false);
     try {
       const res = await apiFetch<QualityOverview>("/quality", fresh ? { cache: "reload" } : {});

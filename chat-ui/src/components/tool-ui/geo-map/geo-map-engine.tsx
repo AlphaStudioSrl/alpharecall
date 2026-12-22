@@ -363,6 +363,13 @@ function MapObserver({
     zoomend: () => {
       onViewportChange(readViewportState(map));
     },
+    // The wheel scrolls the chat past the map; it zooms only once the visitor clicked the map, until the pointer leaves.
+    click: () => {
+      map.scrollWheelZoom.enable();
+    },
+    mouseout: () => {
+      map.scrollWheelZoom.disable();
+    },
   });
 
   useEffect(() => {
@@ -652,7 +659,7 @@ export const GeoMapEngine = memo(function GeoMapEngine({
       zoom={initialView.zoom}
       zoomControl={false}
       className="h-full w-full"
-      scrollWheelZoom
+      scrollWheelZoom={false}
     >
       <BasemapLayer basemap={basemap} onStateChange={handleBasemapState} />
       {showZoomControl && <ZoomControl position="topright" />}

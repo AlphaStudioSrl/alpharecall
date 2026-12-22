@@ -397,6 +397,10 @@
   border-radius: 50%;
   background: hsl(var(--primary));
 }
+/* The chosen day is filled with --primary: the dot takes the colour of its number. */
+.ar-cal-has-appointment[aria-selected="true"]::after {
+  background: hsl(var(--primary-foreground));
+}
 
 @media (max-width: 782px) {
   /* WordPress pads #wpcontent by 10px here; the frame brings its own gutter. */
@@ -586,6 +590,21 @@
     animation-duration: 0.01ms;
     transition-duration: 0.01ms;
   }
+  /* The skeleton's endless shimmer weighs more than the rule above. */
+  #alpharecall-admin-app .animate-pulse {
+    animation: none !important;
+  }
+  /* The animated icons move from JavaScript (motion): hold every part at rest, as widget-design.css does. */
+  :is(#alpharecall-admin-app, [data-ar-portal]) .ar-aicon * {
+    transform: none !important;
+    opacity: 1 !important;
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  /* The send icon's trail is hidden at rest. */
+  :is(#alpharecall-admin-app, [data-ar-portal]) .ar-aicon path[d^="M -3 28"] {
+    opacity: 0 !important;
+  }
 }
 
 /* ═══════════════════════════════════════════════════
@@ -646,9 +665,9 @@
   animation: ar-fadeSlideIn 250ms ease-out;
 }
 
-/* Toast/banner slide in */
+/* Toast/banner slide in (never a skeleton: it has the same fill, and lost its shimmer to this rule) */
 #alpharecall-admin-app [class*="bg-destructive"],
-#alpharecall-admin-app [class*="bg-primary/10"] {
+#alpharecall-admin-app [class*="bg-primary/10"]:not(.animate-pulse) {
   animation: ar-slideDown 250ms ease-out;
 }
 

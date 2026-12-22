@@ -10,8 +10,9 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Calendar as CalendarWidget } from "@/components/ui/calendar";
-import { it as itLocale } from "date-fns/locale/it";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { labelDayButton, type Labels } from "react-day-picker";
+import { it as itLocale } from "react-day-picker/locale/it";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,16 +33,19 @@ import { apiFetch } from "@/admin/lib/api";
 import { useConversionsData, type AppointmentRecord } from "@/admin/hooks/use-conversions-data";
 import { Avatar, IconButton, PageHead, Segmented, Tag, type Tone } from "@/admin/components/shared/kit";
 import { Bones } from "@/admin/components/shared/bones";
+import { DialogHeadingWithHelp } from "@/admin/components/shared/dialog-heading";
 import { NavLink, useNav, useNavBadge, useNavIntent, useView } from "@/admin/lib/nav-context";
 import { cn } from "@/admin/lib/utils";
 import { formatDateKey, getTimezone, toZonedDateKey } from "@/admin/lib/datetime";
+import { formatNumber } from "@/admin/lib/format";
+import { HALF_HOURS, normalizeTime } from "@/admin/lib/week-hours";
 import { appointmentLabel, appointmentTone, moveErrorKey, moveWindow, pickerDate, pickerKey, zonedParts } from "./agenda-logic";
 import { appointmentEmail, appointmentName, appointmentPhone } from "@/admin/lib/record-fields";
 import type { GoogleCalendarConnection } from "@/admin/components/integrations/google-calendar-setup";
 import { googleCalendarErrorCopy, useGoogleCalendarReturn } from "@/admin/components/integrations/use-google-calendar-connect";
 import { Calendar, CalendarDays, Check, Clock, Download, List, Mail, MoreHorizontal, RefreshCw, Trash2, X } from "@/components/icons";
 import { ConfigureResultsTools, ResultsError, ResultsState } from "./results-state";
-import { ConfirmDialog, LoadMoreBar, applyStatus, exportAll, type ConfirmRequest } from "./parts";
+import { ConfirmDialog, LoadMoreBar, applyStatus, cancelBookingRequest, exportAll, type ConfirmRequest } from "./parts";
 import {
   appointmentChatNote,
   appointmentDate,
@@ -59,7 +63,11 @@ import { EXPORT_PATHS, exportWriter } from "./exports";
 type T = (key: string) => string;
 type View = "list" | "calendar";
 const VIEW_KEY = "ar-agenda-view";
+/** The page reads on by itself up to here; past it "Carica altri" stays. */
+const READ_ON_MAX = 2000;
 const APPOINTMENT_STATUSES = ["scheduled", "confirmed", "completed", "cancelled"] as const;
+/** The lengths "Sposta" accepts, in minutes. */
+const MOVE_MINUTES = { min: 5, max: 1440 };
 
 interface Entry {
   a: AppointmentRecord;
@@ -141,6 +149,9 @@ function useWidth(ref: React.RefObject<HTMLElement>): number {
   return width;
 }
 
+/** Bookings to confirm shown before "Mostra tutte". */
+const TO_CONFIRM_FIRST = 20;
+
 export function AgendaPage() {
   const { t, lang, settings, isAdmin } = useApp();
   const { params } = useView();
@@ -149,6 +160,17 @@ export function AgendaPage() {
   // Bookings only: the other collections were four unused requests per visit.
   const data = useConversionsData({ only: ["appointments"] });
   const { appointments, appointmentsTotal, loading, loadingMore, errors, loadMoreErrors, reload, loadMore } = data;
+  // The API lists bookings by when they were made, so one made long ago for tomorrow is on a later page: read on
+  // until every booking is here. A page that added nothing (the same rows again) ends it, as a failed one does.
+  const readFrom = useRef<AppointmentRecord[] | null>(null);
+  const moreToRead = !loading && !errors.appointments && !loadMoreErrors.appointments
+    && appointments.length < Math.min(appointmentsTotal, READ_ON_MAX) && readFrom.current !== appointments;
+  const reading = moreToRead || loadingMore === "appointments";
+  useEffect(() => {
+    if (!moreToRead || loadingMore) return;
+    readFrom.current = appointments;
+    void loadMore("appointments");
+  }, [moreToRead, loadingMore, appointments, loadMore]);
   const rootRef = useRef<HTMLDivElement>(null);
   const width = useWidth(rootRef);
   const docked = width >= 900;
@@ -163,6 +185,7 @@ export function AgendaPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [showPast, setShowPast] = useState(false);
+  const [showAllToConfirm, setShowAllToConfirm] = useState(false);
   /** The calendar's chosen day, as a tenant day key ("2026-10-16"). */
   const [calendarDay, setCalendarDay] = useState<string | undefined>(undefined);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
@@ -178,7 +201,8 @@ export function AgendaPage() {
     let alive = true;
     apiFetch<GoogleCalendarConnection>("/integrations/google-calendar")
       .then((c) => alive && setGcal(c && typeof c === "object" ? c : null))
-      .catch(() => alive && setGcal(null));
+      // A failed read says nothing about the connection: no line, never "Collega Google Calendar".
+      .catch(() => {});
     return () => { alive = false; };
   }, [isAdmin]);
   // Back from Google in this tab (popup blocked): ?google_calendar=connected|error.
@@ -203,7 +227,11 @@ export function AgendaPage() {
   const groups = useMemo(() => {
     const asc = (x: Entry, y: Entry) => (x.when!.getTime() - y.when!.getTime());
     const dated = entries.filter((e) => e.when);
-    const toConfirm = dated.filter((e) => e.status === "scheduled" && e.when!.getTime() >= now).sort(asc);
+    // A booking asked for in words ("martedì pomeriggio") waits for an answer like the others: after those with a date.
+    const toConfirm = [
+      ...dated.filter((e) => e.status === "scheduled" && e.when!.getTime() >= now).sort(asc),
+      ...entries.filter((e) => e.status === "scheduled" && !e.when),
+    ];
     const confirmSet = new Set(toConfirm);
     const upcoming = dated.filter((e) => !confirmSet.has(e) && e.day >= today).sort(asc);
     const byDay = new Map<string, Entry[]>();
@@ -211,26 +239,44 @@ export function AgendaPage() {
     for (const e of upcoming) byDay.set(e.day, [...(byDay.get(e.day) || []), e]);
     const days = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b));
     const past = dated.filter((e) => e.day < today && !confirmSet.has(e)).sort((x, y) => -asc(x, y));
-    const undated = entries.filter((e) => !e.when);
+    const undated = entries.filter((e) => !e.when && !confirmSet.has(e));
     return { toConfirm, days, past, undated };
   }, [entries, now, today]);
 
   const weekCount = entries.filter((e) => e.when && e.status !== "cancelled" && dayDiff(today, e.day) >= 0 && dayDiff(today, e.day) < 7).length;
   useNavBadge("richieste/agenda", loading ? null : groups.toConfirm.length || null);
 
+  const itemParam = params.item || urlParam("item");
   const selected = entries.find((e) => e.a.id === selectedId) ?? null;
-  // On a wide page the panel always shows something: the first booking to confirm, else the next one.
+  // On a wide page the panel always shows something: the first booking to confirm, else the next one. Never while a
+  // link is still looking for its booking: another one in the panel would pass for it.
   useEffect(() => {
-    if (loading || !docked || selected) return;
+    if (loading || !docked || selected || itemParam) return;
     const first = groups.toConfirm[0] ?? groups.days.flatMap(([, list]) => list)[0] ?? groups.undated[0] ?? groups.past[0];
     if (first) setSelectedId(first.a.id);
-  }, [loading, docked, selected, groups]);
+  }, [loading, docked, selected, itemParam, groups]);
+
+  // The calendar's first day (the first booking to confirm, else the next one) is chosen once: confirming that
+  // booking takes it out of the group, and the list beside the calendar jumped to another day.
+  const calKey = calendarDay ?? (groups.toConfirm[0]?.day || groups.days.find(([, l]) => l.length)?.[1][0]?.day || today);
+  useEffect(() => {
+    if (view === "calendar" && !loading && !reading && !calendarDay && appointments.length > 0) setCalendarDay(calKey);
+  }, [view, loading, reading, calendarDay, appointments.length, calKey]);
 
   /* ----- Deep link: ?item=<appointment id> ----- */
-  const itemParam = params.item || urlParam("item");
+  // The rows a return to the page starts from may be minutes old, so a booking newer than them (a notification)
+  // is looked for in a fresh list once. A page that opened loading has just read it.
+  const linkReloaded = useRef(loading);
   useEffect(() => {
-    if (loading || !itemParam) return;
+    // A list that did not load says nothing about the booking: the link waits for "Riprova".
+    if (loading || !itemParam || errors.appointments) return;
     const found = entries.find((e) => e.a.id === Number(itemParam));
+    if (!found && reading) return; // it may be on a page still to come
+    if (!found && !linkReloaded.current) {
+      linkReloaded.current = true;
+      void reload();
+      return;
+    }
     if (found) {
       setSelectedId(found.a.id);
       if (found.day && found.day < today) setShowPast(true);
@@ -239,11 +285,13 @@ export function AgendaPage() {
       requestAnimationFrame(() => document
         .querySelector(`.a3-agenda-row[data-appointment-id="${found.a.id}"]`)
         ?.scrollIntoView({ block: "center" }));
+    } else {
+      toast.message(t(appointmentsTotal > appointments.length ? "conversions.agenda.linkNotLoaded" : "conversions.agenda.linkGone"));
     }
     // Out of the router too, or Aggiorna would reopen a sheet the user closed.
     clearParams(["item"]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, itemParam]);
+  }, [loading, itemParam, reading, appointments.length]);
 
   useNavIntent("export", () => isAdmin && void exportAll(EXPORT_PATHS.appointments, t, exportWriter("appointments", "csv", t)));
 
@@ -251,6 +299,24 @@ export function AgendaPage() {
     setSelectedId(e.a.id);
     if (!docked) setSheetOpen(true);
   }, [docked]);
+
+  // Where focus goes back when the sheet closes. It has no Radix Trigger (a row or a link opens it), so focus fell
+  // to <body>: the element focused at open, or the booking's row when that is gone (as request-sheet.tsx).
+  const sheetShown = !docked && sheetOpen && !!selected;
+  const sheetFrom = useRef<Element | null>(null);
+  // A layout effect runs before Radix moves focus into the sheet.
+  useLayoutEffect(() => {
+    if (sheetShown) sheetFrom.current = document.activeElement;
+  }, [sheetShown]);
+  const restoreFocus = (event: Event) => {
+    const from = sheetFrom.current;
+    const target = from instanceof HTMLElement && from.isConnected && from !== document.body
+      ? from
+      : document.querySelector<HTMLElement>(`.a3-agenda-row[data-appointment-id="${selectedId}"] .a3-agenda-open`);
+    if (!target) return;
+    event.preventDefault();
+    target.focus({ preventScroll: false });
+  };
 
   /* ----- Actions ----- */
   // The data hook hands back a new object each render: read it through a ref
@@ -262,7 +328,7 @@ export function AgendaPage() {
     setOverrides((prev) => ({ ...prev, [a.id]: status }));
     setBusy((prev) => new Set(prev).add(a.id));
     try {
-      await applyStatus(t, () => data.updateAppointmentStatus(a.id, status), status);
+      await applyStatus(t, () => data.updateAppointmentStatus(a.id, status), status, "appointment");
     } catch {
       // Already explained by a toast; the row goes back.
     } finally {
@@ -272,13 +338,9 @@ export function AgendaPage() {
   }, [t]);
   const confirmBooking = useCallback((a: AppointmentRecord) => void setStatus(a, "confirmed"), [setStatus]);
 
-  const askCancel = (a: AppointmentRecord) => setConfirm({
-    title: t("conversions.agenda.cancelTitle"),
-    description: t("conversions.agenda.cancelBody").replace("{name}", appointmentName(a) || appointmentEmail(a) || `#${a.id}`),
-    confirmLabel: t("conversions.agenda.cancelConfirm"),
-    dismissLabel: t("conversions.agenda.cancelKeep"),
-    run: () => setStatus(a, "cancelled"),
-  });
+  const askCancel = (a: AppointmentRecord) => setConfirm(
+    cancelBookingRequest(appointmentName(a) || appointmentEmail(a) || `#${a.id}`, t, () => setStatus(a, "cancelled")),
+  );
 
   const askDelete = (a: AppointmentRecord) => setConfirm({
     title: t("conversions.agenda.deleteTitle"),
@@ -291,8 +353,8 @@ export function AgendaPage() {
   });
 
   const askDeleteAll = () => setConfirm({
-    title: t("conversions.board.deleteAll.appointments"),
-    description: t(appointmentsTotal === 1 ? "conversions.board.deleteAllBodyOne" : "conversions.board.deleteAllBody").replace("{count}", String(appointmentsTotal)),
+    title: t("conversions.agenda.deleteAllTitle"),
+    description: t(appointmentsTotal === 1 ? "conversions.agenda.deleteAllBodyOne" : "conversions.agenda.deleteAllBody").replace("{count}", formatNumber(appointmentsTotal)),
     confirmLabel: t("conversions.deleteAll"),
     run: () => data.deleteAllAppointments(),
   });
@@ -324,11 +386,19 @@ export function AgendaPage() {
     />
   );
 
+  // Hundreds waiting would push the days out of reach; the open one always has its row.
+  const toConfirmShown = showAllToConfirm || groups.toConfirm.findIndex((e) => e.a.id === selectedId) >= TO_CONFIRM_FIRST
+    ? groups.toConfirm : groups.toConfirm.slice(0, TO_CONFIRM_FIRST);
   const listView = (
     <div className="a3-agenda-groups">
       {groups.toConfirm.length > 0 && (
         <AgendaGroup label={t("conversions.agenda.toConfirmGroup")}>
-          {groups.toConfirm.map((e) => row(e, true))}
+          {toConfirmShown.map((e) => row(e, true))}
+          {toConfirmShown.length < groups.toConfirm.length && (
+            <button type="button" className="a3-agenda-past" onClick={() => setShowAllToConfirm(true)}>
+              {t("conversions.agenda.showAllToConfirm").replace("{count}", String(groups.toConfirm.length))}
+            </button>
+          )}
         </AgendaGroup>
       )}
       {groups.days.map(([day, list]) => (
@@ -357,8 +427,15 @@ export function AgendaPage() {
 
   // The picker speaks browser-local dates: hand it the tenant's days by their parts.
   const dates = [...new Set(entries.filter((e) => e.day).map((e) => e.day))].map(pickerDate);
-  const calKey = calendarDay ?? (groups.toConfirm[0]?.day || groups.days.find(([, l]) => l.length)?.[1][0]?.day || today);
   const calDay = pickerDate(calKey);
+  // Month and weekday names in the dashboard's language, not the browser's (it showed "December", "Su Mo").
+  const calLocale = String(lang).startsWith("en") ? undefined : itLocale;
+  // The dot under a booked day is only drawn: its name says it too, after the picker's own words.
+  const dayLabel: Labels["labelDayButton"] = (date, modifiers, options, dateLib) => {
+    const own = calLocale?.labels?.labelDayButton;
+    const label = (typeof own === "function" ? own : labelDayButton)(date, modifiers, options, dateLib);
+    return modifiers.hasAppointment ? `${label}, ${t("conversions.agenda.dayBooked")}` : label;
+  };
   const calendarView = (
     <div className="a3-agenda-cal">
       <div className="a3-agenda-calbox">
@@ -370,8 +447,8 @@ export function AgendaPage() {
           today={pickerDate(today)}
           modifiers={{ hasAppointment: dates }}
           modifiersClassNames={{ hasAppointment: "ar-cal-has-appointment" }}
-          // Month and weekday names in the dashboard's language, not the browser's (it showed "December", "Su Mo").
-          locale={String(lang).startsWith("en") ? undefined : itLocale}
+          labels={{ labelDayButton: dayLabel }}
+          locale={calLocale}
         />
       </div>
       <AgendaGroup label={dayHeading(calKey, today, t)}>
@@ -444,7 +521,7 @@ export function AgendaPage() {
                   <DropdownMenuItem className="a3-danger" onSelect={askDeleteAll}>
                     <Trash2 aria-hidden="true" />
                     {t("conversions.board.deleteAll.appointments")}
-                    <span className="a3-menu-count">{appointmentsTotal}</span>
+                    <span className="a3-menu-count">{formatNumber(appointmentsTotal)}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -476,10 +553,10 @@ export function AgendaPage() {
       </div>
 
       {!docked && (
-        <DialogPrimitive.Root open={sheetOpen && !!selected} onOpenChange={setSheetOpen}>
+        <DialogPrimitive.Root open={sheetShown} onOpenChange={setSheetOpen}>
           <SurfacePortal portal={DialogPrimitive.Portal}>
             <DialogPrimitive.Overlay className="a3-scrim" />
-            <DialogPrimitive.Content className="a3-sheet a3-sheet-agenda ark-on-fill" aria-describedby={undefined}>
+            <DialogPrimitive.Content className="a3-sheet a3-sheet-agenda ark-on-fill" aria-describedby={undefined} onCloseAutoFocus={restoreFocus}>
               {detail}
             </DialogPrimitive.Content>
           </SurfacePortal>
@@ -544,10 +621,11 @@ const AgendaRow = memo(function AgendaRow({ entry, showDay, t, past, busy, on, o
   const service = appointmentService(a);
   const tone = entryTone(entry, past);
   const waiting = entry.status === "scheduled" && !past;
-  const second = [
-    service,
-    showDay && when ? shortDay(when) : waiting ? "" : entryLabel(entry, past, t),
-  ].filter(Boolean).join(" · ") || (when ? "" : a.timeslot);
+  // The day comes first where no heading says it: on a phone the line's end is cut beside "Conferma".
+  const second = (showDay
+    ? [when ? shortDay(when) : a.timeslot, service]
+    : [service, waiting ? "" : entryLabel(entry, past, t)]
+  ).filter(Boolean).join(" · ") || (when ? "" : a.timeslot);
   return (
     <div className={cn("a3-agenda-row", on && "a3-on ark-on-fill", entry.status === "cancelled" && "a3-cancelled", busy && "a3-row-busy")} data-appointment-id={a.id}>
       <button type="button" className="a3-agenda-open" aria-current={on || undefined} onClick={() => onSelect(entry)}>
@@ -601,9 +679,14 @@ function AgendaDetail({ entry, now, t, busy, onStatus, onCancel, onMove, onDelet
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="a3-menu min-w-[210px]">
             <DropdownMenuLabel className="a3-menu-label">{t("labels.status")}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={entry.status} onValueChange={(s) => s !== entry.status && onStatus(a, s)}>
+            <DropdownMenuRadioGroup value={entry.status} onValueChange={(s) => {
+              if (s === entry.status) return;
+              // Asked first, as the "Annulla" button below.
+              if (s === "cancelled") onCancel(a);
+              else onStatus(a, s);
+            }}>
               {APPOINTMENT_STATUSES.map((s) => (
-                <DropdownMenuRadioItem key={s} value={s}>{appointmentLabel(s, isPast(entry, now), t)}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem key={s} value={s} disabled={busy}>{appointmentLabel(s, isPast(entry, now), t)}</DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
             {(email || onDelete) && <DropdownMenuSeparator />}
@@ -733,24 +816,38 @@ function RescheduleDialog({ appointment, onClose, onSave, t }: {
 }) {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
-  const [minutes, setMinutes] = useState(30);
+  // As typed: a number would turn an emptied field into 30 at once, and "45" into 3045.
+  const [minutes, setMinutes] = useState("30");
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!appointment) return;
-    const when = appointmentDate(appointment) ?? new Date();
-    const parts = zonedParts(when, getTimezone());
+    // A booking with no exact date starts empty: filled with this minute, one click on "Sposta" booked it for now.
+    const when = appointmentDate(appointment);
+    const parts = when ? zonedParts(when, getTimezone()) : { date: "", time: "" };
     setDate(parts.date);
     setTime(parts.time);
-    setMinutes(appointmentMinutes(appointment) ?? 30);
+    setMinutes(String(appointmentMinutes(appointment) ?? 30));
   }, [appointment]);
+  /** What the visitor asked for in words ("martedì pomeriggio"), when the booking has no exact date. */
+  const asked = appointment && !appointmentDate(appointment) ? appointment.timeslot : "";
+  const length = Number(minutes);
+  // A booking longer than a day (made elsewhere) can still be moved with the length it has.
+  const lengthOk = Number.isInteger(length)
+    && ((length >= MOVE_MINUTES.min && length <= MOVE_MINUTES.max) || (!!appointment && length === appointmentMinutes(appointment)));
+  const lengthWrong = !!appointment && minutes !== "" && !lengthOk;
 
   const save = async () => {
-    if (!appointment) return;
+    if (!appointment || !lengthOk) return;
     // The fields were filled in the tenant zone (zonedParts), so they are read back in it.
-    const window = moveWindow(date, time, minutes, getTimezone());
+    const window = moveWindow(date, normalizeTime(time), length, getTimezone());
     if (!window) {
       // An incomplete field or a time the clock change skips.
       toast.error(t("conversions.agenda.moveErrors.invalid"));
+      return;
+    }
+    if (Date.parse(window.starts_at) < Date.now()) {
+      // The server refuses it with a detail the proxy turns into a generic failure.
+      toast.error(t("conversions.agenda.moveErrors.past"));
       return;
     }
     setSaving(true);
@@ -768,27 +865,35 @@ function RescheduleDialog({ appointment, onClose, onSave, t }: {
   return (
     <Dialog open={!!appointment} onOpenChange={(open) => !open && !saving && onClose()}>
       <DialogContent className="a3-confirm max-w-sm">
-        <DialogHeader>
-          <DialogTitle>{t("conversions.agenda.moveTitle")}</DialogTitle>
-          <DialogDescription>{t("conversions.agenda.moveBody")}</DialogDescription>
-        </DialogHeader>
+        <DialogHeadingWithHelp title={t("conversions.agenda.moveTitle")} help={t("conversions.agenda.moveBody")} />
+        {asked && <p className="text-sm text-muted-foreground">{t("conversions.agenda.moveAsked").replace("{when}", () => asked)}</p>}
         <div className="a3-move-fields">
           <div>
             <Label htmlFor="a3-move-date">{t("conversions.agenda.moveDate")}</Label>
-            <DateField id="a3-move-date" value={date} onChange={setDate} ariaLabel={t("conversions.agenda.moveDate")} className="w-full" />
+            <DateField id="a3-move-date" value={date} onChange={setDate} ariaLabel={t("conversions.agenda.moveDate")} placeholder={t("conversions.agenda.moveDatePick")}
+              min={toZonedDateKey(new Date())} className="w-full" />
           </div>
           <div>
             <Label htmlFor="a3-move-time">{t("conversions.agenda.moveTime")}</Label>
-            <Input id="a3-move-time" type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} />
+            {/* Typed in 24 hours, as in Dati attività: the browser's time input shows AM/PM on an English browser. */}
+            <Input id="a3-move-time" type="text" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={5} list="a3-move-times" placeholder="09:00"
+              value={time} onChange={(e) => setTime(e.target.value)} onBlur={(e) => setTime(normalizeTime(e.target.value))} />
+            <datalist id="a3-move-times">{HALF_HOURS.map((slot) => <option key={slot} value={slot} />)}</datalist>
           </div>
           <div>
             <Label htmlFor="a3-move-minutes">{t("conversions.agenda.duration")}</Label>
-            <Input id="a3-move-minutes" type="number" min={5} max={1440} step={5} value={minutes} onChange={(e) => setMinutes(Number(e.target.value) || 30)} />
+            <Input id="a3-move-minutes" type="number" min={MOVE_MINUTES.min} max={MOVE_MINUTES.max} step={5} value={minutes} onChange={(e) => setMinutes(e.target.value)}
+              aria-invalid={lengthWrong || undefined} aria-describedby={lengthWrong ? "a3-move-minutes-range" : undefined} />
+            {lengthWrong && (
+              <p id="a3-move-minutes-range" className="a3-faint">
+                {t("conversions.agenda.durationRange").replace("{min}", String(MOVE_MINUTES.min)).replace("{max}", String(MOVE_MINUTES.max))}
+              </p>
+            )}
           </div>
         </div>
         <div className="a3-confirm-actions">
           <Button variant="secondary" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
-          <Button onClick={() => void save()} disabled={saving || !date || !time}>
+          <Button onClick={() => void save()} disabled={saving || !date || !time || !lengthOk}>
             {saving && <RefreshCw className="animate-spin" aria-hidden="true" />}
             {t("conversions.agenda.moveSave")}
           </Button>

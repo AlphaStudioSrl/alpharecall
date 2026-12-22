@@ -17,7 +17,8 @@ import { useApp } from "@/admin/app-context";
 import { apiFetch, ApiRequestError, errorText } from "@/admin/lib/api";
 import { PurchaseCodeDialog, type CheckoutOutcome } from "./purchase-code-dialog";
 import { publishPlanUsage } from "@/admin/lib/plan-usage";
-import { formatDate, formatPayment } from "@/admin/lib/format";
+import { formatDayTime, formatPayment } from "@/admin/lib/format";
+import { formatDate as formatDayWithYear } from "@/admin/lib/datetime";
 import { interpolate, plural } from "@/admin/lib/i18n";
 import { toast } from "sonner";
 import { PageHead, Tag, Group, Row } from "@/admin/components/shared/kit";
@@ -38,17 +39,6 @@ function isSafeUrl(url: unknown): url is string {
   }
 }
 
-/** Polar puts the checkout id where this token stands in the return URL. */
-const CHECKOUT_ID_TOKEN = "{CHECKOUT_ID}";
-
-/**
- * The return URL with the token as Polar expects it, literal: URLSearchParams
- * writes it as %7BCHECKOUT_ID%7D, unlike the URLs the plugin and the API build.
- */
-export function checkoutReturnUrl(url: URL): string {
-  return url.toString().replace(encodeURIComponent(CHECKOUT_ID_TOKEN), CHECKOUT_ID_TOKEN);
-}
-
 /**
  * Whether a failed billing request used its request ID up, so the next try
  * needs a new one. A refusal (400, 402, 403, 422) did. So did a 409 that says
@@ -57,13 +47,15 @@ export function checkoutReturnUrl(url: URL): string {
  * changed under it ("Refresh billing status") or the ID belongs to another
  * request. Kept, the same ID got the same 409 at every later try in that tab.
  * Every other 409 ("not confirmed yet", "Retry the original request") must
- * retry with the same ID.
+ * retry with the same ID. The plugin marks a finished ID with a code, since it
+ * does not pass the API's words on.
  */
 export function billingRequestSpent(error: unknown): boolean {
   const status = error instanceof Error && "status" in error ? Number(error.status) : 0;
   if ([400, 402, 403, 422].includes(status)) return true;
-  return status === 409 && error instanceof Error
-    && /no longer open|start a new request|refresh billing status|different operation/i.test(error.message);
+  if (status !== 409 || !(error instanceof Error)) return false;
+  return ("code" in error && error.code === "billing_request_spent")
+    || /no longer open|start a new request|refresh billing status|different operation/i.test(error.message);
 }
 
 type PricingPlan = {
@@ -131,16 +123,6 @@ type Subscription = {
 /** The API's refusal of a first checkout without an e-mail code approval. */
 export const PURCHASE_CODE_REQUIRED = "purchase_code_required";
 
-const PRICE_FORMAT = {
-  whole: new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" } as unknown as Intl.NumberFormatOptions),
-  cents: new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" } as unknown as Intl.NumberFormatOptions),
-};
-
-/** A price as the site writes it ("€2.988", "€71,98"): thousands separator, cents only when there are any. */
-export function priceLabel(symbol: string, cents: number): string {
-  return symbol + (cents % 100 ? PRICE_FORMAT.cents : PRICE_FORMAT.whole).format(cents / 100);
-}
-
 type OrderRow = {
   id: string;
   amount: number;
@@ -169,6 +151,7 @@ export function UpgradePage() {
   const [loadingSub, setLoadingSub] = useState(true);
   const [subError, setSubError] = useState(false);
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [ordersState, setOrdersState] = useState<"loading" | "ready" | "error">("loading");
   const [reactivateLoading, setReactivateLoading] = useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
@@ -178,8 +161,10 @@ export function UpgradePage() {
   const billingStateVersion = useRef(0);
   const checkoutRequests = useRef<Record<string, string>>({});
   const [confirmPlan, setConfirmPlan] = useState<string | null>(null);
+  // What the dialog last asked: it stays drawn while the dialog fades out, when `confirmPlan` is already null.
+  const confirmShown = useRef({ target: "", text: "billing.confirmUpgrade" });
   const [confirmingCheckout, setConfirmingCheckout] = useState(false);
-  const [checkoutNotice, setCheckoutNotice] = useState(false);
+  const [checkoutNotice, setCheckoutNotice] = useState<"waiting" | "expired" | null>(null);
   const requestScope = `${window.location.pathname}:${appSettings?.tenant_id || "site"}`;
   const operationId = useCallback((kind: string, plan: string, interval: string, clear = false) => {
     const key = `ar-billing:${requestScope}:${kind}:${plan}:${interval}`;
@@ -206,6 +191,15 @@ export function UpgradePage() {
   const [selectedPlan, setSelectedPlan] = useState("");
   const [form, setForm] = useState({ company: "", name: "", email: "", phone: "", notes: "" });
   const [sending, setSending] = useState(false);
+  // The form opens under every plan: each press of a plan's button brings it into view, on its first field.
+  const [formAsked, setFormAsked] = useState(0);
+  const formRef = useRef<HTMLElement>(null);
+  const formFirstField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!formAsked) return;
+    formRef.current?.scrollIntoView?.({ block: "start" });
+    formFirstField.current?.focus({ preventScroll: true });
+  }, [formAsked]);
 
   // A redirect is not payment proof. Ask the backend to verify checkout ownership
   // and canonical subscription state before showing a successful purchase.
@@ -214,6 +208,12 @@ export function UpgradePage() {
     const checkoutId = params.get("checkout_id");
     if (params.get("billing") !== "success" || !checkoutId) return;
     let stopped = false;
+    const dropCheckoutParams = () => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("billing");
+      url.searchParams.delete("checkout_id");
+      window.history.replaceState(window.history.state, "", url.toString());
+    };
     setConfirmingCheckout(true);
     void (async () => {
       try {
@@ -227,18 +227,20 @@ export function UpgradePage() {
             setSub(result.subscription);
             setShowBillingSuccess(true);
             toast.success(t("billing.success"));
-            const url = new URL(window.location.href);
-            url.searchParams.delete("billing");
-            url.searchParams.delete("checkout_id");
-            window.history.replaceState(window.history.state, "", url.toString());
+            dropCheckoutParams();
             return;
           }
-          if (result.status === "expired") break;
+          if (result.status === "expired") {
+            // No confirmation will ever come: say so, and do not ask again at the next reload.
+            setCheckoutNotice("expired");
+            dropCheckoutParams();
+            return;
+          }
           await new Promise((resolve) => setTimeout(resolve, 2000));
         }
-        if (!stopped) setCheckoutNotice(true);
+        if (!stopped) setCheckoutNotice("waiting");
       } catch {
-        if (!stopped) setCheckoutNotice(true);
+        if (!stopped) setCheckoutNotice("waiting");
       } finally {
         if (!stopped) setConfirmingCheckout(false);
       }
@@ -296,10 +298,21 @@ export function UpgradePage() {
     return () => { cancelled = true; };
   }, []);
 
+  const fetchOrders = useCallback(async () => {
+    setOrdersState("loading");
+    try {
+      const data = await apiFetch<{ orders: OrderRow[] }>("/billing/orders");
+      setOrders(data.orders || []);
+      setOrdersState("ready");
+    } catch {
+      setOrdersState("error");
+    }
+  }, []);
+
   useEffect(() => {
-    fetchSub();
-    apiFetch<{ orders: OrderRow[] }>("/billing/orders").then((r) => setOrders(r.orders || [])).catch(() => {});
-  }, [fetchSub]);
+    void fetchSub();
+    void fetchOrders();
+  }, [fetchSub, fetchOrders]);
 
   // The other sections gate features on the app-wide plan (licenseTier, which
   // WordPress caches for an hour and the app checks every few minutes). When
@@ -317,22 +330,20 @@ export function UpgradePage() {
 
   // The e-mail code before the first plan: the plan whose dialog is open.
   const [purchaseCodePlan, setPurchaseCodePlan] = useState<string | null>(null);
+  // Still named while the dialog fades out.
+  const purchaseCodeShown = useRef<string | null>(null);
+  if (purchaseCodePlan) purchaseCodeShown.current = purchaseCodePlan;
 
   const handleCheckout = useCallback(async (tier: string, approvalId?: number): Promise<CheckoutOutcome> => {
     setCheckoutLoading(tier);
     try {
-      // Build success URL from current admin page
-      const successUrl = new URL(window.location.href);
-      successUrl.searchParams.set("billing", "success");
-      successUrl.searchParams.set("checkout_id", CHECKOUT_ID_TOKEN);
-
+      // The plugin adds the return URL itself (AlphaRecall_Rest::billing_checkout).
       const data = await apiFetch<CheckoutResponse>("/billing/checkout", {
         method: "POST",
         body: JSON.stringify({
           plan: tier,
           billing_interval: billingInterval,
           request_id: operationId("checkout", tier, billingInterval),
-          success_url: checkoutReturnUrl(successUrl),
           ...(approvalId ? { purchase_approval_id: approvalId } : {}),
         }),
       });
@@ -361,17 +372,23 @@ export function UpgradePage() {
 
   const handlePortal = useCallback(async () => {
     setPortalLoading(true);
+    // The tab opens on the click itself: after the request, popup blockers stop it without a word.
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
     try {
       const data = await apiFetch<PortalResponse>("/billing/portal", {
         method: "POST",
         body: JSON.stringify({}),
       });
       if (isSafeUrl(data.url)) {
-        window.open(data.url, "_blank", "noopener,noreferrer");
+        // No tab (blocked all the same): the portal opens here, and its return link comes back to this page.
+        (tab ?? window).location.href = data.url;
       } else {
+        tab?.close();
         toast.error(t("billing.portalError"));
       }
     } catch {
+      tab?.close();
       toast.error(t("billing.portalError"));
     } finally {
       setPortalLoading(false);
@@ -381,15 +398,10 @@ export function UpgradePage() {
   const changePlan = async (plan: string, interval = billingInterval) => {
     setChangePlanLoading(plan);
     try {
-      const res = await apiFetch<{ mode: string; url?: string }>("/billing/change-plan", {
+      const res = await apiFetch<{ mode: string }>("/billing/change-plan", {
         method: "POST",
         body: JSON.stringify({ plan, billing_interval: interval, request_id: operationId("change-plan", plan, interval) }),
       });
-      if (res.mode === "checkout") {
-        if (!isSafeUrl(res.url)) throw new Error("Invalid checkout URL");
-        window.location.href = res.url;
-        return;
-      }
       toast.success(t(res.mode === "scheduled" ? "billing.planScheduled" : "billing.planChanged"));
       operationId("change-plan", plan, interval, true);
       setConfirmPlan(null);
@@ -408,8 +420,8 @@ export function UpgradePage() {
       await apiFetch("/billing/reactivate", { method: "POST" });
       toast.success(t("billing.reactivated"));
       await fetchSub();
-    } catch {
-      toast.error(t("billing.changeError"));
+    } catch (error) {
+      toast.error(errorText(error, t("billing.reactivateError")));
     } finally {
       setReactivateLoading(false);
     }
@@ -419,11 +431,11 @@ export function UpgradePage() {
     setCancelLoading(true);
     try {
       await apiFetch("/billing/cancel", { method: "POST" });
-      toast.success(t("billing.cancelSubscription"));
+      toast.success(t("billing.subscriptionCanceled"));
       setCancelDialogOpen(false);
       await fetchSub();
-    } catch {
-      toast.error(t("billing.changeError"));
+    } catch (error) {
+      toast.error(errorText(error, t("billing.cancelError")));
     } finally {
       setCancelLoading(false);
     }
@@ -447,6 +459,7 @@ export function UpgradePage() {
       // Fallback: show contact form when Polar is not configured
       setSelectedPlan(planName);
       setShowForm(true);
+      setFormAsked((n) => n + 1);
     }
   };
 
@@ -494,6 +507,14 @@ export function UpgradePage() {
     return "";
   };
   const currentFrequency = frequencyLabel(sub?.billing_interval);
+  /** The change waiting for the renewal: another plan with its billing, or the same plan billed the other way. */
+  const pendingText = (pending: NonNullable<Subscription["pending_update"]>) => {
+    const frequency = frequencyLabel(pending.billing_interval).toLowerCase();
+    const date = formatDayTime(pending.applies_at);
+    if (pending.plan === activeTier && frequency) return interpolate(t("billing.pendingFrequency"), { date, frequency });
+    const plan = t(`plans.${pending.plan}`);
+    return interpolate(t("billing.pendingPlan"), { date, plan: frequency ? `${plan} (${frequency})` : plan });
+  };
 
   const plans: PricingPlan[] = [
     {
@@ -540,11 +561,8 @@ export function UpgradePage() {
       const bp = billingPlans.find((b) => b.tier === plan.tier && (b.billing_interval || "month") === billingInterval);
       if (bp) {
         const cents = bp.price_cents ?? bp.price;
-        if (cents > 0) {
-          const symbol = bp.currency === "eur" ? "€" : bp.currency === "usd" ? "$" : bp.currency.toUpperCase() + " ";
-          // The price as it is charged: cents are shown when it has them.
-          plan.price = priceLabel(symbol, cents);
-        }
+        // The price as it is charged: cents are shown when it has them.
+        if (cents > 0) plan.price = money(cents, bp.currency, lang);
         if (["year", "yearly"].includes(bp.billing_interval || "")) plan.period = t("billing.perYear");
       }
     }
@@ -561,20 +579,26 @@ export function UpgradePage() {
 
   // Usage meter: the messages counted against the plan (GET /quota).
   const [quota, setQuota] = useState<QuotaUsage | null>(null);
+  const [quotaError, setQuotaError] = useState(false);
+  const [quotaLoading, setQuotaLoading] = useState(false);
   // What the month will use at this pace: a smaller plan is judged by it, never by its price (plan-advantage.ts).
   const projected = quota
     ? projectedReplies({ used: Math.max(0, quota.monthly_used || 0), lifetime: quota.quota?.message_period === "lifetime" || quota.license_tier === "free" })
     : null;
-  useEffect(() => {
-    let cancelled = false;
-    apiFetch<QuotaUsage>("/quota", { cache: "no-store" })
-      .then((q) => {
-        publishPlanUsage(q);
-        if (!cancelled && typeof q?.monthly_allowance === "number") setQuota(q);
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
+  const fetchQuota = useCallback(async () => {
+    setQuotaLoading(true);
+    try {
+      const q = await apiFetch<QuotaUsage>("/quota", { cache: "no-store" });
+      publishPlanUsage(q);
+      if (typeof q?.monthly_allowance === "number") setQuota(q);
+      setQuotaError(false);
+    } catch {
+      setQuotaError(true);
+    } finally {
+      setQuotaLoading(false);
+    }
   }, []);
+  useEffect(() => { void fetchQuota(); }, [fetchQuota]);
   const [showAllFeatures, setShowAllFeatures] = useState(false);
 
   const locale = lang === "en" ? "en-GB" : "it-IT";
@@ -587,7 +611,10 @@ export function UpgradePage() {
     : [
         activeTier ? t(`plans.${activeTier}`) : null,
         trialDaysRemaining !== null
-          ? plural(t, "planPage.trialDaysOne", "planPage.trialDays", trialDaysRemaining, { days: trialDaysRemaining })
+          // On the free trial the plan's own name already says "Prova gratuita".
+          ? isFreeTier
+            ? plural(t, "planPage.daysLeftOne", "planPage.daysLeft", trialDaysRemaining, { days: trialDaysRemaining })
+            : plural(t, "planPage.trialDaysOne", "planPage.trialDays", trialDaysRemaining, { days: trialDaysRemaining })
           : sub?.cancel_at_period_end && sub.current_period_end
           ? interpolate(t("planPage.endsOn"), { date: longDate(sub.current_period_end) })
           : hasSubscription && sub?.current_period_end && !sub.payment_grace_until  // the renewal just failed
@@ -595,6 +622,21 @@ export function UpgradePage() {
           : null,
       ].filter(Boolean).join(" · ");
   const lastOrder = orders[0];
+  // The plan change being confirmed. As on the server (POST /billing/change-plan), a smaller plan and yearly to
+  // monthly wait for the renewal; anything else is charged at once.
+  const confirmTarget = plans.find((plan) => plan.tier === confirmPlan);
+  if (confirmPlan) {
+    confirmShown.current = {
+      target: confirmTarget
+        ? interpolate(t("billing.confirmPlanTarget"), { plan: confirmTarget.name, price: `${confirmTarget.price}${confirmTarget.period}` })
+        : "",
+      text: TIER_ORDER.indexOf(confirmPlan) < activeTierIndex || (sub?.billing_interval === "year" && billingInterval === "month")
+        ? "billing.confirmDowngrade"
+        : sub?.billing_interval === "month" && billingInterval === "year"
+        ? "billing.confirmYearly"
+        : "billing.confirmUpgrade",
+    };
+  }
   const isAnyLoading = checkoutLoading !== null || changePlanLoading !== null || cancelLoading || reactivateLoading;
 
   return (
@@ -604,7 +646,7 @@ export function UpgradePage() {
       {(confirmingCheckout || checkoutNotice) && (
         <p role="status" className="ars-alert">
           {confirmingCheckout && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-          <span>{t("billing.confirmingCheckout")}</span>
+          <span>{t(checkoutNotice === "expired" ? "billing.checkoutExpired" : "billing.confirmingCheckout")}</span>
         </p>
       )}
       {sub?.dispute_hold && <p role="alert" className="ars-alert ars-alert-red"><AlertCircle aria-hidden="true" /><span>{t("billing.disputeHold")}</span></p>}
@@ -629,8 +671,7 @@ export function UpgradePage() {
       {sub?.pending_update && (
         <div role="status" className="ars-alert">
           <div className="ars-alert-body">
-            <p>{t("billing.pendingPlan")
-              .replace("{plan}", t(`plans.${sub.pending_update.plan}`)).replace("{date}", formatDate(sub.pending_update.applies_at))}</p>
+            <p>{pendingText(sub.pending_update)}</p>
             <div>
               <Button variant="secondary" size="sm" disabled={!!changePlanLoading || !!sub.cancel_at_period_end || !!sub.dispute_hold}
                 onClick={() => activeTier && void changePlan(activeTier, sub.billing_interval === "year" ? "year" : "month")}>{t("billing.keepCurrentPlan")}</Button>
@@ -649,7 +690,7 @@ export function UpgradePage() {
           <AlertCircle aria-hidden="true" />
           <div className="ars-alert-body">
             <p>{t("billing.subscriptionLoadError")}</p>
-            <div><Button variant="secondary" size="sm" onClick={() => void fetchSub()}>{t("billing.retry")}</Button></div>
+            <div><Button variant="secondary" size="sm" onClick={() => { void fetchSub(); if (quotaError) void fetchQuota(); }}>{t("billing.retry")}</Button></div>
           </div>
         </div>
       )}
@@ -658,6 +699,20 @@ export function UpgradePage() {
         <UsageMeter quota={quota} trialEnd={sub?.trial_end ?? null} locale={locale} />
       ) : loadingSub ? (
         <div className="ars-skel" style={{ height: 116, borderRadius: 20 }} aria-hidden="true" />
+      ) : quotaError && !subError ? (
+        // With the subscription's own error above, one notice and one "Riprova" do for both.
+        <div role="alert" className="ars-alert">
+          <AlertCircle aria-hidden="true" />
+          <div className="ars-alert-body">
+            <p>{t("planPage.usageLoadError")}</p>
+            <div>
+              <Button variant="secondary" size="sm" onClick={() => void fetchQuota()} disabled={quotaLoading} aria-busy={quotaLoading || undefined}>
+                {quotaLoading && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+                {t("billing.retry")}
+              </Button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       <section className="ark-group ark-group-full" aria-labelledby="ar-plans-title">
@@ -682,10 +737,14 @@ export function UpgradePage() {
             </div>
           </div>
         </div>
+        {/* A subscription that is ending cannot change plan (POST /billing/change-plan): why the buttons are off. */}
+        {canCancel && sub?.cancel_at_period_end && <p className="ars-note">{t("billing.reactivateToChange")}</p>}
         <div className="ark-rows ark-on-fill">
           {plans.map((plan) => {
             const isCurrentTier = activeTier === plan.tier;
             const isCurrentPurchase = isCurrentTier && !dunningEnded && (plan.tier === "free" || !sub?.billing_interval || sub.billing_interval === billingInterval);
+            // The plan in use, seen at the billing period it is not on.
+            const isIntervalSwitch = isCurrentTier && !isCurrentPurchase && !dunningEnded;
             const isLoading = checkoutLoading === plan.tier || changePlanLoading === plan.tier;
             const planTierIndex = TIER_ORDER.indexOf(plan.tier);
             const isUpgrade = activeTier !== null && planTierIndex > activeTierIndex;
@@ -709,6 +768,8 @@ export function UpgradePage() {
               ? t("plans.resubscribe").replace("{plan}", plan.name)
               : isCurrentPurchase
               ? currentLabel
+              : isIntervalSwitch
+              ? t(billingInterval === "year" ? "plans.switchToYearly" : "plans.switchToMonthly")
               : plan.tier === "free"
               ? t("plans.free")
               : isDowngrade
@@ -746,18 +807,19 @@ export function UpgradePage() {
                   <span className="ars-plan-feat">{features.join(" · ")}</span>
                   {isCurrentTier && sub && (
                     <>
-                      {trialDaysRemaining !== null && trialDaysRemaining > 0 && (
+                      {/* A paid plan still in its trial; the free trial's days are in the page's subtitle. */}
+                      {trialDaysRemaining !== null && !isFreeTier && (
                         <span className="ars-plan-state">{plural(t, "billing.trialBannerOne", "billing.trialBanner", trialDaysRemaining, { days: trialDaysRemaining })}</span>
                       )}
                       {isFreeTier && sub.trial_expired && <span className="ars-plan-state">{t(sub.has_customer && ["canceled", "unpaid"].includes(sub.status)
                         ? "billing.subscriptionEnded" : "billing.trialEnded")}</span>}
                       {canCancel && sub.cancel_at_period_end && (
                         <span className="ars-plan-state">{sub.current_period_end
-                          ? t("billing.cancelPending").replace("{date}", formatDate(sub.current_period_end))
+                          ? t("billing.cancelPending").replace("{date}", formatDayTime(sub.current_period_end))
                           : t("billing.cancellationScheduled")}</span>
                       )}
                       {canCancel && !sub.cancel_at_period_end && !sub.payment_grace_until && sub.current_period_end && trialDaysRemaining === null && (
-                        <span className="ars-plan-state">{t("billing.renewsOn").replace("{date}", formatDate(sub.current_period_end))}</span>
+                        <span className="ars-plan-state">{t("billing.renewsOn").replace("{date}", formatDayTime(sub.current_period_end))}</span>
                       )}
                       {hasCustomer && sub.polar_configured && (
                         <span className="ars-plan-links">
@@ -786,7 +848,7 @@ export function UpgradePage() {
                     variant={(selectedTier ? plan.tier === selectedTier : isFeatured) || (isCurrentTier && dunningEnded) ? "default" : "secondary"}
                     // A redeemed trial is a disabled button like the other plans' buttons (same
                     // box, same line), not loose text; only the current plan's label stays quiet.
-                    className={cn(quiet && !trialRedeemed && "ars-plan-cta-quiet", trialRedeemed && "ars-plan-cta-used")}
+                    className={cn(quiet && !trialRedeemed && "ars-plan-cta-quiet", trialRedeemed && "ars-plan-cta-used", isIntervalSwitch && "ars-plan-cta-end")}
                     aria-label={isCurrentPurchase && !trialRedeemed ? `${currentLabel}: ${plan.name}` : undefined}
                     disabled={ctaDisabled}
                     onClick={() => !isCurrentPurchase && handleUpgradeClick(plan.tier, plan.name)}
@@ -798,7 +860,7 @@ export function UpgradePage() {
                       </>
                     ) : loadingSub ? (
                       <><Loader2 className="size-3.5 animate-spin" />{t("messages.loading")}</>
-                    ) : isCurrentTier || trialRedeemed ? (
+                    ) : (isCurrentTier && !isIntervalSwitch) || trialRedeemed ? (
                       ctaLabel
                     ) : unavailable ? (
                       t("billing.planUnavailable")
@@ -831,7 +893,7 @@ export function UpgradePage() {
 
       {/* Contact form when online payments are not configured */}
       {showForm && (
-        <section className="ark-box flex flex-col gap-4" aria-labelledby="ar-upgrade-form-title">
+        <section ref={formRef} className="ark-box flex flex-col gap-4 scroll-mt-4" aria-labelledby="ar-upgrade-form-title">
           <div className="flex flex-col gap-1">
             <h2 id="ar-upgrade-form-title" className="text-[length:var(--ar-fs-lg)] font-semibold">{t("plans.upgradeFormTitle").replace("{plan}", selectedPlan)}</h2>
             <p className="text-sm text-muted-foreground">{t("plans.upgradeFormSubtitle")}</p>
@@ -840,7 +902,7 @@ export function UpgradePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="ar-upgrade-company">{t("labels.upgradeCompany")}</Label>
-              <Input id="ar-upgrade-company" value={form.company} onChange={(e) => setForm((p) => ({ ...p, company: e.target.value }))} placeholder={t("placeholders.upgradeCompany")} />
+              <Input ref={formFirstField} id="ar-upgrade-company" value={form.company} onChange={(e) => setForm((p) => ({ ...p, company: e.target.value }))} placeholder={t("placeholders.upgradeCompany")} />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="ar-upgrade-name">{t("labels.upgradeName")}</Label>
@@ -884,8 +946,12 @@ export function UpgradePage() {
             label={t("billing.invoices")}
             description={lastOrder
               ? interpolate(t("planPage.lastPayment"), { date: longDate(lastOrder.created_at), amount: formatPayment(lastOrder.amount, lastOrder.currency) })
-              : t("billing.noInvoices")}
-          />
+              : t(ordersState === "loading" ? "messages.loading" : ordersState === "error" ? "billing.invoicesLoadError" : "billing.noInvoices")}
+          >
+            {ordersState === "error" && (
+              <Button variant="secondary" onClick={() => void fetchOrders()}>{t("billing.retry")}</Button>
+            )}
+          </Row>
           {orders.length > 0 && (
             <div className="ars-orders" role="table" aria-label={t("billing.invoices")}>
               <div className="sr-only" role="row">
@@ -895,7 +961,7 @@ export function UpgradePage() {
               </div>
               {orders.map((order) => (
                 <div key={order.id} className="ars-order" role="row">
-                  <span role="cell" className="ars-muted">{formatDate(order.created_at)}</span>
+                  <span role="cell" className="ars-muted ars-order-date" data-testid="order-date">{formatDayWithYear(order.created_at, order.created_at)}</span>
                   {/* One column for every row's amount (the list is a subgrid), so the refund row lines up. */}
                   <span role="cell" className="ars-order-amount" data-testid="order-amount">
                     <span>{formatPayment(order.amount, order.currency)}</span>
@@ -918,12 +984,19 @@ export function UpgradePage() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>{t("billing.confirmPlanTitle")}</DialogTitle>
-            <DialogDescription>{t(confirmPlan && (TIER_ORDER.indexOf(confirmPlan) < activeTierIndex ||
-              (sub?.billing_interval === "year" && billingInterval === "month")) ? "billing.confirmDowngrade" : "billing.confirmUpgrade")}</DialogDescription>
+            <DialogDescription>
+              {confirmShown.current.target && (
+                <strong className="mb-1 block font-medium text-foreground">{confirmShown.current.target}</strong>
+              )}
+              {t(confirmShown.current.text)}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmPlan(null)} disabled={!!changePlanLoading}>{t("common.cancel")}</Button>
-            <Button onClick={() => confirmPlan && void changePlan(confirmPlan)} disabled={!!changePlanLoading}>{t("billing.confirmPlan")}</Button>
+            <Button onClick={() => confirmPlan && void changePlan(confirmPlan)} disabled={!!changePlanLoading} aria-busy={changePlanLoading ? true : undefined}>
+              {changePlanLoading && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+              {t("billing.confirmPlan")}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -931,7 +1004,7 @@ export function UpgradePage() {
       <PurchaseCodeDialog
         open={purchaseCodePlan !== null}
         plan={purchaseCodePlan || "pro"}
-        planName={purchaseCodePlan ? t(`plans.${purchaseCodePlan}`) : ""}
+        planName={purchaseCodeShown.current ? t(`plans.${purchaseCodeShown.current}`) : ""}
         interval={billingInterval}
         defaultEmail={currentUser?.email || ""}
         t={t}
@@ -940,11 +1013,14 @@ export function UpgradePage() {
       />
 
       {/* Cancel Subscription Confirm Dialog */}
-      <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+      <Dialog open={cancelDialogOpen} onOpenChange={(open) => { if (!cancelLoading) setCancelDialogOpen(open); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>{t("billing.cancelConfirmTitle")}</DialogTitle>
-            <DialogDescription>{t("billing.cancelConfirmBody")}</DialogDescription>
+            {/* After a failed renewal the period's end is not paid for: no date then. */}
+            <DialogDescription>{sub?.current_period_end && !sub.payment_grace_until && sub.status !== "past_due"
+              ? interpolate(t("billing.cancelConfirmBodyUntil"), { date: longDate(sub.current_period_end) })
+              : t("billing.cancelConfirmBody")}</DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <Button variant="ghost" size="sm" onClick={() => setCancelDialogOpen(false)} disabled={cancelLoading}>

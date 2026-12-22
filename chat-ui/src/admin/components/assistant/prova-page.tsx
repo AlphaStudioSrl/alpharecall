@@ -1,13 +1,14 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useSettings } from "@/admin/hooks/use-settings";
 import { useApp } from "@/admin/app-context";
+import { toolLabel } from "@/admin/lib/tool-labels";
 import { getConfig } from "@/admin/lib/config";
 import { formatNumber } from "@/admin/lib/format";
-import { interpolate, named } from "@/admin/lib/i18n";
+import { interpolate, named, plural } from "@/admin/lib/i18n";
 import { useMessageLimit } from "@/lib/message-limit";
 import { useLiveParams, useNavigate } from "@/admin/lib/nav-context";
 import { PlanLock } from "@/admin/components/shared/plan-lock";
-import { PageHead, Tag, ProgressBar, Empty, Segmented } from "@/admin/components/shared/kit";
+import { PageHead, Tag, Empty, Segmented } from "@/admin/components/shared/kit";
 import { Button } from "@/components/ui/button";
 import { RotateCcw, Sparkles, Wrench, LayoutGrid, Pencil, Loader2, AlertCircle, Lock, Headset, RefreshCw, Check, X } from "@/components/icons";
 import { assistantName, hostOf, pathOf, sourceKind } from "./shared";
@@ -90,6 +91,10 @@ export function ProvaPage() {
   const abortRef = useRef<AbortController | null>(null);
   const nextId = useRef(1);
   const listRef = useRef<HTMLDivElement>(null);
+  const colsRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  /** Counts the presses on "Vedi i dettagli": each one brings the panel into view. */
+  const [detailsAsked, setDetailsAsked] = useState(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // The checks: read once here, for the tab's count, the chat's "Salva come domanda di prova" and the panel.
@@ -127,8 +132,21 @@ export function ProvaPage() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+    const list = listRef.current;
+    const cols = colsRef.current;
+    if (!list || !cols) return;
+    list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+    // On a narrow page the two columns stack and scroll together (assistant.css): the end of the chat comes into
+    // view there. Side by side the columns' box does not scroll and this does nothing.
+    cols.scrollTo({ top: cols.scrollTop + list.getBoundingClientRect().bottom - cols.getBoundingClientRect().bottom, behavior: "smooth" });
   }, [turns.length, busy]);
+  useEffect(() => {
+    const cols = colsRef.current;
+    const panelBox = panelRef.current;
+    if (!detailsAsked || !cols || !panelBox) return;
+    // Stacked, the panel is under the whole conversation; side by side nothing moves.
+    cols.scrollTo({ top: cols.scrollTop + panelBox.getBoundingClientRect().top - cols.getBoundingClientRect().top, behavior: "smooth" });
+  }, [detailsAsked]);
   useEffect(() => {
     const left = waitUntil - Date.now();
     if (left <= 0) return;
@@ -226,7 +244,7 @@ export function ProvaPage() {
         }
       />
 
-          <div className="as-prova-cols">
+          <div className="as-prova-cols" ref={colsRef}>
             {/* What the visitor sees */}
             <section className="as-prova-col scrollbar-none" aria-labelledby="as-prova-chat" ref={listRef}>
               <div className="as-prova-col-head">
@@ -352,6 +370,7 @@ export function ProvaPage() {
                                 onClick={() => {
                                   setSelected(turn.id);
                                   showPanel("trace");
+                                  setDetailsAsked((n) => n + 1);
                                 }}
                               >
                                 {t("assistant.prova.showTrace")}
@@ -378,7 +397,7 @@ export function ProvaPage() {
             </section>
 
             {/* What the assistant used, or the checks */}
-            <section className="as-prova-col scrollbar-none" aria-label={t(panel === "trace" ? "assistant.prova.traceTitle" : "assistant.prova.checksTitle")}>
+            <section ref={panelRef} className="as-prova-col scrollbar-none" aria-label={t(panel === "trace" ? "assistant.prova.traceTitle" : "assistant.prova.checksTitle")}>
               <div className="as-prova-col-head">
                 <Segmented<Panel>
                   size="sm"
@@ -539,27 +558,21 @@ function Trace({
   }
 
   const reply = turn.reply;
-  const top = citations.reduce((m, c) => Math.max(m, Number(c.score ?? 0)), 0);
   // The owner sees the time, the sources and whether a tool ran: never the model's name or a token count.
   // "12,7 s" in Italian, like every other number in the admin.
   const seconds = formatNumber(reply.ms / 1000);
 
   return (
     <div className="as-trace">
-      <div className="as-trace-stats">
-        <div className="as-trace-stat">
-          <b>{seconds} s</b>
-          <small>{t("assistant.prova.statTime")}</small>
-        </div>
-        <div className="as-trace-stat">
-          <b>{citations.length}</b>
-          <small>{t("assistant.prova.statSources")}</small>
-        </div>
-        <div className="as-trace-stat">
-          <b>{t(reply.tool ? "assistant.prova.toolsYes" : "assistant.prova.toolsNo")}</b>
-          <small>{t("assistant.prova.statTools")}</small>
-        </div>
-      </div>
+      <p className="as-trace-meta as-num" data-testid="prova-trace-meta">
+        {[
+          interpolate(t("assistant.prova.metaTime"), { s: seconds }),
+          citations.length === 0
+            ? t("assistant.prova.metaSourcesNone")
+            : plural(t, "assistant.prova.metaSourcesOne", "assistant.prova.metaSources", citations.length),
+          t(reply.tool ? "assistant.prova.metaTool" : "assistant.prova.metaToolNone"),
+        ].join(" · ")}
+      </p>
 
       <div className="as-trace-block">
         <h2 className="ark-lbl">{t("assistant.prova.usedSources")}</h2>
@@ -569,19 +582,11 @@ function Trace({
           citations.map((c, i) => {
             const label = c.title || (c.url ? pathOf(c.url) : c.source_id) || t("assistant.prova.untitled");
             const detail = citationDetail(t, c);
-            const relative = top > 0 ? (Number(c.score ?? 0) / top) * 100 : 0;
             const body = (
-              <>
-                <span>
-                  <b>{label}</b>
-                  {detail && <small>{detail}</small>}
-                </span>
-                <ProgressBar
-                  value={relative}
-                  tone="accent"
-                  label={interpolate(t("assistant.prova.relevance"), { score: Number(c.score ?? 0).toFixed(2) })}
-                />
-              </>
+              <span>
+                <b>{label}</b>
+                {detail && <small>{detail}</small>}
+              </span>
             );
             return c.url && /^https?:/i.test(c.url) ? (
               <a key={`${c.url}-${i}`} className="as-trace-src" href={c.url} target="_blank" rel="noreferrer">
@@ -711,13 +716,6 @@ function AnswerComponents({ reply }: { reply: ProvaReply }) {
       )}
     </>
   );
-}
-
-/** The tool's name as the Carattere page shows it, or its key when unknown. */
-function toolLabel(t: (key: string) => string, tool: string): string {
-  const key = `assistant.tools.${tool}.label`;
-  const label = t(key);
-  return label && label !== key ? label : tool;
 }
 
 /** Test mode with no role selected: the plugin refuses the chat signature. */

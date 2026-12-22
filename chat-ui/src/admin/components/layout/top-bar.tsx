@@ -108,7 +108,8 @@ export function planLabelParts(template: string): [string, string] {
  * usage from whatever already loaded it (see lib/plan-usage.ts). frame.css
  * stacks the numbers under the name where the column is not wide enough for
  * one line, then drops the meter, the numbers and the word "Piano", then the
- * chip, so it never overflows the bar.
+ * chip, so it never overflows the bar. Once the trial has ended the chip says
+ * so in place of the plan and the numbers: replies left mean nothing then.
  */
 export function PlanChip() {
   const { t, licenseTier, lang } = useApp();
@@ -134,13 +135,17 @@ export function PlanChip() {
   // The tier the usage was counted against when known (what Oggi's usage
   // line names too), else the one the page came with.
   const tier = usage?.tier && t(`plans.${usage.tier}`) !== `plans.${usage.tier}` ? usage.tier : licenseTier;
-  const plan = t(`plans.${tier}`);
+  // Until the usage is known (never asked for in a narrow column): what PHP was told when it built the page.
+  const config = getConfig();
+  const chatOff = !usage && config?.chatAvailable === false ? config.chatUnavailableReason : undefined;
+  const trialOver = usage ? usage.trialOver === true : chatOff === "trial_expired";
+  const plan = t(trialOver ? "planPage.trialOver" : `plans.${tier}`);
   // "Prova gratuita" is not a "Piano Prova gratuita".
-  const [before, after] = tier === "free" ? ["", ""] : planLabelParts(t("nav.shell.planLabel"));
+  const [before, after] = trialOver || tier === "free" ? ["", ""] : planLabelParts(t("nav.shell.planLabel"));
   const num = new Intl.NumberFormat(lang === "en" ? "en-GB" : "it-IT", { useGrouping: "always" } as unknown as Intl.NumberFormatOptions);
   const ratio = usage ? usage.used / usage.allowance : 0;
-  const tone = ratio >= 1 ? "red" : ratio >= 0.8 ? "warn" : undefined;
-  const of = usage
+  const tone = trialOver || chatOff === "quota_exhausted" || ratio >= 1 ? "red" : ratio >= 0.8 ? "warn" : undefined;
+  const of = usage && !trialOver
     ? interpolate(t(usage.lifetime ? "nav.shell.planUsageTrial" : "nav.shell.planUsageMonth"), {
         used: num.format(usage.used),
         n: num.format(usage.allowance),
@@ -162,7 +167,7 @@ export function PlanChip() {
         <b>{plan}</b>
         {after && <span className="ar-plan-word">{after}</span>}
       </span>
-      {usage && (
+      {usage && !trialOver && (
         <span className="ar-plan-use" aria-hidden="true">
           <span className="ar-plan-meter"><i style={{ width: `${Math.min(100, ratio * 100)}%` }} /></span>
           <span className="ar-plan-num">{num.format(usage.used)}/{num.format(usage.allowance)}</span>
@@ -179,7 +184,7 @@ export function PlanChip() {
  * whose cut-off edge fades, so a phone shows there are more sections to
  * swipe to (Statistiche and Impostazioni were off screen at 390px).
  */
-export function TopBar({ inboxCount }: { inboxCount: number | null }) {
+export function TopBar({ inboxCount, supportOpen, onCloseSupport }: { inboxCount: number | null; supportOpen?: boolean; onCloseSupport?: () => void }) {
   const { t, isAdmin } = useApp();
   const { sections, route } = useNav();
   const { ref: tabsRef, el: tabs, edges } = useScrollEdges<HTMLElement>();
@@ -190,7 +195,7 @@ export function TopBar({ inboxCount }: { inboxCount: number | null }) {
   const shortcut = paletteShortcutLabel();
 
   return (
-    <div className="ar-top">
+    <div className="ar-top" data-few={sections.length <= 3 || undefined}>
       <div className="ar-top-ws">
         <WorkspaceMenu />
         {isAdmin && <PlanChip />}
@@ -225,7 +230,7 @@ export function TopBar({ inboxCount }: { inboxCount: number | null }) {
           <span className="ar-find-label">{t("nav.shell.search")}</span>
           <kbd aria-hidden="true">{shortcut}</kbd>
         </button>
-        <SupportButton />
+        <SupportButton open={supportOpen} onClose={onCloseSupport} />
         <BackgroundJobsIndicator />
         <NotificationBell />
         <UserMenu />

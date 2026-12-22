@@ -245,7 +245,7 @@ class AlphaRecall_Rest_Zapier
             $data = $result->get_error_data();
             $status = is_array($data) ? (int) ($data["status"] ?? 0) : 0;
             return new WP_REST_Response(
-                ["error" => $result->get_error_message()],
+                ["error" => AlphaRecall_Rest::upstream_error_text($result)],
                 $status >= 400 && $status < 500 || $status === 503 ? $status : 502
             );
         }
